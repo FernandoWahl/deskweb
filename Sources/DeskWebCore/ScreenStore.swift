@@ -1,6 +1,6 @@
 import Foundation
 
-/// O que fica gravado de cada tela já vista: nome para exibir e URL própria (nil = usa a padrão).
+/// O que fica gravado de cada tela já vista: nome para exibir e a URL própria no perfil pedido (nil = usa a padrão).
 public struct ScreenRecord: Codable, Equatable {
     public var name: String
     public var url: String?
@@ -11,32 +11,31 @@ public struct ScreenRecord: Codable, Equatable {
     }
 }
 
-/// Persistência da URL padrão e das URLs por tela, indexadas pelo UUID estável do monitor.
+/// Persistência: perfis (página padrão, widgets e URLs por tela), o perfil ativo e o que vale para o app todo
+/// (idioma e formatos, energia, monitoramento, telas conhecidas).
+///
+/// As funções com `in profileID` leem ou gravam aquele perfil; sem ele (nil), o perfil ativo.
+/// Antes dos perfis (até 0.12), página, widgets e URLs ficavam soltos; na primeira leitura viram o perfil
+/// "Padrão". As chaves antigas não são apagadas (servem de cópia para voltar a uma versão anterior).
 public final class ScreenStore {
     private enum Key {
-        static let defaultURL = "defaultURL"
-        static let screens = "screens"
+        static let defaultURL = "defaultURL"         // antigo
+        static let screens = "screens"               // nomes das telas (a `url` antiga só é lida na migração)
         static let enabled = "enabled"
-        static let pageSettings = "pageSettings"
+        static let pageSettings = "pageSettings"     // antigo
         static let systemSettings = "systemSettings"
-        static let widgets = "widgets"
+        static let widgets = "widgets"               // antigo
+        static let profiles = "profiles"
+        static let activeProfile = "activeProfile"
+        static let formats = "formats"
+        static let energy = "energy"
     }
 
     private let defaults: UserDefaults
+    private var cachedProfiles: [Profile]?
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-    }
-
-    public var defaultURL: String? {
-        get { defaults.string(forKey: Key.defaultURL) }
-        set {
-            if let value = newValue?.trimmed, !value.isEmpty {
-                defaults.set(value, forKey: Key.defaultURL)
-            } else {
-                defaults.removeObject(forKey: Key.defaultURL)
-            }
-        }
     }
 
     /// Papel de parede ligado? Padrão: sim.
@@ -45,127 +44,252 @@ public final class ScreenStore {
         set { defaults.set(newValue, forKey: Key.enabled) }
     }
 
-    public var pageSettings: PageSettings {
+    // MARK: - Perfis
+
+    /// Todos os perfis, o Padrão primeiro e os outros na ordem de criação.
+    public private(set) var profiles: [Profile] {
         get {
-            guard let data = defaults.data(forKey: Key.pageSettings) else { return PageSettings() }
-            do {
-                return try JSONDecoder().decode(PageSettings.self, from: data)
-            } catch {
-                NSLog("DeskWeb: ajustes da página ilegíveis, usando o padrão: \(error)")
-                return PageSettings()
-            }
+            if let cachedProfiles { return cachedProfiles }
+            let loaded = loadProfiles()
+            cachedProfiles = loaded
+            return loaded
         }
         set {
-            do {
-                defaults.set(try JSONEncoder().encode(newValue), forKey: Key.pageSettings)
-            } catch {
-                NSLog("DeskWeb: falha ao gravar ajustes da página: \(error)")
-            }
+            var list = newValue
+            if !list.contains(where: \.isDefault) { list.insert(Self.emptyDefault(), at: 0) }
+            cachedProfiles = list
+            write(list, forKey: Key.profiles, what: "perfis")
         }
+    }
+
+    public var activeProfileID: String {
+        get {
+            let id = defaults.string(forKey: Key.activeProfile) ?? Profile.defaultID
+            return profiles.contains { $0.id == id } ? id : Profile.defaultID
+        }
+        set {
+            guard profiles.contains(where: { $0.id == newValue }) else { return }
+            defaults.set(newValue, forKey: Key.activeProfile)
+        }
+    }
+
+    public var activeProfile: Profile { profile(activeProfileID) ?? profiles[0] }
+
+    public func profile(_ id: String) -> Profile? {
+        profiles.first { $0.id == id }
+    }
+
+    /// Muda um perfil (nada acontece se ele não existir).
+    public func updateProfile(_ id: String?, _ change: (inout Profile) -> Void) {
+        let target = id ?? activeProfileID
+        var list = profiles
+        guard let index = list.firstIndex(where: { $0.id == target }) else { return }
+        change(&list[index])
+        list[index].id = target // o id não muda
+        profiles = list
+    }
+
+    /// Cria um perfil copiando outro (página, widgets e URLs) ou em branco (nil). Fica no fim da lista.
+    @discardableResult
+    public func createProfile(name: String, symbol: ProfileSymbol, color: ProfileColor, copying source: String?) -> Profile {
+        let created: Profile
+        if let source, let base = profile(source) {
+            created = base.copy(name: name, symbol: symbol, color: color)
+        } else {
+            created = Profile(name: name, symbol: symbol, color: color)
+        }
+        profiles = profiles + [created]
+        return created
+    }
+
+    /// Apaga um perfil. O Padrão não pode ser apagado; apagar o ativo volta para o Padrão.
+    @discardableResult
+    public func deleteProfile(_ id: String) -> Bool {
+        guard id != Profile.defaultID, profiles.contains(where: { $0.id == id }) else { return false }
+        let wasActive = activeProfileID == id
+        profiles = profiles.filter { $0.id != id }
+        if wasActive { activeProfileID = Profile.defaultID }
+        return true
+    }
+
+    // MARK: - Página padrão (do perfil) e o que é global
+
+    /// Ajustes da página do perfil, com idioma e energia (que são do app todo) já preenchidos.
+    public func pageSettings(in profileID: String? = nil) -> PageSettings {
+        var page = (profileID.flatMap(profile) ?? activeProfile).page
+        page.formats = formats
+        page.energy = energy
+        return page
+    }
+
+    /// Grava a página no perfil; idioma e energia vão para os ajustes globais.
+    public func setPageSettings(_ page: PageSettings, in profileID: String? = nil) {
+        formats = page.formats
+        energy = page.energy
+        var stored = page
+        stored.formats = FormatSettings()
+        stored.energy = EnergySettings()
+        updateProfile(profileID) { $0.page = stored }
+    }
+
+    /// Perfil ativo.
+    public var pageSettings: PageSettings {
+        get { pageSettings() }
+        set { setPageSettings(newValue) }
+    }
+
+    public var formats: FormatSettings {
+        get { read(FormatSettings.self, forKey: Key.formats, what: "idioma e formatos") ?? legacyPage?.formats ?? FormatSettings() }
+        set { write(newValue, forKey: Key.formats, what: "idioma e formatos") }
+    }
+
+    public var energy: EnergySettings {
+        get { read(EnergySettings.self, forKey: Key.energy, what: "energia") ?? legacyPage?.energy ?? EnergySettings() }
+        set { write(newValue, forKey: Key.energy, what: "energia") }
     }
 
     public var systemSettings: SystemSettings {
-        get {
-            guard let data = defaults.data(forKey: Key.systemSettings) else { return SystemSettings() }
-            do {
-                return try JSONDecoder().decode(SystemSettings.self, from: data)
-            } catch {
-                NSLog("DeskWeb: ajustes de métricas ilegíveis, usando o padrão: \(error)")
-                return SystemSettings()
-            }
-        }
-        set {
-            do {
-                defaults.set(try JSONEncoder().encode(newValue), forKey: Key.systemSettings)
-            } catch {
-                NSLog("DeskWeb: falha ao gravar ajustes de métricas: \(error)")
-            }
-        }
+        get { read(SystemSettings.self, forKey: Key.systemSettings, what: "ajustes de métricas") ?? SystemSettings() }
+        set { write(newValue, forKey: Key.systemSettings, what: "ajustes de métricas") }
     }
 
-    /// Widgets de cada tela, pela mesma chave das URLs.
-    public var allWidgets: [String: ScreenWidgets] {
-        get {
-            guard let data = defaults.data(forKey: Key.widgets) else { return [:] }
-            do {
-                return try JSONDecoder().decode([String: ScreenWidgets].self, from: data)
-            } catch {
-                NSLog("DeskWeb: widgets ilegíveis, ignorando: \(error)")
-                return [:]
-            }
-        }
-        set {
-            do {
-                defaults.set(try JSONEncoder().encode(newValue), forKey: Key.widgets)
-            } catch {
-                NSLog("DeskWeb: falha ao gravar widgets: \(error)")
-            }
-        }
+    // MARK: - URLs (do perfil)
+
+    public func defaultURL(in profileID: String? = nil) -> String? {
+        (profileID.flatMap(profile) ?? activeProfile).defaultURL
     }
 
-    public func widgets(for id: String) -> ScreenWidgets {
-        allWidgets[id] ?? ScreenWidgets()
+    public func setDefaultURL(_ url: String?, in profileID: String? = nil) {
+        updateProfile(profileID) { $0.defaultURL = Self.clean(url) }
     }
 
-    public func setWidgets(_ widgets: ScreenWidgets, for id: String) {
-        var all = allWidgets
-        all[id] = widgets
-        allWidgets = all
+    /// Perfil ativo.
+    public var defaultURL: String? {
+        get { defaultURL() }
+        set { setDefaultURL(newValue) }
     }
 
-    public var records: [String: ScreenRecord] {
-        guard let data = defaults.data(forKey: Key.screens) else { return [:] }
-        do {
-            return try JSONDecoder().decode([String: ScreenRecord].self, from: data)
-        } catch {
-            NSLog("DeskWeb: configuração de telas ilegível, ignorando: \(error)")
-            return [:]
-        }
+    /// Telas já vistas, com a URL própria no perfil.
+    public func records(in profileID: String? = nil) -> [String: ScreenRecord] {
+        let urls = (profileID.flatMap(profile) ?? activeProfile).urls
+        var result = screenNames.mapValues { ScreenRecord(name: $0) }
+        for (id, url) in urls { result[id, default: ScreenRecord(name: id)].url = url }
+        return result
     }
 
-    public func record(for id: String) -> ScreenRecord? {
-        records[id]
+    public var records: [String: ScreenRecord] { records() }
+
+    public func record(for id: String, in profileID: String? = nil) -> ScreenRecord? {
+        records(in: profileID)[id]
     }
 
-    /// Registra a tela (ou atualiza o nome) sem mexer na URL já gravada.
+    /// Registra a tela (ou atualiza o nome) sem mexer nas URLs.
     public func register(id: String, name: String) {
-        var all = records
-        if var existing = all[id] {
-            guard existing.name != name else { return }
-            existing.name = name
-            all[id] = existing
-        } else {
-            all[id] = ScreenRecord(name: name)
-        }
-        save(all)
+        var names = screenNames
+        guard names[id] != name else { return }
+        names[id] = name
+        screenNames = names
     }
 
-    /// Define a URL própria da tela. Vazio ou nil volta a usar a padrão.
-    public func setURL(_ url: String?, for id: String) {
-        var all = records
-        var record = all[id] ?? ScreenRecord(name: id)
-        let value = url?.trimmed
-        record.url = (value?.isEmpty ?? true) ? nil : value
-        all[id] = record
-        save(all)
+    /// Define a URL própria da tela no perfil. Vazio ou nil volta a usar a padrão.
+    public func setURL(_ url: String?, for id: String, in profileID: String? = nil) {
+        updateProfile(profileID) { $0.urls[id] = Self.clean(url) }
     }
 
-    /// URL efetiva da tela: a própria, senão a padrão.
-    public func effectiveURL(for id: String) -> String? {
-        record(for: id)?.url ?? defaultURL
+    /// URL efetiva da tela no perfil: a própria, senão a padrão.
+    public func effectiveURL(for id: String, in profileID: String? = nil) -> String? {
+        let profile = profileID.flatMap(profile) ?? activeProfile
+        return profile.urls[id] ?? profile.defaultURL
     }
 
+    /// Esquece a tela: nome e URLs em todos os perfis.
     public func forget(id: String) {
-        var all = records
-        all[id] = nil
-        save(all)
+        var names = screenNames
+        names[id] = nil
+        screenNames = names
+        profiles = profiles.map { var p = $0; p.urls[id] = nil; return p }
     }
 
-    private func save(_ all: [String: ScreenRecord]) {
+    // MARK: - Widgets (do perfil)
+
+    public func allWidgets(in profileID: String? = nil) -> [String: ScreenWidgets] {
+        (profileID.flatMap(profile) ?? activeProfile).widgets
+    }
+
+    /// Perfil ativo.
+    public var allWidgets: [String: ScreenWidgets] { allWidgets() }
+
+    public func widgets(for id: String, in profileID: String? = nil) -> ScreenWidgets {
+        allWidgets(in: profileID)[id] ?? ScreenWidgets()
+    }
+
+    public func setWidgets(_ widgets: ScreenWidgets, for id: String, in profileID: String? = nil) {
+        updateProfile(profileID) { $0.widgets[id] = widgets }
+    }
+
+    // MARK: - Gravação
+
+    private var screenNames: [String: String] {
+        get { (read([String: ScreenRecord].self, forKey: Key.screens, what: "telas") ?? [:]).mapValues(\.name) }
+        set {
+            // Mantém a `url` antiga gravada junto do nome: é a cópia para versões sem perfis.
+            var all = read([String: ScreenRecord].self, forKey: Key.screens, what: "telas") ?? [:]
+            for (id, name) in newValue { all[id, default: ScreenRecord(name: name)].name = name }
+            for id in all.keys where newValue[id] == nil { all[id] = nil }
+            write(all, forKey: Key.screens, what: "telas")
+        }
+    }
+
+    /// Lê os perfis; sem nenhum gravado, monta o Padrão a partir da configuração antiga e grava.
+    private func loadProfiles() -> [Profile] {
+        if let list = read([Profile].self, forKey: Key.profiles, what: "perfis"), !list.isEmpty {
+            return list.contains(where: \.isDefault) ? list : [Self.emptyDefault()] + list
+        }
+        var migrated = Self.emptyDefault()
+        migrated.defaultURL = Self.clean(defaults.string(forKey: Key.defaultURL))
+        let oldScreens = read([String: ScreenRecord].self, forKey: Key.screens, what: "telas") ?? [:]
+        migrated.urls = oldScreens.compactMapValues { Self.clean($0.url) }
+        if var page = legacyPage {
+            page.formats = FormatSettings()
+            page.energy = EnergySettings()
+            migrated.page = page
+        }
+        migrated.widgets = read([String: ScreenWidgets].self, forKey: Key.widgets, what: "widgets") ?? [:]
+        // Idioma e energia saem da página antiga para as chaves globais (só se ainda não existirem).
+        if defaults.data(forKey: Key.formats) == nil, let legacy = legacyPage { write(legacy.formats, forKey: Key.formats, what: "idioma e formatos") }
+        if defaults.data(forKey: Key.energy) == nil, let legacy = legacyPage { write(legacy.energy, forKey: Key.energy, what: "energia") }
+        write([migrated], forKey: Key.profiles, what: "perfis")
+        return [migrated]
+    }
+
+    private var legacyPage: PageSettings? {
+        read(PageSettings.self, forKey: Key.pageSettings, what: "ajustes da página")
+    }
+
+    private static func emptyDefault() -> Profile {
+        Profile(id: Profile.defaultID, name: String(localized: "Padrão", bundle: .ui), symbol: .star, color: .gray)
+    }
+
+    private static func clean(_ url: String?) -> String? {
+        guard let value = url?.trimmed, !value.isEmpty else { return nil }
+        return value
+    }
+
+    private func read<T: Decodable>(_ type: T.Type, forKey key: String, what: String) -> T? {
+        guard let data = defaults.data(forKey: key) else { return nil }
         do {
-            defaults.set(try JSONEncoder().encode(all), forKey: Key.screens)
+            return try JSONDecoder().decode(type, from: data)
         } catch {
-            NSLog("DeskWeb: falha ao gravar telas: \(error)")
+            NSLog("DeskWeb: \(what) ilegíveis, usando o padrão: \(error)")
+            return nil
+        }
+    }
+
+    private func write<T: Encodable>(_ value: T, forKey key: String, what: String) {
+        do {
+            defaults.set(try JSONEncoder().encode(value), forKey: key)
+        } catch {
+            NSLog("DeskWeb: falha ao gravar \(what): \(error)")
         }
     }
 }

@@ -41,9 +41,13 @@ public struct DeskContext: Codable, Equatable {
     public var widgets: WidgetLayer?
     /// Idioma e formatos já resolvidos (locale, hora 12/24, °C/°F...).
     public var format: ResolvedFormat
+    /// Movimento reduzido pedido em Ajustes › Energia (sempre, ou só na bateria). As páginas padrão tiram
+    /// chuva, estrelas piscando, ondas e bichos; páginas por URL podem seguir o mesmo valor.
+    public var reducedMotion: Bool
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
-                weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback) {
+                weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
+                reducedMotion: Bool = false) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -51,6 +55,7 @@ public struct DeskContext: Codable, Equatable {
         self.weather = weather
         self.widgets = widgets
         self.format = format
+        self.reducedMotion = reducedMotion
     }
 
     public var queryItems: [URLQueryItem] {
@@ -62,6 +67,7 @@ public struct DeskContext: Codable, Equatable {
         if let index = space?.index { items.append(URLQueryItem(name: "deskweb_space", value: String(index))) }
         if let id = space?.id { items.append(URLQueryItem(name: "deskweb_space_id", value: String(id))) }
         if let count = space?.count { items.append(URLQueryItem(name: "deskweb_space_count", value: String(count))) }
+        items.append(URLQueryItem(name: "deskweb_reduced_motion", value: reducedMotion ? "1" : "0"))
         return items + settings.queryItems + format.queryItems
     }
 

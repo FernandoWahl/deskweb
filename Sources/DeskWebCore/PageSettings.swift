@@ -141,6 +141,8 @@ public struct PageSettings: Codable, Equatable {
 
     /// Idioma, data, hora e temperatura (valem para o app todo).
     public var formats: FormatSettings
+    /// Ajustes › Energia (valem para o app todo).
+    public var energy: EnergySettings
 
     public static let defaultPanelGroups: [MetricGroup] = [.cpu, .memory, .network, .disk, .power, .system]
 
@@ -153,7 +155,7 @@ public struct PageSettings: Codable, Equatable {
                 panelGroups: [MetricGroup] = PageSettings.defaultPanelGroups, panelLayout: PanelLayout = .grid,
                 panelClock: Bool = true, panelCharts: Bool = true, panelAlerts: Bool = true,
                 skyClock: Bool = true, skyDate: Bool = true, skyPlace: Bool = true,
-                formats: FormatSettings = FormatSettings()) {
+                formats: FormatSettings = FormatSettings(), energy: EnergySettings = EnergySettings()) {
         self.opacity = Self.clamp(opacity)
         self.clock = clock
         self.seconds = seconds
@@ -180,6 +182,7 @@ public struct PageSettings: Codable, Equatable {
         self.skyDate = skyDate
         self.skyPlace = skyPlace
         self.formats = formats
+        self.energy = energy
     }
 
     /// Chaves ausentes (versões antigas) ou inválidas ficam com o padrão.
@@ -216,7 +219,8 @@ public struct PageSettings: Codable, Equatable {
             skyClock: try c.decodeIfPresent(Bool.self, forKey: .skyClock) ?? base.skyClock,
             skyDate: try c.decodeIfPresent(Bool.self, forKey: .skyDate) ?? base.skyDate,
             skyPlace: try c.decodeIfPresent(Bool.self, forKey: .skyPlace) ?? base.skyPlace,
-            formats: (try? c.decodeIfPresent(FormatSettings.self, forKey: .formats)) ?? base.formats
+            formats: (try? c.decodeIfPresent(FormatSettings.self, forKey: .formats)) ?? base.formats,
+            energy: (try? c.decodeIfPresent(EnergySettings.self, forKey: .energy)) ?? base.energy
         )
     }
 

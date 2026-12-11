@@ -12,6 +12,7 @@ O que uma página aberta no DeskWeb recebe do app, e como escrever widgets. Vis�
 | `deskweb_space` | `3` | "Mesa N" do Mission Control (ausente em app de tela cheia) |
 | `deskweb_space_id` | `42` | Id interno do Space |
 | `deskweb_space_count` | `6` | Total de mesas da tela |
+| `deskweb_reduced_motion` | `0` / `1` | Movimento reduzido pedido em Ajustes › Energia (sempre ou só na bateria) |
 | `deskweb_opacity` | `0.85` | Opacidade da janela (0.2 a 1) |
 | `deskweb_clock` / `_seconds` / `_date` / `_context` | `1` / `0` | Relógio clássico |
 | `deskweb_template` | `sky` | Template da página padrão (`sky`, `classic` ou `panel`) |
@@ -55,6 +56,21 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 - **Traduções: um arquivo por idioma em [`locales/`](../locales/README.md)** (`en.json`, `es.json`), com o texto em português como chave. O mesmo arquivo serve o app e as páginas. Idioma novo = arquivo novo; o seletor o mostra sozinho. `./scripts/check-strings.sh` lista o que falta traduzir.
 - No código: `String(localized: "…", bundle: .ui)` em Swift (o `Text("…")` do SwiftUI segue sozinho) e `t('…')` nas páginas.
 
+## Perfis (0.13.0)
+**Ajustes › Perfis** (no pé da barra lateral) e o submenu **Perfil** da barra de menu. Um perfil guarda a página padrão e os ajustes dela, os widgets de cada tela e as URLs (padrão e por tela). Idioma, Energia, Monitoramento e os arquivos `.widget.vue` valem para todos.
+- Trocar de perfil muda as telas na hora (`deskweb:change` com os ajustes novos; a página recarrega se a URL ou o template mudar).
+- Página padrão, Widgets e Telas e URLs mostram qual perfil estão editando e permitem editar outro sem ativá-lo.
+- Na atualização, a configuração anterior vira o perfil **Padrão** (não pode ser apagado). As chaves antigas (`defaultURL`, `pageSettings`, `widgets`, `screens`) ficam intactas, como cópia para voltar a uma versão sem perfis.
+- Gravação: `profiles` (lista), `activeProfile`, e os globais `formats` e `energy`, no `UserDefaults` do app.
+- Fase 2 (planejada): ativação automática por tela, mesa, horário, Modo Foco, monitor conectado e rede Wi-Fi.
+
+## Energia (0.13.0)
+**Ajustes › Energia** (no pé da barra lateral) decide quando pausar as páginas e quanto movimento elas têm. Cada regra pode ser desligada:
+- Pausar quando a mesa estiver coberta (por tela, pela oclusão da janela), na bateria (nunca, abaixo de 20% ou sempre), no Modo de Pouca Energia e com o Mac quente (`thermalState` sério ou crítico). Tela bloqueada, protetor de tela e monitor apagado pausam sempre; o modo interação nunca pausa.
+- Pausar = a janela mostra a última imagem da página e esconde o `WKWebView`: o WebKit trata a página como oculta (`document.hidden`, `visibilitychange`), para `requestAnimationFrame` e animações, segura os timers e suspende vídeo e áudio. Isso vale para qualquer página, inclusive por URL. Retomar é na hora; pausar espera 2 s para não piscar.
+- Menu da barra: o motivo da pausa, **Retomar agora** (ignora o motivo até ele mudar) e **Pausar agora**. Ponto laranja no ícone enquanto pausado.
+- Movimento: completo ou reduzido, e um valor separado para a bateria. Reduzido liga nas páginas padrão as mesmas regras do "Reduzir movimento" do macOS (classe `deskweb-reduce-motion` no `<html>`). Páginas por URL recebem `window.deskweb.reducedMotion` e `deskweb_reduced_motion`.
+
 ## Monitoramento do Mac (por grupo)
 Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`.
 - URL: `deskweb_<grupo>_<campo>` com o valor do carregamento (ex.: `deskweb_cpu_usage`, `deskweb_network_wifi_rssi`); listas viram `a,b,c`, booleanos `1/0`; listas de objetos (volumes) só no JS.
@@ -70,6 +86,7 @@ window.deskweb
 //   space: { index, id, count, fullscreen },
 //   settings: { opacity, clock, seconds, date, context },
 //   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },
+//   reducedMotion: false,
 //   system: { cpu, memory, network, disk, power, gpu, system, activity } }
 
 addEventListener('deskweb:change', (e) => {

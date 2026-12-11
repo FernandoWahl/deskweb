@@ -269,6 +269,8 @@ export interface DeskContext {
   widgets?: WidgetLayer | null
   /** Idioma e formatos (versões antigas do app não mandam) */
   format?: DeskFormat
+  /** Movimento reduzido pedido em Ajustes › Energia (sempre ou só na bateria). Versões antigas não mandam. */
+  reducedMotion?: boolean
 }
 
 export interface DeskwebAPI extends DeskContext {

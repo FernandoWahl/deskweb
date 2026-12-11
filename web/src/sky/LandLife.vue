@@ -584,4 +584,14 @@ const cars = Array.from({ length: 7 }, (_, i) => ({ lane: i % 2, delay: i * 3.7,
     animation: none;
   }
 }
+/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
+:root.deskweb-reduce-motion .spin,
+:root.deskweb-reduce-motion .mist ellipse,
+:root.deskweb-reduce-motion .grain,
+:root.deskweb-reduce-motion .beam,
+:root.deskweb-reduce-motion .car,
+:root.deskweb-reduce-motion .owl,
+:root.deskweb-reduce-motion .sway {
+  animation: none;
+}
 </style>

@@ -11,6 +11,8 @@ struct WidgetsPane: View {
     @State private var editingOptions: OptionsTarget?
     @State private var pendingDelete: LibraryWidget?
     @State private var dropTargeted = false
+    /// Tela mostrada em "Nas telas" (nil = a primeira conectada).
+    @State private var screen: String?
 
     struct OptionsTarget: Identifiable {
         let id: String // instância
@@ -23,11 +25,8 @@ struct WidgetsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             intro
-            iconsSection
+            screensSection
             librarySection
-            ForEach(model.connected) { screen in
-                screenCard(screen)
-            }
         }
         .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
         .overlay {
@@ -66,45 +65,72 @@ struct WidgetsPane: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Uma camada por cima da página padrão, dividida em quadros quadrados que encaixam na tela. Cada tela tem os seus widgets; telas maiores têm mais quadros. Para mudar a posição ou o tamanho, use Editar posições e arraste na própria tela: a posição é gravada ao soltar.")
+            Text("Uma camada por cima da página padrão, em quadros que encaixam na tela. Cada tela tem os seus widgets. Para mudar a posição ou o tamanho, use Editar posições e arraste na própria tela.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button {
-                    model.editWidgets()
-                } label: {
-                    Label("Editar posições", systemImage: "hand.draw")
-                }
-                .disabled(!model.isEnabled)
-                Text("Esc ou Concluir, na tela, termina a edição. Também em Editar widgets na barra de menu.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             if let message = model.widgetMessage {
                 Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }
         }
     }
 
-    private var iconsSection: some View {
+    // MARK: Nas telas
+
+    private var currentScreen: SettingsModel.ScreenRow? {
+        model.connected.first { $0.id == screen } ?? model.connected.first
+    }
+
+    private var screensSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Ícones da mesa")
-            Card {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                SectionTitle(text: "Nas telas")
+                Spacer()
+                if model.connected.count > 1 {
+                    Picker("Tela", selection: Binding(get: { currentScreen?.id ?? "" }, set: { screen = $0 })) {
+                        ForEach(model.connected) { Text(verbatim: $0.name).tag($0.id) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+            if let current = currentScreen {
+                screenCard(current)
+                gridCard(current)
+            } else {
+                Text("Nenhuma tela conectada.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Ícones da mesa (ajuste do Finder, vale para todas as telas), linhas da grade e espaço dos ícones nesta tela.
+    private func gridCard(_ screen: SettingsModel.ScreenRow) -> some View {
+        let layer = model.widgets(for: screen.id)
+        let grid = model.grid(for: screen.id)
+        return Card {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Mostrar os ícones na mesa")
+                        Text(model.desktopIcons
+                             ? "Ajuste do Finder, vale para todas as telas e perfis. Mudar reinicia o Finder (as janelas dele voltam sozinhas)."
+                             : "O Finder não mostra nenhum ícone na mesa (os arquivos continuam na pasta Mesa) e nenhum quadro fica reservado.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
                     Toggle("Mostrar os ícones na mesa", isOn: Binding(get: { model.desktopIcons }, set: { model.setDesktopIcons($0) }))
                         .toggleStyle(.switch)
-                    Text(model.desktopIcons
-                         ? "O espaço reservado a eles, no canto superior direito, se escolhe em cada tela abaixo."
-                         : "O Finder não mostra nenhum ícone na mesa (os arquivos continuam na pasta Mesa) e nenhum quadro fica reservado.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("É um ajuste do próprio Finder: mudar reinicia o Finder (as janelas dele voltam sozinhas).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .labelsHidden()
                 }
-                .padding(14)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                Divider()
+                iconArea(layer: layer, grid: grid, screen: screen.id)
+                Divider()
+                rowsPicker(layer: layer, grid: grid, screen: screen.id)
             }
         }
     }
@@ -181,38 +207,64 @@ struct WidgetsPane: View {
 
     // MARK: Telas
 
+    /// Mapa da tela com os widgets do perfil e a lista deles (Opções, remover, adicionar).
     private func screenCard(_ screen: SettingsModel.ScreenRow) -> some View {
         let layer = model.widgets(for: screen.id)
         let grid = model.grid(for: screen.id)
-        return VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Nas telas · \(screen.name)")
-            Card {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let reason = model.widgetsBlockedReason(for: screen.id) {
-                        Label(reason, systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                        Divider()
-                    }
-                    rowsPicker(layer: layer, grid: grid, screen: screen.id)
+        return Card {
+            VStack(alignment: .leading, spacing: 0) {
+                if let reason = model.widgetsBlockedReason(for: screen.id) {
+                    Label(reason, systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
                     Divider()
-                    iconArea(layer: layer, grid: grid, screen: screen.id)
-                    ForEach(layer.widgets) { item in
-                        Divider()
-                        placementRow(item, screen: screen.id)
-                    }
-                    Divider()
-                    HStack {
-                        addMenu(screen: screen.id)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
                 }
+                if let grid {
+                    ScreenMap(grid: grid, items: layer.widgets, iconsVisible: model.desktopIcons) { item in
+                        (title(of: item), symbol(of: item))
+                    }
+                    .frame(height: 190)
+                    .padding(14)
+                    Divider()
+                }
+                if layer.widgets.isEmpty {
+                    Text("Nenhum widget nesta tela.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                    Divider()
+                }
+                ForEach(layer.widgets) { item in
+                    placementRow(item, screen: screen.id)
+                    Divider()
+                }
+                HStack {
+                    addMenu(screen: screen.id)
+                    Spacer()
+                    Button {
+                        model.editWidgets()
+                    } label: {
+                        Label("Editar posições", systemImage: "hand.draw")
+                    }
+                    .controlSize(.small)
+                    .disabled(!model.isEnabled || !model.isEditingActiveProfile)
+                    .help(model.isEditingActiveProfile ? "Arraste os widgets na própria tela" : "Ative este perfil para arrastar os widgets na tela")
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
             }
         }
+    }
+
+    private func title(of item: WidgetPlacement) -> String {
+        model.specs[item.widget]?.title ?? model.libraryWidget(item.widget)?.title ?? item.widget
+    }
+
+    private func symbol(of item: WidgetPlacement) -> String {
+        model.specs[item.widget]?.symbol ?? model.libraryWidget(item.widget)?.symbol ?? "questionmark.square.dashed"
     }
 
     private func rowsPicker(layer: ScreenWidgets, grid: WidgetGrid?, screen: String) -> some View {
@@ -701,5 +753,70 @@ private struct WidgetOptionsSheet: View {
         guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return "#ffffff" }
         let channel = { (v: CGFloat) in Int((max(0, min(1, v)) * 255).rounded()) }
         return String(format: "#%02x%02x%02x", channel(rgb.redComponent), channel(rgb.greenComponent), channel(rgb.blueComponent))
+    }
+}
+
+/// Miniatura da tela: a grade, o espaço dos ícones da mesa e cada widget no lugar e no tamanho dele.
+private struct ScreenMap: View {
+    let grid: WidgetGrid
+    let items: [WidgetPlacement]
+    let iconsVisible: Bool
+    let describe: (WidgetPlacement) -> (String, String)
+
+    var body: some View {
+        GeometryReader { geo in
+            let columns = CGFloat(max(grid.columns, 1))
+            let rows = CGFloat(max(grid.rows, 1))
+            let cell = min(geo.size.width / columns, geo.size.height / rows)
+            let size = CGSize(width: cell * columns, height: cell * rows)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(LinearGradient(colors: [Color(red: 0.18, green: 0.36, blue: 0.6), Color(red: 0.45, green: 0.62, blue: 0.8)],
+                                         startPoint: .top, endPoint: .bottom))
+                Path { path in
+                    for c in 1..<Int(columns) { path.move(to: CGPoint(x: CGFloat(c) * cell, y: 0)); path.addLine(to: CGPoint(x: CGFloat(c) * cell, y: size.height)) }
+                    for r in 1..<Int(rows) { path.move(to: CGPoint(x: 0, y: CGFloat(r) * cell)); path.addLine(to: CGPoint(x: size.width, y: CGFloat(r) * cell)) }
+                }
+                .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                if iconsVisible, let reserved = grid.reserved {
+                    block(reserved, cell: cell) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .strokeBorder(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+                            .overlay(Image(systemName: "doc.on.doc").font(.caption2).foregroundStyle(.white.opacity(0.7)))
+                    }
+                    .help("Espaço dos ícones da mesa")
+                }
+                ForEach(items) { item in
+                    let (title, symbol) = describe(item)
+                    block(item, cell: cell) {
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(Color.black.opacity(0.35))
+                            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.35)))
+                            .overlay {
+                                VStack(spacing: 2) {
+                                    Image(systemName: symbol).font(.system(size: max(8, min(cell * 0.45, 14))))
+                                    if CGFloat(item.w) * cell > 54 && CGFloat(item.h) * cell > 30 {
+                                        Text(verbatim: title).font(.system(size: 9)).lineLimit(1)
+                                    }
+                                }
+                                .foregroundStyle(.white)
+                                .padding(2)
+                            }
+                    }
+                    .help("\(title) · \(item.w) × \(item.h)")
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func block<Content: View>(_ item: WidgetPlacement, cell: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(1.5)
+            .frame(width: CGFloat(item.w) * cell, height: CGFloat(item.h) * cell)
+            .offset(x: CGFloat(item.x) * cell, y: CGFloat(item.y) * cell)
     }
 }

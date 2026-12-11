@@ -321,4 +321,15 @@ const leaves = computed(() =>
     display: none;
   }
 }
+/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
+:root.deskweb-reduce-motion .butterfly,
+:root.deskweb-reduce-motion .butterfly i,
+:root.deskweb-reduce-motion .leaf,
+:root.deskweb-reduce-motion .glide,
+:root.deskweb-reduce-motion .flap {
+  animation: none;
+}
+:root.deskweb-reduce-motion .leaf {
+  display: none;
+}
 </style>
