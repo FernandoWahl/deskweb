@@ -21,27 +21,50 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-// Dados da AwesomeAPI (economia.awesomeapi.com.br), gratuita e sem chave.
+// Dados da AwesomeAPI (economia.awesomeapi.com.br), gratuita e sem chave. A última cotação fica guardada:
+// ao remontar aparece na hora, e só busca de novo depois de 1 hora. Falhou: tenta de novo em 5 minutos.
+const VALIDADE = 60 * 60 * 1000
+const NOVA_TENTATIVA = 5 * 60 * 1000
 const cotacoes = ref([])
 const erro = ref('')
 const NOMES = { USD: 'Dólar', EUR: 'Euro', BTC: 'Bitcoin', GBP: 'Libra' }
+const pares = () => String(props.options.moedas || 'USD').split(',').map((m) => `${m}-BRL`).join(',')
+const chave = () => `deskweb.cotacao.${pares()}`
+
+let timer
+function agendar(ms) {
+  clearTimeout(timer)
+  timer = setTimeout(buscar, ms)
+}
 
 async function buscar() {
-  const pares = String(props.options.moedas || 'USD').split(',').map((m) => `${m}-BRL`).join(',')
+  let salvo = null
+  try { salvo = JSON.parse(localStorage.getItem(chave()) || 'null') } catch (e) { salvo = null }
+  if (salvo && Array.isArray(salvo.cotacoes)) cotacoes.value = salvo.cotacoes
+  if (salvo && Date.now() - salvo.em < VALIDADE) {
+    agendar(VALIDADE - (Date.now() - salvo.em))
+    return
+  }
+  const controle = new AbortController()
+  const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const resposta = await fetch(`https://economia.awesomeapi.com.br/json/last/${pares}`)
+    const resposta = await fetch(`https://economia.awesomeapi.com.br/json/last/${pares()}`, { signal: controle.signal })
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`)
     const dados = await resposta.json()
     cotacoes.value = Object.values(dados).map((c) => ({ moeda: c.code, valor: Number(c.bid), variacao: Number(c.pctChange) }))
     erro.value = ''
+    try { localStorage.setItem(chave(), JSON.stringify({ em: Date.now(), cotacoes: cotacoes.value })) } catch (e) { /* sem espaço: só não guarda */ }
+    agendar(VALIDADE)
   } catch (e) {
-    erro.value = 'Sem conexão com a AwesomeAPI.'
+    erro.value = 'Sem conexão com a AwesomeAPI. Tentando de novo em 5 minutos.'
+    agendar(NOVA_TENTATIVA)
+  } finally {
+    clearTimeout(limite)
   }
 }
-let timer
-onMounted(() => { buscar(); timer = setInterval(buscar, 60 * 60 * 1000) })
-onUnmounted(() => clearInterval(timer))
-watch(() => props.options.moedas, buscar)
+onMounted(buscar)
+onUnmounted(() => clearTimeout(timer))
+watch(() => props.options.moedas, () => { cotacoes.value = []; buscar() })
 
 const reais = (v) => new Intl.NumberFormat(props.format.locale, { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v)
 const mostradas = computed(() => cotacoes.value.slice(0, props.size.cols >= 3 || props.size.rows > 1 ? 4 : 2))

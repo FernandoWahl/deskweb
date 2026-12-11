@@ -86,7 +86,7 @@
       "name": "Previsão 5 dias",
       "description": "Máxima, mínima e o céu dos próximos dias, do Open‑Meteo",
       "category": "sky",
-      "version": "1.0",
+      "version": "1.1",
       "file": "previsao.widget.vue",
       "icon": "calendar.day.timeline.right",
       "size": [
@@ -95,7 +95,8 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "preview": "previews/previsao.png"
+      "preview": "previews/previsao.png",
+      "changes": "Mostra na hora a última previsão guardada, em vez de \"Buscando a previsão…\", e tenta de novo em 5 minutos se a busca falhar."
     },
     {
       "id": "fase-da-lua",
@@ -246,7 +247,7 @@
       "name": "Cotação de moedas",
       "description": "Dólar, euro e bitcoin em reais, atualizados a cada hora",
       "category": "productivity",
-      "version": "1.0",
+      "version": "1.1",
       "file": "cotacao.widget.vue",
       "icon": "dollarsign.circle",
       "size": [
@@ -255,7 +256,8 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "preview": "previews/cotacao.png"
+      "preview": "previews/cotacao.png",
+      "changes": "Mostra na hora a última cotação guardada e tenta de novo em 5 minutos se a busca falhar."
     }
   ]
 }

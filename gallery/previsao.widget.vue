@@ -16,34 +16,71 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-// Busca direto do Open‑Meteo (sem chave), com a coordenada de Ajustes › Página padrão. Atualiza a cada 3 horas.
+// Busca direto do Open‑Meteo (sem chave), com a coordenada de Ajustes › Página padrão.
+// A última previsão fica guardada: ao remontar (recarga da página, troca de perfil) aparece na hora,
+// e só busca de novo depois de 3 horas. Falhou: tenta de novo em 5 minutos.
+const VALIDADE = 3 * 60 * 60 * 1000
+const NOVA_TENTATIVA = 5 * 60 * 1000
 const dias = ref([])
 const erro = ref('')
 const lugar = computed(() => {
   const s = props.context && props.context.settings
   return s && Number.isFinite(s.latitude) && Number.isFinite(s.longitude) ? `${s.latitude.toFixed(2)},${s.longitude.toFixed(2)}` : ''
 })
+const chave = () => `deskweb.previsao.${lugar.value}`
+
+function guardada() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(chave()) || 'null')
+    return salvo && Array.isArray(salvo.dias) ? salvo : null
+  } catch (e) {
+    return null
+  }
+}
+
+let timer
+function agendar(ms) {
+  clearTimeout(timer)
+  timer = setTimeout(buscar, ms)
+}
 
 async function buscar() {
   if (!lugar.value) return
+  const salvo = guardada()
+  if (salvo) dias.value = salvo.dias.filter((d) => d.dia >= hojeISO())
+  if (salvo && Date.now() - salvo.em < VALIDADE && dias.value.length >= 3) {
+    agendar(VALIDADE - (Date.now() - salvo.em))
+    return
+  }
   const [lat, lon] = lugar.value.split(',')
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`
+  const controle = new AbortController()
+  const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const resposta = await fetch(url)
+    const resposta = await fetch(url, { signal: controle.signal })
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`)
     const d = (await resposta.json()).daily
     dias.value = d.time.map((dia, i) => ({
       dia, codigo: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], chuva: d.precipitation_probability_max[i],
     }))
     erro.value = ''
+    try { localStorage.setItem(chave(), JSON.stringify({ em: Date.now(), dias: dias.value })) } catch (e) { /* sem espaço: só não guarda */ }
+    agendar(VALIDADE)
   } catch (e) {
-    erro.value = 'Sem conexão com o Open‑Meteo.'
+    erro.value = 'Sem conexão com o Open‑Meteo. Tentando de novo em 5 minutos.'
+    agendar(NOVA_TENTATIVA)
+  } finally {
+    clearTimeout(limite)
   }
 }
 
-let timer
-onMounted(() => { buscar(); timer = setInterval(buscar, 3 * 60 * 60 * 1000) })
-onUnmounted(() => clearInterval(timer))
+function hojeISO() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+onMounted(buscar)
+onUnmounted(() => clearTimeout(timer))
 watch(lugar, buscar)
 
 const mostrados = computed(() => dias.value.slice(0, Math.min(props.options.dias, Math.max(3, props.size.cols + 1))))
