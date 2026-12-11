@@ -299,23 +299,34 @@ struct NewProfileSheet: View {
     enum Start: Hashable { case copyActive, blank, copyOther }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Novo perfil").font(.headline)
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    Text("Nome")
-                    TextField("Nome", text: $name, prompt: Text("Trabalho, Pessoal, Foco…")).textFieldStyle(.roundedBorder)
-                }
-                GridRow {
-                    Text("Ícone e cor")
-                    HStack(spacing: 10) {
-                        SymbolPicker(selection: $symbol, color: color)
-                        ColorPickerRow(selection: $color)
-                    }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                ProfileIcon(symbol: symbol, color: color, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Novo perfil").font(.title3.weight(.semibold))
+                    Text("Página, widgets e URLs próprios, que trocam juntos.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 14) {
+                GridRow {
+                    Text("Nome").gridColumnAlignment(.trailing)
+                    TextField("Nome", text: $name, prompt: Text("Trabalho, Pessoal, Foco…"))
+                        .textFieldStyle(.roundedBorder)
+                }
+                GridRow {
+                    Text("Ícone")
+                    SymbolPicker(selection: $symbol, color: color)
+                }
+                GridRow {
+                    Text("Cor")
+                    ColorPickerRow(selection: $color)
+                }
+            }
+            Divider()
             VStack(alignment: .leading, spacing: 8) {
-                Text("Começar de")
+                Text("Começar de").font(.callout.weight(.semibold))
                 Picker("Começar de", selection: $start) {
                     Text("Uma cópia do perfil ativo (\(model.profile(model.activeProfile)?.name ?? ""))").tag(Start.copyActive)
                     Text("Em branco: Céu ao vivo, sem widgets e sem URLs").tag(Start.blank)
@@ -331,10 +342,13 @@ struct NewProfileSheet: View {
                     .padding(.leading, 20)
                 }
             }
+            Divider()
             Toggle("Ativar ao criar", isOn: $activate)
             HStack {
                 Spacer()
-                Button("Cancelar", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancelar", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .controlSize(.large)
                 Button("Criar perfil") {
                     let from: String? = switch start {
                     case .copyActive: model.activeProfile
@@ -345,11 +359,15 @@ struct NewProfileSheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .controlSize(.large)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding(.top, 4)
         }
-        .padding(20)
-        .frame(width: 480)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 24)
+        .frame(width: 540)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear { source = model.activeProfile }
     }
 }
