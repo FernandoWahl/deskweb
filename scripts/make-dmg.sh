@@ -28,5 +28,5 @@ hdiutil detach "$MOUNT" >/dev/null
 rm -f "$DMG"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
 rm -rf "$(dirname "$RW")" "$MOUNT"
-shasum -a 256 "$DMG" | tee "$DMG.sha256"
+(cd "$OUT" && shasum -a 256 "$(basename "$DMG")" | tee "$(basename "$DMG").sha256") # só o nome: confere com shasum -c
 echo "OK: $DMG"
