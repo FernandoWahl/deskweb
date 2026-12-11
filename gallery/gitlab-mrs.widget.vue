@@ -13,7 +13,7 @@
       { "value": "tudo", "label": "Revisão, atribuídos e meus" }
     ] },
     "rascunhos": { "type": "toggle", "label": "Incluir rascunhos", "default": true },
-    "projetos": { "type": "text", "label": "Projetos", "placeholder": "Vazio: todos. Ex.: price, grupo/bestprice" },
+    "projetos": { "type": "text", "label": "Projetos", "placeholder": "Vazio: todos. Ex.: loja, grupo/checkout" },
     "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "choices": [
       { "value": "2", "label": "2 minutos" },
       { "value": "5", "label": "5 minutos" },

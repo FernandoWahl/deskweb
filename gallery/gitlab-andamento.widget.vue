@@ -7,7 +7,7 @@
   "options": {
     "token": { "type": "text", "label": "Token (read_api)", "placeholder": "glpat-… (vazio: o de outro widget do GitLab)" },
     "minhas": { "type": "toggle", "label": "Só pipelines que eu disparei", "default": true },
-    "projetos": { "type": "text", "label": "Projetos", "placeholder": "Vazio: os de atividade mais recente. Ex.: price, grupo/bestprice" },
+    "projetos": { "type": "text", "label": "Projetos", "placeholder": "Vazio: os de atividade mais recente. Ex.: loja, grupo/checkout" },
     "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "choices": [
       { "value": "2", "label": "2 minutos" },
       { "value": "5", "label": "5 minutos" },

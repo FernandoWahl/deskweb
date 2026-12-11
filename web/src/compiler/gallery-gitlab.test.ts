@@ -42,16 +42,16 @@ const minutosAtras = (m: number) => new Date(Date.now() - m * 60_000).toISOStrin
 const mr = (iid: number, title: string, extra: Record<string, unknown> = {}) => ({
   iid: String(iid), title, draft: false, webUrl: `https://gitlab.com/g/p/-/merge_requests/${iid}`, updatedAt: minutosAtras(30),
   approved: false, approvalsRequired: 2, approvalsLeft: 1, detailedMergeStatus: 'NOT_APPROVED',
-  project: { name: 'price', fullPath: 'rd/price' }, headPipeline: { status: 'SUCCESS' }, ...extra,
+  project: { name: 'loja', fullPath: 'acme/loja' }, headPipeline: { status: 'SUCCESS' }, ...extra,
 })
 
 const respostaMrs = {
   data: {
     currentUser: {
       username: 'eu',
-      revisao: { nodes: [mr(412, 'Ajusta arredondamento do PMC'), mr(97, 'LMPM por canal', { draft: true })] },
+      revisao: { nodes: [mr(412, 'Corrige cálculo do frete'), mr(97, 'Novo filtro de busca', { draft: true })] },
       atribuidos: { nodes: [] },
-      meus: { nodes: [mr(58, 'Campo origemPreco', { detailedMergeStatus: 'MERGEABLE', approved: true })] },
+      meus: { nodes: [mr(58, 'Campo origem no pedido', { detailedMergeStatus: 'MERGEABLE', approved: true })] },
     },
   },
 }
@@ -66,9 +66,9 @@ const respostaProjetos = {
     currentUser: { username: 'eu' },
     recentes: {
       nodes: [
-        { name: 'bestprice', fullPath: 'rd/bestprice', pipelines: { nodes: [pipeline('RUNNING', 'feature/cache', 'eu', [['build', 'success'], ['test', 'running'], ['deploy', 'created']], 4)] } },
-        { name: 'discount', fullPath: 'rd/discount', pipelines: { nodes: [pipeline('FAILED', 'release/2.8.0', 'outra', [['build', 'success'], ['test', 'failed']], 60)] } },
-        { name: 'sem-ci', fullPath: 'rd/sem-ci', pipelines: { nodes: [] } },
+        { name: 'checkout', fullPath: 'acme/checkout', pipelines: { nodes: [pipeline('RUNNING', 'feature/cache', 'eu', [['build', 'success'], ['test', 'running'], ['deploy', 'created']], 4)] } },
+        { name: 'site', fullPath: 'acme/site', pipelines: { nodes: [pipeline('FAILED', 'release/2.8.0', 'outra', [['build', 'success'], ['test', 'failed']], 60)] } },
+        { name: 'sem-ci', fullPath: 'acme/sem-ci', pipelines: { nodes: [] } },
       ],
     },
   },
@@ -96,7 +96,7 @@ describe('widgets do GitLab', () => {
     vi.stubGlobal('fetch', fetch)
     const first = await mount('gitlab-mrs.widget.vue', { token: 'glpat-teste' })
     expect(el(first).textContent).toContain('Revisão pedida a você')
-    expect(el(first).textContent).toContain('Ajusta arredondamento do PMC')
+    expect(el(first).textContent).toContain('Corrige cálculo do frete')
     expect(el(first).textContent).toContain('pronto p/ merge')
     expect(el(first).textContent).toContain('rascunho')
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
@@ -105,14 +105,14 @@ describe('widgets do GitLab', () => {
     first.app.unmount()
 
     const second = await mount('gitlab-mrs.widget.vue', { token: 'glpat-teste' })
-    expect(el(second).textContent).toContain('Ajusta arredondamento do PMC')
+    expect(el(second).textContent).toContain('Corrige cálculo do frete')
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('MRs: sem rascunhos quando a opção está desligada', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ok(respostaMrs)))
     const { el } = await mount('gitlab-mrs.widget.vue', { token: 't', rascunhos: false })
-    expect(el.textContent).not.toContain('LMPM por canal')
+    expect(el.textContent).not.toContain('Novo filtro de busca')
   })
 
   it('o token de um widget vale para os outros do GitLab', async () => {
@@ -134,7 +134,7 @@ describe('widgets do GitLab', () => {
   it('sem rede, com cache vencido, mantém a lista e avisa', async () => {
     localStorage.setItem('deskweb.gitlab.mrs.https://gitlab.com', JSON.stringify({
       em: Date.now() - 60 * 60_000,
-      dados: { revisao: [{ id: 'x', iid: '1', titulo: 'MR guardado', rascunho: false, quando: minutosAtras(90), projeto: 'price', caminho: 'rd/price', pipeline: 'ok', exigidas: 0, faltam: 0, pronto: false }], atribuidos: [], meus: [] },
+      dados: { revisao: [{ id: 'x', iid: '1', titulo: 'MR guardado', rascunho: false, quando: minutosAtras(90), projeto: 'loja', caminho: 'acme/loja', pipeline: 'ok', exigidas: 0, faltam: 0, pronto: false }], atribuidos: [], meus: [] },
     }))
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     const { el } = await mount('gitlab-mrs.widget.vue', { token: 't' })
@@ -156,7 +156,7 @@ describe('widgets do GitLab', () => {
     await mount('gitlab-pipelines.widget.vue', { token: 't' })
     const { el } = await mount('gitlab-andamento.widget.vue', { token: 't' })
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(el.textContent).toContain('bestprice · feature/cache')
+    expect(el.textContent).toContain('checkout · feature/cache')
     expect(el.textContent).toContain('deploy')
   })
 
@@ -168,7 +168,7 @@ describe('widgets do GitLab', () => {
     expect(minhas.el.textContent).toContain('Nenhuma pipeline sua')
     localStorage.clear()
     const todas = await mount('gitlab-andamento.widget.vue', { token: 't', minhas: false })
-    expect(todas.el.textContent).toContain('bestprice')
+    expect(todas.el.textContent).toContain('checkout')
   })
 
   it('resumo conta MRs para revisar, falhas e pipelines rodando', async () => {
@@ -176,9 +176,9 @@ describe('widgets do GitLab', () => {
       data: {
         currentUser: { username: 'eu', revisao: { count: 3 }, meus: { count: 2 } },
         recentes: { nodes: [
-          { name: 'a', fullPath: 'rd/a', pipelines: { nodes: [{ status: 'FAILED' }] } },
-          { name: 'b', fullPath: 'rd/b', pipelines: { nodes: [{ status: 'RUNNING' }] } },
-          { name: 'c', fullPath: 'rd/c', pipelines: { nodes: [{ status: 'SUCCESS' }] } },
+          { name: 'a', fullPath: 'acme/a', pipelines: { nodes: [{ status: 'FAILED' }] } },
+          { name: 'b', fullPath: 'acme/b', pipelines: { nodes: [{ status: 'RUNNING' }] } },
+          { name: 'c', fullPath: 'acme/c', pipelines: { nodes: [{ status: 'SUCCESS' }] } },
         ] },
       },
     })))
