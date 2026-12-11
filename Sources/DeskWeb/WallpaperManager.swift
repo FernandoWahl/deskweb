@@ -40,6 +40,8 @@ final class WallpaperManager {
         compilerScript: Bundle.main.url(forResource: "widget-compiler", withExtension: "js")
     )
     private var libraryWatcher: FolderWatcher?
+    /// Galeria de widgets (instala na pasta da biblioteca).
+    private(set) lazy var gallery = GalleryService(library: library) { [weak self] in self?.reloadLibrary() }
 
     init(store: ScreenStore) {
         self.store = store

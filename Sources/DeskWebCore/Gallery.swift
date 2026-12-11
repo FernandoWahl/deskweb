@@ -1,0 +1,196 @@
+import CryptoKit
+import Foundation
+
+/// Categorias da galeria, na ordem dos filtros.
+public enum GalleryCategory: String, CaseIterable, Codable {
+    case mac, sky, time, productivity
+}
+
+/// Um widget da galeria, como está no `gallery/index.json` do repositório.
+public struct GalleryEntry: Codable, Equatable, Identifiable {
+    public var id: String
+    public var name: String
+    public var description: String
+    public var category: GalleryCategory
+    public var version: String
+    /// Arquivo dentro da pasta da galeria ("memoria.widget.vue").
+    public var file: String
+    /// SF Symbol
+    public var icon: String
+    /// Tamanho padrão [colunas, linhas]
+    public var size: [Int]
+    public var network: Bool
+    /// O que mudou nesta versão (opcional).
+    public var changes: String?
+    public var author: String?
+    /// Imagem de prévia dentro da pasta da galeria (opcional).
+    public var preview: String?
+
+    public init(id: String, name: String, description: String, category: GalleryCategory, version: String, file: String,
+                icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, preview: String? = nil) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.category = category
+        self.version = version
+        self.file = file
+        self.icon = icon
+        self.size = size
+        self.network = network
+        self.changes = changes
+        self.author = author
+        self.preview = preview
+    }
+
+    /// Só nomes simples de arquivo: nada de pastas, `..` ou caminhos absolutos vindos da rede.
+    public var isSafe: Bool {
+        Self.isSafeName(file)
+            && id.range(of: #"^[a-z0-9][a-z0-9-]{0,59}$"#, options: .regularExpression) != nil
+            && file.lowercased().hasSuffix(".widget.vue") && AppVersion(version) != nil
+    }
+
+    /// Prévia só como `previews/<nome>.png`; qualquer outra coisa é ignorada (o widget continua na lista).
+    static func safePreview(_ path: String?) -> String? {
+        guard let path, path.range(of: #"^previews/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.png$"#, options: .regularExpression) != nil,
+              !path.contains("..") else { return nil }
+        return path
+    }
+
+    static func isSafeName(_ name: String) -> Bool {
+        name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"#, options: .regularExpression) != nil && !name.contains("..")
+    }
+
+    public var columns: Int { size.first ?? 1 }
+    public var rows: Int { size.count > 1 ? size[1] : 1 }
+}
+
+/// O `index.json`: entradas inválidas ou com categoria desconhecida são puladas, não derrubam a lista.
+public struct GalleryIndex: Equatable {
+    public var widgets: [GalleryEntry]
+
+    public init(widgets: [GalleryEntry]) {
+        self.widgets = widgets
+    }
+
+    public static func decode(_ data: Data) throws -> GalleryIndex {
+        struct Raw: Decodable { var widgets: [Lenient] }
+        struct Lenient: Decodable {
+            var entry: GalleryEntry?
+            init(from decoder: Decoder) throws { entry = try? GalleryEntry(from: decoder) }
+        }
+        let raw = try JSONDecoder().decode(Raw.self, from: data)
+        var seen = Set<String>()
+        let entries = raw.widgets.compactMap(\.entry).filter { $0.isSafe && seen.insert($0.id).inserted }.map { entry -> GalleryEntry in
+            var clean = entry
+            clean.preview = GalleryEntry.safePreview(entry.preview)
+            return clean
+        }
+        return GalleryIndex(widgets: entries)
+    }
+}
+
+/// O que o app lembra de um widget instalado da galeria.
+public struct GalleryInstall: Codable, Equatable {
+    public var id: String
+    public var version: String
+    /// Nome do arquivo na pasta de widgets.
+    public var file: String
+    /// SHA-256 do arquivo como foi instalado: diferente do atual = a pessoa editou.
+    public var sha256: String
+    /// Versão que a pessoa pediu para não avisar.
+    public var skippedVersion: String?
+
+    public init(id: String, version: String, file: String, sha256: String, skippedVersion: String? = nil) {
+        self.id = id
+        self.version = version
+        self.file = file
+        self.sha256 = sha256
+        self.skippedVersion = skippedVersion
+    }
+}
+
+public enum GalleryStatus: Equatable {
+    case notInstalled
+    /// Em dia (ou a versão nova foi dispensada). `edited`: o arquivo mudou desde a instalação.
+    case installed(edited: Bool)
+    case updateAvailable(edited: Bool)
+
+    public var isInstalled: Bool { self != .notInstalled }
+    public var hasUpdate: Bool { if case .updateAvailable = self { return true } else { return false } }
+    public var isEdited: Bool {
+        switch self {
+        case .notInstalled: return false
+        case .installed(let edited), .updateAvailable(let edited): return edited
+        }
+    }
+}
+
+public enum GalleryPolicy {
+    /// `currentHash`: SHA-256 do arquivo na pasta agora (nil = apagado ou sem registro).
+    public static func status(of entry: GalleryEntry, install: GalleryInstall?, currentHash: String?) -> GalleryStatus {
+        guard let install, let currentHash else { return .notInstalled }
+        let edited = currentHash != install.sha256
+        guard let available = AppVersion(entry.version), let installed = AppVersion(install.version),
+              available > installed, install.skippedVersion != entry.version else {
+            return .installed(edited: edited)
+        }
+        return .updateAvailable(edited: edited)
+    }
+
+    public static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Filtro da lista: categoria (nil = todas), só instalados, e busca no nome e na descrição.
+    public static func filter(_ entries: [GalleryEntry], category: GalleryCategory?, installedOnly: Bool,
+                              query: String, status: (GalleryEntry) -> GalleryStatus) -> [GalleryEntry] {
+        let words = query.split(separator: " ").map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        return entries.filter { entry in
+            if let category, entry.category != category { return false }
+            if installedOnly && !status(entry).isInstalled { return false }
+            guard !words.isEmpty else { return true }
+            let haystack = "\(entry.name) \(entry.description)".folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            return words.allSatisfy { haystack.contains($0) }
+        }
+    }
+}
+
+/// Registro dos instalados, no UserDefaults do app (chave `galleryInstalls`).
+public final class GalleryInstalls {
+    static let key = "galleryInstalls"
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public var all: [String: GalleryInstall] {
+        guard let data = defaults.data(forKey: Self.key),
+              let list = try? JSONDecoder().decode([GalleryInstall].self, from: data) else { return [:] }
+        return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    }
+
+    public func install(for id: String) -> GalleryInstall? { all[id] }
+
+    /// Pelo arquivo na pasta de widgets (para os selos da Biblioteca).
+    public func install(forFile file: String) -> GalleryInstall? {
+        all.values.first { $0.file == file }
+    }
+
+    public func save(_ install: GalleryInstall) {
+        var current = all
+        current[install.id] = install
+        write(current)
+    }
+
+    public func remove(_ id: String) {
+        var current = all
+        current[id] = nil
+        write(current)
+    }
+
+    private func write(_ installs: [String: GalleryInstall]) {
+        let list = installs.values.sorted { $0.id < $1.id }
+        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key) }
+    }
+}

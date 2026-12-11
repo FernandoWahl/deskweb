@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.syncScreens()
         statusMenu = StatusMenuController(manager: manager, updates: updates) { [weak self] pane in self?.settings.show(pane: pane) }
         updates.start()
+        manager.gallery.start()
         MoveToApplications.offerIfNeeded()
 
         registerShortcuts()

@@ -56,6 +56,9 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 - **Traduções: um arquivo por idioma em [`locales/`](../locales/README.md)** (`en.json`, `es.json`), com o texto em português como chave. O mesmo arquivo serve o app e as páginas. Idioma novo = arquivo novo; o seletor o mostra sozinho. `./scripts/check-strings.sh` lista o que falta traduzir.
 - No código: `String(localized: "…", bundle: .ui)` em Swift (o `Text("…")` do SwiftUI segue sozinho) e `t('…')` nas páginas.
 
+## Galeria de widgets (0.14.0)
+**Ajustes › Galeria de widgets**: widgets prontos da pasta [`gallery/`](../gallery/README.md) do repositório, lidos pelo `index.json` (uma vez por dia junto com a busca de atualização, e ao abrir a galeria). Instalar grava o `.widget.vue` na pasta de widgets; o app guarda a versão e o SHA-256 em `galleryInstalls` (UserDefaults) para avisar de versão nova e de arquivo editado. Atualizar sobrescreve o mesmo arquivo: as telas mantêm o widget, o lugar e as opções. A última lista fica em `~/Library/Application Support/DeskWeb/gallery-index.json`, para abrir sem rede.
+
 ## Perfis (0.13.0)
 **Ajustes › Perfis** (no pé da barra lateral) e o submenu **Perfil** da barra de menu. Um perfil guarda a página padrão e os ajustes dela, os widgets de cada tela e as URLs (padrão e por tela). Idioma, Energia, Monitoramento e os arquivos `.widget.vue` valem para todos.
 - Trocar de perfil muda as telas na hora (`deskweb:change` com os ajustes novos; a página recarrega se a URL ou o template mudar).

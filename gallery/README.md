@@ -1,0 +1,28 @@
+# Galeria de widgets
+
+Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O app lê o `index.json` desta pasta pelo `raw.githubusercontent.com` (branch `main`): publicar ou corrigir um widget é só um commit, sem lançar versão do app.
+
+## Como publicar um widget
+
+1. Escreva o `.widget.vue` (formato no [Guia de widgets](../docs/API.md) e nos modelos em `web/widget-templates`).
+2. Adicione uma entrada em `index.json`:
+
+| Campo | O que é |
+|---|---|
+| `id` | Minúsculas, números e `-`; vira o nome do arquivo instalado |
+| `name`, `description`, `icon`, `size`, `network` | Os mesmos do bloco `<widget>` (o teste confere) |
+| `category` | `mac`, `sky`, `time` ou `productivity` |
+| `version` | `1.0`, `1.1`... Subir a versão avisa quem instalou |
+| `file` | O arquivo nesta pasta |
+| `changes` | O que mudou nesta versão (opcional, aparece no detalhe) |
+| `author` | Opcional |
+| `preview` | `previews/<id>.png` (opcional) |
+
+3. Rode `npm --prefix web test`: `web/src/compiler/gallery.test.ts` compila e renderiza cada widget e confere o índice.
+
+## Instalar e atualizar
+
+- Instalar baixa o arquivo, confere que compila e grava na pasta de widgets do usuário. O app guarda a versão e o SHA-256 do arquivo.
+- Versão nova no índice: selo na galeria e na Biblioteca. Atualizar sobrescreve o mesmo arquivo, então o widget fica nas telas, no lugar e com as opções.
+- Se o usuário editou o arquivo, o app pergunta: guardar a dele como cópia e atualizar, descartar as mudanças, ou manter a dele e não avisar desta versão.
+- `network: true` aparece como "Usa a internet". Para testar outra fonte: `defaults write me.fwahl.deskweb galleryURL file:///caminho/gallery/`.
