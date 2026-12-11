@@ -1,6 +1,11 @@
 import { onBeforeUnmount, watch } from 'vue'
 
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+/** Classe no `<html>` quando o app pede movimento reduzido (Ajustes › Energia). */
+export const REDUCE_MOTION_CLASS = 'deskweb-reduce-motion'
+
+export const reduceMotion = () =>
+  document.documentElement.classList.contains(REDUCE_MOTION_CLASS) ||
+  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 
 /**
  * Dispara `fire` de tempos em tempos enquanto `active()` for verdadeiro.

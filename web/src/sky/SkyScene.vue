@@ -440,6 +440,11 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
     animation: none;
   }
 }
+/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
+:root.deskweb-reduce-motion .star,
+:root.deskweb-reduce-motion .star.flicker {
+  animation: none;
+}
 .body {
   position: absolute;
   transform: translate(-50%, -50%);

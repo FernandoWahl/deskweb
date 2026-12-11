@@ -432,4 +432,18 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
     display: none;
   }
 }
+/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
+:root.deskweb-reduce-motion .cloud,
+:root.deskweb-reduce-motion .fog,
+:root.deskweb-reduce-motion .heat,
+:root.deskweb-reduce-motion .streak,
+:root.deskweb-reduce-motion .windleaf {
+  animation: none;
+}
+:root.deskweb-reduce-motion .rain,
+:root.deskweb-reduce-motion .flake,
+:root.deskweb-reduce-motion .streak,
+:root.deskweb-reduce-motion .windleaf {
+  display: none;
+}
 </style>

@@ -14,6 +14,8 @@ extension Notification.Name {
     static let deskwebWidgetsChanged = Notification.Name("deskwebWidgetsChanged")
     /// A biblioteca de widgets de arquivo foi relida (arquivo criado, editado, importado ou apagado).
     static let deskwebWidgetLibraryChanged = Notification.Name("deskwebWidgetLibraryChanged")
+    /// Perfil ativo trocado, ou perfis criados, renomeados ou apagados.
+    static let deskwebProfilesChanged = Notification.Name("deskwebProfilesChanged")
 }
 
 /// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
@@ -28,6 +30,9 @@ final class WallpaperManager {
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
     let weather = WeatherMonitor()
+    /// Ajustes › Energia: quando pausar as páginas e reduzir o movimento.
+    let energy = EnergyController()
+    private var lastReducedMotion = false
     /// Widgets de arquivo (`~/Library/Application Support/DeskWeb/widgets`) e o exemplo do app.
     let library = WidgetLibrary(
         folder: WidgetLibrary.defaultFolder,
@@ -46,6 +51,9 @@ final class WallpaperManager {
         weather.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
         }
+        energy.settings = store.pageSettings.energy
+        lastReducedMotion = energy.reducedMotion
+        energy.onChange = { [weak self] in self?.applyEnergy() }
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -76,6 +84,7 @@ final class WallpaperManager {
     func applySystemSettings() {
         monitor.apply(store.systemSettings, running: isEnabled)
         let page = store.pageSettings
+        energy.settings = page.energy
         weather.apply(enabled: isEnabled && page.weather && page.template == .sky,
                       latitude: page.latitude, longitude: page.longitude)
     }
@@ -104,6 +113,7 @@ final class WallpaperManager {
             } else {
                 let wallpaper = ScreenWallpaper(screen: screen, screenID: id, context: context)
                 wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
+                wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
                 if let latest = monitor.latest { wallpaper.updateSystem(latest) }
                 wallpaper.load(resolvedURL(for: id))
                 wallpaper.setInteractive(isInteractive)
@@ -114,8 +124,23 @@ final class WallpaperManager {
         for id in wallpapers.keys where !seenIDs.contains(id) {
             wallpapers[id]?.close()
             wallpapers[id] = nil
+            energy.forget(screen: id)
         }
         connected = seen
+        applyEnergy()
+    }
+
+    /// Pausa ou retoma cada tela conforme Ajustes › Energia; no modo interação, nunca pausa.
+    /// Movimento reduzido mudou: avisa as páginas.
+    private func applyEnergy() {
+        let delay = energy.pauseDelay
+        for (id, wallpaper) in wallpapers {
+            wallpaper.setPaused(!isInteractive && energy.shouldPause(screen: id), delay: delay)
+        }
+        if energy.reducedMotion != lastReducedMotion {
+            lastReducedMotion = energy.reducedMotion
+            refreshContexts()
+        }
     }
 
     /// Recalcula Space e modo interação e avisa as páginas (sem recarregar).
@@ -151,6 +176,7 @@ final class WallpaperManager {
         isInteractive = interactive
         if !interactive { isEditingWidgets = false }
         wallpapers.values.forEach { $0.setInteractive(interactive) }
+        applyEnergy()
         refreshContexts()
         guard interactive else { return }
 
@@ -176,12 +202,28 @@ final class WallpaperManager {
         }
     }
 
-    // MARK: - Widgets
+    // MARK: - Perfis
 
-    /// Grade da tela conectada, com o quadro escolhido para ela.
-    func grid(for id: String) -> WidgetGrid? {
+    var profiles: [Profile] { store.profiles }
+    var activeProfileID: String { store.activeProfileID }
+
+    /// Ativa um perfil: as telas trocam de página, widgets e URL na hora.
+    func activateProfile(_ id: String) {
+        guard id != store.activeProfileID, store.profile(id) != nil else { return }
+        store.activeProfileID = id
+        applySystemSettings() // o clima depende da página do perfil
+        refreshContexts()
+        applyURLs()
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+    }
+
+    // MARK: - Widgets
+    // `profile` nil = perfil ativo. Os Ajustes podem mexer num perfil que não está ativo.
+
+    /// Grade da tela conectada, com o quadro escolhido para ela no perfil.
+    func grid(for id: String, profile: String? = nil) -> WidgetGrid? {
         guard let info = connected.first(where: { $0.id == id }) else { return nil }
-        return WidgetGrid(width: info.size.width, height: info.size.height, layer: store.widgets(for: id),
+        return WidgetGrid(width: info.size.width, height: info.size.height, layer: store.widgets(for: id, in: profile),
                           iconsVisible: DesktopIcons.visible)
     }
 
@@ -196,36 +238,36 @@ final class WallpaperManager {
 
     /// Coloca um widget (embutido ou de arquivo) na primeira posição livre. Devolve false se não houver espaço.
     @discardableResult
-    func addWidget(_ widget: String, to id: String) -> Bool {
-        guard let grid = grid(for: id), let spec = widgetSpecs()[widget] else { return false }
-        var layer = store.widgets(for: id)
+    func addWidget(_ widget: String, to id: String, profile: String? = nil) -> Bool {
+        guard let grid = grid(for: id, profile: profile), let spec = widgetSpecs()[widget] else { return false }
+        var layer = store.widgets(for: id, in: profile)
         for size in [spec.defaultSize, spec.minSize] {
             if let spot = grid.firstFree(size, among: layer.widgets) {
                 layer.widgets.append(WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h))
-                saveWidgets(layer, for: id)
+                saveWidgets(layer, for: id, profile: profile)
                 return true
             }
         }
         return false
     }
 
-    func removeWidget(_ instance: String, from id: String) {
-        var layer = store.widgets(for: id)
+    func removeWidget(_ instance: String, from id: String, profile: String? = nil) {
+        var layer = store.widgets(for: id, in: profile)
         layer.widgets.removeAll { $0.id == instance }
-        saveWidgets(layer, for: id)
+        saveWidgets(layer, for: id, profile: profile)
     }
 
     /// Opções de uma instância (nil = voltar aos padrões do arquivo).
-    func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {
-        var layer = store.widgets(for: id)
+    func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String, profile: String? = nil) {
+        var layer = store.widgets(for: id, in: profile)
         guard let index = layer.widgets.firstIndex(where: { $0.id == instance }) else { return }
         layer.widgets[index].options = options
-        saveWidgets(layer, for: id)
+        saveWidgets(layer, for: id, profile: profile)
     }
 
-    /// Em quantas telas (gravadas, conectadas ou não) um widget aparece.
+    /// Em quantas telas (gravadas, conectadas ou não, em todos os perfis) um widget aparece.
     func screensUsing(_ widget: String) -> Int {
-        store.allWidgets.values.filter { layer in layer.widgets.contains { $0.widget == widget } }.count
+        store.profiles.flatMap { $0.widgets.values }.filter { layer in layer.widgets.contains { $0.widget == widget } }.count
     }
 
     // MARK: - Biblioteca de widgets de arquivo
@@ -250,48 +292,52 @@ final class WallpaperManager {
     /// Manda o arquivo para o Lixo e tira o widget de todas as telas.
     func deleteLibraryWidget(_ widget: LibraryWidget) throws {
         try library.delete(widget)
-        for (id, var layer) in store.allWidgets where layer.widgets.contains(where: { $0.widget == widget.id }) {
-            layer.widgets.removeAll { $0.widget == widget.id }
-            store.setWidgets(layer, for: id)
+        for profile in store.profiles {
+            for (id, var layer) in profile.widgets where layer.widgets.contains(where: { $0.widget == widget.id }) {
+                layer.widgets.removeAll { $0.widget == widget.id }
+                store.setWidgets(layer, for: id, in: profile.id)
+            }
         }
         reloadLibrary()
         NotificationCenter.default.post(name: .deskwebWidgetsChanged, object: nil)
     }
 
     /// Espaço reservado aos ícones da mesa (colunas × linhas; nil = altura toda); quem estiver nele muda de lugar.
-    func setIconArea(columns: Int, rows: Int?, for id: String) {
-        var layer = store.widgets(for: id)
+    func setIconArea(columns: Int, rows: Int?, for id: String, profile: String? = nil) {
+        var layer = store.widgets(for: id, in: profile)
         layer.iconColumns = columns
         layer.iconRows = rows
-        rearrange(&layer, for: id)
+        rearrange(&layer, for: id, profile: profile)
     }
 
     /// Liga ou desliga os ícones da mesa no Finder. Desligados, a área reservada some de todas as telas.
     func setDesktopIconsVisible(_ visible: Bool) throws {
         try DesktopIcons.setVisible(visible)
-        for info in connected {
-            var layer = store.widgets(for: info.id)
-            rearrange(&layer, for: info.id)
+        for profile in store.profiles {
+            for info in connected {
+                var layer = store.widgets(for: info.id, in: profile.id)
+                rearrange(&layer, for: info.id, profile: profile.id)
+            }
         }
     }
 
     /// Linhas da grade (nil = automático); a disposição é reajustada à grade nova.
-    func setRows(_ rows: Int?, for id: String) {
-        var layer = store.widgets(for: id)
+    func setRows(_ rows: Int?, for id: String, profile: String? = nil) {
+        var layer = store.widgets(for: id, in: profile)
         layer.rows = rows
-        rearrange(&layer, for: id)
+        rearrange(&layer, for: id, profile: profile)
     }
 
-    private func rearrange(_ layer: inout ScreenWidgets, for id: String) {
+    private func rearrange(_ layer: inout ScreenWidgets, for id: String, profile: String? = nil) {
         if let info = connected.first(where: { $0.id == id }) {
             let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
             layer.widgets = grid.arrange(layer.widgets, specs: widgetSpecs())
         }
-        saveWidgets(layer, for: id)
+        saveWidgets(layer, for: id, profile: profile)
     }
 
-    private func saveWidgets(_ layer: ScreenWidgets, for id: String) {
-        store.setWidgets(layer, for: id)
+    private func saveWidgets(_ layer: ScreenWidgets, for id: String, profile: String? = nil) {
+        store.setWidgets(layer, for: id, in: profile)
         refreshContexts()
         NotificationCenter.default.post(name: .deskwebWidgetsChanged, object: id)
     }
@@ -322,7 +368,8 @@ final class WallpaperManager {
             settings: store.pageSettings,
             weather: weather.latest,
             widgets: widgetLayer(for: info),
-            format: store.pageSettings.formats.resolved(system: .current)
+            format: store.pageSettings.formats.resolved(system: .current),
+            reducedMotion: energy.reducedMotion
         )
     }
 

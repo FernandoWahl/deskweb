@@ -26,6 +26,11 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var specs: [String: WidgetSpec] = WidgetSpec.builtIn
     private var widgetObserver: NSObjectProtocol?
     private var libraryObserver: NSObjectProtocol?
+    private var profilesObserver: NSObjectProtocol?
+    /// Perfil que as seções Página padrão, Widgets e Telas e URLs mostram e gravam (pode não ser o ativo).
+    @Published private(set) var editingProfile: String
+    @Published private(set) var profiles: [Profile] = []
+    @Published private(set) var activeProfile: String
     @Published var status: String?
     /// O idioma do app mudou: os Ajustes e o menu só mudam ao reabrir (as páginas já mudaram).
     @Published var pane: SettingsPane? = .page
@@ -39,8 +44,16 @@ final class SettingsModel: ObservableObject {
         self.store = store
         self.manager = manager
         self.updates = updates
+        editingProfile = store.activeProfileID
+        activeProfile = store.activeProfileID
+        profiles = store.profiles
         widgetObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetsChanged, object: nil, queue: .main) { [weak self] _ in
-            self?.widgetLayers = store.allWidgets
+            guard let self else { return }
+            self.widgetLayers = store.allWidgets(in: self.editingProfile)
+            self.profiles = store.profiles
+        }
+        profilesObserver = NotificationCenter.default.addObserver(forName: .deskwebProfilesChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.profilesChanged()
         }
         libraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.refreshLibrary()
@@ -49,17 +62,20 @@ final class SettingsModel: ObservableObject {
     }
 
     deinit {
-        for observer in [widgetObserver, libraryObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [widgetObserver, libraryObserver, profilesObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Lê a configuração gravada, descartando o que não foi salvo.
     func reload() {
-        defaultURL = store.defaultURL ?? ""
+        if store.profile(editingProfile) == nil { editingProfile = store.activeProfileID }
+        profiles = store.profiles
+        activeProfile = store.activeProfileID
+        defaultURL = store.defaultURL(in: editingProfile) ?? ""
         defaultError = nil
-        page = store.pageSettings
+        page = store.pageSettings(in: editingProfile)
         metrics = store.systemSettings
         contexts = manager.currentContexts()
-        let records = store.records
+        let records = store.records(in: editingProfile)
         let connectedIDs = Set(manager.connected.map(\.id))
         connected = manager.connected.map { ScreenRow(id: $0.id, name: $0.name, url: records[$0.id]?.url ?? "") }
         saved = records
@@ -67,16 +83,16 @@ final class SettingsModel: ObservableObject {
             .map { ScreenRow(id: $0.key, name: $0.value.name, url: $0.value.url ?? "") }
             .sorted { $0.name < $1.name }
         status = nil
-        widgetLayers = store.allWidgets
+        widgetLayers = store.allWidgets(in: editingProfile)
         widgetMessage = nil
         desktopIcons = DesktopIcons.visible
     }
 
     var hasChanges: Bool {
-        if defaultURL.trimmed != (store.defaultURL ?? "") { return true }
-        if page != store.pageSettings { return true }
+        if defaultURL.trimmed != (store.defaultURL(in: editingProfile) ?? "") { return true }
+        if page != store.pageSettings(in: editingProfile) { return true }
         if metrics != store.systemSettings { return true }
-        return (connected + saved).contains { $0.url.trimmed != (store.record(for: $0.id)?.url ?? "") }
+        return (connected + saved).contains { $0.url.trimmed != (store.record(for: $0.id, in: editingProfile)?.url ?? "") }
     }
 
     /// Valida tudo; só grava se não houver erro.
@@ -91,10 +107,10 @@ final class SettingsModel: ObservableObject {
             return
         }
 
-        store.defaultURL = defaultURL
-        for row in connected + saved { store.setURL(row.url, for: row.id) }
+        store.setDefaultURL(defaultURL, in: editingProfile)
+        for row in connected + saved { store.setURL(row.url, for: row.id, in: editingProfile) }
         page.opacity = (page.opacity * 100).rounded() / 100 // grava em passos de 1%
-        store.pageSettings = page
+        store.setPageSettings(page, in: editingProfile)
         AppLanguagePreference.apply(page.formats) // troca o idioma de tudo na hora
         store.systemSettings = metrics
         manager.applySystemSettings()
@@ -124,8 +140,80 @@ final class SettingsModel: ObservableObject {
 
     var monitor: SystemMonitor { manager.monitor }
     var weather: WeatherMonitor { manager.weather }
+    var energy: EnergyController { manager.energy }
     /// Clima ligado nos ajustes salvos (o que o monitor está seguindo).
     var savedWeather: Bool { store.pageSettings.weather }
+
+    // MARK: - Perfis
+
+    var isEditingActiveProfile: Bool { editingProfile == activeProfile }
+
+    func profile(_ id: String) -> Profile? {
+        profiles.first { $0.id == id }
+    }
+
+    /// Ao abrir os Ajustes: volta a mostrar o perfil ativo e relê tudo (descarta o que não foi salvo, como antes).
+    func resetToActiveProfile() {
+        editingProfile = store.activeProfileID
+        reload()
+    }
+
+    /// Mostra outro perfil nas seções. Com alterações não salvas, não troca (a barra pede Salvar ou Reverter).
+    func editProfile(_ id: String) {
+        guard id != editingProfile, store.profile(id) != nil, !hasChanges else { return }
+        editingProfile = id
+        reload()
+    }
+
+    func activateProfile(_ id: String) {
+        manager.activateProfile(id) // avisa por notificação; profilesChanged atualiza o resto
+    }
+
+    @discardableResult
+    func createProfile(name: String, symbol: ProfileSymbol, color: ProfileColor, copying source: String?, activate: Bool) -> Profile {
+        let created = store.createProfile(name: Self.profileName(name), symbol: symbol, color: color, copying: source)
+        if activate { manager.activateProfile(created.id) }
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+        return created
+    }
+
+    /// Nome, ícone e cor valem na hora (não esperam o Salvar).
+    func updateProfile(_ id: String, name: String? = nil, symbol: ProfileSymbol? = nil, color: ProfileColor? = nil) {
+        store.updateProfile(id) { profile in
+            if let name { profile.name = Self.profileName(name) }
+            if let symbol { profile.symbol = symbol }
+            if let color { profile.color = color }
+        }
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+    }
+
+    /// Apaga (o Padrão não). Se era o ativo, o Padrão volta a valer nas telas.
+    func deleteProfile(_ id: String) {
+        let wasActive = store.activeProfileID == id
+        guard store.deleteProfile(id) else { return }
+        if wasActive {
+            manager.applySystemSettings()
+            manager.refreshContexts()
+            manager.applyURLs()
+        }
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+    }
+
+    /// Lista, perfil ativo e, se a pessoa estava no ativo sem alterações, passa a mostrar o novo ativo.
+    private func profilesChanged() {
+        let followActive = editingProfile == activeProfile && !hasChanges
+        profiles = store.profiles
+        activeProfile = store.activeProfileID
+        if followActive || store.profile(editingProfile) == nil {
+            editingProfile = activeProfile
+            reload()
+        }
+    }
+
+    private static func profileName(_ text: String) -> String {
+        let trimmed = text.trimmed
+        return trimmed.isEmpty ? String(localized: "Sem nome", bundle: .ui) : String(trimmed.prefix(40))
+    }
     var isEnabled: Bool { manager.isEnabled }
 
     func binding(for group: MetricGroup) -> Bool {
@@ -147,23 +235,23 @@ final class SettingsModel: ObservableObject {
     }
 
     func grid(for id: String) -> WidgetGrid? {
-        manager.grid(for: id)
+        manager.grid(for: id, profile: editingProfile)
     }
 
     /// A camada só aparece na página padrão (Céu ou Painel), conforme o que está gravado.
     func widgetsBlockedReason(for id: String) -> String? {
-        if store.effectiveURL(for: id) != nil { return String(localized: "Esta tela mostra uma URL: os widgets só aparecem na página padrão.", bundle: .ui) }
-        if store.pageSettings.template == .classic { return String(localized: "O Relógio clássico não tem camada de widgets: use o Céu ao vivo ou o Painel do Mac.", bundle: .ui) }
+        if store.effectiveURL(for: id, in: editingProfile) != nil { return String(localized: "Esta tela mostra uma URL: os widgets só aparecem na página padrão.", bundle: .ui) }
+        if store.pageSettings(in: editingProfile).template == .classic { return String(localized: "O Relógio clássico não tem camada de widgets: use o Céu ao vivo ou o Painel do Mac.", bundle: .ui) }
         return nil
     }
 
     func addWidget(_ widget: String, to id: String) {
         let title = specs[widget]?.title ?? widget
-        widgetMessage = manager.addWidget(widget, to: id) ? nil : String(localized: "Não há espaço livre para \(title) nessa tela.", bundle: .ui)
+        widgetMessage = manager.addWidget(widget, to: id, profile: editingProfile) ? nil : String(localized: "Não há espaço livre para \(title) nessa tela.", bundle: .ui)
     }
 
     func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {
-        manager.setOptions(options, for: instance, on: id)
+        manager.setOptions(options, for: instance, on: id, profile: editingProfile)
     }
 
     // MARK: - Biblioteca de widgets de arquivo
@@ -315,15 +403,15 @@ final class SettingsModel: ObservableObject {
     }
 
     func removeWidget(_ instance: String, from id: String) {
-        manager.removeWidget(instance, from: id)
+        manager.removeWidget(instance, from: id, profile: editingProfile)
     }
 
     func setRows(_ rows: Int?, for id: String) {
-        manager.setRows(rows, for: id)
+        manager.setRows(rows, for: id, profile: editingProfile)
     }
 
     func setIconArea(columns: Int, rows: Int?, for id: String) {
-        manager.setIconArea(columns: columns, rows: rows, for: id)
+        manager.setIconArea(columns: columns, rows: rows, for: id, profile: editingProfile)
     }
 
     /// Ícones na mesa (ajuste do Finder).

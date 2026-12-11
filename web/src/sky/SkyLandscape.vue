@@ -374,4 +374,12 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
     animation: none;
   }
 }
+/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
+:root.deskweb-reduce-motion .waves,
+:root.deskweb-reduce-motion .glint,
+:root.deskweb-reduce-motion .window.blink,
+:root.deskweb-reduce-motion .shimmer,
+:root.deskweb-reduce-motion .firefly {
+  animation: none;
+}
 </style>

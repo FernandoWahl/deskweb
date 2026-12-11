@@ -14,7 +14,7 @@ final class SettingsWindowController {
     }
 
     func show(pane: SettingsPane? = nil) {
-        model.reload()
+        model.resetToActiveProfile()
         if let pane { model.pane = pane }
         let window = self.window ?? makeWindow()
         self.window = window

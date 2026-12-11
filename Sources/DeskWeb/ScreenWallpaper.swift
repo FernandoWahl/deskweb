@@ -16,8 +16,16 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
     private(set) var system: SystemSnapshot?
     private let window: WallpaperWindow
     private let webView: WKWebView
+    /// Última imagem da página, mostrada no lugar dela enquanto estiver pausada.
+    private let frozen = NSImageView()
     /// Mensagens da página padrão (disposição dos widgets, fim da edição).
     var onMessage: ((PageMessage) -> Void)?
+    /// A mesa desta tela ficou coberta (true) ou apareceu (false).
+    var onCoveredChange: ((Bool) -> Void)?
+    private(set) var isCovered = false
+    private(set) var isPaused = false
+    private var pendingPause: DispatchWorkItem?
+    private var occlusionObserver: NSObjectProtocol?
 
     init(screen: NSScreen, screenID: String, context: DeskContext) {
         self.screenID = screenID
@@ -41,9 +49,70 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         super.init()
         config.userContentController.add(MessageProxy(owner: self), name: "deskweb")
         webView.navigationDelegate = self
-        window.contentView = webView
+        let container = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        container.autoresizesSubviews = true
+        for view in [webView, frozen] as [NSView] {
+            view.frame = container.bounds
+            view.autoresizingMask = [.width, .height]
+            container.addSubview(view)
+        }
+        frozen.imageScaling = .scaleAxesIndependently
+        frozen.isHidden = true
+        window.contentView = container
         applyOpacity()
         window.orderFront(nil)
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            self?.occlusionChanged()
+        }
+    }
+
+    // MARK: - Pausa (Ajustes › Energia)
+
+    private func occlusionChanged() {
+        let covered = !window.occlusionState.contains(.visible)
+        guard covered != isCovered else { return }
+        isCovered = covered
+        onCoveredChange?(covered)
+    }
+
+    /// Pausar: depois de `delay` segundos (se ainda valer), troca a página pela última imagem dela e a esconde;
+    /// o WebKit então para relógios, animações e vídeo. Retomar é na hora.
+    func setPaused(_ paused: Bool, delay: TimeInterval) {
+        guard paused else {
+            pendingPause?.cancel()
+            pendingPause = nil
+            if isPaused { thaw() }
+            return
+        }
+        guard !isPaused, pendingPause == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingPause = nil
+            self?.freeze()
+        }
+        pendingPause = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func freeze() {
+        isPaused = true
+        webView.takeSnapshot(with: nil) { [weak self] image, error in
+            guard let self, self.isPaused else { return }
+            if let error { NSLog("DeskWeb: sem imagem da página ao pausar: \(error.localizedDescription)") }
+            self.frozen.image = image
+            self.frozen.isHidden = image == nil
+            self.webView.isHidden = true
+            self.webView.setAllMediaPlaybackSuspended(true)
+        }
+    }
+
+    private func thaw() {
+        isPaused = false
+        if webView.isHidden { webView.setAllMediaPlaybackSuspended(false) } // sempre em pares com o freeze
+        webView.isHidden = false
+        frozen.isHidden = true
+        frozen.image = nil
     }
 
     func load(_ url: URL?) {
@@ -150,6 +219,8 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
     var frame: NSRect { window.frame }
 
     func close() {
+        pendingPause?.cancel()
+        if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.configuration.userContentController.removeAllUserScripts()

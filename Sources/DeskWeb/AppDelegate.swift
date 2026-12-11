@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         manager.applySystemSettings() // antes das telas: as páginas já carregam com as métricas na URL
         manager.syncScreens()
-        statusMenu = StatusMenuController(manager: manager, updates: updates) { [weak self] in self?.settings.show() }
+        statusMenu = StatusMenuController(manager: manager, updates: updates) { [weak self] pane in self?.settings.show(pane: pane) }
         updates.start()
         MoveToApplications.offerIfNeeded()
 

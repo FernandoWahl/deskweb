@@ -9,6 +9,7 @@ import SkyScene from './sky/SkyScene.vue'
 import PanelScene from './panel/PanelScene.vue'
 import { isPanel, resolvePanelOptions } from './panel/panel'
 import { parseSimulation } from './sky/clock'
+import { REDUCE_MOTION_CLASS } from './sky/recurring'
 import { resolveOptions } from './sky/options'
 import { useDeskweb } from './deskweb/useDeskweb'
 
@@ -23,6 +24,8 @@ import { useDeskweb } from './deskweb/useDeskweb'
 const { context, system } = useDeskweb()
 // Idioma e formatos escolhidos no app (Ajustes › Idioma e formatos); sem o app, vale a URL.
 watchEffect(() => setFormat(context.value?.format))
+// Ajustes › Energia › Movimento reduzido: a classe liga as mesmas regras do "Reduzir movimento" do macOS.
+watchEffect(() => document.documentElement.classList.toggle(REDUCE_MOTION_CLASS, !!context.value?.reducedMotion))
 const panel = computed(() => isPanel(window.location.search, context.value?.settings))
 const place = computed(() => (context.value ? `${context.value.screen.name} · ${t('Tela {n}', { n: context.value.screen.index })}` : ''))
 const panelOptions = computed(() => resolvePanelOptions(window.location.search, context.value?.settings))

@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, widgets, widgetGuide, screens, metrics, params, language, about
+    case page, widgets, widgetGuide, screens, metrics, params, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -14,6 +14,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgetGuide: return String(localized: "Guia de widgets", bundle: .ui)
         case .metrics: return String(localized: "Monitoramento", bundle: .ui)
         case .params: return String(localized: "Parâmetros", bundle: .ui)
+        case .profiles: return String(localized: "Perfis", bundle: .ui)
+        case .energy: return String(localized: "Energia", bundle: .ui)
         case .language: return String(localized: "Idioma e formatos", bundle: .ui)
         case .about: return String(localized: "Sobre", bundle: .ui)
         }
@@ -27,6 +29,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgetGuide: return "book"
         case .metrics: return "gauge.with.dots.needle.33percent"
         case .params: return "curlybraces"
+        case .profiles: return "person.crop.rectangle.stack"
+        case .energy: return "leaf"
         case .language: return "globe"
         case .about: return "info.circle"
         }
@@ -55,7 +59,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     /// Seções com algo para salvar mostram a barra Reverter/Salvar.
-    var editable: Bool { self == .screens || self == .page || self == .metrics || self == .language }
+    /// Seções que mostram e gravam um perfil (com o aviso de qual).
+    var perProfile: Bool { self == .page || self == .widgets || self == .screens }
+
+    var editable: Bool { self == .screens || self == .page || self == .metrics || self == .energy || self == .language }
 }
 
 struct SettingsView: View {
@@ -74,14 +81,24 @@ struct SettingsView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top) { AppBadge().padding(.horizontal, 12).padding(.bottom, 8) }
-            // Idioma e formatos e Sobre valem para o app todo: ficam fora dos grupos, no pé da barra lateral.
+            .safeAreaInset(edge: .top) {
+                VStack(alignment: .leading, spacing: 10) {
+                    AppBadge()
+                    ActiveProfileMenu(model: model)
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            }
+            // Perfis, Energia, Idioma e formatos e Sobre valem para o app todo: ficam fora dos grupos, no pé da barra lateral.
             .safeAreaInset(edge: .bottom) { FooterButtons(selection: $model.pane) }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
             let current = model.pane ?? .page
             VStack(spacing: 0) {
                 ScrollView {
+                    if current.perProfile {
+                        ProfileBanner(model: model).padding([.horizontal, .top], 24).padding(.bottom, -8)
+                    }
                     Group {
                         switch current {
                         case .screens: ScreensPane(model: model)
@@ -90,6 +107,8 @@ struct SettingsView: View {
                         case .widgetGuide: WidgetGuidePane(model: model)
                         case .metrics: MetricsPane(model: model, monitor: model.monitor)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
+                        case .profiles: ProfilesPane(model: model)
+                        case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)
                         case .about: AboutPane(updates: model.updates)
                         }
@@ -116,7 +135,7 @@ private struct FooterButtons: View {
         VStack(spacing: 0) {
             Divider()
             VStack(spacing: 2) {
-                ForEach([SettingsPane.language, .about]) { pane in
+                ForEach([SettingsPane.profiles, .energy, .language, .about]) { pane in
                     let selected = selection == pane
                     Button { selection = pane } label: {
                         Label(pane.title, systemImage: pane.symbol)

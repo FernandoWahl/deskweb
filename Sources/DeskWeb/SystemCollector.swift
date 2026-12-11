@@ -265,28 +265,7 @@ final class SystemCollector {
     // MARK: - Energia
 
     private func power() -> PowerMetrics {
-        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else {
-            return PowerMetrics(hasBattery: false, percent: nil, charging: false, pluggedIn: true, timeRemaining: nil, lowPowerMode: lowPower)
-        }
-        let battery = list
-            .compactMap { IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] }
-            .first { $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType }
-        guard let battery else {
-            return PowerMetrics(hasBattery: false, percent: nil, charging: false, pluggedIn: true, timeRemaining: nil, lowPowerMode: lowPower)
-        }
-        let current = battery[kIOPSCurrentCapacityKey] as? Int ?? 0
-        let max = battery[kIOPSMaxCapacityKey] as? Int ?? 100
-        let charging = battery[kIOPSIsChargingKey] as? Bool ?? false
-        let plugged = battery[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
-        let minutes = (charging ? battery[kIOPSTimeToFullChargeKey] : battery[kIOPSTimeToEmptyKey]) as? Int
-        return PowerMetrics(
-            hasBattery: true, percent: max > 0 ? Int((Double(current) / Double(max) * 100).rounded()) : nil,
-            charging: charging, pluggedIn: plugged,
-            // na tomada sem carregar (bateria cheia ou carga pausada) não há tempo a estimar
-            timeRemaining: (plugged && !charging) || (minutes ?? -1) < 0 ? nil : minutes, lowPowerMode: lowPower
-        )
+        PowerSource.read()
     }
 
     // MARK: - GPU
