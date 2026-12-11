@@ -335,14 +335,23 @@ public final class WidgetLibrary {
     }
 
     /// Troca o primeiro `"name": "..."` do bloco <widget> (o JSON continua válido: o nome é escapado).
-    static func renamed(_ source: String, to name: String) -> String {
+    public static func renamed(_ source: String, to name: String) -> String {
         guard let block = source.range(of: "<widget>"), let end = source.range(of: "</widget>", range: block.upperBound..<source.endIndex),
               let match = source.range(of: #""name"\s*:\s*"(?:[^"\\]|\\.)*""#, options: .regularExpression, range: block.upperBound..<end.lowerBound),
               let data = try? JSONEncoder().encode(name), let quoted = String(data: data, encoding: .utf8) else { return source }
         return source.replacingCharacters(in: match, with: "\"name\": \(quoted)")
     }
 
-    private func uniqueFile(for slug: String) -> URL {
+    /// Nome do bloco <widget> de um código (nil se não houver).
+    public static func manifestName(in source: String) -> String? {
+        guard let block = source.range(of: "<widget>"), let end = source.range(of: "</widget>", range: block.upperBound..<source.endIndex),
+              let data = source[block.upperBound..<end.lowerBound].data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return json["name"] as? String
+    }
+
+    /// `<slug>.widget.vue` na pasta, ou `<slug>-2`, `-3`... se já existir.
+    public func uniqueFile(for slug: String) -> URL {
         var candidate = folder.appendingPathComponent("\(slug).\(Self.fileExtension)")
         var n = 2
         while fileManager.fileExists(atPath: candidate.path) {

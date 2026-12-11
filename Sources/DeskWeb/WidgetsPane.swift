@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// Ajustes › Widgets: ícones da mesa, biblioteca (embutidos, exemplo e os seus `.widget.vue`) e o que está em cada tela.
 struct WidgetsPane: View {
     @ObservedObject var model: SettingsModel
+    /// Selos e ações dos widgets que vieram da galeria.
+    @ObservedObject var gallery: GalleryService
     @State private var creating = false
     @State private var importPreview: SettingsModel.ImportPreview?
     @State private var editingOptions: OptionsTarget?
@@ -142,6 +144,7 @@ struct WidgetsPane: View {
             HStack(spacing: 8) {
                 SectionTitle(text: "Biblioteca")
                 Spacer()
+                Button { model.pane = .gallery } label: { Label("Galeria…", systemImage: "square.grid.3x2") }
                 Button { creating = true } label: { Label("Novo widget…", systemImage: "plus") }
                 Button {
                     if let url = model.chooseImportFile() { importPreview = model.previewImport(url) }
@@ -173,8 +176,16 @@ struct WidgetsPane: View {
         }
     }
 
+    private func showInGallery(_ id: String) {
+        model.galleryFocus = id
+        model.pane = .gallery
+    }
+
     private func libraryRow(_ widget: LibraryWidget) -> some View {
-        var badges: [Badge] = [widget.kind == .example ? .example : .mine]
+        let origin = widget.kind == .user ? gallery.origin(ofFile: widget.fileName) : nil
+        let galleryStatus = origin?.entry.map(gallery.status)
+        var badges: [Badge] = [widget.kind == .example ? .example : origin.map { .gallery($0.install.version) } ?? .mine]
+        if galleryStatus?.hasUpdate == true, let version = origin?.entry?.version { badges.append(.update(version)) }
         if widget.compiled?.manifest.network == true { badges.append(.network) }
         if widget.error != nil { badges.append(.error) }
         let subtitle = widget.error?.text ?? widget.compiled?.manifest.description ?? ""
@@ -186,7 +197,16 @@ struct WidgetsPane: View {
                     .controlSize(.small)
                     .help("Cria uma cópia sua, para editar")
             }
+            if galleryStatus?.hasUpdate == true, let entry = origin?.entry {
+                Button("Atualizar…") { showInGallery(entry.id) }
+                    .controlSize(.small)
+                    .help("Abre o widget na galeria, com o que mudou")
+            }
             Menu {
+                if let entry = origin?.entry {
+                    Button("Ver na galeria") { showInGallery(entry.id) }
+                    Divider()
+                }
                 if widget.kind == .user {
                     Button("Editar no app padrão") { model.openInEditor(widget.file) }
                 }
@@ -407,6 +427,8 @@ struct WidgetsPane: View {
 
 private enum Badge: Hashable {
     case builtIn, example, mine, network, error
+    /// Da galeria, com a versão instalada; e a versão nova disponível.
+    case gallery(String), update(String)
 
     var text: String {
         switch self {
@@ -415,6 +437,8 @@ private enum Badge: Hashable {
         case .mine: return String(localized: "Meu", bundle: .ui)
         case .network: return String(localized: "Usa a rede", bundle: .ui)
         case .error: return String(localized: "Erro", bundle: .ui)
+        case .gallery(let version): return String(localized: "Galeria \(version)", bundle: .ui)
+        case .update(let version): return String(localized: "Versão nova: \(version)", bundle: .ui)
         }
     }
 
@@ -425,6 +449,8 @@ private enum Badge: Hashable {
         case .mine: return .blue
         case .network: return .orange
         case .error: return .red
+        case .gallery: return .teal
+        case .update: return .orange
         }
     }
 }

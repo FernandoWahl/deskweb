@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, widgets, widgetGuide, screens, metrics, params, profiles, energy, language, about
+    case page, widgets, gallery, widgetGuide, screens, metrics, params, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .screens: return String(localized: "Telas e URLs", bundle: .ui)
         case .page: return String(localized: "Página padrão", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
+        case .gallery: return String(localized: "Galeria de widgets", bundle: .ui)
         case .widgetGuide: return String(localized: "Guia de widgets", bundle: .ui)
         case .metrics: return String(localized: "Monitoramento", bundle: .ui)
         case .params: return String(localized: "Parâmetros", bundle: .ui)
@@ -26,6 +27,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .screens: return "display.2"
         case .page: return "clock"
         case .widgets: return "square.grid.2x2"
+        case .gallery: return "square.grid.3x2"
         case .widgetGuide: return "book"
         case .metrics: return "gauge.with.dots.needle.33percent"
         case .params: return "curlybraces"
@@ -51,7 +53,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.page, .widgets, .widgetGuide]
+            case .page: return [.page, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
             }
@@ -103,7 +105,8 @@ struct SettingsView: View {
                         switch current {
                         case .screens: ScreensPane(model: model)
                         case .page: PagePane(model: model)
-                        case .widgets: WidgetsPane(model: model)
+                        case .widgets: WidgetsPane(model: model, gallery: model.gallery)
+                        case .gallery: GalleryPane(model: model, gallery: model.gallery)
                         case .widgetGuide: WidgetGuidePane(model: model)
                         case .metrics: MetricsPane(model: model, monitor: model.monitor)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)

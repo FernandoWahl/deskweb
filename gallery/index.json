@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "widgets": [
+    {
+      "id": "memoria",
+      "name": "Memória",
+      "description": "Uso de memória, pressão e como ela está dividida",
+      "category": "mac",
+      "version": "1.0",
+      "file": "memoria.widget.vue",
+      "icon": "memorychip",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/memoria.png"
+    },
+    {
+      "id": "rede",
+      "name": "Rede",
+      "description": "Velocidade de envio e recebimento, com gráfico curto",
+      "category": "mac",
+      "version": "1.0",
+      "file": "rede.widget.vue",
+      "icon": "arrow.up.arrow.down",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/rede.png"
+    },
+    {
+      "id": "disco",
+      "name": "Disco",
+      "description": "Espaço livre no disco e nos volumes ligados",
+      "category": "mac",
+      "version": "1.0",
+      "file": "disco.widget.vue",
+      "icon": "internaldrive",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/disco.png"
+    },
+    {
+      "id": "bateria",
+      "name": "Bateria",
+      "description": "Carga, tempo restante e se está na tomada",
+      "category": "mac",
+      "version": "1.0",
+      "file": "bateria.widget.vue",
+      "icon": "battery.75percent",
+      "size": [
+        1,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/bateria.png"
+    },
+    {
+      "id": "clima-agora",
+      "name": "Clima agora",
+      "description": "Temperatura, sensação, vento e o céu do seu lugar",
+      "category": "sky",
+      "version": "1.0",
+      "file": "clima-agora.widget.vue",
+      "icon": "cloud.sun",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/clima-agora.png"
+    },
+    {
+      "id": "previsao",
+      "name": "Previsão 5 dias",
+      "description": "Máxima, mínima e o céu dos próximos dias, do Open‑Meteo",
+      "category": "sky",
+      "version": "1.0",
+      "file": "previsao.widget.vue",
+      "icon": "calendar.day.timeline.right",
+      "size": [
+        4,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "preview": "previews/previsao.png"
+    },
+    {
+      "id": "fase-da-lua",
+      "name": "Fase da lua",
+      "description": "A lua de hoje desenhada, com a próxima lua cheia",
+      "category": "sky",
+      "version": "1.0",
+      "file": "fase-da-lua.widget.vue",
+      "icon": "moonphase.waxing.gibbous",
+      "size": [
+        1,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/fase-da-lua.png"
+    },
+    {
+      "id": "sol-do-dia",
+      "name": "Sol do dia",
+      "description": "Nascer, pôr e quanto falta de luz hoje",
+      "category": "sky",
+      "version": "1.0",
+      "file": "sol-do-dia.widget.vue",
+      "icon": "sunrise",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/sol-do-dia.png"
+    },
+    {
+      "id": "relogio-mundial",
+      "name": "Relógio mundial",
+      "description": "Até quatro cidades, com dia e noite e a diferença de horas",
+      "category": "time",
+      "version": "1.0",
+      "file": "relogio-mundial.widget.vue",
+      "icon": "globe.americas",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/relogio-mundial.png"
+    },
+    {
+      "id": "contagem-regressiva",
+      "name": "Contagem regressiva",
+      "description": "Dias, horas e minutos até uma data, com o quanto já passou",
+      "category": "time",
+      "version": "1.0",
+      "file": "contagem-regressiva.widget.vue",
+      "icon": "hourglass",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/contagem-regressiva.png"
+    },
+    {
+      "id": "calendario",
+      "name": "Calendário do mês",
+      "description": "O mês inteiro com o dia de hoje marcado",
+      "category": "time",
+      "version": "1.0",
+      "file": "calendario.widget.vue",
+      "icon": "calendar",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/calendario.png"
+    },
+    {
+      "id": "frase-do-dia",
+      "name": "Frase do dia",
+      "description": "Um provérbio popular por dia, que muda à meia-noite",
+      "category": "time",
+      "version": "1.0",
+      "file": "frase-do-dia.widget.vue",
+      "icon": "quote.opening",
+      "size": [
+        4,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/frase-do-dia.png"
+    },
+    {
+      "id": "pomodoro",
+      "name": "Pomodoro",
+      "description": "Ciclos de foco e pausa que seguem o relógio, sem precisar clicar",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "pomodoro.widget.vue",
+      "icon": "timer",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/pomodoro.png"
+    },
+    {
+      "id": "nota",
+      "name": "Nota fixa",
+      "description": "Um lembrete na mesa, com a cor que você escolher",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "nota.widget.vue",
+      "icon": "note.text",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/nota.png"
+    },
+    {
+      "id": "lista",
+      "name": "Lista curta",
+      "description": "Até seis itens; comece um item com x para riscar",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "lista.widget.vue",
+      "icon": "checklist",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "preview": "previews/lista.png"
+    },
+    {
+      "id": "cotacao",
+      "name": "Cotação de moedas",
+      "description": "Dólar, euro e bitcoin em reais, atualizados a cada hora",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "cotacao.widget.vue",
+      "icon": "dollarsign.circle",
+      "size": [
+        2,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "preview": "previews/cotacao.png"
+    }
+  ]
+}

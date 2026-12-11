@@ -36,6 +36,7 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 - **Dados do Mac para a página**: tela, mesa, ajustes, tempo e métricas do sistema, por JavaScript (`window.deskweb`) ou na URL. Veja a [API](docs/API.md).
 - **Modo interação** (`⌃⌥⌘I`): a página passa para a frente e aceita mouse e teclado; o mesmo atalho devolve ao fundo.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
+- **Galeria de widgets**: 16 widgets prontos (métricas do Mac, clima e céu, tempo e datas, produtividade) para instalar com um clique, com aviso de versão nova.
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
 - **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
