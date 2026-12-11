@@ -1,0 +1,289 @@
+// Formato de `window.deskweb`, espelhando o app (DeskWebCore: DeskContext, PageSettings, SystemMetrics).
+// Campos opcionais do Swift que estão vazios não vêm no JSON: por isso o `?`.
+
+export interface DeskScreen {
+  /** UUID estável do monitor */
+  id: string
+  /** Nome exibido pelo macOS */
+  name: string
+  /** 1 = tela principal */
+  index: number
+}
+
+export interface DeskSpace {
+  /** "Mesa N" do Mission Control; ausente em app em tela cheia */
+  index?: number
+  id?: number
+  /** Total de mesas desta tela */
+  count?: number
+  fullscreen: boolean
+}
+
+export interface PageSettings {
+  opacity: number
+  /** Relógio clássico */
+  clock: boolean
+  seconds: boolean
+  date: boolean
+  context: boolean
+  /** Template da página padrão */
+  template: 'sky' | 'classic' | 'panel' | string
+  /** Céu ao vivo */
+  city: string
+  latitude: number
+  longitude: number
+  info: boolean
+  /** Distância da faixa de informações até a borda inferior (px) */
+  infoBottom: number
+  skyContext: boolean
+  /** Céu: hora, data e cidade no alto */
+  skyClock?: boolean
+  skyDate?: boolean
+  skyPlace?: boolean
+  /** Paisagem do Céu ao vivo (mountains, hills, dunes, sea, city, forest, lake, field). */
+  landscape: string
+  /** Pontilhado do caminho do sol. */
+  sunPath: boolean
+  /** Clima ao vivo ligado (o app busca na Open-Meteo e manda em `weather`). */
+  weather: boolean
+  /** Chuva, nuvens, neve etc. na cena. */
+  weatherEffects: boolean
+  /** Item "Tempo" na faixa de informações. */
+  weatherInfo: boolean
+  /** Painel do Mac: cartões exibidos (cpu, memory, network, disk, power, gpu, system, activity). */
+  panelGroups?: string[]
+  /** grid ou column */
+  panelLayout?: string
+  panelClock?: boolean
+  panelCharts?: boolean
+  panelAlerts?: boolean
+}
+
+/** Tempo atual (Open-Meteo), buscado pelo app. */
+export interface WeatherSnapshot {
+  /** °C */
+  temperature: number
+  apparent?: number
+  /** Código WMO: 0 limpo, 3 nublado, 61 chuva fraca, 95 tempestade... */
+  code: number
+  /** km/h */
+  windSpeed: number
+  windGusts: number
+  isDay: boolean
+  /** Choveu na última hora ou duas e parou. */
+  rainRecently: boolean
+  /** ISO 8601 */
+  updatedAt: string
+}
+
+export interface CPUMetrics {
+  usage: number
+  user: number
+  system: number
+  cores: number[]
+  /** Carga média de 1, 5 e 15 min */
+  load: number[]
+  count: number
+  performanceCores?: number
+  efficiencyCores?: number
+  thermal: 'nominal' | 'fair' | 'serious' | 'critical' | string
+}
+
+export interface MemoryMetrics {
+  total: number
+  used: number
+  app: number
+  wired: number
+  compressed: number
+  free: number
+  pressure: 'normal' | 'warning' | 'critical' | string
+  swapTotal: number
+  swapUsed: number
+}
+
+export interface WiFiMetrics {
+  rssi: number
+  noise: number
+  txRate: number
+}
+
+export interface NetworkMetrics {
+  online: boolean
+  type: 'wifi' | 'ethernet' | 'cellular' | 'other' | 'none' | string
+  expensive: boolean
+  constrained: boolean
+  vpn: boolean
+  localIP?: string
+  /** bytes/s */
+  download: number
+  upload: number
+  /** bytes desde o boot */
+  totalDownload: number
+  totalUpload: number
+  wifi?: WiFiMetrics
+}
+
+export interface VolumeMetrics {
+  name: string
+  path: string
+  total: number
+  free: number
+}
+
+export interface DiskMetrics {
+  total: number
+  free: number
+  used: number
+  /** bytes/s */
+  read: number
+  write: number
+  volumes: VolumeMetrics[]
+}
+
+export interface PowerMetrics {
+  hasBattery: boolean
+  percent?: number
+  charging: boolean
+  pluggedIn: boolean
+  /** minutos */
+  timeRemaining?: number
+  lowPowerMode: boolean
+}
+
+export interface GPUMetrics {
+  usage?: number
+}
+
+export interface SystemInfoMetrics {
+  hostname: string
+  osVersion: string
+  model: string
+  chip: string
+  /** segundos */
+  uptime: number
+  /** ISO 8601 */
+  bootTime: string
+  appearance: 'dark' | 'light' | string
+}
+
+export interface ActivityMetrics {
+  frontApp?: string
+  frontAppId?: string
+  /** segundos sem teclado/mouse */
+  idle: number
+  volume?: number
+  muted?: boolean
+}
+
+/** Grupos desligados nos Ajustes não vêm. */
+export interface SystemSnapshot {
+  cpu?: CPUMetrics
+  memory?: MemoryMetrics
+  network?: NetworkMetrics
+  disk?: DiskMetrics
+  power?: PowerMetrics
+  gpu?: GPUMetrics
+  system?: SystemInfoMetrics
+  activity?: ActivityMetrics
+  updatedAt?: string
+}
+
+/** Um widget colocado na tela, em quadros. */
+export interface WidgetPlacement {
+  /** Id da instância */
+  id: string
+  /** Qual widget (clock, cpu...) */
+  widget: string
+  x: number
+  y: number
+  w: number
+  h: number
+  /** Valores escolhidos em "Opções…" (widgets de arquivo) */
+  options?: Record<string, WidgetOptionValue>
+}
+
+export type WidgetOptionValue = string | number | boolean
+
+/** Widget de arquivo (.widget.vue) já compilado pelo app. */
+export interface WidgetPageDefinition {
+  name: string
+  /** Corpo de função `(Vue) => componente`; ausente quando o arquivo tem erro */
+  code?: string
+  css?: string
+  min: { w: number; h: number }
+  max: { w: number; h: number }
+  defaults: Record<string, WidgetOptionValue>
+  /** "Linha 18: ..." */
+  error?: string
+}
+
+/** Grade da tela, em px CSS: quadros quadrados de lado `cell` que encaixam na tela. */
+export interface WidgetGrid {
+  columns: number
+  rows: number
+  cell: number
+  /** Espaço entre colunas (esticado para fechar a largura) e entre linhas */
+  gapX: number
+  gapY: number
+  originX: number
+  originY: number
+  /** Quadros dos ícones da mesa (canto superior direito) */
+  reserved?: WidgetPlacement
+}
+
+export interface WidgetLayer {
+  grid: WidgetGrid
+  items: WidgetPlacement[]
+  /** Modo "Editar widgets" */
+  editing: boolean
+  /** Widgets de arquivo usados nesta tela, por id (`user:...`, `example:...`) */
+  definitions?: Record<string, WidgetPageDefinition>
+}
+
+/** Idioma e formatos escolhidos no app (Ajustes › Idioma e formatos), já resolvidos. */
+export interface DeskFormat {
+  /** BCP 47 para Intl: "pt-BR", "en-US"... */
+  locale: string
+  /** Idioma dos textos: "pt" ou "en" */
+  language: string
+  /** "h23" (24 h) ou "h12" */
+  hourCycle: string
+  /** "celsius" ou "fahrenheit" */
+  temperatureUnit: string
+  /** "kmh" ou "mph" */
+  windUnit: string
+  /** auto, short, medium, long ou iso */
+  dateStyle: string
+  /** 1 = domingo, 2 = segunda */
+  firstWeekday: number
+}
+
+export interface DeskContext {
+  screen: DeskScreen
+  space?: DeskSpace
+  interactive: boolean
+  settings: PageSettings
+  /** Só com o clima ligado e já buscado; null quando não há. */
+  weather?: WeatherSnapshot | null
+  /** Camada de widgets (só na página padrão); null quando não há. */
+  widgets?: WidgetLayer | null
+  /** Idioma e formatos (versões antigas do app não mandam) */
+  format?: DeskFormat
+}
+
+export interface DeskwebAPI extends DeskContext {
+  version: string
+  system: SystemSnapshot
+}
+
+declare global {
+  interface Window {
+    deskweb?: DeskwebAPI
+    /** Canal da página para o app (WKScriptMessageHandler "deskweb"). */
+    webkit?: { messageHandlers?: { deskweb?: { postMessage: (message: unknown) => void } } }
+  }
+  interface WindowEventMap {
+    'deskweb:change': CustomEvent<DeskwebAPI>
+    'deskweb:system': CustomEvent<SystemSnapshot>
+  }
+}

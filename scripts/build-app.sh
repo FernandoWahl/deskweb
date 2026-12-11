@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Gera build/DeskWeb.app (release, assinatura ad-hoc).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP="$ROOT/build/DeskWeb.app"
+
+# --universal: Apple Silicon e Intel no mesmo binário (o que vai para o release).
+ARCHS=()
+[ "${1:-}" = "--universal" ] && ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release --package-path "$ROOT" ${ARCHS[@]+"${ARCHS[@]}"}
+BIN_DIR="$(swift build -c release --package-path "$ROOT" ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
+
+# Templates da página padrão (web/, Vue): cada um vira um único index.html.
+command -v npm >/dev/null || { echo "ERRO: npm não encontrado (precisa do Node para gerar os templates)." >&2; exit 1; }
+[ -d "$ROOT/web/node_modules" ] || npm --prefix "$ROOT/web" ci
+npm --prefix "$ROOT/web" run build
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/templates/sky"
+cp "$BIN_DIR/DeskWeb" "$APP/Contents/MacOS/DeskWeb"
+cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+# A licença (PolyForm Noncommercial) acompanha toda cópia distribuída.
+cp "$ROOT/LICENSE.md" "$APP/Contents/Resources/LICENSE.md"
+# Número do build: data e hora (sempre crescente).
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M)" "$APP/Contents/Info.plist"
+# Ícone do app (Resources/AppIcon.icns, gerado por scripts/make-icon.sh).
+if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
+  cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
+fi
+cp "$ROOT/web/dist/index.html" "$APP/Contents/Resources/templates/sky/index.html"
+# Widgets de arquivo (.widget.vue): o compilador (Vue no JavaScriptCore) e os modelos de "Novo widget".
+cp "$ROOT/web/dist-compiler/widget-compiler.js" "$APP/Contents/Resources/widget-compiler.js"
+mkdir -p "$APP/Contents/Resources/widget-templates"
+cp "$ROOT"/web/widget-templates/*.widget.vue "$APP/Contents/Resources/widget-templates/"
+# Idiomas: cada locales/<código>.json vira <código>.lproj/Localizable.strings (as chaves são os textos em
+# português). O português é o próprio código: pt-BR.lproj vazio, só para o macOS saber que o app o tem.
+mkdir -p "$APP/Contents/Resources/pt-BR.lproj"
+echo '{}' | plutil -convert binary1 -o "$APP/Contents/Resources/pt-BR.lproj/Localizable.strings" -
+/usr/libexec/PlistBuddy -c "Delete :CFBundleLocalizations" -c "Add :CFBundleLocalizations array" \
+  -c "Add :CFBundleLocalizations: string pt-BR" "$APP/Contents/Info.plist" >/dev/null
+for file in "$ROOT"/locales/*.json; do
+  code="$(basename "$file" .json)"
+  mkdir -p "$APP/Contents/Resources/$code.lproj"
+  plutil -convert binary1 -o "$APP/Contents/Resources/$code.lproj/Localizable.strings" "$file" \
+    || { echo "ERRO: $file não é um JSON de textos válido." >&2; exit 1; }
+  /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $code" "$APP/Contents/Info.plist"
+done
+# Assinatura ad-hoc (sem conta paga da Apple): quem baixar libera o app uma vez em Privacidade e Segurança.
+codesign --force --deep --sign - "$APP"
+
+echo "OK: $APP"

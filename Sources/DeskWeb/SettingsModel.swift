@@ -1,0 +1,368 @@
+import AppKit
+import DeskWebCore
+
+/// Estado editável da tela de ajustes. Nada é gravado até "Salvar".
+final class SettingsModel: ObservableObject {
+    struct ScreenRow: Identifiable, Equatable {
+        let id: String
+        let name: String
+        var url: String
+        var error: String?
+    }
+
+    @Published var defaultURL = ""
+    @Published var defaultError: String?
+    @Published var connected: [ScreenRow] = []
+    @Published var saved: [ScreenRow] = []
+    @Published var page = PageSettings()
+    @Published var metrics = SystemSettings()
+    @Published var contexts: [String: DeskContext] = [:]
+    /// Widgets gravados por tela. Ao contrário do resto, mudam na hora (como ao arrastar na página).
+    @Published private(set) var widgetLayers: [String: ScreenWidgets] = [:]
+    @Published var widgetMessage: String?
+    /// Widgets de arquivo (com o exemplo) e os modelos de "Novo widget".
+    @Published private(set) var library: [LibraryWidget] = []
+    @Published private(set) var templates: [WidgetTemplate] = []
+    @Published private(set) var specs: [String: WidgetSpec] = WidgetSpec.builtIn
+    private var widgetObserver: NSObjectProtocol?
+    private var libraryObserver: NSObjectProtocol?
+    @Published var status: String?
+    /// O idioma do app mudou: os Ajustes e o menu só mudam ao reabrir (as páginas já mudaram).
+    @Published var pane: SettingsPane? = .page
+
+    private let store: ScreenStore
+    private let manager: WallpaperManager
+
+    let updates: UpdateChecker
+
+    init(store: ScreenStore, manager: WallpaperManager, updates: UpdateChecker) {
+        self.store = store
+        self.manager = manager
+        self.updates = updates
+        widgetObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.widgetLayers = store.allWidgets
+        }
+        libraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshLibrary()
+        }
+        refreshLibrary()
+    }
+
+    deinit {
+        for observer in [widgetObserver, libraryObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// Lê a configuração gravada, descartando o que não foi salvo.
+    func reload() {
+        defaultURL = store.defaultURL ?? ""
+        defaultError = nil
+        page = store.pageSettings
+        metrics = store.systemSettings
+        contexts = manager.currentContexts()
+        let records = store.records
+        let connectedIDs = Set(manager.connected.map(\.id))
+        connected = manager.connected.map { ScreenRow(id: $0.id, name: $0.name, url: records[$0.id]?.url ?? "") }
+        saved = records
+            .filter { !connectedIDs.contains($0.key) }
+            .map { ScreenRow(id: $0.key, name: $0.value.name, url: $0.value.url ?? "") }
+            .sorted { $0.name < $1.name }
+        status = nil
+        widgetLayers = store.allWidgets
+        widgetMessage = nil
+        desktopIcons = DesktopIcons.visible
+    }
+
+    var hasChanges: Bool {
+        if defaultURL.trimmed != (store.defaultURL ?? "") { return true }
+        if page != store.pageSettings { return true }
+        if metrics != store.systemSettings { return true }
+        return (connected + saved).contains { $0.url.trimmed != (store.record(for: $0.id)?.url ?? "") }
+    }
+
+    /// Valida tudo; só grava se não houver erro.
+    func save() {
+        defaultError = Self.validationError(defaultURL)
+        connected = connected.map { var row = $0; row.error = Self.validationError(row.url); return row }
+        saved = saved.map { var row = $0; row.error = Self.validationError(row.url); return row }
+
+        let hasError = defaultError != nil || (connected + saved).contains { $0.error != nil }
+        guard !hasError else {
+            status = String(localized: "Corrija as URLs marcadas.", bundle: .ui)
+            return
+        }
+
+        store.defaultURL = defaultURL
+        for row in connected + saved { store.setURL(row.url, for: row.id) }
+        page.opacity = (page.opacity * 100).rounded() / 100 // grava em passos de 1%
+        store.pageSettings = page
+        AppLanguagePreference.apply(page.formats) // troca o idioma de tudo na hora
+        store.systemSettings = metrics
+        manager.applySystemSettings()
+        manager.refreshContexts() // opacidade e `deskweb:change` nas páginas abertas
+        manager.applyURLs()
+        reload()
+        status = String(localized: "Salvo.", bundle: .ui)
+    }
+
+    /// "Tela 1 · Mesa 2 de 6"
+    func meta(for id: String) -> String {
+        guard let context = contexts[id] else { return "" }
+        var parts = [String(localized: "Tela \(context.screen.index)", bundle: .ui)]
+        if let space = context.space {
+            if space.fullscreen {
+                parts.append(String(localized: "Tela cheia", bundle: .ui))
+            } else if let index = space.index {
+                if let count = space.count, count > 1 {
+                    parts.append(String(localized: "Mesa \(index) de \(count)", bundle: .ui))
+                } else {
+                    parts.append(String(localized: "Mesa \(index)", bundle: .ui))
+                }
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    var monitor: SystemMonitor { manager.monitor }
+    var weather: WeatherMonitor { manager.weather }
+    /// Clima ligado nos ajustes salvos (o que o monitor está seguindo).
+    var savedWeather: Bool { store.pageSettings.weather }
+    var isEnabled: Bool { manager.isEnabled }
+
+    func binding(for group: MetricGroup) -> Bool {
+        metrics.groups.contains(group)
+    }
+
+    func setGroup(_ group: MetricGroup, on: Bool) {
+        if on { metrics.groups.insert(group) } else { metrics.groups.remove(group) }
+    }
+
+    func setAllGroups(_ on: Bool) {
+        metrics.groups = on ? Set(MetricGroup.allCases) : []
+    }
+
+    // MARK: - Widgets
+
+    func widgets(for id: String) -> ScreenWidgets {
+        widgetLayers[id] ?? ScreenWidgets()
+    }
+
+    func grid(for id: String) -> WidgetGrid? {
+        manager.grid(for: id)
+    }
+
+    /// A camada só aparece na página padrão (Céu ou Painel), conforme o que está gravado.
+    func widgetsBlockedReason(for id: String) -> String? {
+        if store.effectiveURL(for: id) != nil { return String(localized: "Esta tela mostra uma URL: os widgets só aparecem na página padrão.", bundle: .ui) }
+        if store.pageSettings.template == .classic { return String(localized: "O Relógio clássico não tem camada de widgets: use o Céu ao vivo ou o Painel do Mac.", bundle: .ui) }
+        return nil
+    }
+
+    func addWidget(_ widget: String, to id: String) {
+        let title = specs[widget]?.title ?? widget
+        widgetMessage = manager.addWidget(widget, to: id) ? nil : String(localized: "Não há espaço livre para \(title) nessa tela.", bundle: .ui)
+    }
+
+    func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {
+        manager.setOptions(options, for: instance, on: id)
+    }
+
+    // MARK: - Biblioteca de widgets de arquivo
+
+    var widgetFolder: URL { manager.library.folder }
+
+    func libraryWidget(_ id: String) -> LibraryWidget? {
+        library.first { $0.id == id }
+    }
+
+    /// Opções que a instância pode ter (só widgets de arquivo que compilaram).
+    func optionSpecs(for widget: String) -> [WidgetOptionSpec] {
+        libraryWidget(widget)?.compiled?.manifest.options ?? []
+    }
+
+    func screensUsing(_ widget: String) -> Int {
+        manager.screensUsing(widget)
+    }
+
+    private func refreshLibrary() {
+        library = manager.library.widgets
+        templates = manager.library.templates
+        specs = manager.widgetSpecs()
+    }
+
+    func reloadLibrary() {
+        manager.reloadLibrary()
+        widgetMessage = String(localized: "Biblioteca relida: \(library.filter { $0.kind == .user }.count) widget(s) seus.", bundle: .ui)
+    }
+
+    func plannedFile(for name: String) -> String {
+        manager.library.plannedFile(for: name)
+    }
+
+    /// Cria a partir de um modelo; devolve o arquivo (ou nil com a mensagem em `widgetMessage`).
+    @discardableResult
+    func createWidget(name: String, from template: WidgetTemplate, openInEditor: Bool) -> URL? {
+        do {
+            let url = try manager.library.create(name: name, from: template)
+            manager.reloadLibrary()
+            widgetMessage = String(localized: "Criado \(url.lastPathComponent).", bundle: .ui)
+            if openInEditor { self.openInEditor(url) }
+            return url
+        } catch {
+            widgetMessage = String(localized: "Não foi possível criar o widget: \(Self.describe(error))", bundle: .ui)
+            return nil
+        }
+    }
+
+    /// "Duplicar" o exemplo: vira um widget seu, com o mesmo conteúdo.
+    func duplicate(_ widget: LibraryWidget) {
+        guard let template = templates.first(where: { $0.file == widget.file }) else { return }
+        createWidget(name: widget.compiled?.manifest.name ?? template.title, from: template, openInEditor: true)
+    }
+
+    struct ImportPreview: Identifiable {
+        let id = UUID()
+        let source: URL
+        let result: Result<CompiledWidget, WidgetCompileError>
+        /// Nome do arquivo na pasta (com -2, -3... se já existir).
+        let target: String
+        let renamed: Bool
+        /// Já há um widget com o mesmo nome na biblioteca.
+        let sameName: Bool
+    }
+
+    func previewImport(_ url: URL) -> ImportPreview {
+        let result = manager.library.inspect(url)
+        let target = manager.library.plannedImport(for: url).lastPathComponent
+        let name = (try? result.get())?.manifest.name
+        return ImportPreview(source: url, result: result, target: target,
+                             renamed: target != "\(WidgetLibrary.slug(WidgetLibrary.baseName(of: url))).\(WidgetLibrary.fileExtension)",
+                             sameName: name != nil && library.contains { $0.kind == .user && $0.compiled?.manifest.name == name })
+    }
+
+    func importWidget(_ preview: ImportPreview) {
+        do {
+            let url = try manager.library.importFile(preview.source)
+            manager.reloadLibrary()
+            widgetMessage = String(localized: "Importado como \(url.lastPathComponent).", bundle: .ui)
+        } catch {
+            widgetMessage = String(localized: "Não foi possível importar: \(Self.describe(error))", bundle: .ui)
+        }
+    }
+
+    func deleteWidget(_ widget: LibraryWidget) {
+        do {
+            try manager.deleteLibraryWidget(widget)
+            widgetMessage = String(localized: "\(widget.title) foi para o Lixo.", bundle: .ui)
+        } catch {
+            widgetMessage = String(localized: "Não foi possível apagar: \(Self.describe(error))", bundle: .ui)
+        }
+    }
+
+    func openFolder() {
+        try? manager.library.ensureFolder()
+        NSWorkspace.shared.open(widgetFolder)
+    }
+
+    func reveal(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Abre no app padrão para `.vue`; sem um, no TextEdit.
+    func openInEditor(_ url: URL) {
+        if NSWorkspace.shared.urlForApplication(toOpen: url) != nil {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        let textEdit = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+        NSWorkspace.shared.open([url], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+            guard let error else { return }
+            DispatchQueue.main.async { self?.widgetMessage = String(localized: "Não foi possível abrir o arquivo: \(error.localizedDescription)", bundle: .ui) }
+        }
+    }
+
+    /// Salva uma cópia do arquivo onde o usuário escolher.
+    func export(_ widget: LibraryWidget) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = widget.fileName
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        do {
+            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) } // o painel já confirmou
+            try FileManager.default.copyItem(at: widget.file, to: target)
+            widgetMessage = String(localized: "Exportado para \(target.path).", bundle: .ui)
+        } catch {
+            widgetMessage = String(localized: "Não foi possível exportar: \(error.localizedDescription)", bundle: .ui)
+        }
+    }
+
+    /// Escolher um arquivo para importar.
+    func chooseImportFile() -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = String(localized: "Escolha um arquivo .widget.vue", bundle: .ui)
+        panel.prompt = String(localized: "Escolher", bundle: .ui)
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        guard url.lastPathComponent.lowercased().hasSuffix(".vue") else {
+            widgetMessage = String(localized: "Escolha um arquivo .widget.vue (ou .vue).", bundle: .ui)
+            return nil
+        }
+        return url
+    }
+
+    private static func describe(_ error: Error) -> String {
+        (error as? WidgetCompileError)?.text ?? error.localizedDescription
+    }
+
+    func removeWidget(_ instance: String, from id: String) {
+        manager.removeWidget(instance, from: id)
+    }
+
+    func setRows(_ rows: Int?, for id: String) {
+        manager.setRows(rows, for: id)
+    }
+
+    func setIconArea(columns: Int, rows: Int?, for id: String) {
+        manager.setIconArea(columns: columns, rows: rows, for: id)
+    }
+
+    /// Ícones na mesa (ajuste do Finder).
+    @Published private(set) var desktopIcons = DesktopIcons.visible
+
+    func setDesktopIcons(_ visible: Bool) {
+        do {
+            try manager.setDesktopIconsVisible(visible)
+            desktopIcons = DesktopIcons.visible
+            widgetMessage = nil
+        } catch {
+            desktopIcons = DesktopIcons.visible
+            widgetMessage = String(localized: "Não foi possível mudar os ícones da mesa: \(error.localizedDescription)", bundle: .ui)
+        }
+    }
+
+    var isEditingWidgets: Bool { manager.isEditingWidgets }
+
+    func editWidgets() {
+        manager.setEditingWidgets(true)
+        objectWillChange.send()
+    }
+
+    func reloadScreen(id: String) {
+        manager.reload(id: id)
+    }
+
+    func forget(id: String) {
+        store.forget(id: id)
+        saved.removeAll { $0.id == id }
+    }
+
+    private static func validationError(_ text: String) -> String? {
+        let value = text.trimmed
+        guard !value.isEmpty, URLInput.normalize(value) == nil else { return nil }
+        return String(localized: "URL inválida", bundle: .ui)
+    }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}

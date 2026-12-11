@@ -1,0 +1,50 @@
+# CLA: todo pull request precisa do aceite do CLA.md pelo autor de cada commit.
+# O robô comenta no PR, espera o comentário de aceite e grava a assinatura em
+# signatures/cla.json no branch "cla-signatures" (não na main: assim a main pode
+# ficar protegida e exigir esta verificação). O mantenedor e os robôs ficam de
+# fora (allowlist). Para o aceite ser obrigatório, a main exige a verificação
+# "cla" (ver docs/DESENVOLVIMENTO.md, "Repositório no GitHub").
+#
+# A Action (contributor-assistant/github-action) foi arquivada em 03/2026 e não
+# recebe mais correções: fica fixada no commit da v2.6.1 para que o código
+# rodado não mude.
+name: CLA
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: CLA Assistant
+        if: (github.event.comment.body == 'recheck' || github.event.comment.body == 'Li o CLA e concordo com os termos') || github.event_name == 'pull_request_target'
+        # v2.6.1
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: signatures/cla.json
+          path-to-document: https://github.com/FernandoWahl/deskweb/blob/main/CLA.md
+          branch: cla-signatures
+          allowlist: FernandoWahl,bot*
+          custom-pr-sign-comment: Li o CLA e concordo com os termos
+          custom-notsigned-prcomment: >-
+            Obrigado pela contribuição! Antes de aceitar este pull request,
+            precisamos que cada pessoa autora dos commits leia o
+            [Termo de Licença de Contribuição (CLA)]($pathToCLADocument) e
+            comente exatamente a frase abaixo. Você continua autor do que
+            enviou; o CLA só permite que o mantenedor use a contribuição também
+            comercialmente.
+          custom-allsigned-prcomment: Todas as pessoas autoras aceitaram o CLA. ✅
+          create-file-commit-message: "chore(cla): arquivo de assinaturas do CLA"
+          signed-commit-message: "chore(cla): $contributorName aceitou o CLA em $owner/$repo#$pullRequestNo"

@@ -1,0 +1,85 @@
+import AppKit
+import Carbon.HIToolbox
+import DeskWebCore
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let store = ScreenStore()
+    private lazy var manager = WallpaperManager(store: store)
+    private let updates = UpdateChecker()
+    private lazy var settings = SettingsWindowController(model: SettingsModel(store: store, manager: manager, updates: updates))
+    private var statusMenu: StatusMenuController?
+    private var hotKeys: [GlobalHotKey] = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppLanguagePreference.activate(store.pageSettings.formats) // antes de qualquer texto na tela
+        NSApp.mainMenu = EditMenu.make()
+        NotificationCenter.default.addObserver(forName: AppLocalization.didChange, object: nil, queue: .main) { _ in
+            NSApp.mainMenu = EditMenu.make() // o menu Editar (Copiar, Colar) também troca de idioma
+        }
+        manager.applySystemSettings() // antes das telas: as páginas já carregam com as métricas na URL
+        manager.syncScreens()
+        statusMenu = StatusMenuController(manager: manager, updates: updates) { [weak self] in self?.settings.show() }
+        updates.start()
+        MoveToApplications.offerIfNeeded()
+
+        registerShortcuts()
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
+
+        // --settings abre os ajustes; --settings=page|params|about escolhe a seção
+        if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--settings") }) {
+            settings.show(pane: arg.split(separator: "=").last.flatMap { SettingsPane(rawValue: String($0)) })
+        }
+    }
+
+    private func registerShortcuts() {
+        for shortcut in Shortcut.allCases {
+            let hotKey = GlobalHotKey(keyCode: shortcut.keyCode, modifiers: Shortcut.carbonModifiers) { [weak self] in
+                self?.perform(shortcut)
+            }
+            if let hotKey {
+                hotKeys.append(hotKey)
+            } else {
+                NSLog("DeskWeb: não foi possível registrar \(shortcut.display) (outro app pode estar usando)")
+            }
+        }
+    }
+
+    private func perform(_ shortcut: Shortcut) {
+        switch shortcut {
+        case .interactive: manager.toggleInteractive()
+        case .settings: settings.show()
+        }
+    }
+
+    @objc private func screensChanged() {
+        manager.syncScreens()
+    }
+}
+
+/// App sem Dock não mostra menu, mas precisa dele para ⌘C/⌘V/⌘A/⌘Z nos campos de texto.
+enum EditMenu {
+    static func make() -> NSMenu {
+        let main = NSMenu()
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Editar")
+        edit.addItem(withTitle: "Desfazer", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Refazer", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let close = edit.addItem(withTitle: "Fechar janela", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        close.keyEquivalentModifierMask = [.command]
+        editItem.submenu = edit
+        main.addItem(editItem)
+        return main
+    }
+}

@@ -1,0 +1,435 @@
+<script setup lang="ts">
+// Clima na cena, em duas partes: `sky` fica atrás da paisagem (céu acinzentado, nuvens, arco-íris)
+// e `air` na frente (neblina, chuva, garoa, granizo, neve, raios, vento e o ar tremendo no calor).
+import { computed, ref } from 'vue'
+import { seeded } from './geometry'
+import { useRecurring } from './recurring'
+import type { WeatherScene } from './weather'
+
+const props = defineProps<{
+  part: 'sky' | 'air'
+  scene: WeatherScene
+  /** 0 de dia, 1 com a noite fechada. */
+  night: number
+  /** Sol: posição na tela e altura (para o arco-íris ficar do lado oposto). */
+  sun: { x: number; altitude: number } | null
+  width: number
+  height: number
+  paused: boolean
+  often?: boolean
+}>()
+
+type RGB = [number, number, number]
+const mix = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => Math.round(v + (b[i]! - v) * t)) as RGB
+const rgba = (c: RGB, a: number) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
+
+/** Branca de dia, azul-escura à noite, cinza com o céu carregado. */
+const cloudColor = computed(() => mix(mix([255, 255, 255], [44, 52, 82], props.night), [118, 124, 138], props.scene.overcast * 0.7))
+
+// ——— Nuvens ———
+const MAX_CLOUDS = 16
+const CLOUDS = (() => {
+  const rand = seeded(2207)
+  return Array.from({ length: MAX_CLOUDS }, () => ({
+    top: 3 + rand() * 36,
+    scale: 0.6 + rand() * 1.1,
+    offset: rand(),
+    puffs: Array.from({ length: 4 + Math.floor(rand() * 3) }, (_, k) => ({ x: k * 34 + rand() * 16, y: 14 - rand() * 26, r: 26 + rand() * 26 })),
+  }))
+})()
+const clouds = computed(() => CLOUDS.slice(0, Math.round(props.scene.clouds * MAX_CLOUDS)))
+/** Volta inteira na tela: mais rápida com vento. */
+const cloudLoop = computed(() => Math.round(420 / (0.4 + props.scene.wind * 3)))
+
+// ——— Arco-íris: do lado oposto ao sol, mais alto com o sol mais baixo ———
+const rainbow = computed(() => {
+  if (!props.scene.rainbow || !props.sun) return null
+  const radius = Math.min(props.width, props.height) * 0.62
+  const x = props.width - props.sun.x
+  const y = props.height - 140 + (Math.max(0, props.sun.altitude) / 42) * radius * 0.9
+  return { x, y, size: radius * 2 }
+})
+
+// ——— Partículas: sorteadas uma vez, a intensidade decide quantas aparecem ———
+const random = seeded(77)
+const DROPS = Array.from({ length: 170 }, () => ({ left: random() * 110 - 5, delay: random(), speed: random(), length: random(), alpha: random() }))
+const FLAKES = Array.from({ length: 130 }, () => ({ left: random() * 100, delay: random(), speed: random(), size: random(), sway: random() }))
+
+const slant = computed(() => props.scene.wind * 26) // graus
+const drops = computed(() => {
+  const s = props.scene
+  if (s.rain <= 0) return []
+  const count = Math.round((s.drizzle ? 90 : 160) * s.rain) + (s.hail ? 0 : 10)
+  const fall = s.drizzle ? [1.1, 0.6] : [0.45, 0.3]
+  return DROPS.slice(0, count).map((d) => ({
+    left: d.left,
+    duration: fall[0]! + d.speed * fall[1]!,
+    delay: d.delay * 2,
+    length: s.drizzle ? 7 + d.length * 5 : 14 + d.length * 12,
+    alpha: (s.drizzle ? 0.25 : 0.35) + d.alpha * 0.3,
+  }))
+})
+const hail = computed(() => (props.scene.hail ? DROPS.slice(0, 50) : []))
+const flakes = computed(() =>
+  FLAKES.slice(0, Math.round(130 * props.scene.snow)).map((f) => ({
+    left: f.left,
+    size: 2 + f.size * 3.5,
+    duration: 9 + f.speed * 8 - props.scene.wind * 3,
+    delay: f.delay * 16,
+    sway: 2.5 + f.sway * 3,
+  })),
+)
+const travel = computed(() => Math.tan((slant.value * Math.PI) / 180) * props.height * 1.2)
+
+// ——— Raios ———
+interface Flash {
+  id: number
+  bolt: string
+}
+const flash = ref<Flash | null>(null)
+let flashes = 0
+function bolt(): string {
+  let x = props.width * (0.15 + Math.random() * 0.7)
+  let y = 0
+  let d = `M${x.toFixed(0)} 0`
+  const bottom = props.height * (0.45 + Math.random() * 0.2)
+  while (y < bottom) {
+    y += 25 + Math.random() * 45
+    x += (Math.random() - 0.5) * 70
+    d += ` L${x.toFixed(0)} ${y.toFixed(0)}`
+  }
+  return d
+}
+useRecurring(
+  () => props.part === 'air' && props.scene.lightning && !props.paused,
+  (first) => (props.often ? 2 + Math.random() * 2 : first ? 3 + Math.random() * 6 : 5 + Math.random() * 12),
+  () => {
+    flash.value = { id: ++flashes, bolt: bolt() }
+  },
+)
+
+// ——— Vento: riscos e folhas voando ———
+const streaks = Array.from({ length: 12 }, (_, i) => ({ top: 8 + ((i * 37) % 70), width: 80 + ((i * 53) % 140), duration: 1.4 + (i % 4) * 0.5, delay: (i * 0.73) % 3 }))
+const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 45), duration: 4.5 + (i % 3) * 1.4, delay: (i * 1.1) % 6, color: ['#c98a3a', '#7c9a45', '#b5642e'][i % 3]! }))
+</script>
+
+<template>
+  <!-- Atrás da paisagem -->
+  <div v-if="part === 'sky'" class="weather" :class="{ paused }" aria-hidden="true">
+    <div class="layer" :style="{ background: `linear-gradient(180deg, ${rgba(mix([96, 102, 116], [18, 22, 34], night), 0.9)} 0%, ${rgba(mix([150, 156, 168], [28, 32, 46], night), 0.65)} 100%)`, opacity: scene.overcast }" />
+    <div
+      v-if="rainbow"
+      class="rainbow"
+      :style="{ left: `${rainbow.x}px`, top: `${rainbow.y}px`, width: `${rainbow.size}px`, height: `${rainbow.size}px`, opacity: 0.5 * (1 - night) }"
+    />
+    <div class="layer sheet" :style="{ background: `linear-gradient(180deg, ${rgba(cloudColor, 0.85)} 0%, ${rgba(cloudColor, 0)} 55%)`, opacity: Math.max(0, scene.clouds - 0.7) * 3 }" />
+    <div
+      v-for="(c, i) in clouds"
+      :key="i"
+      class="cloud"
+      :style="{ top: `${c.top}%`, animationDuration: `${cloudLoop}s`, animationDelay: `-${(c.offset * cloudLoop).toFixed(1)}s` }"
+    >
+      <div :style="{ transform: `scale(${c.scale})` }">
+        <span
+          v-for="(p, k) in c.puffs"
+          :key="k"
+          :style="{
+            left: `${p.x - p.r}px`,
+            top: `${p.y - p.r}px`,
+            width: `${p.r * 2}px`,
+            height: `${p.r * 2}px`,
+            background: `radial-gradient(circle at 50% 45%, ${rgba(cloudColor, 0.92)} 0%, ${rgba(cloudColor, 0.8)} 45%, ${rgba(cloudColor, 0)} 70%)`,
+          }"
+        />
+      </div>
+    </div>
+  </div>
+
+  <!-- Na frente da paisagem -->
+  <div v-else class="weather" :class="{ paused }" aria-hidden="true">
+    <template v-if="scene.fog > 0">
+      <div class="layer" :style="{ background: rgba(mix([205, 210, 218], [40, 46, 64], night), 0.38 * scene.fog) }" />
+      <div v-for="k in 3" :key="k" class="fog" :class="`fog${k}`" :style="{ opacity: scene.fog * 0.8, '--c': rgba(mix([230, 233, 238], [60, 66, 86], night), 0.7) }" />
+    </template>
+
+    <div v-if="scene.heat" class="heat" />
+    <div v-if="scene.frost" class="layer frost" :style="{ opacity: 0.5 - night * 0.2 }" />
+
+    <div class="rain" :style="{ '--slant': `${-slant}deg`, '--dx': `${travel}px` }">
+      <i
+        v-for="(d, k) in drops"
+        :key="`d${k}`"
+        :style="{ left: `${d.left}%`, height: `${d.length}px`, opacity: d.alpha, animationDuration: `${d.duration}s`, animationDelay: `-${d.delay}s` }"
+      />
+      <b v-for="(d, k) in hail" :key="`h${k}`" :style="{ left: `${d.left}%`, animationDuration: `${0.6 + d.speed * 0.3}s`, animationDelay: `-${d.delay * 2}s` }" />
+    </div>
+
+    <span
+      v-for="(f, k) in flakes"
+      :key="`f${k}`"
+      class="flake"
+      :style="{ left: `${f.left}%`, width: `${f.size}px`, height: `${f.size}px`, animationDuration: `${f.duration}s, ${f.sway}s`, animationDelay: `-${f.delay}s, -${f.delay}s`, '--dx': `${travel * 0.4}px` }"
+    />
+
+    <template v-if="scene.strongWind">
+      <i v-for="(s, k) in streaks" :key="`s${k}`" class="streak" :style="{ top: `${s.top}%`, width: `${s.width}px`, animationDuration: `${s.duration}s`, animationDelay: `-${s.delay}s` }" />
+      <i v-for="(l, k) in windLeaves" :key="`l${k}`" class="windleaf" :style="{ top: `${l.top}%`, background: l.color, animationDuration: `${l.duration}s`, animationDelay: `-${l.delay}s` }" />
+    </template>
+
+    <template v-if="flash">
+      <div :key="`f${flash.id}`" class="layer flash" @animationend="flash = null" />
+      <svg :key="`b${flash.id}`" class="layer bolt" :viewBox="`0 0 ${width} ${height}`">
+        <path :d="flash.bolt" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linejoin="round" />
+        <path :d="flash.bolt" fill="none" stroke="#b9c6ff" stroke-width="8" stroke-opacity="0.35" stroke-linejoin="round" />
+      </svg>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.weather,
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.weather {
+  overflow: hidden;
+}
+.layer {
+  transition: opacity 4s ease;
+}
+.cloud {
+  position: absolute;
+  left: 0;
+  width: 220px;
+  height: 90px;
+  animation: drift linear infinite;
+}
+.cloud > div {
+  position: relative;
+  transform-origin: left center;
+}
+.cloud span {
+  position: absolute;
+  border-radius: 50%;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-360px);
+  }
+  to {
+    transform: translateX(calc(100vw + 60px));
+  }
+}
+.rainbow {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 84%,
+    rgba(150, 90, 220, 0.55) 85.5%,
+    rgba(70, 120, 255, 0.55) 87%,
+    rgba(80, 200, 120, 0.55) 88.5%,
+    rgba(255, 230, 90, 0.55) 90%,
+    rgba(255, 150, 60, 0.55) 91.5%,
+    rgba(240, 70, 70, 0.5) 93%,
+    transparent 94.5%
+  );
+  transition: opacity 6s ease;
+}
+.fog {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 200px;
+  background: radial-gradient(ellipse 30% 50% at 25% 50%, var(--c), transparent 70%), radial-gradient(ellipse 25% 45% at 70% 55%, var(--c), transparent 70%);
+  animation: fog 90s ease-in-out infinite alternate;
+}
+.fog1 {
+  bottom: 40px;
+}
+.fog2 {
+  bottom: 140px;
+  animation-duration: 130s;
+  animation-direction: alternate-reverse;
+}
+.fog3 {
+  bottom: 230px;
+  height: 160px;
+  animation-duration: 170s;
+}
+@keyframes fog {
+  to {
+    transform: translateX(22%);
+  }
+}
+.heat {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 250px;
+  height: 90px;
+  background: linear-gradient(180deg, transparent, rgba(255, 236, 200, 0.16) 50%, transparent);
+  animation: haze 3.5s ease-in-out infinite alternate;
+}
+@keyframes haze {
+  from {
+    transform: scaleY(0.85) translateY(4px);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleY(1.15) translateY(-4px);
+    opacity: 1;
+  }
+}
+.frost {
+  top: auto;
+  height: 300px;
+  background: linear-gradient(180deg, transparent 0%, rgba(225, 238, 255, 0.35) 45%, rgba(235, 244, 255, 0.2) 100%);
+  mix-blend-mode: screen;
+}
+.rain {
+  position: absolute;
+  inset: 0;
+}
+.rain i {
+  position: absolute;
+  top: 0;
+  width: 1.2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, rgba(220, 230, 255, 0), rgba(220, 230, 255, 0.95));
+  animation: fall linear infinite;
+}
+.rain b {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #eef3ff;
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  from {
+    transform: translate(0, -40px) rotate(var(--slant));
+  }
+  to {
+    transform: translate(var(--dx), 110vh) rotate(var(--slant));
+  }
+}
+.flake {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.85;
+  animation-name: snow, swing;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+@keyframes snow {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: var(--dx) 110vh;
+  }
+}
+@keyframes swing {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+.streak {
+  position: absolute;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: gust linear infinite;
+}
+@keyframes gust {
+  from {
+    transform: translateX(-300px);
+  }
+  to {
+    transform: translateX(calc(100vw + 300px));
+  }
+}
+.windleaf {
+  position: absolute;
+  left: 0;
+  width: 7px;
+  height: 4px;
+  border-radius: 70% 10%;
+  animation: leaf linear infinite;
+}
+@keyframes leaf {
+  0% {
+    transform: translate(-40px, 0) rotate(0);
+  }
+  50% {
+    transform: translate(50vw, -60px) rotate(400deg);
+  }
+  100% {
+    transform: translate(calc(100vw + 40px), 30px) rotate(820deg);
+  }
+}
+.flash {
+  background: rgba(235, 240, 255, 0.9);
+  animation: flash 0.7s ease-out forwards;
+}
+@keyframes flash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.55;
+  }
+  20% {
+    opacity: 0.05;
+  }
+  30% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.bolt {
+  animation: bolt 0.7s ease-out forwards;
+}
+@keyframes bolt {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.paused,
+.paused * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloud,
+  .fog,
+  .heat,
+  .streak,
+  .windleaf {
+    animation: none;
+  }
+  .rain,
+  .flake,
+  .streak,
+  .windleaf {
+    display: none;
+  }
+}
+</style>

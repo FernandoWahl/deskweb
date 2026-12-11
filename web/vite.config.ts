@@ -1,0 +1,14 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import { viteSingleFile } from 'vite-plugin-singlefile'
+
+// O DeskWeb abre o build por file://. Tudo vai num único index.html (JS, CSS e imagens embutidos)
+// para não depender de módulos ES carregados de arquivo, que o WebKit pode bloquear.
+export default defineConfig({
+  plugins: [vue(), viteSingleFile()],
+  base: './',
+  test: {
+    environment: 'happy-dom',
+  },
+})

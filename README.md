@@ -1,0 +1,102 @@
+<p align="center">
+  <img src="Resources/AppIcon-1024.png" width="128" height="128" alt="Ícone do DeskWeb">
+</p>
+
+<h1 align="center">DeskWeb</h1>
+
+<p align="center">Qualquer página web como papel de parede do macOS, com uma URL por monitor.</p>
+
+<p align="center">
+  <a href="https://github.com/FernandoWahl/deskweb/releases">Baixar</a> ·
+  <a href="docs/API.md">API para páginas</a> ·
+  <a href="docs/DESENVOLVIMENTO.md">Desenvolvimento</a> ·
+  <a href="locales/README.md">Traduzir</a>
+</p>
+
+![Céu ao vivo: pôr do sol sobre as montanhas, com relógio, nascer e pôr do sol, lua e tempo](docs/images/ceu.png)
+
+## O que é
+
+O DeskWeb fica na barra de menu e põe uma página web atrás dos ícones do Finder, no lugar do papel de parede. Pode ser um site, um painel, um projeto seu em `localhost` ou um arquivo HTML. Cada monitor tem a sua URL, e a página sabe em que tela e em qual mesa (Space) está.
+
+Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
+
+| Página | O que mostra |
+|---|---|
+| **Céu ao vivo** | O céu do seu lugar na hora certa: cor pela altura do sol, sol e lua no arco, fase da lua, nascer e pôr, tempo agora e paisagens (montanhas, dunas, mar, cidade…) |
+| **Painel do Mac** | CPU, memória, rede, disco, energia e sistema em cartões que se atualizam sozinhos |
+| **Relógio clássico** | Relógio, data e o número da tela e da mesa |
+
+![Painel do Mac: cartões de CPU, memória, rede, disco, energia e sistema](docs/images/painel.png)
+
+## Recursos
+
+- **Uma URL por monitor**, lembrada quando o monitor é reconectado.
+- **Widgets** numa grade por cima da página: relógio, CPU e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes).
+- **Dados do Mac para a página**: tela, mesa, ajustes, tempo e métricas do sistema, por JavaScript (`window.deskweb`) ou na URL. Veja a [API](docs/API.md).
+- **Modo interação** (`⌃⌥⌘I`): a página passa para a frente e aceita mouse e teclado; o mesmo atalho devolve ao fundo.
+- **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
+- **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
+
+## Instalar
+
+1. Baixe o `DeskWeb-<versão>.dmg` em [Releases](https://github.com/FernandoWahl/deskweb/releases), abra e arraste o **DeskWeb** para **Aplicativos**.
+2. Na primeira vez o macOS avisa que não consegue verificar o app. O DeskWeb é assinado só localmente, sem conta paga da Apple e sem notarização. Feche o aviso, abra **Ajustes do Sistema › Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso vale uma vez por versão.
+   Pelo Terminal, o mesmo efeito:
+   ```zsh
+   xattr -dr com.apple.quarantine /Applications/DeskWeb.app
+   ```
+3. O ícone aparece na barra de menu. Os ajustes ficam em **Ajustes…** (`⌃⌥⌘A`), e em **Sobre** você liga **Abrir ao iniciar sessão**.
+
+Requer macOS 13 (Ventura) ou mais novo, em Mac com Apple Silicon ou Intel.
+
+### Atualizações
+
+O app consulta os releases deste repositório uma vez por dia. Quando há versão nova, o ícone da barra ganha um ponto e o menu mostra **Atualização disponível**, que abre a página do release. Baixe o DMG novo e substitua o app em Aplicativos. A consulta automática pode ser desligada em **Ajustes › Sobre**.
+
+## Atalhos
+
+| Atalho | O que faz |
+|---|---|
+| `⌃⌥⌘I` | Liga e desliga o modo interação |
+| `⌃⌥⌘A` | Abre os Ajustes |
+| `⌘R` (com o menu aberto) | Recarrega todas as páginas |
+
+## Para quem faz páginas
+
+A página recebe tela, mesa, idioma, formatos e métricas do Mac em `window.deskweb`, com o evento `deskweb:change` a cada mudança:
+
+```js
+addEventListener('deskweb:change', (e) => {
+  console.log(e.detail.screen.index, e.detail.space.index, e.detail.format.locale)
+})
+```
+
+Referência completa, parâmetros na URL e widgets: [docs/API.md](docs/API.md).
+
+## Desenvolvimento
+
+O app é Swift (AppKit e SwiftUI) com Swift Package Manager; as páginas padrão são Vue 3 + Vite.
+
+```zsh
+swift test                    # testes do app
+npm --prefix web ci && npm --prefix web test   # testes das páginas
+./scripts/build-app.sh        # gera build/DeskWeb.app
+open build/DeskWeb.app
+```
+
+Precisa de Xcode (ou das Command Line Tools) e de Node.js. Detalhes, estrutura do código e como lançar uma versão: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+
+## Traduções
+
+Cada idioma é um arquivo em [`locales/`](locales/README.md), com o texto em português como chave. O mesmo arquivo traduz o app e as páginas. Para um idioma novo, basta copiar `en.json`, traduzir e gerar o app: ele aparece sozinho no seletor.
+
+## Contribuindo
+
+Pull requests são bem-vindos. Veja o [CONTRIBUTING.md](CONTRIBUTING.md): **toda contribuição exige aceitar o [CLA](CLA.md)**, comentando no primeiro pull request a frase que o robô pede.
+
+## Licença
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). O uso não comercial é livre, e o uso comercial é exclusivo do autor.
+
+Feito por [Fernando Wahl](https://github.com/FernandoWahl).

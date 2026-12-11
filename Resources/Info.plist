@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>DeskWeb</string>
+    <key>CFBundleDisplayName</key><string>DeskWeb</string>
+    <key>CFBundleIdentifier</key><string>me.fwahl.deskweb</string>
+    <key>CFBundleExecutable</key><string>DeskWeb</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.12.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>pt-BR</string><string>en</string><string>es</string></array>
+    <key>CFBundleAllowMixedLocalizations</key><true/>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSUIElement</key><true/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Fernando Wahl</string>
+    <key>DeskWebRepository</key><string>FernandoWahl/deskweb</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsArbitraryLoads</key><true/>
+    </dict>
+</dict>
+</plist>

@@ -1,0 +1,705 @@
+import AppKit
+import DeskWebCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Ajustes › Widgets: ícones da mesa, biblioteca (embutidos, exemplo e os seus `.widget.vue`) e o que está em cada tela.
+struct WidgetsPane: View {
+    @ObservedObject var model: SettingsModel
+    @State private var creating = false
+    @State private var importPreview: SettingsModel.ImportPreview?
+    @State private var editingOptions: OptionsTarget?
+    @State private var pendingDelete: LibraryWidget?
+    @State private var dropTargeted = false
+
+    struct OptionsTarget: Identifiable {
+        let id: String // instância
+        let screen: String
+        let widget: String
+        let title: String
+        let options: [String: WidgetOptionValue]?
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            intro
+            iconsSection
+            librarySection
+            ForEach(model.connected) { screen in
+                screenCard(screen)
+            }
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted, perform: handleDrop)
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6]))
+                    .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(Label("Solte o .widget.vue para importar", systemImage: "square.and.arrow.down").font(.headline))
+                    .allowsHitTesting(false)
+            }
+        }
+        .sheet(isPresented: $creating) {
+            NewWidgetSheet(model: model)
+        }
+        .sheet(item: $importPreview) { preview in
+            ImportWidgetSheet(preview: preview) { model.importWidget(preview) }
+        }
+        .sheet(item: $editingOptions) { target in
+            WidgetOptionsSheet(title: target.title, specs: model.optionSpecs(for: target.widget), chosen: target.options) { values in
+                model.setOptions(values, for: target.id, on: target.screen)
+            }
+        }
+        .alert(pendingDelete.map { "Apagar “\($0.title)”?" } ?? "", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+               presenting: pendingDelete) { widget in
+            Button("Apagar", role: .destructive) { model.deleteWidget(widget) }
+            Button("Cancelar", role: .cancel) {}
+        } message: { widget in
+            let screens = model.screensUsing(widget.id)
+            Text(String(localized: "O arquivo \(widget.fileName) vai para o Lixo (dá para recuperar de lá).", bundle: .ui)
+                 + (screens == 0 ? "" : " " + (screens == 1 ? String(localized: "Ele está em 1 tela e sai dela.", bundle: .ui)
+                                                            : String(localized: "Ele está em \(screens) telas e sai delas.", bundle: .ui))))
+        }
+    }
+
+    // MARK: Topo
+
+    private var intro: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Uma camada por cima da página padrão, dividida em quadros quadrados que encaixam na tela. Cada tela tem os seus widgets; telas maiores têm mais quadros. Para mudar a posição ou o tamanho, use Editar posições e arraste na própria tela: a posição é gravada ao soltar.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button {
+                    model.editWidgets()
+                } label: {
+                    Label("Editar posições", systemImage: "hand.draw")
+                }
+                .disabled(!model.isEnabled)
+                Text("Esc ou Concluir, na tela, termina a edição. Também em Editar widgets na barra de menu.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let message = model.widgetMessage {
+                Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            }
+        }
+    }
+
+    private var iconsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Ícones da mesa")
+            Card {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Mostrar os ícones na mesa", isOn: Binding(get: { model.desktopIcons }, set: { model.setDesktopIcons($0) }))
+                        .toggleStyle(.switch)
+                    Text(model.desktopIcons
+                         ? "O espaço reservado a eles, no canto superior direito, se escolhe em cada tela abaixo."
+                         : "O Finder não mostra nenhum ícone na mesa (os arquivos continuam na pasta Mesa) e nenhum quadro fica reservado.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("É um ajuste do próprio Finder: mudar reinicia o Finder (as janelas dele voltam sozinhas).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+            }
+        }
+    }
+
+    // MARK: Biblioteca
+
+    private var librarySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                SectionTitle(text: "Biblioteca")
+                Spacer()
+                Button { creating = true } label: { Label("Novo widget…", systemImage: "plus") }
+                Button {
+                    if let url = model.chooseImportFile() { importPreview = model.previewImport(url) }
+                } label: { Label("Importar…", systemImage: "square.and.arrow.down") }
+                Button { model.openFolder() } label: { Label("Abrir pasta", systemImage: "folder") }
+                Button { model.pane = .widgetGuide } label: { Label("Guia", systemImage: "book") }
+                    .help("Como escrever um widget")
+                Button { model.reloadLibrary() } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Recarregar (os arquivos também são relidos sozinhos ao salvar)")
+            }
+            .controlSize(.small)
+            Card {
+                VStack(spacing: 0) {
+                    ForEach(Array(BuiltInWidget.allCases.enumerated()), id: \.element.id) { index, widget in
+                        if index > 0 { Divider() }
+                        LibraryRow(symbol: widget.symbol, title: widget.title, subtitle: widget.summary,
+                                   spec: widget.spec, badges: [.builtIn]) { EmptyView() }
+                    }
+                    ForEach(model.library) { widget in
+                        Divider()
+                        libraryRow(widget)
+                    }
+                }
+            }
+            Text("Seus widgets ficam em \(abbreviated(model.widgetFolder.path)). Arraste um .widget.vue para esta janela para importar. Ao salvar um arquivo, os widgets nas telas se atualizam sozinhos.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func libraryRow(_ widget: LibraryWidget) -> some View {
+        var badges: [Badge] = [widget.kind == .example ? .example : .mine]
+        if widget.compiled?.manifest.network == true { badges.append(.network) }
+        if widget.error != nil { badges.append(.error) }
+        let subtitle = widget.error?.text ?? widget.compiled?.manifest.description ?? ""
+        return LibraryRow(symbol: widget.symbol, title: widget.title, subtitle: subtitle.isEmpty ? widget.fileName : subtitle,
+                          subtitleIsError: widget.error != nil,
+                          spec: widget.compiled.map { WidgetSpec(manifest: $0.manifest) }, badges: badges) {
+            if widget.kind == .example {
+                Button("Duplicar") { model.duplicate(widget) }
+                    .controlSize(.small)
+                    .help("Cria uma cópia sua, para editar")
+            }
+            Menu {
+                if widget.kind == .user {
+                    Button("Editar no app padrão") { model.openInEditor(widget.file) }
+                }
+                Button("Mostrar no Finder") { model.reveal(widget.file) }
+                Button("Exportar…") { model.export(widget) }
+                if widget.kind == .user {
+                    Divider()
+                    Button("Apagar…", role: .destructive) { pendingDelete = widget }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+
+    // MARK: Telas
+
+    private func screenCard(_ screen: SettingsModel.ScreenRow) -> some View {
+        let layer = model.widgets(for: screen.id)
+        let grid = model.grid(for: screen.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Nas telas · \(screen.name)")
+            Card {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let reason = model.widgetsBlockedReason(for: screen.id) {
+                        Label(reason, systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        Divider()
+                    }
+                    rowsPicker(layer: layer, grid: grid, screen: screen.id)
+                    Divider()
+                    iconArea(layer: layer, grid: grid, screen: screen.id)
+                    ForEach(layer.widgets) { item in
+                        Divider()
+                        placementRow(item, screen: screen.id)
+                    }
+                    Divider()
+                    HStack {
+                        addMenu(screen: screen.id)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                }
+            }
+        }
+    }
+
+    private func rowsPicker(layer: ScreenWidgets, grid: WidgetGrid?, screen: String) -> some View {
+        HStack {
+            Text("Linhas")
+            Spacer()
+            if let grid {
+                Text("\(grid.columns) × \(grid.rows) quadros de \(Int(grid.cell)) pt").foregroundStyle(.secondary).monospacedDigit()
+            }
+            Picker("Linhas", selection: Binding(get: { layer.rows ?? 0 }, set: { model.setRows($0 == 0 ? nil : $0, for: screen) })) {
+                Text("Automático").tag(0)
+                ForEach(Array(ScreenWidgets.rowsRange), id: \.self) { Text("\($0)").tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func iconArea(layer: ScreenWidgets, grid: WidgetGrid?, screen: String) -> some View {
+        HStack {
+            Text("Espaço para os ícones da mesa")
+            Spacer()
+            Picker("Colunas", selection: Binding(get: { layer.iconColumns },
+                                                 set: { model.setIconArea(columns: $0, rows: layer.iconRows, for: screen) })) {
+                Text("Nenhum").tag(0)
+                ForEach(1...ScreenWidgets.iconColumnsRange.upperBound, id: \.self) { Text("\($0) \($0 == 1 ? "coluna" : "colunas")").tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            if layer.iconColumns > 0 {
+                Text("×").foregroundStyle(.secondary)
+                Picker("Linhas", selection: Binding(get: { layer.iconRows ?? 0 },
+                                                    set: { model.setIconArea(columns: layer.iconColumns, rows: $0 == 0 ? nil : $0, for: screen) })) {
+                    ForEach(1...max(1, grid?.rows ?? ScreenWidgets.rowsRange.upperBound), id: \.self) {
+                        Text("\($0) \($0 == 1 ? "linha" : "linhas")").tag($0)
+                    }
+                    Text("Altura toda").tag(0)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        .disabled(!model.desktopIcons)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func placementRow(_ item: WidgetPlacement, screen: String) -> some View {
+        let file = model.libraryWidget(item.widget)
+        let spec = model.specs[item.widget]
+        let title = spec?.title ?? file?.title ?? item.widget
+        let hasOptions = !model.optionSpecs(for: item.widget).isEmpty
+        return HStack(spacing: 10) {
+            Image(systemName: spec?.symbol ?? file?.symbol ?? "questionmark.square.dashed")
+                .frame(width: 18)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if file == nil && spec == nil {
+                    Text("Arquivo não encontrado (apagado ou renomeado)").font(.caption).foregroundStyle(.red)
+                } else if let error = file?.error {
+                    Text(error.text).font(.caption).foregroundStyle(.red).lineLimit(1)
+                } else {
+                    Text("\(item.w) × \(item.h) quadros · coluna \(item.x + 1), linha \(item.y + 1)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if hasOptions {
+                Button("Opções…") {
+                    editingOptions = OptionsTarget(id: item.id, screen: screen, widget: item.widget, title: title, options: item.options)
+                }
+                .controlSize(.small)
+            }
+            Button(role: .destructive) {
+                model.removeWidget(item.id, from: screen)
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help("Remover da tela")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+    }
+
+    private func addMenu(screen: String) -> some View {
+        Menu {
+            Section("Embutidos") {
+                ForEach(BuiltInWidget.allCases) { widget in
+                    Button { model.addWidget(widget.rawValue, to: screen) } label: {
+                        Label("\(widget.title) — \(widget.summary)", systemImage: widget.symbol)
+                    }
+                }
+            }
+            let files = model.library.filter { $0.compiled != nil }
+            if !files.isEmpty {
+                Section("Da biblioteca") {
+                    ForEach(files) { widget in
+                        Button { model.addWidget(widget.id, to: screen) } label: {
+                            Label(widget.title, systemImage: widget.symbol)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label("Adicionar widget", systemImage: "plus")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+
+    // MARK: Arrastar para importar
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first(where: { $0.canLoadObject(ofClass: URL.self) }) else { return false }
+        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+            guard let url else { return }
+            DispatchQueue.main.async {
+                if url.lastPathComponent.lowercased().hasSuffix(".vue") {
+                    importPreview = model.previewImport(url)
+                } else {
+                    model.widgetMessage = String(localized: "Só arquivos .widget.vue (ou .vue) podem ser importados.", bundle: .ui)
+                }
+            }
+        }
+        return true
+    }
+
+    private func abbreviated(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+    }
+}
+
+// MARK: - Peças da biblioteca
+
+private enum Badge: Hashable {
+    case builtIn, example, mine, network, error
+
+    var text: String {
+        switch self {
+        case .builtIn: return String(localized: "Embutido", bundle: .ui)
+        case .example: return String(localized: "Exemplo", bundle: .ui)
+        case .mine: return String(localized: "Meu", bundle: .ui)
+        case .network: return String(localized: "Usa a rede", bundle: .ui)
+        case .error: return String(localized: "Erro", bundle: .ui)
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .builtIn: return .gray
+        case .example: return .purple
+        case .mine: return .blue
+        case .network: return .orange
+        case .error: return .red
+        }
+    }
+}
+
+private struct LibraryRow<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let subtitle: String
+    var subtitleIsError = false
+    let spec: WidgetSpec?
+    let badges: [Badge]
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.accentColor.opacity(0.14))
+                .frame(width: 30, height: 30)
+                .overlay(Image(systemName: symbol).foregroundStyle(Color.accentColor))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(title).fontWeight(.medium)
+                    ForEach(badges, id: \.self) { badge in
+                        Text(badge.text)
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .foregroundStyle(badge.color)
+                            .background(badge.color.opacity(0.14), in: Capsule())
+                    }
+                }
+                Text(subtitle)
+                    .font(subtitleIsError ? .caption.monospaced() : .caption)
+                    .foregroundStyle(subtitleIsError ? Color.red : Color.secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: 8)
+            if let spec {
+                Text(sizeText(spec))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .help("Tamanho inicial · mínimo a máximo, em quadros")
+            }
+            actions
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func sizeText(_ spec: WidgetSpec) -> String {
+        String(localized: "\(spec.defaultSize.w)×\(spec.defaultSize.h) · \(spec.minSize.w)×\(spec.minSize.h) a \(spec.maxSize.w)×\(spec.maxSize.h)", bundle: .ui)
+    }
+}
+
+// MARK: - Novo widget
+
+private struct NewWidgetSheet: View {
+    @ObservedObject var model: SettingsModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: String = WidgetLibrary.exampleTemplate
+    @State private var name = ""
+    @State private var openInEditor = true
+
+    /// Em branco primeiro; o resto na ordem do nome.
+    private var templates: [WidgetTemplate] {
+        model.templates.sorted { a, b in
+            if (a.id == "em-branco") != (b.id == "em-branco") { return a.id == "em-branco" }
+            return a.title.localizedCompare(b.title) == .orderedAscending
+        }
+    }
+
+    private var template: WidgetTemplate? { templates.first { $0.id == selected } ?? templates.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Novo widget").font(.title3.weight(.semibold))
+            if templates.isEmpty {
+                Label("Os modelos não foram encontrados no app.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Começar de").font(.subheadline.weight(.medium))
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(templates) { item in
+                        templateCard(item)
+                    }
+                }
+            }
+            Form {
+                TextField("Nome", text: $name, prompt: Text("Ex.: Viagem para Lisboa"))
+                LabeledContent("Arquivo") {
+                    Text(model.plannedFile(for: name.isEmpty ? "widget" : name))
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                }
+                Toggle("Abrir no editor padrão", isOn: $openInEditor)
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(height: 150)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Criar") {
+                    guard let template else { return }
+                    if model.createWidget(name: name, from: template, openInEditor: openInEditor) != nil { dismiss() }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || template == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 540)
+        .onAppear { name = template?.title ?? "" }
+        .onChange(of: selected) { [selected] newValue in
+            // Troca o nome junto, se ainda for o nome do modelo anterior.
+            let previous = templates.first { $0.id == selected }?.title
+            if name.isEmpty || name == previous { name = templates.first { $0.id == newValue }?.title ?? name }
+        }
+    }
+
+    private func templateCard(_ item: WidgetTemplate) -> some View {
+        let isSelected = item.id == template?.id
+        return Button {
+            selected = item.id
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: item.manifest?.icon ?? "square.dashed")
+                    .font(.title3)
+                    .frame(width: 24)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).fontWeight(.medium)
+                    Text(item.manifest?.description ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(isSelected ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isSelected ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: isSelected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Importar
+
+private struct ImportWidgetSheet: View {
+    let preview: SettingsModel.ImportPreview
+    let onImport: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Importar widget").font(.title3.weight(.semibold))
+            switch preview.result {
+            case .success(let widget):
+                summary(widget.manifest)
+            case .failure(let error):
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("O arquivo tem um erro").fontWeight(.medium)
+                        Text(error.text).font(.caption.monospaced()).textSelection(.enabled)
+                        Text("Dá para importar mesmo assim e corrigir depois: ele aparece na biblioteca com o erro.").font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                LabeledContent("Vai ser salvo como") {
+                    Text(preview.target).font(.system(.body, design: .monospaced))
+                }
+                if preview.renamed {
+                    Text("Já existe um arquivo com esse nome: o importado ganha um número no fim.").font(.caption).foregroundStyle(.secondary)
+                }
+                if preview.sameName {
+                    Text("Já há um widget seu com o mesmo nome; os dois vão aparecer na biblioteca.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Importar") {
+                    onImport()
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 480)
+    }
+
+    @ViewBuilder
+    private func summary(_ manifest: WidgetManifest) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.accentColor.opacity(0.14))
+                .frame(width: 40, height: 40)
+                .overlay(Image(systemName: manifest.icon).font(.title3).foregroundStyle(Color.accentColor))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(manifest.name).font(.headline)
+                if !manifest.description.isEmpty { Text(manifest.description).foregroundStyle(.secondary) }
+                Text("Tamanho \(manifest.size.default.w)×\(manifest.size.default.h) quadros (de \(manifest.size.min.w)×\(manifest.size.min.h) a \(manifest.size.max.w)×\(manifest.size.max.h))")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(manifest.options.isEmpty ? "Sem opções" : "Opções: \(manifest.options.map(\.label).joined(separator: ", "))")
+                    .font(.caption).foregroundStyle(.secondary)
+                Label("Compilou sem erros", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)
+            }
+        }
+        if manifest.network {
+            Label {
+                Text("Este widget declara que usa a internet. Ele roda na página do DeskWeb e pode buscar e enviar dados; importe só se confiar em quem o fez.")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            .font(.callout)
+            .padding(10)
+            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}
+
+// MARK: - Opções da instância
+
+private struct WidgetOptionsSheet: View {
+    let title: String
+    let specs: [WidgetOptionSpec]
+    let onSave: ([String: WidgetOptionValue]?) -> Void
+    @State private var values: [String: WidgetOptionValue]
+    @Environment(\.dismiss) private var dismiss
+
+    init(title: String, specs: [WidgetOptionSpec], chosen: [String: WidgetOptionValue]?,
+         onSave: @escaping ([String: WidgetOptionValue]?) -> Void) {
+        self.title = title
+        self.specs = specs
+        self.onSave = onSave
+        _values = State(initialValue: Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(chosen?[$0.key])) }))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Opções de \(title)").font(.title3.weight(.semibold)).padding(.horizontal, 20).padding(.top, 20)
+            Form {
+                ForEach(specs) { spec in
+                    field(spec)
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Button("Restaurar padrões") {
+                    values = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
+                }
+                Spacer()
+                Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Salvar") {
+                    let resolved = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(values[$0.key])) })
+                    let defaults = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
+                    onSave(resolved == defaults ? nil : resolved)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding([.horizontal, .bottom], 20)
+        }
+        .frame(width: 440, height: min(560, CGFloat(170 + specs.count * 44)))
+    }
+
+    @ViewBuilder
+    private func field(_ spec: WidgetOptionSpec) -> some View {
+        switch spec.type {
+        case .text:
+            TextField(spec.label, text: Binding(get: { values[spec.key]?.string ?? "" }, set: { values[spec.key] = .string($0) }),
+                      prompt: spec.placeholder.map(Text.init))
+        case .number:
+            let number = Binding<Double>(get: { values[spec.key]?.number ?? 0 }, set: { values[spec.key] = .number($0) })
+            LabeledContent(spec.label) {
+                HStack {
+                    TextField(spec.label, value: number, format: .number).labelsHidden().frame(width: 90).multilineTextAlignment(.trailing)
+                    Stepper(spec.label, value: number, in: (spec.min ?? -1e9)...(spec.max ?? 1e9), step: spec.step ?? 1).labelsHidden()
+                }
+            }
+        case .toggle:
+            Toggle(spec.label, isOn: Binding(get: { values[spec.key]?.bool ?? false }, set: { values[spec.key] = .bool($0) }))
+        case .choice:
+            Picker(spec.label, selection: Binding(get: { values[spec.key]?.string ?? "" }, set: { values[spec.key] = .string($0) })) {
+                ForEach(spec.choices ?? [], id: \.value) { Text($0.label).tag($0.value) }
+            }
+        case .date:
+            DatePicker(spec.label, selection: Binding(get: { Self.date(values[spec.key]?.string) },
+                                                     set: { values[spec.key] = .string(Self.dayFormatter.string(from: $0)) }),
+                       displayedComponents: .date)
+        case .color:
+            ColorPicker(spec.label, selection: Binding(get: { Self.color(values[spec.key]?.string) },
+                                                       set: { values[spec.key] = .string(Self.hex($0)) }),
+                        supportsOpacity: false)
+        }
+    }
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static func date(_ text: String?) -> Date {
+        text.flatMap { dayFormatter.date(from: $0) } ?? Date()
+    }
+
+    /// "#rgb" ou "#rrggbb" → Color (sRGB).
+    private static func color(_ text: String?) -> Color {
+        var hex = (text ?? "#ffffff").trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }
+        guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return .white }
+        return Color(.sRGB, red: Double((value >> 16) & 0xff) / 255, green: Double((value >> 8) & 0xff) / 255, blue: Double(value & 0xff) / 255)
+    }
+
+    private static func hex(_ color: Color) -> String {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return "#ffffff" }
+        let channel = { (v: CGFloat) in Int((max(0, min(1, v)) * 255).rounded()) }
+        return String(format: "#%02x%02x%02x", channel(rgb.redComponent), channel(rgb.greenComponent), channel(rgb.blueComponent))
+    }
+}

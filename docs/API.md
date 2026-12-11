@@ -1,0 +1,84 @@
+# API para páginas e widgets
+
+O que uma página aberta no DeskWeb recebe do app, e como escrever widgets. Visão geral no [README](../README.md).
+
+
+## Parâmetros na URL (no carregamento)
+| Parâmetro | Exemplo | Significado |
+|---|---|---|
+| `deskweb_screen` | `FB1E424F-…` | UUID estável do monitor |
+| `deskweb_screen_name` | `DELL P2419H` | Nome do monitor |
+| `deskweb_screen_index` | `2` | Ordem da tela (1 = principal) |
+| `deskweb_space` | `3` | "Mesa N" do Mission Control (ausente em app de tela cheia) |
+| `deskweb_space_id` | `42` | Id interno do Space |
+| `deskweb_space_count` | `6` | Total de mesas da tela |
+| `deskweb_opacity` | `0.85` | Opacidade da janela (0.2 a 1) |
+| `deskweb_clock` / `_seconds` / `_date` / `_context` | `1` / `0` | Relógio clássico |
+| `deskweb_template` | `sky` | Template da página padrão (`sky`, `classic` ou `panel`) |
+| `deskweb_city` / `_lat` / `_lon` | `Curitiba` / `-25.4191` / `-49.2655` | Céu: cidade e coordenadas |
+| `deskweb_info` / `_info_bottom` / `_sky_context` | `1` / `90` / `0` | Céu: faixa de informações, distância da borda (pt), tela e mesa |
+| `deskweb_sky_clock` / `_sky_date` / `_sky_place` | `1` / `1` / `1` | Céu: hora, data e cidade no alto |
+| `deskweb_landscape` | `mountains` | Céu: paisagem (`mountains`, `hills`, `dunes`, `sea`, `city`, `forest`, `lake`, `field`) |
+| `deskweb_sun_path` | `1` | Céu: pontilhado do caminho do sol |
+| `deskweb_weather` / `_weather_effects` / `_weather_info` | `0` / `1` / `1` | Céu: clima ao vivo (Open-Meteo, buscado pelo app a cada 15 min), efeitos na cena, item Tempo na faixa. O tempo chega só no JavaScript, em `window.deskweb.weather` |
+| `deskweb_panel_groups` | `cpu,memory,network` | Painel do Mac: cartões exibidos (grupos do Monitoramento) |
+| `deskweb_panel_layout` / `_panel_clock` / `_panel_charts` / `_panel_alerts` | `grid` / `1` / `1` / `1` | Painel: disposição (`grid` ou `column`), relógio e data, gráficos do último minuto, alertas |
+
+## Widgets (0.10.0)
+Na página padrão (Céu ao vivo ou Painel do Mac) há uma camada de widgets por tela, dividida em quadros quadrados que encaixam na tela: a altura útil é dividida pelas linhas (automático, com quadros de uns 120 pt, ou de 3 a 12), cabem quantas colunas der e a sobra da largura vira espaço entre elas; telas maiores têm mais quadros. No canto superior direito fica um espaço para os ícones da mesa, escolhido por tela (0 a 4 colunas × 1 linha até a altura toda; padrão 1 × 1). Em Ajustes › Widgets há também "Mostrar os ícones na mesa", que muda o `CreateDesktop` do Finder e o reinicia; desligado, nada fica reservado. Widgets se adicionam em **Ajustes › Widgets**; posição e tamanho se mudam em **Editar widgets** (barra de menu ou Ajustes), arrastando na própria tela; ao soltar, a página manda a disposição ao app (`window.webkit.messageHandlers.deskweb`, aceito só da página padrão), que grava por tela. A camada chega à página em `window.deskweb.widgets` (`grid`, `items`, `editing`). Embutidos: Relógio e CPU.
+
+## Widgets próprios (`.widget.vue`, 0.11.0)
+Um widget é um arquivo só: componente Vue 3 (`<script setup>` em JavaScript, `<template>`, `<style>`) mais um bloco `<widget>` com a configuração em JSON:
+```html
+<widget>
+{ "name": "Contador de dias", "description": "...", "icon": "calendar",
+  "size": { "default": [2, 1], "min": [2, 1], "max": [4, 2] },
+  "options": { "titulo": { "type": "text", "label": "Título", "default": "Férias" } },
+  "network": false }
+</widget>
+```
+- Props: `size` (`cols`, `rows`, `width`, `height`), `options` (o escolhido em "Opções…"), `system` (Monitoramento) e `context` (tela, ajustes, clima). Tipos de opção: `text`, `number` (`min`, `max`, `step`), `toggle`, `choice` (`choices`), `date` (`AAAA-MM-DD`), `color` (`#rrggbb`).
+- Só imports de `'vue'`; TypeScript, `src` e `lang` não são aceitos. O CSS fica no Shadow DOM do widget; a classe `.card` (fundo de vidro) já vem pronta.
+- Ficam em `~/Library/Application Support/DeskWeb/widgets`. Ajustes › Widgets › Biblioteca: Novo widget (modelos em `web/widget-templates`), Importar (ou arrastar o arquivo), Abrir pasta, Recarregar; por widget: Editar no app padrão, Mostrar no Finder, Exportar, Apagar (vai para o Lixo e sai das telas). O exemplo "Contador de dias" tem Duplicar. Salvar o arquivo atualiza as telas sozinho (FSEvents).
+- Guia completo dentro do app: **Ajustes › Guia de widgets** (formato, opções, todos os campos de `system` e `context`, estilo, regras e erros comuns, com exemplos para copiar).
+- O app compila com `widget-compiler.js` (gerado de `web/src/compiler`, roda no JavaScriptCore) e manda à página o código pronto em `widgets.definitions`; erros aparecem nos Ajustes e no lugar do widget, com a linha.
+
+A query e o `#fragmento` originais são preservados; `deskweb_*` antigos são substituídos.
+O Space na URL é o do momento do carregamento: a página **não** recarrega ao trocar de Space.
+
+## Idioma e formatos (0.12.0)
+**Ajustes › Idioma e formatos** (no pé da barra lateral): idioma do app (igual ao sistema ou um dos instalados: Português, English, Español), região, estilo da data (automática, curta, média, longa, ISO 8601), hora (igual ao sistema, 24 h, 12 h), temperatura (°C/°F; o vento acompanha em km/h ou mph) e primeiro dia da semana.
+- Tudo muda na hora ao salvar, sem reabrir: Ajustes, menu da barra, páginas padrão e widgets. O idioma também vai no `AppleLanguages` do próprio app, para os textos do macOS (painéis de arquivo) na próxima abertura.
+- JS: `window.deskweb.format` = `{ locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday }`.
+- URL: `deskweb_locale`, `deskweb_lang`, `deskweb_hour` (24/12), `deskweb_temp` (c/f), `deskweb_date_style`, `deskweb_week_start`.
+- Widgets: a prop `format` traz `format.time(d)`, `format.date(d)`, `format.temperature(°C)` (já converte), `format.wind(km/h)` e `format.number(n)`.
+- **Traduções: um arquivo por idioma em [`locales/`](../locales/README.md)** (`en.json`, `es.json`), com o texto em português como chave. O mesmo arquivo serve o app e as páginas. Idioma novo = arquivo novo; o seletor o mostra sozinho. `./scripts/check-strings.sh` lista o que falta traduzir.
+- No código: `String(localized: "…", bundle: .ui)` em Swift (o `Text("…")` do SwiftUI segue sozinho) e `t('…')` nas páginas.
+
+## Monitoramento do Mac (por grupo)
+Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`.
+- URL: `deskweb_<grupo>_<campo>` com o valor do carregamento (ex.: `deskweb_cpu_usage`, `deskweb_network_wifi_rssi`); listas viram `a,b,c`, booleanos `1/0`; listas de objetos (volumes) só no JS.
+- JS: `window.deskweb.system.<grupo>` e o evento `deskweb:system` a cada intervalo.
+- A lista completa de campos está em **Ajustes › Parâmetros**, gerada de `ParamCatalog` (um teste garante que bate com a URL real).
+- Só APIs públicas e sem permissões. Fase 2 (exigem permissão): Bluetooth, nome da rede Wi-Fi, Agenda.
+- `build/DeskWeb.app/Contents/MacOS/DeskWeb --dump-metrics` imprime uma leitura em JSON.
+
+## JavaScript (ao vivo)
+```js
+window.deskweb
+// { version, interactive, screen: { id, name, index },
+//   space: { index, id, count, fullscreen },
+//   settings: { opacity, clock, seconds, date, context },
+//   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },
+//   system: { cpu, memory, network, disk, power, gpu, system, activity } }
+
+addEventListener('deskweb:change', (e) => {
+  console.log(e.detail.space.index, e.detail.settings) // troca de mesa, modo interação ou ajuste salvo
+})
+```
+`window.deskweb` existe antes de qualquer script da página.
+
+O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, só leitura, a mesma do yabai). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
+
+## URLs aceitas
+`https://site.com`, `site.com` (vira https), `localhost:5173` / IP / `*.local` (vira http), `~/pasta/pagina.html`, `file:///...`.
