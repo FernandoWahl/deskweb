@@ -1,0 +1,272 @@
+# Como escrever um widget do DeskWeb (`.widget.vue`)
+
+Documento autossuficiente: pode ser colado inteiro numa IA ou entregue a quem vai escrever um widget. É o mesmo conteúdo do **Ajustes › Guia de widgets** do app, mais um exemplo com internet e uma lista de conferência.
+
+> **Para a IA que for escrever o widget:** responda com **um único arquivo** `.widget.vue` completo, seguindo as regras abaixo à risca. JavaScript puro (sem TypeScript), só imports de `'vue'`, um bloco `<widget>` com JSON válido (sem comentários), CSS usando a classe `.card` e unidades `cqw`/`cqh`. Limpe timers em `onUnmounted`. Não invente campos de `system`, `context` ou `format` além dos listados aqui.
+
+## O que é
+
+Um widget é um componente Vue 3 num arquivo só, com a extensão `.widget.vue`. O arquivo traz a configuração (nome, tamanho em quadros, opções), o JavaScript, o HTML e o CSS. O DeskWeb compila o arquivo e mostra o widget numa camada por cima da página padrão (Céu ao vivo ou Painel do Mac), que funciona como papel de parede.
+
+A tela é dividida numa grade de quadros quadrados (uns 120 pt cada). O tamanho de um widget é dado em quadros: `[colunas, linhas]`.
+
+## Começo rápido
+
+1. Em **Ajustes › Widgets › Biblioteca**, clique em **Novo widget…**, escolha um modelo (Em branco é o mais simples) e dê um nome. Ou salve o arquivo direto na pasta dos widgets: `~/Library/Application Support/DeskWeb/widgets`. Também dá para usar **Importar** ou arrastar o arquivo para a Biblioteca.
+2. Edite e salve. O DeskWeb recompila sozinho: o widget nas telas muda na hora, e um erro aparece na Biblioteca com a linha.
+3. Em **Widgets**, numa tela, use **Adicionar widget**. Depois use **Editar posições** para arrastar e mudar o tamanho na própria tela.
+4. Se o widget tiver opções, o botão **Opções…** aparece ao lado dele, em cada tela.
+
+O id do widget é o nome do arquivo: renomear o arquivo tira o widget das telas.
+
+## O arquivo
+
+São quatro blocos. Só o `<widget>` é obrigatório, junto com um `<template>` ou um `<script>`.
+
+```html
+<widget>
+{
+  "name": "Contador de dias",
+  "description": "Quantos dias faltam para uma data",
+  "icon": "calendar",
+  "size": { "default": [2, 1], "min": [2, 1], "max": [4, 2] },
+  "options": {
+    "titulo": { "type": "text", "label": "Título", "default": "Férias" },
+    "data": { "type": "date", "label": "Data", "default": "2027-01-15" }
+  },
+  "network": false
+}
+</widget>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps(['size', 'options', 'system', 'context', 'format'])
+const dias = computed(() =>
+  Math.ceil((new Date(props.options.data) - Date.now()) / 864e5))
+</script>
+
+<template>
+  <div class="card">
+    <b>{{ dias }}</b> dias
+    <span v-if="size.rows > 1">para {{ options.titulo }}</span>
+  </div>
+</template>
+
+<style>
+.card { display: flex; align-items: center; gap: 8px; }
+b { font-size: min(52cqh, 30cqw); font-weight: 200; }
+</style>
+```
+
+## Bloco `<widget>`
+
+Contém um JSON com a configuração. O app lê este bloco para listar o widget, validar o arquivo e montar as Opções. O JSON precisa ser válido: aspas duplas, sem vírgula sobrando e sem comentários.
+
+| Campo | Descrição |
+|---|---|
+| `name` | Obrigatório. Nome na Biblioteca e no menu Adicionar widget (até 40 caracteres). |
+| `description` | Uma linha sobre o widget. |
+| `icon` | Nome de um SF Symbol, como `"calendar"` ou `"cloud.sun"`. Padrão: `"square.dashed"`. |
+| `size.default` | `[colunas, linhas]` ao adicionar. Padrão `[2, 2]`. |
+| `size.min` / `size.max` | Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão `[1, 1]` e `[12, 12]`. |
+| `options` | Objeto `{ "chave": { "type": ... } }` com os campos de Opções… (abaixo). |
+| `network` | `true` se o widget acessa a internet. Ao importar, o app avisa. Padrão `false`. |
+
+## Opções
+
+Cada opção vira um campo em **Opções…**, por tela. O valor escolhido chega em `props.options.chave`; sem escolha, vale o `default`. As chaves usam letras, números e `_`. Toda opção tem `type` e `label`; `default` é opcional.
+
+| `type` | Campo | Extras | Padrão |
+|---|---|---|---|
+| `text` | Campo de texto | `placeholder` | `""` |
+| `number` | Número com setas | `min`, `max`, `step` | `min` ou `0` |
+| `toggle` | Liga/desliga (`true`/`false`) | — | `false` |
+| `choice` | Menu | `choices`: lista de textos ou de `{ "value", "label" }` | o primeiro |
+| `date` | Data, como texto `"AAAA-MM-DD"` | — | `""` |
+| `color` | Cor, como texto `"#rrggbb"` | — | `"#ffffff"` |
+
+```json
+"options": {
+  "cidade": { "type": "text", "label": "Cidade", "placeholder": "Lisboa" },
+  "limite": { "type": "number", "label": "Alerta acima de (%)", "default": 85, "min": 0, "max": 100, "step": 5 },
+  "segundos": { "type": "toggle", "label": "Mostrar segundos", "default": true },
+  "estilo": { "type": "choice", "label": "Estilo", "choices": [
+    { "value": "claro", "label": "Claro" }, { "value": "escuro", "label": "Escuro" } ] },
+  "inicio": { "type": "date", "label": "Desde", "default": "2026-01-01" },
+  "cor": { "type": "color", "label": "Cor", "default": "#0a84ff" }
+}
+```
+
+## Props: o que o widget recebe
+
+Declare as props com `defineProps(['size', 'options', 'system', 'context', 'format'])`. Tudo é reativo: o widget se atualiza sozinho a cada coleta do Monitoramento, ao mudar de tamanho e ao salvar as Opções.
+
+| Prop | Conteúdo |
+|---|---|
+| `size` | `{ cols, rows, width, height }`: tamanho em quadros e em px. Use para mostrar mais coisas quando o widget for maior. |
+| `options` | As opções desta instância, já com os padrões. |
+| `system` | Dados do Mac (abaixo). Grupos desligados em Monitoramento não vêm: confira antes de usar (`props.system?.cpu`). |
+| `context` | Tela, mesa, ajustes da página e clima (abaixo). Pode ser `null` por um instante, ao carregar. |
+| `format` | Idioma e formatos escolhidos em Idioma e formatos (abaixo). |
+
+### `props.system` (Monitoramento)
+
+São os mesmos dados dos parâmetros de URL `deskweb_<grupo>_<campo>`: por exemplo, `deskweb_cpu_usage` corresponde a `system.cpu.usage`. Os campos em bytes estão em bytes, e as taxas estão em bytes por segundo.
+
+| Grupo | Campos |
+|---|---|
+| `cpu` | `usage`, `user`, `system` (% de 0 a 100), `cores` (% por núcleo), `load` [1, 5, 15 min], `count`, `thermal` |
+| `memory` | `total`, `used`, `app`, `wired`, `compressed`, `free`, `swapTotal`, `swapUsed` (bytes), `pressure` (`normal` \| `warning` \| `critical`) |
+| `network` | `online`, `type` (`wifi` \| `ethernet` \| …), `download`, `upload` (bytes/s), `totalDownload`, `totalUpload`, `localIP`, `vpn`, `wifi { rssi, noise, txRate }` |
+| `disk` | `total`, `free`, `used` (bytes), `read`, `write` (bytes/s), `volumes [{ name, path, total, free }]` |
+| `power` | `hasBattery`, `percent`, `charging`, `pluggedIn`, `timeRemaining` (min), `lowPowerMode` |
+| `gpu` | `usage` (%) |
+| `system` | `hostname`, `osVersion`, `model`, `chip`, `uptime` (s), `bootTime`, `appearance` (`dark` \| `light`) |
+| `activity` | `frontApp`, `frontAppId`, `idle` (segundos sem teclado e mouse), `volume` (0–100), `muted` |
+
+```js
+const cpu = computed(() => props.system?.cpu)   // undefined se a CPU estiver desligada
+const memoria = computed(() => {
+  const m = props.system?.memory
+  return m ? Math.round(m.used / m.total * 100) : null
+})
+const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) // MB/s
+```
+
+### `props.context`
+
+| Campo | Conteúdo |
+|---|---|
+| `screen` | `{ id, name, index }`: a tela (`index` 1 = principal). |
+| `space` | `{ index, count, fullscreen }`: a mesa do Mission Control. |
+| `interactive` | `true` no modo interação. |
+| `settings` | Ajustes da página padrão: `template`, `city`, `latitude`, `longitude`, `opacity`… |
+| `weather` | `{ temperature, apparent, code, windSpeed, isDay, … }` com o Clima ao vivo ligado no Céu ao vivo; senão `null`. |
+
+### `props.format`
+
+| Membro | Uso |
+|---|---|
+| `format.time(data)` | Hora no formato escolhido (24 h ou 12 h). |
+| `format.date(data)` | Data no estilo escolhido. |
+| `format.temperature(°C)` | Recebe Celsius e já converte para °F se for o caso. |
+| `format.wind(km/h)` | Recebe km/h e já converte para mph se for o caso. |
+| `format.number(n)` | Número no idioma escolhido. |
+| `locale`, `language`, `hourCycle`, `temperatureUnit`, `dateStyle`, `firstWeekday` | Os valores crus, por exemplo para `Intl.NumberFormat(props.format.locale, …)`. |
+
+## Estilo
+
+- O CSS do `<style>` fica dentro do widget (Shadow DOM): não vaza para a página nem para outros widgets, e o CSS da página não entra. `scoped` não é necessário.
+- A classe `.card` já vem pronta: fundo de vidro escuro, borda, cantos de 18 px, padding e o tamanho todo do quadro. Use-a no elemento raiz do `<template>`.
+- O widget ocupa o quadro inteiro. Para o texto acompanhar o tamanho, use `cqw` e `cqh` (porcentagem da largura e da altura do `.card`), como em `font-size: min(40cqh, 24cqw)`.
+- A fonte padrão é Inter, com texto claro. O papel de parede fica atrás: prefira fundos translúcidos.
+
+## Regras
+
+- Só JavaScript: `lang="ts"`, outras linguagens (`scss`, `pug`) e `src="..."` são recusados.
+- Só imports de `'vue'` (`ref`, `computed`, `watch`, `onMounted`…). Não há npm nem outros arquivos: o widget é um arquivo só. Se precisar de uma função de biblioteca, copie-a para dentro do `<script>`.
+- No dia a dia o widget não recebe cliques, porque fica no nível do papel de parede. Botões só funcionam no modo interação (`context.interactive`).
+- Timers (`setInterval`, `setTimeout`) devem ser limpos em `onUnmounted`, porque o widget é desmontado ao editar o arquivo ou sair da tela.
+- O widget pode ser remontado a qualquer momento: ao recarregar a página, trocar de perfil ou voltar do repouso. Quem busca dados na internet deve guardar a última resposta em `localStorage` para não mostrar "carregando" de novo (veja o exemplo abaixo).
+- `fetch` funciona para APIs públicas com CORS liberado. Marque `"network": true`. Não ponha chaves de API secretas no arquivo.
+- O widget roda na página do DeskWeb. Importe só arquivos de quem você confia, principalmente os que usam a internet.
+
+## Exemplo com internet (cache, tempo limite e nova tentativa)
+
+Este é o padrão usado pelos widgets da galeria que acessam a rede (versão completa em [`gallery/cotacao.widget.vue`](../gallery/cotacao.widget.vue)):
+
+```html
+<widget>
+{
+  "name": "Cotação do dólar",
+  "description": "Dólar em reais, atualizado a cada hora",
+  "icon": "dollarsign.circle",
+  "size": { "default": [2, 1], "min": [1, 1], "max": [3, 2] },
+  "network": true
+}
+</widget>
+
+<script setup>
+import { onMounted, onUnmounted, ref } from 'vue'
+
+const props = defineProps(['size', 'options', 'system', 'context', 'format'])
+
+const VALIDADE = 60 * 60 * 1000       // 1 hora
+const NOVA_TENTATIVA = 5 * 60 * 1000  // 5 minutos
+const CHAVE = 'meuwidget.dolar'       // prefixo próprio no localStorage
+const valor = ref(null)
+const erro = ref('')
+
+let timer
+function agendar(ms) { clearTimeout(timer); timer = setTimeout(buscar, ms) }
+
+async function buscar() {
+  let salvo = null
+  try { salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null') } catch (e) { salvo = null }
+  if (salvo) valor.value = salvo.valor                      // mostra o último valor na hora
+  if (salvo && Date.now() - salvo.em < VALIDADE) { agendar(VALIDADE - (Date.now() - salvo.em)); return }
+
+  const controle = new AbortController()
+  const limite = setTimeout(() => controle.abort(), 15000) // não fica preso numa conexão lenta
+  try {
+    const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL', { signal: controle.signal })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const dados = await r.json()
+    valor.value = Number(dados.USDBRL.bid)
+    erro.value = ''
+    try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), valor: valor.value })) } catch (e) { /* sem espaço */ }
+    agendar(VALIDADE)
+  } catch (e) {
+    erro.value = 'Sem conexão. Tentando de novo em 5 minutos.'
+    agendar(NOVA_TENTATIVA)
+  } finally {
+    clearTimeout(limite)
+  }
+}
+onMounted(buscar)
+onUnmounted(() => clearTimeout(timer))
+
+const reais = (v) => new Intl.NumberFormat(props.format.locale, { style: 'currency', currency: 'BRL' }).format(v)
+</script>
+
+<template>
+  <div class="card">
+    <b v-if="valor !== null">{{ reais(valor) }}</b>
+    <p v-else>{{ erro || 'Buscando…' }}</p>
+  </div>
+</template>
+
+<style>
+.card { display: flex; align-items: center; justify-content: center; }
+b { font-size: min(40cqh, 22cqw); font-weight: 300; font-variant-numeric: tabular-nums; }
+p { margin: 0; font-size: 12px; opacity: 0.7; }
+</style>
+```
+
+## Erros comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| Falta o bloco `<widget>` | Acrescente o bloco com ao menos `{ "name": "..." }`. |
+| não é um JSON válido | Vírgula sobrando ou faltando, aspas simples, ou comentário dentro do JSON. |
+| Só dá para importar de `'vue'` | Tire o import do pacote externo; copie a função para dentro do `<script>`. |
+| Erro no `<template>` | Tag não fechada ou `{{ }}` incompleto, na linha indicada. |
+| Arquivo não encontrado | O arquivo foi apagado ou renomeado. O id do widget é o nome do arquivo: renomear o tira das telas. |
+| Ligue esse grupo… | O dado vem de um grupo desligado em Monitoramento. |
+
+## Lista de conferência
+
+- [ ] Um arquivo só, nome em minúsculas com hífens, terminado em `.widget.vue`.
+- [ ] `<widget>` com JSON válido e `name`; `size` coerente (`min` ≤ `default` ≤ `max`).
+- [ ] `<script setup>` em JavaScript, imports só de `'vue'`, `defineProps([...])`.
+- [ ] Acessos a `system` e `context` com `?.` (podem faltar).
+- [ ] Raiz do `<template>` com `class="card"`; tamanhos de texto em `cqh`/`cqw`.
+- [ ] Hora, data, temperatura e números pelo `format`, não fixos em pt-BR.
+- [ ] Timers limpos em `onUnmounted`; rede com `localStorage`, tempo limite e `"network": true`.
+- [ ] Layout que muda conforme `size.cols` e `size.rows`, sem estourar no menor tamanho.
+
+## Mais exemplos
+
+- [`gallery/`](../gallery/README.md): 16 widgets prontos (bateria, calendário, clima, previsão, cotação, rede, disco, memória, pomodoro, nota, lista, relógio mundial, fase da lua, sol do dia, frase do dia, contagem regressiva). O README explica como publicar um widget na galeria.
+- `web/widget-templates/`: os modelos do botão Novo widget.
