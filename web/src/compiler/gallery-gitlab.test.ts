@@ -1,0 +1,195 @@
+// @vitest-environment happy-dom
+// Widgets do GitLab da galeria: token compartilhado, cache, erros e o que cada um escolhe mostrar.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import * as Vue from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFormatter, DEFAULT_FORMAT } from '../i18n/format'
+import { compileWidget } from './compile'
+import { defaultOptions } from './manifest'
+
+const GALLERY = join(__dirname, '../../../gallery')
+const montados: Vue.App[] = []
+
+async function flush() {
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  await new Promise((r) => setTimeout(r, 0))
+}
+
+async function mount(file: string, options: Record<string, unknown> = {}, size = { cols: 4, rows: 2, width: 500, height: 300 }) {
+  const result = compileWidget(readFileSync(join(GALLERY, file), 'utf8'), file)
+  if (!result.ok) throw new Error(result.message)
+  const component = new Function('Vue', result.code)(Vue)
+  const el = document.createElement('div')
+  document.body.append(el)
+  const app = Vue.createApp({
+    render: () => Vue.h(component, {
+      size,
+      options: { ...defaultOptions(result.manifest), ...options },
+      system: {},
+      context: null,
+      format: createFormatter(DEFAULT_FORMAT),
+    }),
+  })
+  app.mount(el)
+  montados.push(app)
+  await flush()
+  return { el, app }
+}
+
+const minutosAtras = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+
+const mr = (iid: number, title: string, extra: Record<string, unknown> = {}) => ({
+  iid: String(iid), title, draft: false, webUrl: `https://gitlab.com/g/p/-/merge_requests/${iid}`, updatedAt: minutosAtras(30),
+  approved: false, approvalsRequired: 2, approvalsLeft: 1, detailedMergeStatus: 'NOT_APPROVED',
+  project: { name: 'price', fullPath: 'rd/price' }, headPipeline: { status: 'SUCCESS' }, ...extra,
+})
+
+const respostaMrs = {
+  data: {
+    currentUser: {
+      username: 'eu',
+      revisao: { nodes: [mr(412, 'Ajusta arredondamento do PMC'), mr(97, 'LMPM por canal', { draft: true })] },
+      atribuidos: { nodes: [] },
+      meus: { nodes: [mr(58, 'Campo origemPreco', { detailedMergeStatus: 'MERGEABLE', approved: true })] },
+    },
+  },
+}
+
+const pipeline = (status: string, ref: string, user: string, stages: [string, string][], minutos = 10) => ({
+  status, ref, createdAt: minutosAtras(minutos), finishedAt: status === 'RUNNING' ? null : minutosAtras(minutos - 5), duration: 300,
+  user: { username: user }, stages: { nodes: stages.map(([name, s]) => ({ name, status: s })) },
+})
+
+const respostaProjetos = {
+  data: {
+    currentUser: { username: 'eu' },
+    recentes: {
+      nodes: [
+        { name: 'bestprice', fullPath: 'rd/bestprice', pipelines: { nodes: [pipeline('RUNNING', 'feature/cache', 'eu', [['build', 'success'], ['test', 'running'], ['deploy', 'created']], 4)] } },
+        { name: 'discount', fullPath: 'rd/discount', pipelines: { nodes: [pipeline('FAILED', 'release/2.8.0', 'outra', [['build', 'success'], ['test', 'failed']], 60)] } },
+        { name: 'sem-ci', fullPath: 'rd/sem-ci', pipelines: { nodes: [] } },
+      ],
+    },
+  },
+}
+
+const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+
+describe('widgets do GitLab', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => {
+    while (montados.length) montados.pop()!.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('sem token avisa e não chama a API', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { el } = await mount('gitlab-mrs.widget.vue')
+    expect(el.textContent).toContain('Informe o token')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('MRs: mostra as seções, manda o token e usa o cache ao remontar', async () => {
+    const fetch = vi.fn(async () => ok(respostaMrs))
+    vi.stubGlobal('fetch', fetch)
+    const first = await mount('gitlab-mrs.widget.vue', { token: 'glpat-teste' })
+    expect(el(first).textContent).toContain('Revisão pedida a você')
+    expect(el(first).textContent).toContain('Ajusta arredondamento do PMC')
+    expect(el(first).textContent).toContain('pronto p/ merge')
+    expect(el(first).textContent).toContain('rascunho')
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://gitlab.com/api/graphql')
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer glpat-teste')
+    first.app.unmount()
+
+    const second = await mount('gitlab-mrs.widget.vue', { token: 'glpat-teste' })
+    expect(el(second).textContent).toContain('Ajusta arredondamento do PMC')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('MRs: sem rascunhos quando a opção está desligada', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok(respostaMrs)))
+    const { el } = await mount('gitlab-mrs.widget.vue', { token: 't', rascunhos: false })
+    expect(el.textContent).not.toContain('LMPM por canal')
+  })
+
+  it('o token de um widget vale para os outros do GitLab', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok(respostaMrs)))
+    await mount('gitlab-mrs.widget.vue', { token: 'glpat-compartilhado' })
+    const fetch = vi.fn(async () => ok(respostaProjetos))
+    vi.stubGlobal('fetch', fetch)
+    await mount('gitlab-pipelines.widget.vue')
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer glpat-compartilhado')
+  })
+
+  it('token recusado (401) pede para conferir', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+    const { el } = await mount('gitlab-mrs.widget.vue', { token: 'errado' })
+    expect(el.textContent).toContain('recusou o token')
+  })
+
+  it('sem rede, com cache vencido, mantém a lista e avisa', async () => {
+    localStorage.setItem('deskweb.gitlab.mrs.https://gitlab.com', JSON.stringify({
+      em: Date.now() - 60 * 60_000,
+      dados: { revisao: [{ id: 'x', iid: '1', titulo: 'MR guardado', rascunho: false, quando: minutosAtras(90), projeto: 'price', caminho: 'rd/price', pipeline: 'ok', exigidas: 0, faltam: 0, pronto: false }], atribuidos: [], meus: [] },
+    }))
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    const { el } = await mount('gitlab-mrs.widget.vue', { token: 't' })
+    expect(el.textContent).toContain('MR guardado')
+    expect(el.textContent).toContain('sem conexão')
+  })
+
+  it('pipelines: etapa da falha, etapa atual e projetos sem CI de fora', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok(respostaProjetos)))
+    const { el } = await mount('gitlab-pipelines.widget.vue', { token: 't' }, { cols: 2, rows: 3, width: 312, height: 474 })
+    expect(el.textContent).toContain('falhou em test')
+    expect(el.textContent).toContain('test · 1 de 3 etapas')
+    expect(el.textContent).not.toContain('sem-ci')
+  })
+
+  it('pipelines e pipeline em andamento dividem a mesma busca', async () => {
+    const fetch = vi.fn(async () => ok(respostaProjetos))
+    vi.stubGlobal('fetch', fetch)
+    await mount('gitlab-pipelines.widget.vue', { token: 't' })
+    const { el } = await mount('gitlab-andamento.widget.vue', { token: 't' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(el.textContent).toContain('bestprice · feature/cache')
+    expect(el.textContent).toContain('deploy')
+  })
+
+  it('em andamento: só as minhas por padrão; desligado, considera as dos outros', async () => {
+    const soDosOutros = JSON.parse(JSON.stringify(respostaProjetos))
+    soDosOutros.data.recentes.nodes[0].pipelines.nodes[0].user.username = 'outra'
+    vi.stubGlobal('fetch', vi.fn(async () => ok(soDosOutros)))
+    const minhas = await mount('gitlab-andamento.widget.vue', { token: 't' })
+    expect(minhas.el.textContent).toContain('Nenhuma pipeline sua')
+    localStorage.clear()
+    const todas = await mount('gitlab-andamento.widget.vue', { token: 't', minhas: false })
+    expect(todas.el.textContent).toContain('bestprice')
+  })
+
+  it('resumo conta MRs para revisar, falhas e pipelines rodando', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok({
+      data: {
+        currentUser: { username: 'eu', revisao: { count: 3 }, meus: { count: 2 } },
+        recentes: { nodes: [
+          { name: 'a', fullPath: 'rd/a', pipelines: { nodes: [{ status: 'FAILED' }] } },
+          { name: 'b', fullPath: 'rd/b', pipelines: { nodes: [{ status: 'RUNNING' }] } },
+          { name: 'c', fullPath: 'rd/c', pipelines: { nodes: [{ status: 'SUCCESS' }] } },
+        ] },
+      },
+    })))
+    const { el } = await mount('gitlab-resumo.widget.vue', { token: 't' }, { cols: 2, rows: 1, width: 312, height: 150 })
+    const texto = el.textContent!.replace(/\s+/g, ' ')
+    expect(texto).toContain('3para revisar')
+    expect(texto).toContain('1falha')
+    expect(texto).toContain('1rodando')
+  })
+})
+
+function el(m: { el: HTMLElement }) {
+  return m.el
+}

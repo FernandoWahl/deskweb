@@ -258,6 +258,66 @@
       "author": "Fernando Wahl",
       "preview": "previews/cotacao.png",
       "changes": "Mostra na hora a última cotação guardada e tenta de novo em 5 minutos se a busca falhar."
+    },
+    {
+      "id": "gitlab-mrs",
+      "name": "GitLab: merge requests",
+      "description": "MRs com revisão pedida a você e os seus, com pipeline e aprovações",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "gitlab-mrs.widget.vue",
+      "icon": "arrow.triangle.merge",
+      "size": [
+        4,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "gitlab-pipelines",
+      "name": "GitLab: pipelines",
+      "description": "A última pipeline de cada projeto, com branch, etapa e duração",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "gitlab-pipelines.widget.vue",
+      "icon": "gearshape.2",
+      "size": [
+        2,
+        3
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "gitlab-andamento",
+      "name": "GitLab: pipeline em andamento",
+      "description": "As etapas da sua pipeline mais recente, enquanto ela roda",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "gitlab-andamento.widget.vue",
+      "icon": "play.circle",
+      "size": [
+        4,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "gitlab-resumo",
+      "name": "GitLab: resumo",
+      "description": "Quantos MRs esperam você e quantas pipelines falharam ou estão rodando",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "gitlab-resumo.widget.vue",
+      "icon": "tray.full",
+      "size": [
+        2,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
     }
   ]
 }
