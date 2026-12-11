@@ -1,0 +1,541 @@
+<script setup lang="ts">
+import { fmt } from '../i18n/format'
+import { t } from '../i18n/messages'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useDeskweb } from '../deskweb/useDeskweb'
+import { computeSky, phaseName, type Location } from './astro'
+import { arcFor, arcPath, makeStars, pointOnArc } from './geometry'
+import { blendFor, resolveColors } from './scene'
+import { contextNote, formatClock, formatDate, momentLabel } from './text'
+import MoonDisc from './MoonDisc.vue'
+import ShootingStars from './ShootingStars.vue'
+import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
+import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
+import { createClock, isSimulated, type Simulation } from './clock'
+import { mixHex } from './scene'
+import LandLife from './LandLife.vue'
+import SkyLife from './SkyLife.vue'
+import SkyWeather from './SkyWeather.vue'
+import { FIREFLIES_BY_SEASON, isNewYear, momentsFor, seasonFor, type Season } from './life'
+import { classifyWeather, weatherSummary } from './weather'
+import type { WeatherSnapshot } from '../deskweb/types'
+
+const props = withDefaults(
+  defineProps<{
+    location: Location
+    simulation: Simulation
+    /** Faixa inferior com nascer, pôr, lua e nota. */
+    info?: boolean
+    /** Distância da faixa até a borda inferior (px). */
+    infoBottom?: number
+    /** Etiqueta de tela e mesa; null esconde. */
+    contextLabel?: string | null
+    /** Hora, data e cidade no alto. */
+    showClock?: boolean
+    showDate?: boolean
+    showPlace?: boolean
+    /** Estrelas cadentes frequentes, para testar o efeito. */
+    meteorsOften?: boolean
+    /** Paisagem do rodapé: montanhas, mar, cidade... */
+    landscape?: Landscape
+    /** Pontilhado do caminho do sol. */
+    sunPath?: boolean
+    /** Tempo atual; `forced` quando veio de `?weather=`. */
+    weather?: { snapshot: WeatherSnapshot; forced: boolean } | null
+    weatherEffects?: boolean
+    weatherInfo?: boolean
+    /** Estação forçada (`?season=`); senão, pela data e latitude. */
+    season?: Season | null
+  }>(),
+  {
+    info: true,
+    infoBottom: 90,
+    contextLabel: null,
+    showClock: true,
+    showDate: true,
+    showPlace: true,
+    meteorsOften: false,
+    landscape: DEFAULT_LANDSCAPE,
+    sunPath: true,
+    weather: null,
+    weatherEffects: true,
+    weatherInfo: true,
+    season: null,
+  },
+)
+
+/** Recálculo do céu: o sol anda ~0,25° por minuto, então 10 s já fica contínuo. */
+const SKY_INTERVAL = 10_000
+/** Com o tempo acelerado, o céu é recalculado a cada quadro do relógio. */
+const fast = props.simulation.speed > 1
+const TICK = fast ? 200 : 1000
+
+const clock = createClock(props.simulation)
+const now = ref(clock())
+const sky = shallowRef(computeSky(now.value, props.location))
+const size = ref({ width: window.innerWidth, height: window.innerHeight })
+
+let lastSky = Date.now()
+const timer = window.setInterval(() => {
+  now.value = clock()
+  if (fast || Date.now() - lastSky >= SKY_INTERVAL) {
+    sky.value = computeSky(now.value, props.location)
+    lastSky = Date.now()
+  }
+}, TICK)
+// Cidade trocada nos Ajustes: recalcula na hora, sem recarregar.
+watch(
+  () => [props.location.lat, props.location.lon],
+  () => {
+    sky.value = computeSky(now.value, props.location)
+    lastSky = Date.now()
+  },
+)
+const onResize = () => (size.value = { width: window.innerWidth, height: window.innerHeight })
+window.addEventListener('resize', onResize)
+
+onBeforeUnmount(() => {
+  window.clearInterval(timer)
+  window.removeEventListener('resize', onResize)
+})
+
+const { system } = useDeskweb()
+const paused = computed(() => system.value.power?.lowPowerMode === true)
+
+const stars = makeStars()
+const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
+const colors = computed(() => resolveColors(blend.value))
+const arc = computed(() => arcFor(size.value.width, size.value.height))
+const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
+const moonPoint = computed(() => (sky.value.moonArc === null ? null : pointOnArc(arc.value, sky.value.moonArc)))
+/** A lua só aparece com o céu escuro, como no design; some aos poucos no crepúsculo. */
+/** Estrelas cadentes só com a noite fechada (estrelas no brilho máximo). */
+const moonOpacity = computed(() => Math.min(1, Math.max(0, -sky.value.sunAltitude / 6)) * veil.value)
+
+// ——— Clima ———
+const weatherScene = computed(() =>
+  props.weather
+    ? classifyWeather(props.weather.snapshot, { sunAltitude: sky.value.sunAltitude, hour: now.value.getHours() }, props.weather.forced)
+    : null,
+)
+/** Efeitos na cena: só com o clima e a opção ligados. */
+const effects = computed(() => (props.weatherEffects ? weatherScene.value : null))
+const cloudCover = computed(() => effects.value?.clouds ?? 0)
+/** Quanto do sol, da lua e das estrelas passa pelas nuvens. */
+const veil = computed(() => 1 - cloudCover.value * 0.85)
+const night = computed(() => colors.value.stars > 0.9 && cloudCover.value < 0.5)
+const nightLevel = computed(() => colors.value.stars)
+const wet = computed(() => !!effects.value && (effects.value.rain > 0 || effects.value.snow > 0))
+const groundCover = computed(() => (effects.value?.snow ? 'snow' : effects.value?.frost ? 'frost' : null))
+/** Céu carregado escurece a paisagem (de dia; à noite ela já é escura). */
+const landColors = computed(() => {
+  const dim = (effects.value?.overcast ?? 0) * 0.35 * (1 - nightLevel.value)
+  return dim > 0 ? (colors.value.mountains.map((c) => mixHex(c, '#4b525e', dim)) as [string, string, string]) : colors.value.mountains
+})
+const weatherText = computed(() => (props.weatherInfo && weatherScene.value ? weatherSummary(weatherScene.value) : null))
+
+// ——— Vida nos biomas ———
+const season = computed(() => props.season ?? seasonFor(now.value, props.location.lat))
+const moments = computed(() => momentsFor(sky.value.sunAltitude, sky.value.morning))
+const newYear = computed(() => isNewYear(now.value))
+/** Sem clima, uma brisa leve balança o capim e gira o moinho. */
+const wind = computed(() => effects.value?.wind ?? 0.15)
+const cpu = computed(() => system.value.cpu?.usage ?? null)
+const layers = computed(() => silhouettes(props.landscape))
+const sunForWeather = computed(() => (sunPoint.value ? { x: sunPoint.value.x, altitude: sky.value.sunAltitude } : null))
+const lifeProps = computed(() => ({
+  landscape: props.landscape,
+  layers: layers.value,
+  colors: landColors.value,
+  night: nightLevel.value,
+  moments: moments.value,
+  season: season.value,
+  wind: wind.value,
+  snowy: groundCover.value === 'snow',
+  width: size.value.width,
+  paused: paused.value,
+  often: props.meteorsOften,
+}))
+
+/** Quem brilha na água (mar e lago): o sol acima do horizonte; senão, a lua. */
+const reflection = computed<Reflection | null>(() => {
+  const w = size.value.width
+  if (sunPoint.value && sky.value.sunAltitude > -1) {
+    return { x: sunPoint.value.x / w, color: colors.value.sun, strength: 0.6 * veil.value }
+  }
+  if (moonPoint.value && moonOpacity.value > 0) {
+    const light = Math.max(0.2, sky.value.moonIllumination)
+    return { x: moonPoint.value.x / w, color: '#dfe6ff', strength: 0.45 * light * moonOpacity.value }
+  }
+  return null
+})
+
+const time = computed(() => fmt().timeParts(now.value))
+const date = computed(() => formatDate(now.value))
+const simLabel = computed(() =>
+  isSimulated(props.simulation)
+    ? props.simulation.speed === 0
+      ? t('simulação')
+      : t('simulação {speed}×', { speed: props.simulation.speed })
+    : '',
+)
+const place = computed(() =>
+  [props.location.city, momentLabel(sky.value, now.value), simLabel.value].filter(Boolean).join(' · '),
+)
+const note = computed(() => contextNote(sky.value, now.value))
+const moonText = computed(
+  () => `${t(phaseName(sky.value.moonPhaseAngle))} · ${Math.round(sky.value.moonIllumination * 100)}%`,
+)
+
+const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px` })
+</script>
+
+<template>
+  <div class="scene">
+    <div class="layer" :style="{ background: blend.base.sky }" />
+    <div class="layer" :style="{ background: blend.top.sky, opacity: blend.weight }" />
+
+    <div class="layer" :class="{ desert: landscape === 'dunes' }" aria-hidden="true" :style="{ opacity: colors.stars * (1 - cloudCover) }">
+      <span
+        v-for="(star, i) in stars"
+        :key="i"
+        class="star"
+        :class="{ paused, flicker: star.flicker }"
+        :style="{
+          left: `${star.x}%`,
+          top: `${star.y}%`,
+          width: `${star.size}px`,
+          height: `${star.size}px`,
+          '--o': star.opacity,
+          opacity: star.opacity,
+          background: star.color,
+          boxShadow: star.size > 2 ? `0 0 4px ${star.color}` : 'none',
+          animationDelay: star.flicker ? `${star.flickerDelay}s` : `${star.delay}s`,
+          animationDuration: star.flicker ? `${star.flickerDuration}s` : undefined,
+        }"
+      />
+    </div>
+
+    <ShootingStars
+      :active="night"
+      :paused="paused"
+      :width="size.width"
+      :height="size.height"
+      :often="meteorsOften"
+    />
+
+    <svg v-if="sunPath" class="layer" aria-hidden="true" :width="size.width" :height="size.height" :viewBox="`0 0 ${size.width} ${size.height}`">
+      <path
+        :d="arcPath(arc)"
+        fill="none"
+        stroke="#ffffff"
+        stroke-opacity="0.18"
+        stroke-width="1.5"
+        stroke-dasharray="2 10"
+        stroke-linecap="round"
+      />
+    </svg>
+
+    <template v-if="sunPoint">
+      <div
+        class="body"
+        aria-hidden="true"
+        :style="{ ...at(sunPoint), opacity: veil, width: effects?.heat ? '560px' : '420px', height: effects?.heat ? '560px' : '420px', background: `radial-gradient(circle, ${colors.glow} 0%, rgba(0,0,0,0) 65%)` }"
+      />
+      <div
+        class="body"
+        aria-hidden="true"
+        :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil), width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
+      />
+    </template>
+
+    <template v-if="moonPoint && moonOpacity > 0">
+      <div
+        class="body"
+        aria-hidden="true"
+        :style="{
+          ...at(moonPoint),
+          opacity: moonOpacity,
+          width: '300px',
+          height: '300px',
+          background: 'radial-gradient(circle, rgba(220,228,255,0.16) 0%, rgba(220,228,255,0) 65%)',
+        }"
+      />
+      <MoonDisc
+        class="body"
+        :style="{ ...at(moonPoint), opacity: moonOpacity }"
+        :size="64"
+        :illumination="sky.moonIllumination"
+        :phase-angle="sky.moonPhaseAngle"
+        :latitude="location.lat"
+        shadow="#0d1430"
+        glow
+      />
+    </template>
+
+    <SkyWeather
+      v-if="effects"
+      part="sky"
+      :scene="effects"
+      :night="nightLevel"
+      :sun="sunForWeather"
+      :width="size.width"
+      :height="size.height"
+      :paused="paused"
+      :often="meteorsOften"
+    />
+
+    <SkyLandscape
+      :landscape="landscape"
+      :colors="landColors"
+      :night="colors.stars"
+      :reflection="reflection"
+      :paused="paused"
+      :width="size.width"
+      :height="size.height"
+      :often="meteorsOften"
+      :cpu="landscape === 'city' ? cpu : null"
+      :firefly-count="FIREFLIES_BY_SEASON[season]"
+      :cover="groundCover"
+    >
+      <template #back><LandLife part="back" v-bind="lifeProps" /></template>
+      <template #mid><LandLife part="mid" v-bind="lifeProps" /></template>
+      <template #front><LandLife part="front" v-bind="lifeProps" /></template>
+    </SkyLandscape>
+
+    <SkyLife
+      :landscape="landscape"
+      :moments="moments"
+      :night="nightLevel"
+      :season="season"
+      :new-year="newYear"
+      :wet="wet"
+      :width="size.width"
+      :height="size.height"
+      :paused="paused"
+      :often="meteorsOften"
+    />
+
+    <SkyWeather
+      v-if="effects"
+      part="air"
+      :scene="effects"
+      :night="nightLevel"
+      :sun="sunForWeather"
+      :width="size.width"
+      :height="size.height"
+      :paused="paused"
+      :often="meteorsOften"
+    />
+
+    <header v-if="showClock || showDate || showPlace || contextLabel" class="head">
+      <p v-if="showClock" class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></p>
+      <p v-if="showDate" class="date">{{ date }}</p>
+      <p v-if="showPlace" class="place">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+          <circle cx="12" cy="9.5" r="2.5" />
+        </svg>
+        {{ place }}
+      </p>
+      <span v-if="contextLabel" class="chip">{{ contextLabel }}</span>
+    </header>
+
+    <footer v-if="info" class="foot" :style="{ bottom: `${infoBottom}px` }">
+      <div class="item">
+        <span class="label">{{ t('Nascer do sol') }}</span>
+        <span class="value">{{ formatClock(sky.sunrise) }}</span>
+      </div>
+      <div class="item">
+        <span class="label">{{ t('Pôr do sol') }}</span>
+        <span class="value">{{ formatClock(sky.sunset) }}</span>
+      </div>
+      <div class="item">
+        <span class="label">{{ t('Lua') }}</span>
+        <span class="value moon-line">
+          <MoonDisc
+            :size="14"
+            :illumination="sky.moonIllumination"
+            :phase-angle="sky.moonPhaseAngle"
+            :latitude="location.lat"
+            shadow="rgba(13,20,48,0.85)"
+          />
+          {{ moonText }}
+        </span>
+      </div>
+      <div v-if="weatherText" class="item">
+        <span class="label">{{ t('Tempo') }}</span>
+        <span class="value">{{ weatherText }}</span>
+      </div>
+      <div class="note">{{ note }}</div>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.scene {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  color: #ffffff;
+  font-family: Inter, -apple-system, sans-serif;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+}
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  animation: twinkle 4s ease-in-out infinite;
+}
+/* Algumas estrelas ficam quase paradas e de vez em quando dão uma piscada dupla. */
+.star.flicker {
+  animation-name: flicker;
+  animation-timing-function: linear;
+}
+.desert {
+  filter: brightness(1.35);
+}
+.star.paused {
+  animation: none;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: var(--o);
+  }
+  50% {
+    opacity: calc(var(--o) * 0.35);
+  }
+}
+@keyframes flicker {
+  0%,
+  88%,
+  100% {
+    opacity: var(--o);
+    transform: scale(1);
+  }
+  90% {
+    opacity: calc(var(--o) * 0.15);
+  }
+  92% {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+  94% {
+    opacity: calc(var(--o) * 0.3);
+    transform: scale(1);
+  }
+  96% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star,
+  .star.flicker {
+    animation: none;
+  }
+}
+.body {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.mountains {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  /* Mais alta que no design: a faixa de informações fica dentro da montanha da frente. */
+  height: 340px;
+}
+.head {
+  position: absolute;
+  z-index: 1;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+  top: 56px;
+  left: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.head p {
+  margin: 0;
+}
+.time {
+  font-size: 112px;
+  line-height: 1;
+  font-weight: 200;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.date {
+  margin-top: 10px !important;
+  font-size: 20px;
+  font-weight: 300;
+  opacity: 0.92;
+}
+.place {
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.foot {
+  position: absolute;
+  z-index: 1;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
+  left: 64px;
+  right: 64px;
+  display: flex;
+  gap: 48px;
+  align-items: flex-end;
+}
+.chip {
+  /* Abaixo da cidade: o canto superior direito é dos ícones da mesa. */
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.92);
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.value {
+  font-size: 17px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+.moon-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.note {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+/* AM/PM do relógio de 12 h: menor, ao lado da hora. */
+.period { font-size: 0.32em; margin-left: 0.18em; letter-spacing: 0.02em; font-weight: 400; opacity: 0.8; }
+</style>

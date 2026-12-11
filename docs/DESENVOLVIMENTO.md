@@ -1,0 +1,95 @@
+# Desenvolvimento
+
+Como o DeskWeb funciona por dentro, como gerar o app e como lançar uma versão. Visão geral no [README](../README.md).
+
+## Como funciona
+- Uma janela sem borda por tela, no nível `desktopWindow`: abaixo dos ícones do Finder e de todas as janelas.
+- Cada monitor é identificado pelo UUID do display (`CGDisplayCreateUUIDFromDisplayID`), estável entre reconexões.
+- Tela nova usa a **URL padrão**. A URL própria de cada tela fica gravada em `UserDefaults` (`me.fwahl.deskweb`) e volta quando ela é reconectada.
+- **Modo interação** (`⌃⌥⌘I` ou menu): sobe as janelas para acima dos ícones e libera mouse e teclado. Repita o atalho para voltar.
+
+## Menu, atalhos e ajustes
+- Barra de menu: **Desativar/Ativar**, **Ajustes…**, **Modo interação**, **Recarregar todas** (`⌘R` com o menu aberto) e **Sair**.
+- Atalhos globais (`⌃⌥⌘` + letra não é usado pelo macOS): **`⌃⌥⌘I`** modo interação, **`⌃⌥⌘A`** ajustes.
+- **Desativar** fecha as janelas e as páginas (sem consumo); o app fica na barra com o ícone apagado. O estado é gravado.
+- Janela de ajustes (SwiftUI, barra lateral): **Página padrão** (template, opções e opacidade, com prévia), **Widgets**, **Guia de widgets**, **Monitoramento**, **Parâmetros** (documentação da API), **Telas e URLs**, **Idioma e formatos** e **Sobre** (abrir ao iniciar sessão, atualizações). Nada é gravado até **Salvar**.
+
+## Página padrão (templates)
+Usada pelas telas sem URL própria. Escolhida em Ajustes › Página padrão:
+
+| Template | O que mostra | Ajustes |
+|---|---|---|
+| **Céu ao vivo** (padrão) | Céu do lugar e da hora: degradê pela altura do sol, sol e lua no arco, fase da lua, nascer e pôr | Cidade (busca pelo nome, MapKit, sem permissão de localização), faixa de informações e distância da borda, tela e mesa |
+| **Relógio clássico** | Relógio, segundos, data, tela e mesa | Os mesmos de antes |
+| **Painel do Mac** | Cartões com CPU, memória, rede, disco, energia e sistema | Grupos, ordem e layout (coleta em Monitoramento) |
+
+A opacidade vale para os dois. O Céu é um app Vue em `web/`; o `build-app.sh` gera um único `index.html` e o coloca em `DeskWeb.app/Contents/Resources/templates/sky/`. Os cálculos de sol e lua são locais (astronomy-engine), sem rede. Para desenvolver: `npm --prefix web run dev` e abrir `http://localhost:5173/?at=2026-12-17T20:30&speed=600` (veja `web/README.md`).
+- `open build/DeskWeb.app --args --settings[=screens|page|widgets|metrics|params|language|about]` abre já nos ajustes.
+
+## Build
+```zsh
+swift test                 # testes do núcleo (DeskWebCore)
+npm --prefix web test      # testes dos templates e do compilador de widgets (Vitest)
+npm --prefix web run build:compiler  # widget-compiler.js (os testes Swift da biblioteca usam)
+./scripts/build-app.sh     # gera os templates (precisa do Node/npm) e build/DeskWeb.app
+./scripts/check-strings.sh # traduções que faltam ou sobram em locales/*.json
+open build/DeskWeb.app
+```
+Sair: menu do ícone → "Sair do DeskWeb" (ou `pkill -x DeskWeb`).
+
+### Lançar uma versão
+1. Suba `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data).
+2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64) e `dist/DeskWeb-<versão>.dmg` com o `.sha256`.
+3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG anexado. O repositório vem de `DeskWebRepository` no `Info.plist`.
+
+Ícone: `./scripts/make-icon.sh icone-1024.png` gera `Resources/AppIcon.icns`; o build o inclui sozinho.
+
+## Estrutura
+| Caminho | Papel |
+|---|---|
+| `Sources/DeskWebCore` | Lógica pura e testada: URLs, telas, ajustes, formatos e idiomas, widgets, métricas, atualizações |
+| `Sources/DeskWeb` | AppKit: janelas, WebKit, menu de status, atalho global; `Settings*.swift`: janela de ajustes (SwiftUI) |
+| `web/` | Páginas padrão em Vue + TypeScript (Céu ao vivo, Painel do Mac, widgets embutidos) e o compilador de widgets |
+| `locales/` | Traduções, um arquivo por idioma ([guia](../locales/README.md)) |
+| `scripts/` | Build do app, DMG, ícone, verificação das traduções e lançamento |
+| `Resources/` | `Info.plist` (`LSUIElement`: sem Dock; ATS liberado para qualquer site) e o ícone (`AppIcon.svg` é a fonte) |
+
+Depuração da página: com o modo interação ativo, clique direito → Inspecionar Elemento.
+
+## Repositório no GitHub
+
+O aceite do [CLA](../CLA.md) é obrigatório em todo pull request de outra pessoa. Quem cobra é o workflow
+[`.github/workflows/cla.yml`](../.github/workflows/cla.yml): ele comenta no pull request, espera o comentário
+"Li o CLA e concordo com os termos" e grava a assinatura em `signatures/cla.json`, no branch `cla-signatures`.
+Para ele bloquear de fato, configure uma vez, depois de criar o repositório:
+
+1. **Branch das assinaturas** (o robô grava ali, fora da main):
+   ```zsh
+   git switch --orphan cla-signatures
+   git commit --allow-empty -m "chore(cla): branch das assinaturas do CLA"
+   git push -u origin cla-signatures
+   git switch main
+   ```
+2. **Regra na main**: merge só por pull request e com a verificação `cla` verde. O dono do repositório (papel
+   admin) pode pular a regra para enviar direto.
+   ```zsh
+   gh api -X POST repos/FernandoWahl/deskweb/rulesets --input - <<'JSON'
+   {
+     "name": "main protegida (CLA obrigatório)",
+     "target": "branch",
+     "enforcement": "active",
+     "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+     "bypass_actors": [ { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" } ],
+     "rules": [
+       { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
+         "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false } },
+       { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": false,
+         "required_status_checks": [ { "context": "cla" } ] } }
+     ]
+   }
+   JSON
+   ```
+3. Em **Settings › Actions › General › Workflow permissions**, deixe **Read and write permissions** (o robô
+   comenta e grava a assinatura).
+
+O pull request de quem já aceitou passa direto. Para refazer a verificação, comente `recheck` no pull request.

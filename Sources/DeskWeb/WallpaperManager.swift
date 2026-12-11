@@ -1,0 +1,366 @@
+import AppKit
+import DeskWebCore
+
+struct ConnectedScreen {
+    let id: String          // chave no ScreenStore (UUID, com sufixo se repetido)
+    let displayUUID: String // UUID real do monitor, usado para achar o Space
+    let name: String
+    let index: Int          // 1 = tela principal
+    let size: CGSize        // em pontos, para a grade de widgets
+}
+
+extension Notification.Name {
+    /// Widgets de alguma tela mudaram (arrastados na página ou editados nos Ajustes).
+    static let deskwebWidgetsChanged = Notification.Name("deskwebWidgetsChanged")
+    /// A biblioteca de widgets de arquivo foi relida (arquivo criado, editado, importado ou apagado).
+    static let deskwebWidgetLibraryChanged = Notification.Name("deskwebWidgetLibraryChanged")
+}
+
+/// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
+final class WallpaperManager {
+    private let store: ScreenStore
+    private(set) var wallpapers: [String: ScreenWallpaper] = [:]
+    private(set) var connected: [ConnectedScreen] = []
+    private(set) var isInteractive = false
+    /// Modo "Editar widgets": como o modo interação, mais a grade na página padrão.
+    private(set) var isEditingWidgets = false
+    private(set) var isEnabled: Bool
+    private var spaceObserver: NSObjectProtocol?
+    let monitor = SystemMonitor()
+    let weather = WeatherMonitor()
+    /// Widgets de arquivo (`~/Library/Application Support/DeskWeb/widgets`) e o exemplo do app.
+    let library = WidgetLibrary(
+        folder: WidgetLibrary.defaultFolder,
+        templatesFolder: Bundle.main.url(forResource: "widget-templates", withExtension: nil),
+        compilerScript: Bundle.main.url(forResource: "widget-compiler", withExtension: "js")
+    )
+    private var libraryWatcher: FolderWatcher?
+
+    init(store: ScreenStore) {
+        self.store = store
+        self.isEnabled = store.isEnabled
+        startLibrary()
+        monitor.onUpdate = { [weak self] snapshot in
+            self?.wallpapers.values.forEach { $0.updateSystem(snapshot) }
+        }
+        weather.onUpdate = { [weak self] _ in
+            self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
+        }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.refreshContexts()
+        }
+    }
+
+    deinit {
+        if let spaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver) }
+    }
+
+    /// Desativado: fecha janelas e páginas (o app continua na barra de menu). Ativado: recria tudo.
+    func setEnabled(_ enabled: Bool) {
+        guard enabled != isEnabled else { return }
+        if !enabled { setEditingWidgets(false); setInteractive(false) }
+        isEnabled = enabled
+        store.isEnabled = enabled
+        if enabled {
+            syncScreens()
+        } else {
+            wallpapers.values.forEach { $0.close() }
+            wallpapers.removeAll()
+        }
+        applySystemSettings()
+    }
+
+    /// Liga, desliga ou reconfigura a coleta de métricas conforme os ajustes e o estado do app.
+    func applySystemSettings() {
+        monitor.apply(store.systemSettings, running: isEnabled)
+        let page = store.pageSettings
+        weather.apply(enabled: isEnabled && page.weather && page.template == .sky,
+                      latitude: page.latitude, longitude: page.longitude)
+    }
+
+    /// Registra as telas conectadas e, se ativado, cria janelas para as novas,
+    /// ajusta as existentes e fecha as desconectadas.
+    func syncScreens() {
+        let spaces = Spaces.managedDisplays()
+        var seen: [ConnectedScreen] = []
+        var seenIDs = Set<String>()
+
+        for (offset, screen) in NSScreen.screens.enumerated() {
+            let uuid = screen.stableID
+            let id = uniqueID(base: uuid, taken: seenIDs)
+            let info = ConnectedScreen(id: id, displayUUID: uuid, name: screen.localizedName, index: offset + 1,
+                                       size: screen.frame.size)
+            seenIDs.insert(id)
+            seen.append(info)
+            store.register(id: id, name: info.name)
+            guard isEnabled else { continue }
+
+            let context = makeContext(for: info, spaces: spaces)
+            if let existing = wallpapers[id] {
+                existing.update(screen: screen)
+                existing.updateContext(context)
+            } else {
+                let wallpaper = ScreenWallpaper(screen: screen, screenID: id, context: context)
+                wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
+                if let latest = monitor.latest { wallpaper.updateSystem(latest) }
+                wallpaper.load(resolvedURL(for: id))
+                wallpaper.setInteractive(isInteractive)
+                wallpapers[id] = wallpaper
+            }
+        }
+
+        for id in wallpapers.keys where !seenIDs.contains(id) {
+            wallpapers[id]?.close()
+            wallpapers[id] = nil
+        }
+        connected = seen
+    }
+
+    /// Recalcula Space e modo interação e avisa as páginas (sem recarregar).
+    func refreshContexts() {
+        let spaces = Spaces.managedDisplays()
+        for info in connected {
+            wallpapers[info.id]?.updateContext(makeContext(for: info, spaces: spaces))
+        }
+    }
+
+    /// Recarrega só as telas cuja URL efetiva mudou (após editar a configuração).
+    func applyURLs() {
+        for (id, wallpaper) in wallpapers {
+            let url = resolvedURL(for: id)
+            if url != wallpaper.currentURL { wallpaper.load(url) }
+        }
+    }
+
+    func reload(id: String) {
+        wallpapers[id]?.reload()
+    }
+
+    func reloadAll() {
+        wallpapers.values.forEach { $0.reload() }
+    }
+
+    func toggleInteractive() {
+        guard isEnabled else { return }
+        setInteractive(!isInteractive)
+    }
+
+    func setInteractive(_ interactive: Bool) {
+        isInteractive = interactive
+        if !interactive { isEditingWidgets = false }
+        wallpapers.values.forEach { $0.setInteractive(interactive) }
+        refreshContexts()
+        guard interactive else { return }
+
+        NSApp.activate(ignoringOtherApps: true)
+        let mouse = NSEvent.mouseLocation
+        let target = wallpapers.values.first { NSMouseInRect(mouse, $0.frame, false) } ?? wallpapers.values.first
+        target?.makeKey()
+    }
+
+    func toggleEditingWidgets() {
+        guard isEnabled else { return }
+        setEditingWidgets(!isEditingWidgets)
+    }
+
+    /// Entra ou sai do modo "Editar widgets" (que sobe as janelas como o modo interação).
+    func setEditingWidgets(_ editing: Bool) {
+        if editing {
+            setInteractive(true)
+            isEditingWidgets = true
+            refreshContexts()
+        } else if isEditingWidgets {
+            setInteractive(false) // também zera isEditingWidgets e avisa as páginas
+        }
+    }
+
+    // MARK: - Widgets
+
+    /// Grade da tela conectada, com o quadro escolhido para ela.
+    func grid(for id: String) -> WidgetGrid? {
+        guard let info = connected.first(where: { $0.id == id }) else { return nil }
+        return WidgetGrid(width: info.size.width, height: info.size.height, layer: store.widgets(for: id),
+                          iconsVisible: DesktopIcons.visible)
+    }
+
+    /// Tamanhos de todos os widgets conhecidos: embutidos e os de arquivo que compilaram.
+    func widgetSpecs() -> [String: WidgetSpec] {
+        var specs = WidgetSpec.builtIn
+        for widget in library.widgets {
+            if let manifest = widget.compiled?.manifest { specs[widget.id] = WidgetSpec(manifest: manifest, title: widget.title) }
+        }
+        return specs
+    }
+
+    /// Coloca um widget (embutido ou de arquivo) na primeira posição livre. Devolve false se não houver espaço.
+    @discardableResult
+    func addWidget(_ widget: String, to id: String) -> Bool {
+        guard let grid = grid(for: id), let spec = widgetSpecs()[widget] else { return false }
+        var layer = store.widgets(for: id)
+        for size in [spec.defaultSize, spec.minSize] {
+            if let spot = grid.firstFree(size, among: layer.widgets) {
+                layer.widgets.append(WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h))
+                saveWidgets(layer, for: id)
+                return true
+            }
+        }
+        return false
+    }
+
+    func removeWidget(_ instance: String, from id: String) {
+        var layer = store.widgets(for: id)
+        layer.widgets.removeAll { $0.id == instance }
+        saveWidgets(layer, for: id)
+    }
+
+    /// Opções de uma instância (nil = voltar aos padrões do arquivo).
+    func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {
+        var layer = store.widgets(for: id)
+        guard let index = layer.widgets.firstIndex(where: { $0.id == instance }) else { return }
+        layer.widgets[index].options = options
+        saveWidgets(layer, for: id)
+    }
+
+    /// Em quantas telas (gravadas, conectadas ou não) um widget aparece.
+    func screensUsing(_ widget: String) -> Int {
+        store.allWidgets.values.filter { layer in layer.widgets.contains { $0.widget == widget } }.count
+    }
+
+    // MARK: - Biblioteca de widgets de arquivo
+
+    private func startLibrary() {
+        do {
+            try library.ensureFolder()
+        } catch {
+            NSLog("DeskWeb: não foi possível criar a pasta de widgets: \(error)")
+        }
+        library.reload()
+        libraryWatcher = FolderWatcher(url: library.folder) { [weak self] in self?.reloadLibrary() }
+    }
+
+    /// Relê a pasta (recompila o que mudou) e atualiza as páginas e os Ajustes.
+    func reloadLibrary() {
+        library.reload()
+        refreshContexts()
+        NotificationCenter.default.post(name: .deskwebWidgetLibraryChanged, object: nil)
+    }
+
+    /// Manda o arquivo para o Lixo e tira o widget de todas as telas.
+    func deleteLibraryWidget(_ widget: LibraryWidget) throws {
+        try library.delete(widget)
+        for (id, var layer) in store.allWidgets where layer.widgets.contains(where: { $0.widget == widget.id }) {
+            layer.widgets.removeAll { $0.widget == widget.id }
+            store.setWidgets(layer, for: id)
+        }
+        reloadLibrary()
+        NotificationCenter.default.post(name: .deskwebWidgetsChanged, object: nil)
+    }
+
+    /// Espaço reservado aos ícones da mesa (colunas × linhas; nil = altura toda); quem estiver nele muda de lugar.
+    func setIconArea(columns: Int, rows: Int?, for id: String) {
+        var layer = store.widgets(for: id)
+        layer.iconColumns = columns
+        layer.iconRows = rows
+        rearrange(&layer, for: id)
+    }
+
+    /// Liga ou desliga os ícones da mesa no Finder. Desligados, a área reservada some de todas as telas.
+    func setDesktopIconsVisible(_ visible: Bool) throws {
+        try DesktopIcons.setVisible(visible)
+        for info in connected {
+            var layer = store.widgets(for: info.id)
+            rearrange(&layer, for: info.id)
+        }
+    }
+
+    /// Linhas da grade (nil = automático); a disposição é reajustada à grade nova.
+    func setRows(_ rows: Int?, for id: String) {
+        var layer = store.widgets(for: id)
+        layer.rows = rows
+        rearrange(&layer, for: id)
+    }
+
+    private func rearrange(_ layer: inout ScreenWidgets, for id: String) {
+        if let info = connected.first(where: { $0.id == id }) {
+            let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
+            layer.widgets = grid.arrange(layer.widgets, specs: widgetSpecs())
+        }
+        saveWidgets(layer, for: id)
+    }
+
+    private func saveWidgets(_ layer: ScreenWidgets, for id: String) {
+        store.setWidgets(layer, for: id)
+        refreshContexts()
+        NotificationCenter.default.post(name: .deskwebWidgetsChanged, object: id)
+    }
+
+    private func handle(_ message: PageMessage, from id: String) {
+        switch message {
+        case .doneEditing:
+            setEditingWidgets(false)
+        case .layout(let items):
+            guard let grid = grid(for: id) else { return }
+            var layer = store.widgets(for: id)
+            layer.widgets = grid.arrange(items, specs: widgetSpecs()) // a página já valida; aqui é a garantia
+            saveWidgets(layer, for: id)
+        }
+    }
+
+    /// Contexto atual de cada tela conectada (mesmo com o DeskWeb desativado), para a tela de ajustes.
+    func currentContexts() -> [String: DeskContext] {
+        let spaces = Spaces.managedDisplays()
+        return Dictionary(uniqueKeysWithValues: connected.map { ($0.id, makeContext(for: $0, spaces: spaces)) })
+    }
+
+    private func makeContext(for info: ConnectedScreen, spaces: [[String: Any]]) -> DeskContext {
+        DeskContext(
+            screen: .init(id: info.id, name: info.name, index: info.index),
+            space: SpaceResolver.current(in: spaces, displayUUID: info.displayUUID),
+            interactive: isInteractive,
+            settings: store.pageSettings,
+            weather: weather.latest,
+            widgets: widgetLayer(for: info),
+            format: store.pageSettings.formats.resolved(system: .current)
+        )
+    }
+
+    /// Só a página padrão (Céu ou Painel) tem a camada de widgets.
+    private func widgetLayer(for info: ConnectedScreen) -> WidgetLayer? {
+        guard resolvedURL(for: info.id) == nil, store.pageSettings.template != .classic else { return nil }
+        let layer = store.widgets(for: info.id)
+        let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
+        let items = grid.arrange(layer.widgets, specs: widgetSpecs())
+        return WidgetLayer(grid: grid, items: items, editing: isEditingWidgets, definitions: definitions(for: items))
+    }
+
+    /// Código compilado (ou o erro) de cada widget de arquivo usado nos itens.
+    private func definitions(for items: [WidgetPlacement]) -> [String: WidgetPageDefinition] {
+        var result: [String: WidgetPageDefinition] = [:]
+        for id in Set(items.map(\.widget)) where BuiltInWidget(rawValue: id) == nil {
+            if let widget = library.widget(id: id) {
+                result[id] = WidgetPageDefinition(widget)
+            } else {
+                result[id] = WidgetPageDefinition(name: id, code: nil, css: nil, min: WidgetSize(w: 1, h: 1), max: WidgetSize(w: 12, h: 12),
+                                                  error: String(localized: "Arquivo não encontrado (apagado ou renomeado)", bundle: .ui))
+            }
+        }
+        return result
+    }
+
+    private func resolvedURL(for id: String) -> URL? {
+        store.effectiveURL(for: id).flatMap(URLInput.normalize)
+    }
+
+    /// Dois monitores idênticos sem número de série podem ter o mesmo UUID.
+    private func uniqueID(base: String, taken: Set<String>) -> String {
+        var id = base
+        var n = 2
+        while taken.contains(id) {
+            id = "\(base)#\(n)"
+            n += 1
+        }
+        return id
+    }
+}

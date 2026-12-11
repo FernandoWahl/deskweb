@@ -1,0 +1,21 @@
+.clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2cqh;
+  text-align: center;
+}
+.time {
+  font-size: min(58cqh, 30cqw);
+  font-weight: 200;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.date {
+  font-size: clamp(11px, min(10cqh, 6cqw), 22px);
+  color: rgba(255, 255, 255, 0.7);
+}
+/* AM/PM do relógio de 12 h: menor, ao lado da hora. */
+.period { font-size: 0.32em; margin-left: 0.18em; letter-spacing: 0.02em; font-weight: 400; opacity: 0.8; }
