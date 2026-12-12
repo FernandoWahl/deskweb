@@ -11,7 +11,8 @@
   <a href="docs/API.md">API para páginas</a> ·
   <a href="docs/DESENVOLVIMENTO.md">Desenvolvimento</a> ·
   <a href="locales/README.md">Traduzir</a> ·
-  <a href="https://github.com/sponsors/FernandoWahl">Apoiar ❤️</a>
+  <a href="https://github.com/sponsors/FernandoWahl">Apoiar ❤️</a> ·
+  <a href="README.en.md">English</a>
 </p>
 
 ![Céu ao vivo: pôr do sol sobre as montanhas, com relógio, nascer e pôr do sol, lua e tempo](docs/images/ceu.png)
@@ -33,16 +34,24 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 ## Recursos
 
 - **Uma URL por monitor**, lembrada quando o monitor é reconectado.
-- **Widgets** numa grade por cima da página: relógio, CPU e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes).
+- **Widgets** numa grade por cima da página: relógio, CPU e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
 - **Dados do Mac para a página**: tela, mesa, ajustes, tempo e métricas do sistema, por JavaScript (`window.deskweb`) ou na URL. Veja a [API](docs/API.md).
 - **Modo interação** (`⌃⌥⌘I`): a página passa para a frente e aceita mouse e teclado; o mesmo atalho devolve ao fundo.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
-- **Galeria de widgets**: 16 widgets prontos (métricas do Mac, clima e céu, tempo e datas, produtividade) para instalar com um clique, com aviso de versão nova.
+- **Galeria de widgets**: 24 widgets prontos (métricas do Mac, clima e céu, tempo e datas, produtividade, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
 - **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
 
 ## Instalar
+
+Com o [Homebrew](https://brew.sh):
+
+```zsh
+brew install --cask fernandowahl/tap/deskweb
+```
+
+O cask já libera o app no Gatekeeper; depois é só o passo 3. Sem Homebrew:
 
 1. Baixe o `DeskWeb-<versão>.dmg` em [Releases](https://github.com/FernandoWahl/deskweb/releases), abra e arraste o **DeskWeb** para **Aplicativos**.
 2. Na primeira vez o macOS avisa que não consegue verificar o app. O DeskWeb é assinado só localmente, sem conta paga da Apple e sem notarização. Feche o aviso, abra **Ajustes do Sistema › Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso vale uma vez por versão.
@@ -76,7 +85,7 @@ addEventListener('deskweb:change', (e) => {
 })
 ```
 
-Referência completa, parâmetros na URL e widgets: [docs/API.md](docs/API.md).
+Referência completa e parâmetros na URL: [docs/API.md](docs/API.md). Para escrever widgets, com exemplos e checklist: [docs/WIDGETS.md](docs/WIDGETS.md).
 
 ## Desenvolvimento
 
