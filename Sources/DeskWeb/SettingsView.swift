@@ -430,7 +430,7 @@ private struct PagePane: View {
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
-                            TextField("Cidade", text: $search.query, prompt: Text("Digite o nome da cidade"))
+                            TextField("Cidade", text: $search.query, prompt: Text("Cidade, bairro ou endereço"))
                                 .labelsHidden()
                                 .textFieldStyle(.roundedBorder)
                                 .onSubmit { search.search() }

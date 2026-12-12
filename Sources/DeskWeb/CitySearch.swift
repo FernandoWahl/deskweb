@@ -1,15 +1,16 @@
 import Foundation
 import MapKit
+import DeskWebCore
 
-/// Busca de cidade pelo nome, com a busca de endereços do próprio macOS (MapKit).
+/// Busca de cidade, bairro ou endereço pelo nome, com a busca de endereços do próprio macOS (MapKit).
 /// Grátis, sem chave e sem permissão de Localização: procura pelo nome, não pela posição do Mac.
 @MainActor
 final class CitySearch: ObservableObject {
     struct Result: Identifiable, Equatable {
         let id: String
-        /// "Curitiba, PR, Brasil"
+        /// "Vila Mariana, São Paulo, SP, Brasil"
         let label: String
-        /// "Curitiba", gravado como nome da cidade
+        /// "Vila Mariana" (ou "Curitiba"), gravado como nome do lugar
         let city: String
         let latitude: Double
         let longitude: Double
@@ -61,14 +62,14 @@ final class CitySearch: ObservableObject {
         var seen = Set<String>()
         return items.compactMap { item in
             let placemark = item.placemark
-            guard let city = placemark.locality ?? item.name else { return nil }
-            let label = [city, placemark.administrativeArea, placemark.country]
-                .compactMap { $0 }
-                .reduce(into: [String]()) { parts, part in if !parts.contains(part) { parts.append(part) } }
-                .joined(separator: ", ")
-            guard seen.insert(label).inserted else { return nil }
+            let street = [placemark.thoroughfare, placemark.subThoroughfare].compactMap { $0 }.joined(separator: ", ")
+            guard let place = PlaceName.make(street: street, neighborhood: placemark.subLocality,
+                                             city: placemark.locality ?? item.name,
+                                             state: placemark.administrativeArea, country: placemark.country),
+                  seen.insert(place.label).inserted else { return nil }
             let coordinate = placemark.coordinate
-            return Result(id: label, label: label, city: city, latitude: coordinate.latitude, longitude: coordinate.longitude)
+            return Result(id: place.label, label: place.label, city: place.name,
+                          latitude: coordinate.latitude, longitude: coordinate.longitude)
         }
     }
 }
