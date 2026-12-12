@@ -1,0 +1,128 @@
+// @vitest-environment happy-dom
+// Widgets de agentes da galeria: leem context.agents e context.inbox, que o app manda (Ajustes › Agentes de IA).
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import * as Vue from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createFormatter, DEFAULT_FORMAT } from '../i18n/format'
+import type { AgentSession, InboxCard } from '../deskweb/types'
+import { compileWidget } from './compile'
+import { defaultOptions } from './manifest'
+
+const GALLERY = join(__dirname, '../../../gallery')
+const montados: Vue.App[] = []
+
+afterEach(() => {
+  montados.splice(0).forEach((app) => app.unmount())
+  document.body.innerHTML = ''
+})
+
+function mount(file: string, context: unknown, options: Record<string, unknown> = {}, size = { cols: 4, rows: 4, width: 500, height: 500 }) {
+  const result = compileWidget(readFileSync(join(GALLERY, file), 'utf8'), file)
+  if (!result.ok) throw new Error(result.message)
+  const component = new Function('Vue', result.code)(Vue)
+  const el = document.createElement('div')
+  document.body.append(el)
+  const app = Vue.createApp({
+    render: () => Vue.h(component, {
+      size, options: { ...defaultOptions(result.manifest), ...options }, system: {}, context, format: createFormatter(DEFAULT_FORMAT),
+    }),
+  })
+  app.mount(el)
+  montados.push(app)
+  return el
+}
+
+const minutos = (m: number) => Date.now() - m * 60_000
+const sessao = (id: string, state: AgentSession['state'], extra: Partial<AgentSession> = {}): AgentSession => ({
+  id: `claude:${id}`, source: 'claude', project: id, state, since: minutos(6), updated: minutos(1), ...extra,
+})
+const agentes = [
+  sessao('deskweb', 'waiting', { detail: 'Quer permissão para rodar: swift test', since: minutos(2) }),
+  sessao('domus', 'working', { detail: 'Edit: orcamento.ts', since: minutos(14) }),
+  sessao('site', 'working', { source: 'codex', id: 'codex:t1' }),
+  sessao('tap', 'done', { detail: 'Cask validado', since: minutos(3) }),
+  sessao('automacoes', 'error', { detail: 'Limite de uso atingido' }),
+]
+
+describe('Agentes', () => {
+  it('sem context.agents pede para ligar a conexão', () => {
+    expect(mount('agentes.widget.vue', null).textContent).toContain('Ajustes › Agentes de IA')
+    expect(mount('agentes.widget.vue', { agents: undefined }).textContent).toContain('Ajustes › Agentes de IA')
+  })
+
+  it('lista as sessões com estado, fonte, tempo e detalhe', () => {
+    const el = mount('agentes.widget.vue', { agents: agentes })
+    const itens = [...el.querySelectorAll('li')]
+    expect(itens).toHaveLength(5)
+    expect(itens[0]!.className).toBe('waiting')
+    expect(itens[0]!.textContent).toContain('esperando você')
+    expect(itens[0]!.textContent).toContain('Quer permissão')
+    expect(itens[0]!.querySelector('.tempo')?.textContent).toBe('2 min')
+    expect(itens[1]!.querySelector('.tempo')?.textContent).toBe('14 min')
+    expect(itens[2]!.querySelector('.fonte')?.textContent).toBe('Codex')
+    expect(itens[3]!.querySelector('.tempo')?.textContent).toBe('há 3 min')
+    expect(el.querySelector('.pede')?.textContent).toBe('1 espera você')
+  })
+
+  it('só ativas e sem detalhe', () => {
+    const el = mount('agentes.widget.vue', { agents: agentes }, { mostrar: 'ativas', detalhe: false })
+    expect(el.querySelectorAll('li')).toHaveLength(3)
+    expect(el.querySelector('.detalhe')).toBeNull()
+  })
+
+  it('lista vazia e o que não cabe', () => {
+    expect(mount('agentes.widget.vue', { agents: [] }).textContent).toContain('Nenhum agente por aqui')
+    const pequeno = mount('agentes.widget.vue', { agents: agentes }, {}, { cols: 2, rows: 2, width: 240, height: 180 })
+    expect(pequeno.querySelector('.mais')?.textContent).toBe('e mais 3')
+    expect(pequeno.querySelector('.fonte')).toBeNull()
+  })
+})
+
+describe('Agentes: resumo', () => {
+  it('destaca quem espera você e conta o resto', () => {
+    const el = mount('agentes-resumo.widget.vue', { agents: agentes }, {}, { cols: 1, rows: 1, width: 120, height: 120 })
+    expect(el.querySelector('b')?.textContent).toBe('1')
+    expect(el.textContent).toContain('esperando você')
+    expect(el.querySelector('.extra')?.textContent).toBe('2 trabalhando · 1 erro')
+  })
+
+  it('sem ninguém esperando mostra quem trabalha; sem nada, nenhum ativo', () => {
+    const trabalhando = mount('agentes-resumo.widget.vue', { agents: [sessao('a', 'working'), sessao('b', 'working')] })
+    expect(trabalhando.querySelector('b')?.textContent).toBe('2')
+    expect(trabalhando.textContent).toContain('trabalhando')
+    expect(mount('agentes-resumo.widget.vue', { agents: [] }).textContent).toContain('nenhum ativo')
+    expect(mount('agentes-resumo.widget.vue', null).textContent).toContain('Ligue em Ajustes')
+  })
+})
+
+describe('Caixa de entrada', () => {
+  const card = (id: string, level: InboxCard['level'], extra: Partial<InboxCard> = {}): InboxCard => ({
+    id, title: `Card ${id}`, level, created: minutos(5), updated: minutos(5), ...extra,
+  })
+
+  it('mostra os cards com nível, texto, origem e hora; tira os vencidos', () => {
+    const el = mount('caixa-de-entrada.widget.vue', { inbox: [
+      card('a', 'ok', { text: 'Versão 2.4 publicada', source: 'n8n · Deploy', updated: minutos(0) }),
+      card('b', 'warning', { source: 'backup.sh' }),
+      card('c', 'info', { expires: Date.now() - 1000 }),
+    ] })
+    const itens = [...el.querySelectorAll('li')]
+    expect(itens).toHaveLength(2)
+    expect(itens[0]!.className).toBe('ok')
+    expect(itens[0]!.textContent).toContain('Versão 2.4 publicada')
+    expect(itens[0]!.querySelector('.origem')?.textContent).toBe('n8n · Deploy')
+    expect(itens[0]!.querySelector('.tempo')?.textContent).toBe('agora')
+    expect(itens[1]!.querySelector('.tempo')?.textContent).toBe('5 min')
+    expect(el.querySelector('.quando')?.textContent).toBe('2 cards')
+  })
+
+  it('só importantes, sem origem, vazio e desligado', () => {
+    const el = mount('caixa-de-entrada.widget.vue', { inbox: [card('a', 'info', { source: 'x' }), card('b', 'error', { source: 'y' })] },
+      { nivel: 'importantes', origem: false })
+    expect(el.querySelectorAll('li')).toHaveLength(1)
+    expect(el.querySelector('.origem')).toBeNull()
+    expect(mount('caixa-de-entrada.widget.vue', { inbox: [] }).textContent).toContain('Nada novo')
+    expect(mount('caixa-de-entrada.widget.vue', null).textContent).toContain('Ajustes › Agentes de IA')
+  })
+})

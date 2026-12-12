@@ -142,6 +142,7 @@ final class SettingsModel: ObservableObject {
     var weather: WeatherMonitor { manager.weather }
     var energy: EnergyController { manager.energy }
     var gallery: GalleryService { manager.gallery }
+    var agents: AgentsController { manager.agents }
     /// Widget da galeria a abrir em detalhe (vindo da Biblioteca, "Ver na galeria").
     @Published var galleryFocus: String?
     /// Clima ligado nos ajustes salvos (o que o monitor está seguindo).

@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, widgets, gallery, widgetGuide, screens, metrics, params, profiles, energy, language, about
+    case page, widgets, gallery, widgetGuide, screens, metrics, params, agents, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgetGuide: return String(localized: "Guia de widgets", bundle: .ui)
         case .metrics: return String(localized: "Monitoramento", bundle: .ui)
         case .params: return String(localized: "Parâmetros", bundle: .ui)
+        case .agents: return String(localized: "Agentes de IA", bundle: .ui)
         case .profiles: return String(localized: "Perfis", bundle: .ui)
         case .energy: return String(localized: "Energia", bundle: .ui)
         case .language: return String(localized: "Idioma e formatos", bundle: .ui)
@@ -31,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgetGuide: return "book"
         case .metrics: return "gauge.with.dots.needle.33percent"
         case .params: return "curlybraces"
+        case .agents: return "sparkles"
         case .profiles: return "person.crop.rectangle.stack"
         case .energy: return "leaf"
         case .language: return "globe"
@@ -41,13 +43,14 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Grupos do menu lateral. Monitoramento e Parâmetros são os dados do Mac, usados pela página padrão
     /// (Painel do Mac), pelos widgets e pelas páginas abertas por URL; por isso têm grupo próprio.
     enum Group: CaseIterable {
-        case page, data, urls
+        case page, data, urls, integrations
 
         var title: String? {
             switch self {
             case .page: return nil
             case .data: return String(localized: "Dados do Mac", bundle: .ui)
             case .urls: return String(localized: "Páginas por URL", bundle: .ui)
+            case .integrations: return String(localized: "Integrações", bundle: .ui)
             }
         }
 
@@ -56,6 +59,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             case .page: return [.page, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
+            case .integrations: return [.agents]
             }
         }
     }
@@ -110,6 +114,7 @@ struct SettingsView: View {
                         case .widgetGuide: WidgetGuidePane(model: model)
                         case .metrics: MetricsPane(model: model, monitor: model.monitor)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
+                        case .agents: AgentsPane(agents: model.agents)
                         case .profiles: ProfilesPane(model: model)
                         case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)

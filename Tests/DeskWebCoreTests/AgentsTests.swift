@@ -1,0 +1,421 @@
+import XCTest
+@testable import DeskWebCore
+
+final class AgentEventTests: XCTestCase {
+    private func json(_ object: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: object) }
+
+    private func claude(_ name: String, _ extra: [String: Any] = [:]) -> AgentEvent? {
+        var body: [String: Any] = ["session_id": "abc", "cwd": "/Users/eu/Codes/deskweb", "hook_event_name": name]
+        body.merge(extra) { $1 }
+        return try? AgentEvent.parse(json(body), source: "claude").get()
+    }
+
+    func testClaudeHooksMapToStates() {
+        XCTAssertEqual(claude("SessionStart")?.change, .state(.idle))
+        XCTAssertEqual(claude("UserPromptSubmit", ["prompt": "Corrige o teste\nsegunda linha"])?.detail, "Corrige o teste")
+        XCTAssertEqual(claude("PreToolUse", ["tool_name": "Bash", "tool_input": ["command": "swift test"]])?.detail, "Bash: swift test")
+        XCTAssertEqual(claude("PreToolUse", ["tool_name": "Edit", "tool_input": ["file_path": "/a/b/App.swift"]])?.detail, "Edit: App.swift")
+        XCTAssertEqual(claude("Notification", ["message": "Claude needs your permission to use Bash"])?.change, .state(.waiting))
+        XCTAssertEqual(claude("Stop")?.change, .state(.done))
+        XCTAssertEqual(claude("SessionEnd")?.change, .end)
+        XCTAssertEqual(claude("PostToolUse")?.change, .touch)
+        XCTAssertEqual(claude("Stop")?.cwd, "/Users/eu/Codes/deskweb")
+    }
+
+    func testClaudeUnknownAndMissingFields() {
+        XCTAssertEqual(AgentEvent.parse(json(["session_id": "a", "hook_event_name": "Nova"]), source: "claude"),
+                       .failure(.unknownEvent("Nova")))
+        XCTAssertEqual(AgentEvent.parse(json(["hook_event_name": "Stop"]), source: "claude"), .failure(.missing("session_id")))
+        XCTAssertEqual(AgentEvent.parse(Data("oi".utf8), source: "claude"), .failure(.notJSON))
+    }
+
+    func testCodexNotify() throws {
+        let event = try AgentEvent.parse(json(["type": "agent-turn-complete", "thread-id": "t1", "cwd": "/x/site",
+                                               "last-assistant-message": "Build ok"]), source: "codex").get()
+        XCTAssertEqual(event, AgentEvent(source: "codex", session: "t1", cwd: "/x/site", change: .state(.done), detail: "Build ok"))
+        XCTAssertEqual(AgentEvent.parse(json(["type": "other"]), source: "codex"), .failure(.unknownEvent("other")))
+    }
+
+    func testNativeFormat() throws {
+        let event = try AgentEvent.parse(json(["source": "cursor", "session": "s", "project": "loja", "state": "working",
+                                               "detail": "Lendo"]), source: nil).get()
+        XCTAssertEqual(event.project, "loja")
+        XCTAssertEqual(event.change, .state(.working))
+        XCTAssertEqual(AgentEvent.parse(json(["source": "x", "session": "s", "state": "end"]), source: nil).map(\.change), .success(.end))
+        XCTAssertEqual(AgentEvent.parse(json(["source": "x", "session": "s", "state": "dormindo"]), source: nil), .failure(.unknownEvent("dormindo")))
+    }
+
+    func testLongDetailIsClipped() {
+        let detail = claude("UserPromptSubmit", ["prompt": String(repeating: "a", count: 300)])?.detail
+        XCTAssertEqual(detail?.count, 160)
+        XCTAssertEqual(detail?.last, "…")
+    }
+}
+
+final class AgentStoreTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+    private func event(_ change: AgentEvent.Change, _ detail: String? = nil, session: String = "a") -> AgentEvent {
+        AgentEvent(source: "claude", session: session, cwd: "/p/deskweb", change: change, detail: detail)
+    }
+
+    func testLifecycle() {
+        var store = AgentStore()
+        store.apply(event(.state(.working), "Pedido"), now: t0)
+        XCTAssertEqual(store.sessions.first?.project, "deskweb")
+        XCTAssertEqual(store.sessions.first?.id, "claude:a")
+
+        store.apply(event(.state(.waiting), "Permissão"), now: t0.addingTimeInterval(5))
+        XCTAssertEqual(store.sessions.first?.state, .waiting)
+        XCTAssertEqual(store.sessions.first?.since, t0.addingTimeInterval(5).epochMillis)
+
+        store.apply(event(.state(.working), "Bash: ls"), now: t0.addingTimeInterval(9))
+        store.apply(event(.state(.done)), now: t0.addingTimeInterval(20))
+        XCTAssertEqual(store.sessions.first?.detail, "Bash: ls", "terminar sem detalhe mantém o último")
+
+        XCTAssertTrue(store.apply(event(.end), now: t0.addingTimeInterval(30)))
+        XCTAssertTrue(store.sessions.isEmpty)
+        XCTAssertFalse(store.apply(event(.end)), "sessão que não existe: nada muda")
+        XCTAssertFalse(store.apply(event(.touch)))
+    }
+
+    func testSameStateKeepsSince() {
+        var store = AgentStore()
+        store.apply(event(.state(.working), "um"), now: t0)
+        store.apply(event(.state(.working), "dois"), now: t0.addingTimeInterval(60))
+        XCTAssertEqual(store.sessions.first?.since, t0.epochMillis)
+        XCTAssertEqual(store.sessions.first?.detail, "dois")
+    }
+
+    func testExpireForgetsQuietFinishedSessions() {
+        var store = AgentStore()
+        store.apply(event(.state(.done), session: "fim"), now: t0)
+        store.apply(event(.state(.working), session: "ativa"), now: t0)
+        XCTAssertFalse(store.expire(now: t0.addingTimeInterval(29 * 60), forgetAfterMinutes: 30))
+        XCTAssertTrue(store.expire(now: t0.addingTimeInterval(31 * 60), forgetAfterMinutes: 30))
+        XCTAssertEqual(store.sessions.map(\.id), ["claude:ativa"], "trabalhando não some por tempo curto")
+        XCTAssertTrue(store.expire(now: t0.addingTimeInterval(13 * 3600), forgetAfterMinutes: 30), "12 h sem evento: some")
+        XCTAssertTrue(store.sessions.isEmpty)
+    }
+
+    func testSortedPutsWaitingFirst() {
+        var store = AgentStore()
+        store.apply(event(.state(.done), session: "d"), now: t0)
+        store.apply(event(.state(.working), session: "w"), now: t0)
+        store.apply(event(.state(.waiting), session: "q"), now: t0)
+        XCTAssertEqual(store.sorted.map(\.id), ["claude:q", "claude:w", "claude:d"])
+    }
+
+    func testSettingsDecodeWithDefaults() throws {
+        let decoded = try JSONDecoder().decode(AgentSettings.self, from: Data(#"{"enabled":true,"port":80}"#.utf8))
+        XCTAssertTrue(decoded.enabled)
+        XCTAssertEqual(decoded.port, AgentSettings.defaultPort, "porta fora de 1024...65535 volta ao padrão")
+        XCTAssertFalse(decoded.allowScreens)
+        XCTAssertTrue(AgentSettings.newToken().hasPrefix("dw_"))
+        XCTAssertEqual(AgentSettings.newToken().count, 35)
+    }
+}
+
+final class InboxTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 2_000_000)
+
+    func testParseAcceptsPortugueseLevels() throws {
+        let input = try InboxCardInput.parse(["title": " Backup ", "level": "alerta", "ttl": 60, "id": "b"]).get()
+        XCTAssertEqual(input, InboxCardInput(id: "b", title: "Backup", level: .warning, ttl: 60))
+        XCTAssertEqual(InboxCardInput.parse(["title": ""]), .failure(.missingTitle))
+        XCTAssertEqual(InboxCardInput.parse(["title": "x", "level": "roxo"]), .failure(.badLevel("roxo")))
+        XCTAssertEqual(InboxCardInput.parse(Data("[]".utf8)), .failure(.notJSON))
+    }
+
+    func testUpsertUpdatesSameID() {
+        var inbox = InboxStore()
+        inbox.upsert(InboxCardInput(id: "deploy", title: "Rodando", source: "ci"), now: t0)
+        inbox.upsert(InboxCardInput(id: "outro", title: "Outro"), now: t0.addingTimeInterval(1))
+        let card = inbox.upsert(InboxCardInput(id: "deploy", title: "Terminou", level: .ok), now: t0.addingTimeInterval(2))
+        XCTAssertEqual(inbox.cards.count, 2)
+        XCTAssertEqual(card.title, "Terminou")
+        XCTAssertEqual(card.source, "ci", "atualizar sem source mantém o anterior")
+        XCTAssertEqual(card.created, t0.epochMillis)
+        XCTAssertEqual(inbox.sorted.first?.id, "deploy")
+    }
+
+    func testExpireAndLimit() {
+        var inbox = InboxStore()
+        inbox.upsert(InboxCardInput(title: "Some", ttl: 10), now: t0)
+        inbox.upsert(InboxCardInput(title: "Fica"), now: t0)
+        XCTAssertFalse(inbox.expire(now: t0.addingTimeInterval(9)))
+        XCTAssertTrue(inbox.expire(now: t0.addingTimeInterval(10)))
+        XCTAssertEqual(inbox.cards.map(\.title), ["Fica"])
+        for i in 0..<60 { inbox.upsert(InboxCardInput(title: "c\(i)"), now: t0) }
+        XCTAssertEqual(inbox.cards.count, InboxStore.limit)
+        XCTAssertEqual(inbox.cards.last?.title, "c59")
+    }
+}
+
+final class LocalHTTPTests: XCTestCase {
+    func testParsesCompleteRequest() {
+        let raw = "POST /v1/cards?x=1 HTTP/1.1\r\nHost: 127.0.0.1:47823\r\nContent-Length: 4\r\nAuthorization: Bearer t\r\n\r\nabcd"
+        guard case .complete(let request) = HTTPRequest.parse(Data(raw.utf8)) else { return XCTFail("esperava completo") }
+        XCTAssertEqual(request.method, "POST")
+        XCTAssertEqual(request.path, "/v1/cards")
+        XCTAssertEqual(request.query, ["x": "1"])
+        XCTAssertEqual(request.headers["authorization"], "Bearer t")
+        XCTAssertEqual(String(data: request.body, encoding: .utf8), "abcd")
+    }
+
+    func testIncompleteAndInvalid() {
+        XCTAssertEqual(HTTPRequest.parse(Data("GET / HTTP/1.1\r\nHost: x".utf8)), .incomplete)
+        XCTAssertEqual(HTTPRequest.parse(Data("POST / HTTP/1.1\r\nContent-Length: 10\r\n\r\nabc".utf8)), .incomplete)
+        XCTAssertEqual(HTTPRequest.parse(Data("oi\r\n\r\n".utf8)), .invalid(status: 400, reason: "bad request line"))
+        XCTAssertEqual(HTTPRequest.parse(Data("POST / HTTP/1.1\r\nContent-Length: 99999999\r\n\r\n".utf8)),
+                       .invalid(status: 413, reason: "body too large"))
+        XCTAssertEqual(HTTPRequest.parse(Data("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n".utf8)),
+                       .invalid(status: 501, reason: "chunked bodies are not supported"))
+    }
+
+    func testSerializedResponse() {
+        let text = String(data: HTTPResponse.json(200, ["ok": true]).serialized(), encoding: .utf8)!
+        XCTAssertTrue(text.hasPrefix("HTTP/1.1 200 OK\r\n"))
+        XCTAssertTrue(text.contains("Content-Length: 11\r\n"))
+        XCTAssertTrue(text.hasSuffix("\r\n\r\n{\"ok\":true}"))
+    }
+}
+
+/// Falso do app para a API local e o MCP.
+private final class FakeDesk: LocalAPIHandler, DeskActions {
+    var agentStore = AgentStore()
+    var inbox = InboxStore()
+    var settings = AgentSettings(enabled: true, token: "segredo")
+    var saved: [(String, String, String?)] = []
+
+    func receive(_ event: AgentEvent) { agentStore.apply(event) }
+    func upsertCard(_ input: InboxCardInput) -> InboxCard { inbox.upsert(input) }
+    func removeCard(id: String) -> Bool { inbox.remove(id: id) }
+    func clearCards() -> Bool { inbox.removeAll() }
+    var sessions: [AgentSession] { agentStore.sorted }
+    var cards: [InboxCard] { inbox.sorted }
+
+    func desk() -> [String: Any] { ["screens": [["index": 1]]] }
+    func postCard(_ input: InboxCardInput) -> InboxCard { inbox.upsert(input) }
+    func widgetGuide() -> String { "# Guia" }
+    func readWidget(id: String) throws -> String { throw DeskActionError("No widget with id \(id)") }
+    func saveWidget(name: String, source: String, replacing: String?) throws -> WidgetSaveResult {
+        saved.append((name, source, replacing))
+        return WidgetSaveResult(id: "user:dolar", file: "dolar.widget.vue", error: source.contains("erro") ? "Linha 3: falta }" : nil)
+    }
+    func addWidget(_ widget: String, screen: String?, options: [String: Any]?) throws -> [String: Any] { ["instance": "i1"] }
+    func removeWidget(instance: String, screen: String?) throws {}
+    func setScreenURL(screen: String?, url: String?) throws -> [String: Any] { ["url": url ?? NSNull()] }
+    func activateProfile(_ profile: String) throws -> [String: Any] { ["activeProfile": profile] }
+}
+
+final class LocalAPITests: XCTestCase {
+    private var desk: FakeDesk!
+    private var api: LocalAPI!
+
+    override func setUp() {
+        desk = FakeDesk()
+        api = LocalAPI(port: 47823, token: "segredo", mcp: MCPServer(appVersion: "1.0"))
+        api.handler = desk
+        api.mcp.actions = desk
+    }
+
+    private func request(_ method: String, _ path: String, body: Any? = nil, query: [String: String] = [:],
+                         token: String? = "segredo", headers: [String: String] = [:]) -> HTTPResponse {
+        var all = ["host": "127.0.0.1:47823"]
+        if let token { all["authorization"] = "Bearer \(token)" }
+        all.merge(headers) { $1 }
+        let data = body.map { try! JSONSerialization.data(withJSONObject: $0) } ?? Data()
+        return api.handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: data))
+    }
+
+    private func object(_ response: HTTPResponse) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: response.body) as? [String: Any]) ?? [:]
+    }
+
+    func testAuthHostAndOrigin() {
+        XCTAssertEqual(request("GET", "/v1/cards", token: nil).status, 401)
+        XCTAssertEqual(request("GET", "/v1/cards", token: "errado").status, 401)
+        XCTAssertEqual(request("GET", "/v1/cards").status, 200)
+        XCTAssertEqual(request("GET", "/v1/cards", headers: ["host": "evil.com:47823"]).status, 403)
+        XCTAssertEqual(request("GET", "/v1/cards", headers: ["origin": "https://evil.com"]).status, 403)
+        XCTAssertEqual(request("GET", "/v1/health", token: nil).status, 200)
+        XCTAssertEqual(request("GET", "/v1/cards", token: nil, headers: ["x-deskweb-token": "segredo"]).status, 200)
+    }
+
+    func testEmptyTokenNeverAuthorizes() {
+        api.token = ""
+        XCTAssertEqual(request("GET", "/v1/cards", token: "").status, 401)
+    }
+
+    func testAgentEventsAndCards() {
+        let hook: [String: Any] = ["session_id": "s1", "cwd": "/c/loja", "hook_event_name": "UserPromptSubmit", "prompt": "Oi"]
+        XCTAssertEqual(request("POST", "/v1/agents/events", body: hook, query: ["source": "claude"]).status, 200)
+        XCTAssertEqual(desk.sessions.first?.project, "loja")
+        let ignored = request("POST", "/v1/agents/events", body: ["session_id": "s1", "hook_event_name": "Outro"], query: ["source": "claude"])
+        XCTAssertEqual(object(ignored)["ignored"] as? String, "Outro")
+        XCTAssertEqual(request("POST", "/v1/agents/events", body: ["x": 1], query: ["source": "claude"]).status, 400)
+
+        let posted = request("POST", "/v1/cards", body: ["title": "Deploy", "id": "d1"])
+        XCTAssertEqual(object(posted)["id"] as? String, "d1")
+        XCTAssertEqual(request("POST", "/v1/cards", body: ["text": "sem título"]).status, 400)
+        XCTAssertEqual((object(request("GET", "/v1/cards"))["cards"] as? [Any])?.count, 1)
+        XCTAssertEqual(request("DELETE", "/v1/cards/d1").status, 200)
+        XCTAssertEqual(request("DELETE", "/v1/cards/d1").status, 404)
+        XCTAssertEqual(request("PUT", "/v1/cards").status, 405)
+        XCTAssertEqual(request("GET", "/nada").status, 404)
+    }
+
+    // MARK: - MCP
+
+    private func rpc(_ method: String, _ params: [String: Any] = [:], id: Any? = 1) -> [String: Any] {
+        var body: [String: Any] = ["jsonrpc": "2.0", "method": method, "params": params]
+        if let id { body["id"] = id }
+        return object(request("POST", "/mcp", body: body))
+    }
+
+    private func toolText(_ name: String, _ args: [String: Any]) -> (text: String, isError: Bool) {
+        let result = rpc("tools/call", ["name": name, "arguments": args])["result"] as? [String: Any] ?? [:]
+        let text = ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        return (text, result["isError"] as? Bool ?? false)
+    }
+
+    func testInitializeAndNotifications() {
+        let result = rpc("initialize", ["protocolVersion": "2025-03-26"])["result"] as? [String: Any]
+        XCTAssertEqual(result?["protocolVersion"] as? String, "2025-03-26")
+        XCTAssertEqual((result?["serverInfo"] as? [String: Any])?["name"] as? String, "deskweb")
+        let unknown = rpc("initialize", ["protocolVersion": "1999-01-01"])["result"] as? [String: Any]
+        XCTAssertEqual(unknown?["protocolVersion"] as? String, MCPServer.supportedVersions[0])
+        let notification = request("POST", "/mcp", body: ["jsonrpc": "2.0", "method": "notifications/initialized"])
+        XCTAssertEqual(notification.status, 202)
+        XCTAssertEqual((rpc("nada/aqui")["error"] as? [String: Any])?["code"] as? Int, -32601)
+        XCTAssertEqual(request("GET", "/mcp").status, 405)
+    }
+
+    func testToolsFollowPermissions() {
+        func names() -> [String] {
+            ((rpc("tools/list")["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+        }
+        XCTAssertTrue(names().contains("post_card"))
+        XCTAssertTrue(names().contains("save_widget"))
+        XCTAssertFalse(names().contains("set_screen_url"))
+        desk.settings.allowScreens = true
+        desk.settings.allowWidgets = false
+        XCTAssertTrue(names().contains("activate_profile"))
+        XCTAssertFalse(names().contains("save_widget"))
+        let blocked = toolText("save_widget", ["name": "x", "source": "y"])
+        XCTAssertTrue(blocked.isError)
+        XCTAssertTrue(desk.saved.isEmpty)
+    }
+
+    func testCardAndWidgetTools() {
+        XCTAssertFalse(toolText("post_card", ["title": "Revisão pronta", "id": "r"]).isError)
+        XCTAssertEqual(desk.inbox.cards.first?.source, "MCP")
+        XCTAssertTrue(toolText("post_card", ["text": "sem título"]).isError)
+        XCTAssertFalse(toolText("remove_card", ["id": "r"]).isError)
+        XCTAssertTrue(toolText("remove_card", ["id": "r"]).isError)
+
+        let ok = toolText("save_widget", ["name": "Dólar", "source": "<widget>{}</widget>"])
+        XCTAssertFalse(ok.isError)
+        XCTAssertTrue(ok.text.contains("user:dolar"))
+        let broken = toolText("save_widget", ["replace": "user:dolar", "source": "erro"])
+        XCTAssertTrue(broken.isError)
+        XCTAssertTrue(broken.text.contains("Linha 3"))
+        XCTAssertEqual(desk.saved.last?.2, "user:dolar")
+        XCTAssertTrue(toolText("save_widget", ["source": "x"]).isError, "widget novo sem nome")
+        XCTAssertTrue(toolText("read_widget", ["id": "user:nada"]).text.contains("No widget"))
+        XCTAssertEqual(toolText("get_widget_guide", [:]).text, "# Guia")
+        XCTAssertTrue(toolText("get_desk", [:]).text.contains("screens"))
+    }
+}
+
+final class AgentIntegrationsTests: XCTestCase {
+    private let script = "/Users/eu/Library/Application Support/DeskWeb/deskweb-hook"
+
+    func testClaudeInstallKeepsOtherHooksAndIsIdempotent() {
+        let original: [String: Any] = [
+            "model": "opus",
+            "hooks": ["Stop": [["hooks": [["type": "command", "command": "say pronto"]]]]],
+        ]
+        let once = ClaudeHooks.install(into: original, script: script)
+        let twice = ClaudeHooks.install(into: once, script: script)
+        XCTAssertTrue(ClaudeHooks.isInstalled(in: twice))
+        XCTAssertEqual(twice["model"] as? String, "opus")
+        let stop = (twice["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
+        XCTAssertEqual(stop?.count, 2, "o hook do usuário fica e o do DeskWeb não duplica")
+        let command = ((stop?.last?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
+        XCTAssertEqual(command, "\"\(script)\"")
+        let pre = (twice["hooks"] as? [String: Any])?["PreToolUse"] as? [[String: Any]]
+        XCTAssertEqual(pre?.first?["matcher"] as? String, "*")
+
+        let removed = ClaudeHooks.remove(from: twice)
+        XCTAssertFalse(ClaudeHooks.isInstalled(in: removed))
+        let hooks = removed["hooks"] as? [String: Any]
+        XCTAssertEqual(hooks?.keys.sorted(), ["Stop"], "eventos vazios saem")
+        XCTAssertNil(ClaudeHooks.remove(from: ClaudeHooks.install(into: [:], script: script))["hooks"])
+    }
+
+    func testCodexNotify() {
+        guard case .installed(let empty) = CodexNotify.install(into: "", script: script) else { return XCTFail() }
+        XCTAssertTrue(CodexNotify.isInstalled(in: empty))
+        XCTAssertTrue(empty.contains(#"notify = ["/Users/eu/Library/Application Support/DeskWeb/deskweb-hook", "codex"]"#))
+
+        let toml = "model = \"gpt-5\"\n\n[profiles.rapido]\nmodel = \"mini\"\n"
+        guard case .installed(let merged) = CodexNotify.install(into: toml, script: script) else { return XCTFail() }
+        let lines = merged.components(separatedBy: "\n")
+        let notifyLine = lines.firstIndex { $0.hasPrefix("notify") }!
+        let table = lines.firstIndex { $0.hasPrefix("[profiles") }!
+        XCTAssertLessThan(notifyLine, table, "notify fica antes da primeira tabela")
+        XCTAssertEqual(CodexNotify.install(into: merged, script: script), .alreadyInstalled)
+        XCTAssertEqual(CodexNotify.install(into: "notify = [\"outro\"]\n", script: script), .conflict(existing: "notify = [\"outro\"]"))
+    }
+
+    func testHookScriptAndConnection() {
+        XCTAssertTrue(AgentHookScript.source.hasPrefix("#!/bin/bash"))
+        XCTAssertTrue(AgentHookScript.source.contains("exit 0"))
+        XCTAssertEqual(AgentHookScript.connection(port: 1, token: "t"), "DESKWEB_PORT=1\nDESKWEB_TOKEN=t\n")
+    }
+
+    /// O script roda de verdade: sem conexão, ou com a porta fechada, sai com 0 sem escrever nada.
+    func testHookScriptNeverFails() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deskweb-hook-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let script = dir.appendingPathComponent("deskweb-hook")
+        try AgentHookScript.source.write(to: script, atomically: true, encoding: .utf8)
+
+        func run(_ args: [String]) throws -> (Int32, String) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = [script.path] + args
+            let input = Pipe(), output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            process.standardError = output
+            try process.run()
+            input.fileHandleForWriting.write(Data(#"{"session_id":"a","hook_event_name":"Stop"}"#.utf8))
+            try input.fileHandleForWriting.close()
+            process.waitUntilExit()
+            let text = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            return (process.terminationStatus, text)
+        }
+        XCTAssertEqual(try run([]).0, 0)
+        try AgentHookScript.connection(port: 1, token: "t").write(to: dir.appendingPathComponent("connection"), atomically: true, encoding: .utf8)
+        let closed = try run([])
+        XCTAssertEqual(closed.0, 0)
+        XCTAssertEqual(closed.1, "")
+        XCTAssertEqual(try run(["codex", "{}"]).0, 0)
+    }
+}
+
+final class DeskContextAgentsTests: XCTestCase {
+    func testContextCarriesAgentsAndInbox() throws {
+        let session = AgentSession(id: "claude:a", source: "claude", project: "p", state: .working, since: 1, updated: 2)
+        let card = InboxCard(id: "c", title: "t", created: 1, updated: 1)
+        let context = DeskContext(screen: .init(id: "s", name: "n", index: 1), space: nil, interactive: false,
+                                  agents: [session], inbox: [card])
+        let json = try JSONSerialization.jsonObject(with: Data(context.json().utf8)) as? [String: Any]
+        XCTAssertEqual((json?["agents"] as? [[String: Any]])?.first?["state"] as? String, "working")
+        XCTAssertEqual((json?["inbox"] as? [[String: Any]])?.first?["level"] as? String, "info")
+    }
+}

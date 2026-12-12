@@ -1,0 +1,90 @@
+<widget>
+{
+  "name": "Caixa de entrada",
+  "description": "Cards mandados por scripts, n8n, CI e agentes de IA para a mesa",
+  "icon": "tray",
+  "size": { "default": [4, 3], "min": [2, 2], "max": [6, 8] },
+  "options": {
+    "origem": { "type": "toggle", "label": "Mostrar quem mandou", "default": true },
+    "nivel": { "type": "choice", "label": "Mostrar", "default": "todos", "choices": [
+      { "value": "todos", "label": "Todos os cards" },
+      { "value": "importantes", "label": "Só alertas e erros" }
+    ] }
+  }
+}
+</widget>
+
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+
+const props = defineProps(['size', 'options', 'system', 'context', 'format'])
+
+// Os cards chegam do app em context.inbox (POST /v1/cards ou MCP), mais recentes primeiro.
+// Cards com prazo somem sozinhos; o filtro de vencidos aqui só evita mostrar um card no minuto entre a hora e a limpeza do app.
+const agora = ref(Date.now())
+let relogio
+onMounted(() => { relogio = setInterval(() => { agora.value = Date.now() }, 30 * 1000) })
+onUnmounted(() => clearInterval(relogio))
+
+const ligado = computed(() => Array.isArray(props.context?.inbox))
+const cards = computed(() => (props.context?.inbox ?? [])
+  .filter((c) => !c.expires || c.expires > agora.value)
+  .filter((c) => props.options.nivel !== 'importantes' || c.level === 'warning' || c.level === 'error'))
+const alto = computed(() => (props.options.origem === false ? 50 : 64))
+const cabem = computed(() => Math.max(1, Math.floor(((props.size?.height ?? 240) - 40) / alto.value)))
+const visiveis = computed(() => cards.value.slice(0, cabem.value))
+const sobra = computed(() => cards.value.length - visiveis.value.length)
+
+function hora(ms) {
+  const minutos = Math.round((agora.value - ms) / 60000)
+  if (minutos < 1) return 'agora'
+  if (minutos < 60) return `${minutos} min`
+  const data = new Date(ms)
+  const hoje = new Date(agora.value).toDateString() === data.toDateString()
+  return hoje
+    ? data.toLocaleTimeString(props.format?.locale, { hour: '2-digit', minute: '2-digit', hourCycle: props.format?.hourCycle || undefined })
+    : data.toLocaleDateString(props.format?.locale, { day: 'numeric', month: 'short' })
+}
+</script>
+
+<template>
+  <div class="card">
+    <header>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5" /><path d="M5 5h14l2 8v6H3v-6z" /></svg>
+      <span class="titulo">Caixa de entrada</span>
+      <span v-if="cards.length" class="quando">{{ cards.length }} {{ cards.length === 1 ? 'card' : 'cards' }}</span>
+    </header>
+
+    <p v-if="!ligado" class="vazio">Ligue a conexão local em Ajustes › Agentes de IA para receber cards de scripts, do n8n e de agentes.</p>
+    <p v-else-if="!cards.length" class="vazio">Nada novo.</p>
+
+    <ul v-else>
+      <li v-for="c in visiveis" :key="c.id" :class="c.level">
+        <div class="linha"><b>{{ c.title }}</b><span class="tempo">{{ hora(c.updated) }}</span></div>
+        <span v-if="c.text" class="texto">{{ c.text }}</span>
+        <span v-if="props.options.origem !== false && c.source" class="origem">{{ c.source }}</span>
+      </li>
+      <li v-if="sobra > 0" class="mais">e mais {{ sobra }}</li>
+    </ul>
+  </div>
+</template>
+
+<style>
+.card { display: flex; flex-direction: column; gap: 8px; }
+header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
+.ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
+.titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quando { font-size: 11px; opacity: 0.55; white-space: nowrap; }
+.vazio { margin: auto 0; font-size: 12px; line-height: 1.4; opacity: 0.7; }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+li { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border-left: 3px solid #64d2ff; min-width: 0; }
+li.ok { border-left-color: #30d158; }
+li.warning { border-left-color: #ff9f0a; }
+li.error { border-left-color: #ff6961; }
+.linha { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.linha b { flex: 1; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tempo { font-size: 11px; opacity: 0.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.texto { font-size: 12px; opacity: 0.68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.origem { font-size: 10px; opacity: 0.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+li.mais { background: none; border: 0; padding: 0 2px; font-size: 11px; opacity: 0.5; }
+</style>

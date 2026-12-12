@@ -74,6 +74,44 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 - Menu da barra: o motivo da pausa, **Retomar agora** (ignora o motivo até ele mudar) e **Pausar agora**. Ponto laranja no ícone enquanto pausado.
 - Movimento: completo ou reduzido, e um valor separado para a bateria. Reduzido liga nas páginas padrão as mesmas regras do "Reduzir movimento" do macOS (classe `deskweb-reduce-motion` no `<html>`). Páginas por URL recebem `window.deskweb.reducedMotion` e `deskweb_reduced_motion`.
 
+## Agentes de IA, cards e MCP (0.15.0)
+**Ajustes › Agentes de IA** liga uma conexão local: um servidor HTTP só em `127.0.0.1` (porta 47823, editável), com token obrigatório. Desligada (o padrão), nada escuta na rede. Toda rota, menos `GET /v1/health`, exige `Authorization: Bearer <token>` (ou `X-DeskWeb-Token`). Pedidos com `Origin` (vindos de um navegador) e com `Host` de fora do Mac são recusados.
+
+O token fica nos ajustes do app (chave `agents` do `UserDefaults`) e, para os hooks, no arquivo `~/Library/Application Support/DeskWeb/connection` (permissão 600), ao lado do script `deskweb-hook`.
+
+### Sessões de agentes
+- `POST /v1/agents/events?source=claude` — o JSON que o hook do Claude Code recebe, sem mudar nada. `SessionStart` = parada, `UserPromptSubmit` e `PreToolUse` = trabalhando (com o pedido ou a ferramenta), `Notification` = esperando você, `Stop` = terminou, `SessionEnd` tira da lista.
+- `POST /v1/agents/events?source=codex` — o JSON do `notify` do Codex (`agent-turn-complete`) = terminou.
+- `POST /v1/agents/events` (sem `source`) — formato próprio, para qualquer agente: `{"source":"cursor","session":"abc","project":"loja","state":"working","detail":"Rodando testes"}`. `state`: `working`, `waiting`, `done`, `error`, `idle` ou `end`.
+- `GET /v1/agents` — as sessões. Terminadas, paradas ou com erro somem depois do tempo escolhido nos Ajustes (30 min); qualquer uma some após 12 h sem evento.
+- **Instalar hooks** acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). **Configurar notify** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa.
+
+### Cards (caixa de entrada)
+```zsh
+curl -s http://127.0.0.1:47823/v1/cards \
+  -H "Authorization: Bearer $DESKWEB_TOKEN" \
+  -d '{"id":"backup","title":"Backup atrasado","text":"Último há 3 dias","level":"warning","source":"backup.sh","ttl":3600}'
+```
+- `title` é obrigatório (até 120 caracteres); `text`, `source`, `icon` (SF Symbol) e `id` são opcionais. O mesmo `id` atualiza o card.
+- `level`: `info`, `ok`, `warning` ou `error` (também aceita `alerta` e `erro`). `ttl` em segundos; sem `ttl`, fica até ser tirado.
+- `GET /v1/cards`, `DELETE /v1/cards/<id>`, `DELETE /v1/cards` (todos). No máximo 50 cards; os mais antigos saem.
+
+### MCP
+`POST /mcp` fala MCP (Streamable HTTP, respostas em JSON). No Claude Code:
+```zsh
+claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
+```
+(o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado nos Ajustes:
+- sempre: `get_desk` (telas, perfis, widgets da biblioteca e de cada tela, sessões e cards);
+- cards (ligado): `post_card`, `remove_card`;
+- widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`;
+- telas (desligado): `set_screen_url`, `activate_profile`.
+
+Cada mudança feita por um agente gera um card de aviso que dura 10 minutos.
+
+### Para a página
+`window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo** e **Caixa de entrada**.
+
 ## Monitoramento do Mac (por grupo)
 Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`.
 - URL: `deskweb_<grupo>_<campo>` com o valor do carregamento (ex.: `deskweb_cpu_usage`, `deskweb_network_wifi_rssi`); listas viram `a,b,c`, booleanos `1/0`; listas de objetos (volumes) só no JS.
@@ -90,6 +128,8 @@ window.deskweb
 //   settings: { opacity, clock, seconds, date, context },
 //   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },
 //   reducedMotion: false,
+//   agents: [{ id, source, project, state, detail, since, updated }],
+//   inbox: [{ id, title, text, level, source, created, updated, expires }],
 //   system: { cpu, memory, network, disk, power, gpu, system, activity } }
 
 addEventListener('deskweb:change', (e) => {

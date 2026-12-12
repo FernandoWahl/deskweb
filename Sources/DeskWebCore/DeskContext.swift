@@ -44,10 +44,14 @@ public struct DeskContext: Codable, Equatable {
     /// Movimento reduzido pedido em Ajustes › Energia (sempre, ou só na bateria). As páginas padrão tiram
     /// chuva, estrelas piscando, ondas e bichos; páginas por URL podem seguir o mesmo valor.
     public var reducedMotion: Bool
+    /// Sessões dos agentes de IA (Ajustes › Agentes). Sempre um array no app novo; vazio com a conexão desligada.
+    public var agents: [AgentSession]?
+    /// Cards da caixa de entrada (webhook e MCP), mais recentes primeiro.
+    public var inbox: [InboxCard]?
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
                 weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
-                reducedMotion: Bool = false) {
+                reducedMotion: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -56,6 +60,8 @@ public struct DeskContext: Codable, Equatable {
         self.widgets = widgets
         self.format = format
         self.reducedMotion = reducedMotion
+        self.agents = agents
+        self.inbox = inbox
     }
 
     public var queryItems: [URLQueryItem] {

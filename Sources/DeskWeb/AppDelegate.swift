@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu = StatusMenuController(manager: manager, updates: updates) { [weak self] pane in self?.settings.show(pane: pane) }
         updates.start()
         manager.gallery.start()
+        manager.agents.start()
         MoveToApplications.offerIfNeeded()
 
         registerShortcuts()
