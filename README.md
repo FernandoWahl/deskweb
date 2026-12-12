@@ -10,7 +10,8 @@
   <a href="https://github.com/FernandoWahl/deskweb/releases">Baixar</a> ·
   <a href="docs/API.md">API para páginas</a> ·
   <a href="docs/DESENVOLVIMENTO.md">Desenvolvimento</a> ·
-  <a href="locales/README.md">Traduzir</a>
+  <a href="locales/README.md">Traduzir</a> ·
+  <a href="https://github.com/sponsors/FernandoWahl">Apoiar ❤️</a>
 </p>
 
 ![Céu ao vivo: pôr do sol sobre as montanhas, com relógio, nascer e pôr do sol, lua e tempo](docs/images/ceu.png)
@@ -93,6 +94,10 @@ Precisa de Xcode (ou das Command Line Tools) e de Node.js. Detalhes, estrutura d
 ## Traduções
 
 Cada idioma é um arquivo em [`locales/`](locales/README.md), com o texto em português como chave. O mesmo arquivo traduz o app e as páginas. Para um idioma novo, basta copiar `en.json`, traduzir e gerar o app: ele aparece sozinho no seletor.
+
+## Apoie o projeto
+
+O DeskWeb é gratuito e feito no meu tempo livre. Se ele é útil para você, considere [patrocinar pelo GitHub Sponsors](https://github.com/sponsors/FernandoWahl): ajuda a manter o projeto e a ter mais horas para novidades e correções. Obrigado!
 
 ## Contribuindo
 
