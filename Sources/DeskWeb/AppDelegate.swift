@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeys: [GlobalHotKey] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        assert(SettingsPane.unlisted.isEmpty, "Seção fora do menu dos Ajustes: \(SettingsPane.unlisted)")
         AppLanguagePreference.activate(store.pageSettings.formats) // antes de qualquer texto na tela
         NSApp.mainMenu = EditMenu.make()
         NotificationCenter.default.addObserver(forName: AppLocalization.didChange, object: nil, queue: .main) { _ in
