@@ -13,8 +13,8 @@ export interface DeskwebState {
 }
 
 function contextOf(api: DeskwebAPI): DeskContext {
-  const { screen, space, interactive, settings, weather, widgets } = api
-  return { screen, space, interactive, settings, weather: weather ?? null, widgets: widgets ?? null }
+  const { screen, space, interactive, settings, weather, widgets, agents, inbox } = api
+  return { screen, space, interactive, settings, weather: weather ?? null, widgets: widgets ?? null, agents: agents ?? [], inbox: inbox ?? [] }
 }
 
 /** Liga o estado reativo a `window.deskweb` e aos eventos `deskweb:change` e `deskweb:system`. */

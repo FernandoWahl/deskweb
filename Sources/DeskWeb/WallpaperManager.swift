@@ -42,6 +42,8 @@ final class WallpaperManager {
     private var libraryWatcher: FolderWatcher?
     /// Galeria de widgets (instala na pasta da biblioteca).
     private(set) lazy var gallery = GalleryService(library: library) { [weak self] in self?.reloadLibrary() }
+    /// Ajustes › Agentes: servidor local, sessões dos agentes, cards e MCP.
+    private(set) lazy var agents = AgentsController(store: store, manager: self)
 
     init(store: ScreenStore) {
         self.store = store
@@ -371,7 +373,9 @@ final class WallpaperManager {
             weather: weather.latest,
             widgets: widgetLayer(for: info),
             format: store.pageSettings.formats.resolved(system: .current),
-            reducedMotion: energy.reducedMotion
+            reducedMotion: energy.reducedMotion,
+            agents: agents.contextAgents,
+            inbox: agents.contextInbox
         )
     }
 

@@ -1,0 +1,243 @@
+import Foundation
+
+/// Erro de uma ação pedida pelo MCP; a mensagem volta para o agente.
+public struct DeskActionError: Error, Equatable {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+}
+
+/// Resultado de criar ou editar um widget pelo MCP.
+public struct WidgetSaveResult: Equatable {
+    public var id: String
+    public var file: String
+    /// Erro de compilação (com a linha), se houver. O arquivo fica gravado mesmo assim, para o agente corrigir.
+    public var error: String?
+
+    public init(id: String, file: String, error: String?) {
+        self.id = id
+        self.file = file
+        self.error = error
+    }
+}
+
+/// O que o MCP pode fazer na mesa. O app implementa; os testes usam um falso.
+public protocol DeskActions: AnyObject {
+    var settings: AgentSettings { get }
+    /// Telas, perfis, widgets na biblioteca e nas telas, sessões e cards.
+    func desk() -> [String: Any]
+    func postCard(_ input: InboxCardInput) -> InboxCard
+    func removeCard(id: String) -> Bool
+    func widgetGuide() -> String
+    func readWidget(id: String) throws -> String
+    func saveWidget(name: String, source: String, replacing: String?) throws -> WidgetSaveResult
+    func addWidget(_ widget: String, screen: String?, options: [String: Any]?) throws -> [String: Any]
+    func removeWidget(instance: String, screen: String?) throws
+    func setScreenURL(screen: String?, url: String?) throws -> [String: Any]
+    func activateProfile(_ profile: String) throws -> [String: Any]
+}
+
+/// Servidor MCP (Streamable HTTP, respostas em JSON) em `POST /mcp`.
+public final class MCPServer {
+    public static let supportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
+    public weak var actions: DeskActions?
+    private let appVersion: String
+
+    public init(appVersion: String) {
+        self.appVersion = appVersion
+    }
+
+    /// Uma mensagem JSON-RPC. nil = notificação (responder 202 sem corpo).
+    public func handle(_ body: Data) -> Data? {
+        guard let message = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
+            return encode(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]])
+        }
+        guard let method = message["method"] as? String else {
+            return message["id"] == nil ? nil : failure(message["id"], -32600, "Invalid Request")
+        }
+        guard let id = message["id"], !(id is NSNull) else { return nil } // notificação (ex.: notifications/initialized)
+        let params = message["params"] as? [String: Any] ?? [:]
+        switch method {
+        case "initialize":
+            let asked = params["protocolVersion"] as? String ?? ""
+            let version = Self.supportedVersions.contains(asked) ? asked : Self.supportedVersions[0]
+            return success(id, [
+                "protocolVersion": version,
+                "capabilities": ["tools": ["listChanged": false]],
+                "serverInfo": ["name": "deskweb", "title": "DeskWeb", "version": appVersion],
+                "instructions": Self.instructions,
+            ])
+        case "ping":
+            return success(id, [:])
+        case "tools/list":
+            return success(id, ["tools": tools()])
+        case "tools/call":
+            guard let name = params["name"] as? String else { return failure(id, -32602, "Missing tool name") }
+            let arguments = params["arguments"] as? [String: Any] ?? [:]
+            return success(id, call(name, arguments))
+        default:
+            return failure(id, -32601, "Method not found: \(method)")
+        }
+    }
+
+    static let instructions = """
+    DeskWeb shows a web page as the macOS desktop wallpaper, with a grid of widgets on top. \
+    Use get_desk first to see screens, profiles, widgets and cards. \
+    To write a widget, read get_widget_guide, then save_widget; if it returns a compile error, fix the line and save again \
+    with replace set to the same id. Widgets only appear on screens showing a built-in page (not a custom URL). \
+    Cards (post_card) are short notices on the desktop: use an id to update the same card instead of creating many.
+    """
+
+    // MARK: - Ferramentas
+
+    private func tools() -> [[String: Any]] {
+        let s = actions?.settings ?? AgentSettings()
+        var list: [[String: Any]] = [
+            tool("get_desk", "Screens (id, index, name, URL), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.",
+                 [:], [], readOnly: true),
+        ]
+        if s.allowCards {
+            list += [
+                tool("post_card", "Show a card in the desktop inbox. The same id updates the card. Cards with ttl disappear after that many seconds.", [
+                    "title": ["type": "string", "description": "Short title (up to 120 characters)."],
+                    "text": ["type": "string", "description": "One or two lines of detail."],
+                    "level": ["type": "string", "enum": ["info", "ok", "warning", "error"]],
+                    "id": ["type": "string", "description": "Stable id to update this card later."],
+                    "ttl": ["type": "number", "description": "Seconds until it disappears. Omit to keep it."],
+                    "source": ["type": "string", "description": "Who sent it, e.g. the project name."],
+                ], ["title"]),
+                tool("remove_card", "Remove a card from the desktop inbox.", ["id": ["type": "string"]], ["id"], destructive: true),
+            ]
+        }
+        if s.allowWidgets {
+            list += [
+                tool("get_widget_guide", "Full guide to writing a DeskWeb widget (.widget.vue): manifest, props, sizes, options, data available.",
+                     [:], [], readOnly: true),
+                tool("read_widget", "Source code of a widget in the library (id from get_desk).", ["id": ["type": "string"]], ["id"], readOnly: true),
+                tool("save_widget", "Create a widget file in the library, or replace one (replace = its id). Returns compile errors with the line number.", [
+                    "name": ["type": "string", "description": "File name for a new widget, e.g. 'Dollar and bitcoin'."],
+                    "source": ["type": "string", "description": "Full .widget.vue source."],
+                    "replace": ["type": "string", "description": "Id of an existing user widget to overwrite."],
+                ], ["source"]),
+                tool("add_widget_to_screen", "Place a library or built-in widget on a screen, in the first free spot.", [
+                    "widget": ["type": "string", "description": "Widget id from get_desk (e.g. 'user:dolar' or 'clock')."],
+                    "screen": ["type": "string", "description": "Screen id or index (1 = main). Default: main screen."],
+                    "options": ["type": "object", "description": "Option values by key, as in the widget manifest."],
+                ], ["widget"]),
+                tool("remove_widget_from_screen", "Remove a placed widget (instance id from get_desk) from a screen.", [
+                    "instance": ["type": "string"],
+                    "screen": ["type": "string", "description": "Screen id or index. Default: main screen."],
+                ], ["instance"], destructive: true),
+            ]
+        }
+        if s.allowScreens {
+            list += [
+                tool("set_screen_url", "Show a web page on a screen, or go back to the built-in page with url empty.", [
+                    "screen": ["type": "string", "description": "Screen id or index. Default: main screen."],
+                    "url": ["type": "string", "description": "http(s) URL, localhost or a file path. Empty = built-in page."],
+                ], []),
+                tool("activate_profile", "Switch the active profile (page, widgets and URLs change together).", [
+                    "profile": ["type": "string", "description": "Profile id or name."],
+                ], ["profile"]),
+            ]
+        }
+        return list
+    }
+
+    private func tool(_ name: String, _ description: String, _ properties: [String: Any], _ required: [String],
+                      readOnly: Bool = false, destructive: Bool = false) -> [String: Any] {
+        var schema: [String: Any] = ["type": "object", "properties": properties]
+        if !required.isEmpty { schema["required"] = required }
+        return ["name": name, "description": description, "inputSchema": schema,
+                "annotations": ["readOnlyHint": readOnly, "destructiveHint": destructive, "openWorldHint": false]]
+    }
+
+    private func call(_ name: String, _ args: [String: Any]) -> [String: Any] {
+        guard let actions else { return result(error: "DeskWeb is not ready") }
+        let s = actions.settings
+        let needsCards = ["post_card", "remove_card"], needsWidgets = ["get_widget_guide", "read_widget", "save_widget",
+                                                                        "add_widget_to_screen", "remove_widget_from_screen"]
+        let needsScreens = ["set_screen_url", "activate_profile"]
+        if needsCards.contains(name) && !s.allowCards || needsWidgets.contains(name) && !s.allowWidgets
+            || needsScreens.contains(name) && !s.allowScreens {
+            return result(error: "This tool is turned off in DeskWeb › Settings › Agents.")
+        }
+        do {
+            switch name {
+            case "get_desk":
+                return result(json: actions.desk())
+            case "post_card":
+                switch InboxCardInput.parse(args) {
+                case .success(var input):
+                    if input.source == nil { input.source = "MCP" }
+                    let card = actions.postCard(input)
+                    return result(json: ["id": card.id, "posted": true])
+                case .failure(let error):
+                    return result(error: "Invalid card: \(error)")
+                }
+            case "remove_card":
+                let id = try string(args, "id")
+                return actions.removeCard(id: id) ? result(json: ["removed": id]) : result(error: "No card with id \(id)")
+            case "get_widget_guide":
+                return result(text: actions.widgetGuide())
+            case "read_widget":
+                return result(text: try actions.readWidget(id: try string(args, "id")))
+            case "save_widget":
+                let source = try string(args, "source")
+                let replacing = (args["replace"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                let name = (args["name"] as? String) ?? ""
+                if replacing == nil && name.trimmingCharacters(in: .whitespaces).isEmpty { throw DeskActionError("Give a name for a new widget") }
+                let saved = try actions.saveWidget(name: name, source: source, replacing: replacing)
+                var out: [String: Any] = ["id": saved.id, "file": saved.file, "compiled": saved.error == nil]
+                if let error = saved.error { out["error"] = error }
+                return result(json: out, isError: saved.error != nil)
+            case "add_widget_to_screen":
+                return result(json: try actions.addWidget(try string(args, "widget"), screen: args["screen"].map { "\($0)" },
+                                                          options: args["options"] as? [String: Any]))
+            case "remove_widget_from_screen":
+                try actions.removeWidget(instance: try string(args, "instance"), screen: args["screen"].map { "\($0)" })
+                return result(json: ["removed": true])
+            case "set_screen_url":
+                let url = (args["url"] as? String).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+                return result(json: try actions.setScreenURL(screen: args["screen"].map { "\($0)" }, url: url))
+            case "activate_profile":
+                return result(json: try actions.activateProfile(try string(args, "profile")))
+            default:
+                return result(error: "Unknown tool: \(name)")
+            }
+        } catch let error as DeskActionError {
+            return result(error: error.message)
+        } catch {
+            return result(error: error.localizedDescription)
+        }
+    }
+
+    private func string(_ args: [String: Any], _ key: String) throws -> String {
+        guard let value = args[key] as? String, !value.isEmpty else { throw DeskActionError("Missing \(key)") }
+        return value
+    }
+
+    private func result(text: String, isError: Bool = false) -> [String: Any] {
+        ["content": [["type": "text", "text": text]], "isError": isError]
+    }
+
+    private func result(json: Any, isError: Bool = false) -> [String: Any] {
+        let data = (try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return result(text: String(data: data, encoding: .utf8) ?? "{}", isError: isError)
+    }
+
+    private func result(error: String) -> [String: Any] {
+        result(text: error, isError: true)
+    }
+
+    private func success(_ id: Any, _ result: [String: Any]) -> Data? {
+        encode(["jsonrpc": "2.0", "id": id, "result": result])
+    }
+
+    private func failure(_ id: Any?, _ code: Int, _ message: String) -> Data? {
+        encode(["jsonrpc": "2.0", "id": id ?? NSNull(), "error": ["code": code, "message": message]])
+    }
+
+    private func encode(_ object: [String: Any]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
+    }
+}

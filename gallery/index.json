@@ -378,6 +378,51 @@
       ],
       "network": true,
       "author": "Fernando Wahl"
+    },
+    {
+      "id": "agentes",
+      "name": "Agentes",
+      "description": "O que cada sessão do Claude Code, do Codex e de outros agentes está fazendo agora",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "agentes.widget.vue",
+      "icon": "sparkles",
+      "size": [
+        4,
+        4
+      ],
+      "network": false,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "agentes-resumo",
+      "name": "Agentes: resumo",
+      "description": "Quantos agentes de IA esperam você, trabalham ou pararam com erro",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "agentes-resumo.widget.vue",
+      "icon": "sparkles.rectangle.stack",
+      "size": [
+        1,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "caixa-de-entrada",
+      "name": "Caixa de entrada",
+      "description": "Cards mandados por scripts, n8n, CI e agentes de IA para a mesa",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "caixa-de-entrada.widget.vue",
+      "icon": "tray",
+      "size": [
+        4,
+        3
+      ],
+      "network": false,
+      "author": "Fernando Wahl"
     }
   ]
 }

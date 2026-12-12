@@ -29,6 +29,7 @@ public final class ScreenStore {
         static let activeProfile = "activeProfile"
         static let formats = "formats"
         static let energy = "energy"
+        static let agents = "agents"
     }
 
     private let defaults: UserDefaults
@@ -146,6 +147,11 @@ public final class ScreenStore {
     public var energy: EnergySettings {
         get { read(EnergySettings.self, forKey: Key.energy, what: "energia") ?? legacyPage?.energy ?? EnergySettings() }
         set { write(newValue, forKey: Key.energy, what: "energia") }
+    }
+
+    public var agents: AgentSettings {
+        get { read(AgentSettings.self, forKey: Key.agents, what: "agentes") ?? AgentSettings() }
+        set { write(newValue, forKey: Key.agents, what: "agentes") }
     }
 
     public var systemSettings: SystemSettings {

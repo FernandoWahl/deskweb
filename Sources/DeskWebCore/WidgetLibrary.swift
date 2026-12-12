@@ -277,6 +277,30 @@ public final class WidgetLibrary {
         return target
     }
 
+    /// Grava um widget mandado de fora (MCP): arquivo novo com nome único, ou por cima de um widget do usuário
+    /// (`replacing` = id "user:<arquivo>"). Grava mesmo com erro de compilação, para quem mandou corrigir.
+    @discardableResult
+    public func save(source: String, name: String, replacing: String?) throws -> LibraryWidget {
+        let target: URL
+        if let replacing {
+            guard let existing = widget(id: replacing), existing.kind == .user else {
+                throw WidgetCompileError(message: "No user widget with id \(replacing)")
+            }
+            target = existing.file
+        } else {
+            let slug = Self.slug(name)
+            guard !slug.isEmpty else { throw WidgetCompileError(message: "Give the widget a name") }
+            target = uniqueFile(for: slug)
+        }
+        try ensureFolder()
+        try source.write(to: target, atomically: true, encoding: .utf8)
+        reload()
+        guard let saved = widgets.first(where: { $0.file.standardizedFileURL == target.standardizedFileURL }) else {
+            throw WidgetCompileError(message: "Saved, but the file was not found in the library")
+        }
+        return saved
+    }
+
     /// Arquivo que `create(name:)` vai usar (para mostrar antes de criar).
     public func plannedFile(for name: String) -> String {
         uniqueFile(for: Self.slug(name)).lastPathComponent

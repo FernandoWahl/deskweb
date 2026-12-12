@@ -143,6 +143,8 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `interactive` | `true` no modo interação. |
 | `settings` | Ajustes da página padrão: `template`, `city`, `latitude`, `longitude`, `opacity`… |
 | `weather` | `{ temperature, apparent, code, windSpeed, isDay, … }` com o Clima ao vivo ligado no Céu ao vivo; senão `null`. |
+| `agents` | Sessões dos agentes de IA (Ajustes › Agentes de IA), quem espera você primeiro: `{ id, source, project, state, detail, since, updated }`. `state` é `working`, `waiting`, `done`, `error` ou `idle`; `since` e `updated` em ms desde 1970. Vazio com a conexão local desligada; ausente em versões antigas. |
+| `inbox` | Cards da caixa de entrada, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
 
 ### `props.format`
 

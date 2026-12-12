@@ -34,6 +34,8 @@ cp "$ROOT/web/dist/index.html" "$APP/Contents/Resources/templates/sky/index.html
 cp "$ROOT/web/dist-compiler/widget-compiler.js" "$APP/Contents/Resources/widget-compiler.js"
 mkdir -p "$APP/Contents/Resources/widget-templates"
 cp "$ROOT"/web/widget-templates/*.widget.vue "$APP/Contents/Resources/widget-templates/"
+# Guia de widgets, entregue aos agentes de IA pelo MCP (get_widget_guide).
+cp "$ROOT/docs/WIDGETS.md" "$APP/Contents/Resources/WIDGETS.md"
 # Idiomas: cada locales/<código>.json vira <código>.lproj/Localizable.strings (as chaves são os textos em
 # português). O português é o próprio código: pt-BR.lproj vazio, só para o macOS saber que o app o tem.
 mkdir -p "$APP/Contents/Resources/pt-BR.lproj"

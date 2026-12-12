@@ -258,6 +258,40 @@ export interface DeskFormat {
   firstWeekday: number
 }
 
+/** Estado de uma sessão de agente de IA (Ajustes › Agentes). */
+export type AgentState = 'working' | 'waiting' | 'done' | 'error' | 'idle'
+
+export interface AgentSession {
+  /** "<fonte>:<id da sessão>" */
+  id: string
+  /** "claude", "codex" ou o nome mandado no formato próprio */
+  source: string
+  /** Nome da pasta do projeto */
+  project: string
+  cwd?: string
+  state: AgentState
+  /** O que está fazendo: pedido, ferramenta, mensagem de espera ou de erro */
+  detail?: string
+  /** Desde quando está no estado atual (ms desde 1970) */
+  since: number
+  /** Último evento (ms desde 1970) */
+  updated: number
+}
+
+export interface InboxCard {
+  id: string
+  title: string
+  text?: string
+  level: 'info' | 'ok' | 'warning' | 'error'
+  source?: string
+  /** SF Symbol opcional */
+  icon?: string
+  created: number
+  updated: number
+  /** Quando some sozinho (ms desde 1970); ausente = fica */
+  expires?: number
+}
+
 export interface DeskContext {
   screen: DeskScreen
   space?: DeskSpace
@@ -271,6 +305,10 @@ export interface DeskContext {
   format?: DeskFormat
   /** Movimento reduzido pedido em Ajustes › Energia (sempre ou só na bateria). Versões antigas não mandam. */
   reducedMotion?: boolean
+  /** Sessões dos agentes de IA, quem espera você primeiro. Vazio com a conexão local desligada; versões antigas não mandam. */
+  agents?: AgentSession[]
+  /** Cards da caixa de entrada (webhook e MCP), mais recentes primeiro. Versões antigas não mandam. */
+  inbox?: InboxCard[]
 }
 
 export interface DeskwebAPI extends DeskContext {
