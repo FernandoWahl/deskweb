@@ -94,7 +94,7 @@ describe('widgets do GitLab', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const { el } = await mount('gitlab-mrs.widget.vue')
-    expect(el.textContent).toContain('Informe o token')
+    expect(el.textContent).toContain('informe o token')
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -132,13 +132,13 @@ describe('widgets do GitLab', () => {
     vi.stubGlobal('fetch', fetch)
     const { el } = await mount('gitlab-pipelines.widget.vue')
     expect(fetch).not.toHaveBeenCalled()
-    expect(el.textContent).toContain('Informe o token')
+    expect(el.textContent).toContain('informe o token')
   })
 
   it('token recusado (401) pede para conferir', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
     const { el } = await mount('gitlab-mrs.widget.vue', { token: 'errado' })
-    expect(el.textContent).toContain('recusou o token')
+    expect(el.textContent).toContain('recusou a chave')
   })
 
   it('sem rede, com cache vencido, mantém a lista e avisa', async () => {

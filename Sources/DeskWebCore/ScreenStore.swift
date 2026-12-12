@@ -30,6 +30,7 @@ public final class ScreenStore {
         static let formats = "formats"
         static let energy = "energy"
         static let agents = "agents"
+        static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
     }
 
     private let defaults: UserDefaults
@@ -88,6 +89,36 @@ public final class ScreenStore {
         change(&list[index])
         list[index].id = target // o id não muda
         profiles = list
+    }
+
+    /// Contas de serviços (GitHub, GitLab, Kanbanize), com a chave. Nunca vão para a página, o MCP nem exportação.
+    public var accounts: [Account] {
+        get { read([Account].self, forKey: Key.accounts, what: "contas") ?? [] }
+        set { write(newValue, forKey: Key.accounts, what: "contas") }
+    }
+
+    public func account(id: String) -> Account? {
+        accounts.first { $0.id == id }
+    }
+
+    /// Grava (nova ou editada, pelo id).
+    public func saveAccount(_ account: Account) {
+        var list = accounts
+        if let index = list.firstIndex(where: { $0.id == account.id }) { list[index] = account } else { list.append(account) }
+        accounts = list
+    }
+
+    public func removeAccount(id: String) {
+        accounts = accounts.filter { $0.id != id }
+    }
+
+    /// Quantos widgets (em todas as telas de todos os perfis) escolheram a conta em alguma opção.
+    public func accountUsage(_ id: String) -> Int {
+        profiles.reduce(0) { total, profile in
+            total + profile.widgets.values.reduce(0) { sum, layer in
+                sum + layer.widgets.filter { ($0.options ?? [:]).values.contains(.string(id)) }.count
+            }
+        }
     }
 
     /// Usado em alguma tela de algum perfil.

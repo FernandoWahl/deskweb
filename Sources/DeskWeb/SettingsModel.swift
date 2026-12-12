@@ -68,6 +68,7 @@ final class SettingsModel: ObservableObject {
     /// Lê a configuração gravada, descartando o que não foi salvo.
     func reload() {
         if store.profile(editingProfile) == nil { editingProfile = store.activeProfileID }
+        reloadAccounts()
         profiles = store.profiles
         activeProfile = store.activeProfileID
         defaultURL = store.defaultURL(in: editingProfile) ?? ""
@@ -140,6 +141,33 @@ final class SettingsModel: ObservableObject {
 
     var monitor: SystemMonitor { manager.monitor }
     var agenda: AgendaMonitor { manager.agenda }
+
+    // MARK: - Contas
+
+    /// Ajustes › Contas. Gravadas na hora (não esperam o Salvar dos outros ajustes).
+    @Published private(set) var accounts: [Account] = []
+
+    func reloadAccounts() {
+        accounts = store.accounts
+    }
+
+    func saveAccount(_ account: Account) {
+        store.saveAccount(account)
+        reloadAccounts()
+    }
+
+    func removeAccount(_ account: Account) {
+        store.removeAccount(id: account.id)
+        reloadAccounts()
+    }
+
+    func accountUsage(_ account: Account) -> Int {
+        store.accountUsage(account.id)
+    }
+
+    func testAccount(_ account: Account, completion: @escaping (AccountsClient.TestResult) -> Void) {
+        manager.accounts.test(account, completion: completion)
+    }
     var weather: WeatherMonitor { manager.weather }
     var energy: EnergyController { manager.energy }
     var gallery: GalleryService { manager.gallery }

@@ -12,6 +12,15 @@ if CommandLine.arguments.contains("--dump-metrics") {
     exit(0)
 }
 
+#if DEBUG
+if let index = CommandLine.arguments.firstIndex(of: "--snapshot-accounts") {
+    OptionsSnapshot.accounts(Array(CommandLine.arguments[(index + 1)...]))
+}
+if let index = CommandLine.arguments.firstIndex(of: "--snapshot-options") {
+    OptionsSnapshot.run(Array(CommandLine.arguments[(index + 1)...]))
+}
+#endif
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

@@ -64,12 +64,16 @@ public struct WidgetOptionSpec: Codable, Equatable, Identifiable {
     public var help: String?
     /// text: Salvar fica desligado com o campo vazio.
     public var required: Bool?
+    /// text: escolhe uma conta deste serviço (Ajustes › Contas); o valor é o id da conta.
+    public var account: String?
 
     public var id: String { key }
     public var isSecret: Bool { type == .text && secret == true }
     public var isMultiline: Bool { type == .text && multiline == true }
     public var isTime: Bool { type == .text && format == "time" }
     public var isRequired: Bool { type == .text && required == true }
+    /// Serviço da conta, se a opção escolhe uma conta (e o app conhece o serviço).
+    public var accountService: AccountService? { type == .text ? account.flatMap(AccountService.init(rawValue:)) : nil }
 
     /// Obrigatório e vazio (só espaços conta como vazio).
     public func isMissing(_ value: WidgetOptionValue?) -> Bool {

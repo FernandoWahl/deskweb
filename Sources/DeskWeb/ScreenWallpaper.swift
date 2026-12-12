@@ -20,6 +20,8 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
     private let frozen = NSImageView()
     /// Mensagens da página padrão (disposição dos widgets, fim da edição).
     var onMessage: ((PageMessage) -> Void)?
+    /// `deskweb.fetch` dos widgets: chamada com a chave de uma conta. Responde `{ status, body, headers }` ou `{ error, message }`.
+    var onAccountRequest: ((AccountsClient.Call, @escaping ([String: Any]) -> Void) -> Void)?
     /// A mesa desta tela ficou coberta (true) ou apareceu (false).
     var onCoveredChange: ((Bool) -> Void)?
     private(set) var isCovered = false
@@ -48,6 +50,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
 
         super.init()
         config.userContentController.add(MessageProxy(owner: self), name: "deskweb")
+        config.userContentController.addScriptMessageHandler(AccountProxy(owner: self), contentWorld: .page, name: "deskwebAccount")
         webView.navigationDelegate = self
         let container = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
         container.autoresizesSubviews = true
@@ -225,6 +228,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         webView.navigationDelegate = nil
         webView.configuration.userContentController.removeAllUserScripts()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "deskweb")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "deskwebAccount", contentWorld: .page)
         window.orderOut(nil)
         window.close() // isReleasedWhenClosed = false: a memória sai quando este objeto for liberado
     }
@@ -234,6 +238,19 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         guard currentURL == nil, message.frameInfo.isMainFrame, webView.url?.isFileURL == true,
               let parsed = PageMessage.parse(message.body) else { return }
         onMessage?(parsed)
+    }
+
+    /// Contas só na página padrão (arquivo de dentro do app), onde ficam os widgets; sites por URL nunca chegam aqui.
+    fileprivate func receiveAccount(_ message: WKScriptMessage, reply: @escaping ([String: Any]) -> Void) {
+        guard currentURL == nil, message.frameInfo.isMainFrame, webView.url?.isFileURL == true else {
+            reply(["error": "page", "message": "deskweb.fetch só funciona na página padrão do DeskWeb"])
+            return
+        }
+        guard let call = AccountsClient.Call(message.body), let onAccountRequest else {
+            reply(["error": "request", "message": "pedido inválido"])
+            return
+        }
+        onAccountRequest(call, reply)
     }
 
     // MARK: - WKNavigationDelegate
@@ -251,6 +268,24 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         guard nsError.code != NSURLErrorCancelled else { return } // nova navegação interrompeu a anterior
         NSLog("DeskWeb: falha ao carregar \(currentURL?.absoluteString ?? "-") em \(context.screen.name): \(error.localizedDescription)")
         webView.loadHTMLString(Pages.error(url: currentURL, message: error.localizedDescription), baseURL: nil)
+    }
+}
+
+/// Canal com resposta (Promise no JavaScript) para `deskweb.fetch`.
+private final class AccountProxy: NSObject, WKScriptMessageHandlerWithReply {
+    weak var owner: ScreenWallpaper?
+
+    init(owner: ScreenWallpaper) {
+        self.owner = owner
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let owner else {
+            replyHandler(["error": "page", "message": "tela fechada"], nil)
+            return
+        }
+        owner.receiveAccount(message) { replyHandler($0, nil) }
     }
 }
 

@@ -145,6 +145,8 @@ describe('parseManifest', () => {
     [{ name: 'x', options: { a: { type: 'text', format: 'date' } } }, 'a.format'],
     [{ name: 'x', options: { a: { type: 'text', format: 'time', default: '9h' } } }, 'HH:MM'],
     [{ name: 'x', options: { a: { type: 'text', help: 3 } } }, 'a.help'],
+    [{ name: 'x', options: { a: { type: 'text', account: 'jira' } } }, 'a.account'],
+    [{ name: 'x', options: { a: { type: 'text', account: 'github', secret: true } } }, '"account"'],
   ])('rejeita %j', (raw, message) => {
     expect(() => parseManifest(JSON.stringify(raw))).toThrow(message)
   })
@@ -158,6 +160,15 @@ describe('parseManifest', () => {
     expect('author' in sem || 'github' in sem).toBe(false)
     expect(() => parseManifest(JSON.stringify({ name: 'x', github: 'não é usuário' }))).toThrow('"github"')
     expect(() => parseManifest(JSON.stringify({ name: 'x', github: 'a--b' }))).toThrow('"github"')
+  })
+
+  it('conta: "account" numa opção de texto; em outro tipo é ignorado', () => {
+    const m = parseManifest(JSON.stringify({
+      name: 'x',
+      options: { conta: { type: 'text', label: 'Conta', account: 'kanbanize' }, n: { type: 'number', account: 'github' } },
+    }))
+    expect(m.options[0]).toEqual({ key: 'conta', type: 'text', label: 'Conta', default: '', account: 'kanbanize' })
+    expect('account' in m.options[1]!).toBe(false)
   })
 
   it('aceita secret, multiline, hora, unidade, grupo, ajuda e obrigatório', () => {

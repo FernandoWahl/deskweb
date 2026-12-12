@@ -2,6 +2,9 @@
 // Aqui ele é validado e normalizado (opções viram uma lista, na ordem do arquivo) para o app.
 
 export type OptionType = 'text' | 'number' | 'toggle' | 'choice' | 'date' | 'color'
+/** Serviços com conta em Ajustes › Contas. */
+export type AccountService = 'github' | 'gitlab' | 'kanbanize'
+export const ACCOUNT_SERVICES: AccountService[] = ['github', 'gitlab', 'kanbanize']
 export type OptionValue = string | number | boolean
 
 export interface Choice {
@@ -36,6 +39,9 @@ export interface WidgetOption {
   help?: string
   /** Campo de texto obrigatório: Salvar fica desligado enquanto estiver vazio. */
   required?: boolean
+  /** Só em `text`: escolhe uma conta deste serviço em Ajustes › Contas; o valor é o id da conta, e o widget
+   * chama o serviço com `deskweb.fetch(id, caminho)`. Versões antigas do app mostram um campo de texto. */
+  account?: AccountService
 }
 
 export interface Size {
@@ -179,6 +185,11 @@ function option(key: string, raw: unknown): WidgetOption {
       result.format = 'time'
     }
     if (result.secret && result.multiline) fail(`a opção "${key}" não pode ser "secret" e "multiline" ao mesmo tempo`)
+    if (raw.account !== undefined) {
+      if (!ACCOUNT_SERVICES.includes(raw.account as AccountService)) fail(`"${key}.account" precisa ser ${ACCOUNT_SERVICES.join(', ')}`)
+      if (result.secret || result.multiline || result.format) fail(`a opção "${key}" com "account" não pode ser "secret", "multiline" nem ter "format"`)
+      result.account = raw.account as AccountService
+    }
   }
   if (type === 'number' && raw.unit !== undefined) result.unit = text(raw.unit, `${key}.unit`) || undefined
   if (raw.group !== undefined) result.group = text(raw.group, `${key}.group`) || undefined
