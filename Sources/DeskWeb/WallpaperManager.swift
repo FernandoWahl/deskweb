@@ -32,6 +32,8 @@ final class WallpaperManager {
     let weather = WeatherMonitor()
     /// Calendários e Lembretes do Mac, só com o ajuste ligado (pede permissão do macOS).
     let agenda = AgendaMonitor()
+    /// Chamadas dos widgets com a chave de uma conta (Ajustes › Contas) e o botão Testar.
+    private(set) lazy var accounts = AccountsClient(store: store)
     /// Ajustes › Energia: quando pausar as páginas e reduzir o movimento.
     let energy = EnergyController()
     private var lastReducedMotion = false
@@ -122,6 +124,7 @@ final class WallpaperManager {
             } else {
                 let wallpaper = ScreenWallpaper(screen: screen, screenID: id, context: context)
                 wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
+                wallpaper.onAccountRequest = { [weak self] call, reply in self?.accounts.perform(call, reply: reply) }
                 wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
                 if let latest = monitor.latest { wallpaper.updateSystem(latest) }
                 wallpaper.load(resolvedURL(for: id))

@@ -102,7 +102,7 @@ describe('widgets de kanban', () => {
     const fetch = api()
     vi.stubGlobal('fetch', fetch)
     const { el } = await mount('kanban-meus.widget.vue')
-    expect(el.textContent).toContain('Informe o endereço')
+    expect(el.textContent).toContain('informe o endereço')
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -146,7 +146,7 @@ describe('widgets de kanban', () => {
     expect(t).toContain('1bloqueado')
     expect(t).toContain('1atrasado')
     const vazio = await mount('kanban-resumo.widget.vue', {}, { cols: 2, rows: 1, width: 312, height: 150 })
-    expect(vazio.el.textContent).toContain('Informe o endereço')
+    expect(vazio.el.textContent).toContain('informe o endereço')
     expect(fetch.mock.calls.length).toBe(antes)
   })
 

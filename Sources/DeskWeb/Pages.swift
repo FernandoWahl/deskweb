@@ -7,7 +7,7 @@ enum Pages {
     static func bridge(contextJSON: String, systemJSON: String) -> String {
         """
         (function () {
-          var api = { version: '0.16.0' };
+          var api = { version: '0.17.0' };
           var assign = function (data) { Object.keys(data).forEach(function (k) { api[k] = data[k]; }); };
           assign(\(contextJSON));
           api.system = \(systemJSON);
@@ -23,6 +23,26 @@ enum Pages {
             value: function (data) {
               assign(data);
               window.dispatchEvent(new CustomEvent('deskweb:change', { detail: JSON.parse(JSON.stringify(api)) }));
+            }
+          });
+          // deskweb.fetch(conta, caminho, init): chama o serviço com a chave da conta escolhida nas opções
+          // (Ajustes › Contas). Devolve um Response, como fetch; erros do app viram Error com `code`.
+          Object.defineProperty(api, 'fetch', {
+            enumerable: false,
+            value: function (account, path, init) {
+              init = init || {};
+              var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deskwebAccount;
+              if (!handler) return Promise.reject(Object.assign(new Error('deskweb.fetch só funciona no DeskWeb'), { code: 'page' }));
+              var headers = {};
+              if (init.headers) new Headers(init.headers).forEach(function (v, k) { headers[k] = v; });
+              return handler.postMessage({
+                account: String(account || ''), path: String(path || ''), method: String(init.method || 'GET'),
+                headers: headers, body: init.body == null ? null : String(init.body)
+              }).then(function (r) {
+                if (!r || r.error) throw Object.assign(new Error((r && r.message) || 'falha'), { code: (r && r.error) || 'network' });
+                var vazio = r.status === 204 || r.status === 205 || r.status === 304;
+                return new Response(vazio ? null : r.body, { status: r.status, headers: r.headers || {} });
+              });
             }
           });
           window.deskweb = api;

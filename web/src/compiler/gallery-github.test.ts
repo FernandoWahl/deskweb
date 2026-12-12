@@ -66,7 +66,7 @@ describe('widgets do GitHub', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const el = await mount('github-prs.widget.vue')
-    expect(el.textContent).toContain('Informe o token do GitHub')
+    expect(el.textContent).toContain('informe o token do GitHub')
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -97,7 +97,7 @@ describe('widgets do GitHub', () => {
   it('PRs: token recusado vira mensagem clara', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
     const el = await mount('github-prs.widget.vue', { token: 'velho' })
-    expect(el.textContent).toContain('O GitHub recusou o token')
+    expect(el.textContent).toContain('O GitHub recusou a chave')
   })
 
   it('Actions: última execução de cada repositório, rodando e falhas primeiro', async () => {

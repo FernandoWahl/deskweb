@@ -344,7 +344,7 @@
       "name": "GitLab: merge requests",
       "description": "MRs com revisão pedida a você e os seus, com pipeline e aprovações",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "gitlab-mrs.widget.vue",
       "icon": "arrow.triangle.merge",
       "size": [
@@ -353,14 +353,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "gitlab-pipelines",
       "name": "GitLab: pipelines",
       "description": "A última pipeline de cada projeto, com branch, etapa e duração",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "gitlab-pipelines.widget.vue",
       "icon": "gearshape.2",
       "size": [
@@ -369,14 +370,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "gitlab-andamento",
       "name": "GitLab: pipeline em andamento",
       "description": "As etapas da sua pipeline mais recente, enquanto ela roda",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "gitlab-andamento.widget.vue",
       "icon": "play.circle",
       "size": [
@@ -385,14 +387,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "gitlab-resumo",
       "name": "GitLab: resumo",
       "description": "Quantos MRs esperam você e quantas pipelines falharam ou estão rodando",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "gitlab-resumo.widget.vue",
       "icon": "tray.full",
       "size": [
@@ -401,14 +404,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "github-prs",
       "name": "GitHub: pull requests",
       "description": "PRs com revisão pedida a você e os seus, com checks e aprovação",
       "category": "productivity",
-      "version": "1.0",
+      "version": "1.1",
       "file": "github-prs.widget.vue",
       "icon": "arrow.triangle.pull",
       "size": [
@@ -417,14 +421,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "github-actions",
       "name": "GitHub: Actions",
       "description": "A última execução das Actions em cada repositório, com quem rodou e a branch",
       "category": "productivity",
-      "version": "1.0",
+      "version": "1.1",
       "file": "github-actions.widget.vue",
       "icon": "play.circle",
       "size": [
@@ -433,14 +438,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
     },
     {
       "id": "kanban-meus",
       "name": "Kanban: meus cards",
       "description": "Os cards em que você é o responsável, por coluna, com bloqueio, prazo e tempo parado",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "kanban-meus.widget.vue",
       "icon": "person.text.rectangle",
       "size": [
@@ -449,14 +455,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
     },
     {
       "id": "kanban-fluxo",
       "name": "Kanban: fluxo do board",
       "description": "Quantos cards há em cada coluna do board, contra o limite de WIP",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "kanban-fluxo.widget.vue",
       "icon": "rectangle.split.3x1",
       "size": [
@@ -465,14 +472,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
     },
     {
       "id": "kanban-atencao",
       "name": "Kanban: atenção",
       "description": "Cards bloqueados, atrasados e parados há muito tempo no board",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "kanban-atencao.widget.vue",
       "icon": "exclamationmark.triangle",
       "size": [
@@ -481,14 +489,15 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
     },
     {
       "id": "kanban-resumo",
       "name": "Kanban: resumo",
       "description": "Seus cards em andamento, bloqueados e atrasados",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "kanban-resumo.widget.vue",
       "icon": "square.grid.2x2",
       "size": [
@@ -497,7 +506,8 @@
       ],
       "network": true,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
     },
     {
       "id": "agentes",

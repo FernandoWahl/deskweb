@@ -5,8 +5,10 @@
   "icon": "arrow.triangle.pull",
   "size": { "default": [4, 2], "min": [2, 2], "max": [4, 4] },
   "options": {
-    "token": { "type": "text", "label": "Token", "placeholder": "ghp_… ou github_pat_…", "secret": true, "required": true, "group": "Conexão",
-      "help": "Token pessoal: clássico com o escopo repo, ou fine-grained com leitura de Pull requests. Fica só neste widget." },
+    "conta": { "type": "text", "label": "Conta", "account": "github", "group": "Conexão",
+      "help": "Uma conta de Ajustes › Contas. Nenhuma: use o token abaixo." },
+    "token": { "type": "text", "label": "Token", "placeholder": "ghp_… ou github_pat_…", "secret": true, "group": "Conexão",
+      "help": "Token pessoal: clássico com o escopo repo, ou fine-grained com leitura de Pull requests. Fica só neste widget. Vazio se usar uma conta." },
     "mostrar": { "type": "choice", "label": "Mostrar", "default": "revisao,meus", "group": "Exibição", "choices": [
       { "value": "revisao,meus", "label": "Revisão pedida a mim e meus PRs" },
       { "value": "revisao", "label": "Só revisão pedida a mim" },
@@ -57,13 +59,14 @@ const listaRepositorios = () => String(props.options.repositorios || '').split('
 
 // Cada widget usa só o próprio token, que nunca vai para o armazenamento da página.
 const token = () => String(props.options.token || '').trim()
+const conta = () => String(props.options.conta || '').trim()
 // Os dados guardados são separados por endereço e por uma impressão curta da chave (nunca a própria chave).
 function impressao(texto) {
   let h = 0
   for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return h.toString(36)
 }
-const acesso = () => `${base()}#${impressao(token())}`
+const acesso = () => (conta() ? `conta:${conta()}` : `${base()}#${impressao(token())}`)
 
 function falha(tipo, mensagem) {
   const e = new Error(mensagem)
@@ -71,38 +74,56 @@ function falha(tipo, mensagem) {
   return e
 }
 
-async function pedir(url, init = {}) {
+// Com conta (Ajustes › Contas), o app faz a chamada com a chave da conta e o widget nunca a vê.
+// Sem conta, o widget chama com o próprio token. `caminho` é o da API REST (/user/repos) ou /graphql.
+async function responder(caminho, init) {
+  const c = conta()
+  if (c) {
+    if (!window.deskweb || typeof window.deskweb.fetch !== 'function') throw falha('versao', 'sem deskweb.fetch')
+    try {
+      return await window.deskweb.fetch(c, caminho, init)
+    } catch (e) {
+      throw falha(e && e.code === 'account-missing' ? 'conta' : 'rede', (e && e.message) || 'falha')
+    }
+  }
   const t = token()
   if (!t) throw falha('token', 'sem token')
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const r = await fetch(url, {
+    const url = caminho === '/graphql' ? graphql() : `${api()}${caminho}`
+    return await fetch(url, {
       ...init,
       headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${t}`, ...(init.headers || {}) },
       signal: controle.signal,
     })
-    if (r.status === 401) throw falha('recusado', 'HTTP 401')
-    if ((r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0') throw falha('limite', `HTTP ${r.status}`)
-    if (r.status === 403) throw falha('recusado', 'HTTP 403')
-    if (r.status === 404) throw falha('nao-achou', 'HTTP 404')
-    if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
-    return await r.json()
   } finally {
     clearTimeout(limite)
   }
 }
 
+async function pedir(caminho, init = {}) {
+  const r = await responder(caminho, init)
+  if (r.status === 401) throw falha('recusado', 'HTTP 401')
+  if ((r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0') throw falha('limite', `HTTP ${r.status}`)
+  if (r.status === 403) throw falha('recusado', 'HTTP 403')
+  if (r.status === 404) throw falha('nao-achou', 'HTTP 404')
+  if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
+  return await r.json()
+}
+
 async function consultar(query) {
-  const d = await pedir(graphql(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })
+  const d = await pedir('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })
   if (d.errors && d.errors.length) throw falha('api', d.errors[0].message)
   if (!d.data || !d.data.viewer) throw falha('recusado', 'sem usuário')
   return d.data
 }
 
 function mensagemDeErro(e) {
-  if (e.tipo === 'token') return 'Informe o token do GitHub em Opções….'
-  if (e.tipo === 'recusado') return 'O GitHub recusou o token. Confira em Opções… se ele ainda vale e tem acesso aos repositórios.'
+  if (e.tipo === 'token') return 'Escolha uma conta ou informe o token do GitHub em Opções….'
+  if (e.tipo === 'conta') return 'A conta escolhida não existe mais. Escolha outra em Opções….'
+  if (e.tipo === 'versao') return 'Atualize o DeskWeb (0.17 ou mais nova) para usar contas.'
+  if (e.tipo === 'recusado') return 'O GitHub recusou a chave. Confira a conta ou o token em Opções… (validade e acesso aos repositórios).'
   if (e.tipo === 'limite') return 'Limite de consultas do GitHub atingido. Tentando de novo em 5 minutos.'
   if (e.tipo === 'nao-achou') return 'Endereço não encontrado. Confira o endereço do GitHub em Opções….'
   if (e.tipo === 'api') return `GitHub: ${e.message}`
@@ -203,7 +224,7 @@ async function buscar() {
   return { revisao: lista(d.revisao), atribuidos: lista(d.atribuidos), meus: lista(d.meus) }
 }
 
-watch(() => [props.options.url, props.options.token, props.options.intervalo], () => {
+watch(() => [props.options.url, props.options.token, props.options.conta, props.options.intervalo], () => {
   dados.value = null
   erro.value = ''
   atualizar()

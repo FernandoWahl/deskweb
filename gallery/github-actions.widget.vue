@@ -5,8 +5,10 @@
   "icon": "play.circle",
   "size": { "default": [4, 2], "min": [2, 2], "max": [4, 4] },
   "options": {
-    "token": { "type": "text", "label": "Token", "placeholder": "ghp_… ou github_pat_…", "secret": true, "required": true, "group": "Conexão",
-      "help": "Token pessoal: clássico com o escopo repo, ou fine-grained com leitura de Actions e Metadata. Fica só neste widget." },
+    "conta": { "type": "text", "label": "Conta", "account": "github", "group": "Conexão",
+      "help": "Uma conta de Ajustes › Contas. Nenhuma: use o token abaixo." },
+    "token": { "type": "text", "label": "Token", "placeholder": "ghp_… ou github_pat_…", "secret": true, "group": "Conexão",
+      "help": "Token pessoal: clássico com o escopo repo, ou fine-grained com leitura de Actions e Metadata. Fica só neste widget. Vazio se usar uma conta." },
     "repositorios": { "type": "text", "label": "Repositórios", "placeholder": "acme/loja, acme/site", "group": "Exibição",
       "help": "dono/repositório, separados por vírgula. Vazio: os 6 em que você mexeu por último." },
     "branch": { "type": "text", "label": "Branch", "placeholder": "main", "group": "Exibição",
@@ -46,18 +48,20 @@ let relogio
 const base = () => String(props.options.url || 'https://github.com').trim().replace(/\/+$/, '')
 const noGitHubCom = () => /^https?:\/\/(www\.)?github\.com$/i.test(base())
 const api = () => (noGitHubCom() ? 'https://api.github.com' : `${base()}/api/v3`)
+const graphql = () => (noGitHubCom() ? 'https://api.github.com/graphql' : `${base()}/api/graphql`)
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 2) * 60 * 1000
 const listaRepositorios = () => String(props.options.repositorios || '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean)
 
 // Cada widget usa só o próprio token, que nunca vai para o armazenamento da página.
 const token = () => String(props.options.token || '').trim()
+const conta = () => String(props.options.conta || '').trim()
 // Os dados guardados são separados por endereço e por uma impressão curta da chave (nunca a própria chave).
 function impressao(texto) {
   let h = 0
   for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return h.toString(36)
 }
-const acesso = () => `${base()}#${impressao(token())}`
+const acesso = () => (conta() ? `conta:${conta()}` : `${base()}#${impressao(token())}`)
 
 function falha(tipo, mensagem) {
   const e = new Error(mensagem)
@@ -65,31 +69,49 @@ function falha(tipo, mensagem) {
   return e
 }
 
-async function pedir(url, init = {}) {
+// Com conta (Ajustes › Contas), o app faz a chamada com a chave da conta e o widget nunca a vê.
+// Sem conta, o widget chama com o próprio token. `caminho` é o da API REST (/user/repos) ou /graphql.
+async function responder(caminho, init) {
+  const c = conta()
+  if (c) {
+    if (!window.deskweb || typeof window.deskweb.fetch !== 'function') throw falha('versao', 'sem deskweb.fetch')
+    try {
+      return await window.deskweb.fetch(c, caminho, init)
+    } catch (e) {
+      throw falha(e && e.code === 'account-missing' ? 'conta' : 'rede', (e && e.message) || 'falha')
+    }
+  }
   const t = token()
   if (!t) throw falha('token', 'sem token')
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const r = await fetch(url, {
+    const url = caminho === '/graphql' ? graphql() : `${api()}${caminho}`
+    return await fetch(url, {
       ...init,
       headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${t}`, ...(init.headers || {}) },
       signal: controle.signal,
     })
-    if (r.status === 401) throw falha('recusado', 'HTTP 401')
-    if ((r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0') throw falha('limite', `HTTP ${r.status}`)
-    if (r.status === 403) throw falha('recusado', 'HTTP 403')
-    if (r.status === 404) throw falha('nao-achou', 'HTTP 404')
-    if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
-    return await r.json()
   } finally {
     clearTimeout(limite)
   }
 }
 
+async function pedir(caminho, init = {}) {
+  const r = await responder(caminho, init)
+  if (r.status === 401) throw falha('recusado', 'HTTP 401')
+  if ((r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0') throw falha('limite', `HTTP ${r.status}`)
+  if (r.status === 403) throw falha('recusado', 'HTTP 403')
+  if (r.status === 404) throw falha('nao-achou', 'HTTP 404')
+  if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
+  return await r.json()
+}
+
 function mensagemDeErro(e) {
-  if (e.tipo === 'token') return 'Informe o token do GitHub em Opções….'
-  if (e.tipo === 'recusado') return 'O GitHub recusou o token. Confira em Opções… se ele ainda vale e tem acesso aos repositórios.'
+  if (e.tipo === 'token') return 'Escolha uma conta ou informe o token do GitHub em Opções….'
+  if (e.tipo === 'conta') return 'A conta escolhida não existe mais. Escolha outra em Opções….'
+  if (e.tipo === 'versao') return 'Atualize o DeskWeb (0.17 ou mais nova) para usar contas.'
+  if (e.tipo === 'recusado') return 'O GitHub recusou a chave. Confira a conta ou o token em Opções… (validade e acesso aos repositórios).'
   if (e.tipo === 'limite') return 'Limite de consultas do GitHub atingido. Tentando de novo em 5 minutos.'
   if (e.tipo === 'nao-achou') return 'Endereço não encontrado. Confira o endereço do GitHub em Opções….'
   if (e.tipo === 'api') return `GitHub: ${e.message}`
@@ -171,14 +193,14 @@ function estado(run) {
 async function repositorios() {
   const escolhidos = listaRepositorios().filter((r) => r.includes('/'))
   if (escolhidos.length) return escolhidos.slice(0, MAX_REPOSITORIOS)
-  const lista = await pedir(`${api()}/user/repos?sort=pushed&per_page=${MAX_REPOSITORIOS}`)
+  const lista = await pedir(`/user/repos?sort=pushed&per_page=${MAX_REPOSITORIOS}`)
   return (Array.isArray(lista) ? lista : []).map((r) => r.full_name).filter(Boolean)
 }
 
 async function ultimaExecucao(nome) {
   const filtro = branch() ? `&branch=${encodeURIComponent(branch())}` : ''
   const caminho = nome.split('/').map(encodeURIComponent).join('/')
-  const d = await pedir(`${api()}/repos/${caminho}/actions/runs?per_page=1${filtro}`)
+  const d = await pedir(`/repos/${caminho}/actions/runs?per_page=1${filtro}`)
   const run = d && d.workflow_runs && d.workflow_runs[0]
   if (!run) return { id: nome, repositorio: nome.split('/').pop(), caminho: nome, vazio: true }
   return {
@@ -199,14 +221,15 @@ async function buscar() {
   // Um repositório sem acesso ou apagado não derruba os outros.
   const resultados = await Promise.allSettled(nomes.map(ultimaExecucao))
   const falhas = resultados.filter((r) => r.status === 'rejected').map((r) => r.reason)
-  const recusa = falhas.find((e) => e && (e.tipo === 'recusado' || e.tipo === 'limite' || e.tipo === 'token'))
-  if (recusa && falhas.length === resultados.length) throw recusa
+  // Problema da conexão (não de um repositório): todos falham do mesmo jeito, então vira a mensagem do widget.
+  const geral = falhas.find((e) => e && ['recusado', 'limite', 'token', 'conta', 'versao'].includes(e.tipo))
+  if (geral && falhas.length === resultados.length) throw geral
   const repos = resultados.map((r, i) => (r.status === 'fulfilled' ? r.value
     : { id: nomes[i], repositorio: nomes[i].split('/').pop(), caminho: nomes[i], erro: true }))
   return { repos }
 }
 
-watch(() => [props.options.url, props.options.token, props.options.intervalo, props.options.repositorios, props.options.branch], () => {
+watch(() => [props.options.url, props.options.token, props.options.conta, props.options.intervalo, props.options.repositorios, props.options.branch], () => {
   dados.value = null
   erro.value = ''
   atualizar()
@@ -234,7 +257,7 @@ const resumo = computed(() => {
   const partes = []
   if (conta('run')) partes.push(`${conta('run')} rodando`)
   if (conta('fail')) partes.push(`${conta('fail')} ${conta('fail') === 1 ? 'falhou' : 'falharam'}`)
-  if (!partes.length && linhas.value.length) partes.push('tudo em dia')
+  if (!partes.length && linhas.value.some((r) => !r.erro)) partes.push('tudo em dia')
   return partes.join(' · ')
 })
 const rodape = computed(() => {

@@ -5,8 +5,10 @@
   "icon": "gearshape.2",
   "size": { "default": [2, 3], "min": [2, 1], "max": [4, 4] },
   "options": {
-    "token": { "type": "text", "label": "Token", "placeholder": "glpat-…", "secret": true, "required": true, "group": "Conexão",
-      "help": "Token pessoal com o escopo read_api. Fica só neste widget." },
+    "conta": { "type": "text", "label": "Conta", "account": "gitlab", "group": "Conexão",
+      "help": "Uma conta de Ajustes › Contas. Nenhuma: use o token e o endereço abaixo." },
+    "token": { "type": "text", "label": "Token", "placeholder": "glpat-…", "secret": true, "group": "Conexão",
+      "help": "Token pessoal com o escopo read_api. Fica só neste widget. Vazio se usar uma conta." },
     "projetos": { "type": "text", "label": "Projetos", "placeholder": "loja, grupo/checkout", "group": "Exibição",
       "help": "Separados por vírgula. Vazio: os de atividade mais recente." },
     "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "group": "Exibição", "choices": [
@@ -52,13 +54,14 @@ try {
 function token() {
   return String(props.options.token || '').trim()
 }
+const conta = () => String(props.options.conta || '').trim()
 // Os dados guardados são separados por endereço e por uma impressão curta da chave (nunca a própria chave).
 function impressao(texto) {
   let h = 0
   for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return h.toString(36)
 }
-const acesso = () => `${base()}#${impressao(token())}`
+const acesso = () => (conta() ? `conta:${conta()}` : `${base()}#${impressao(token())}`)
 
 function falha(tipo, mensagem) {
   const e = new Error(mensagem)
@@ -66,32 +69,49 @@ function falha(tipo, mensagem) {
   return e
 }
 
-async function consultar(query, variables) {
+// Com conta (Ajustes › Contas), o app faz a chamada com a chave da conta e o widget nunca a vê.
+// Sem conta, o widget chama com o próprio token.
+async function postar(corpo) {
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo }
+  const c = conta()
+  if (c) {
+    if (!window.deskweb || typeof window.deskweb.fetch !== 'function') throw falha('versao', 'sem deskweb.fetch')
+    try {
+      return await window.deskweb.fetch(c, '/api/graphql', init)
+    } catch (e) {
+      throw falha(e && e.code === 'account-missing' ? 'conta' : 'rede', (e && e.message) || 'falha')
+    }
+  }
   const t = token()
   if (!t) throw falha('token', 'sem token')
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const r = await fetch(`${base()}/api/graphql`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` },
-      body: JSON.stringify({ query, variables }),
+    return await fetch(`${base()}/api/graphql`, {
+      ...init,
+      headers: { ...init.headers, authorization: `Bearer ${t}` },
       signal: controle.signal,
     })
-    if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
-    if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
-    const d = await r.json()
-    if (d.errors && d.errors.length) throw falha('api', d.errors[0].message)
-    if (!d.data || !d.data.currentUser) throw falha('recusado', 'sem usuário')
-    return d.data
   } finally {
     clearTimeout(limite)
   }
 }
 
+async function consultar(query, variables) {
+  const r = await postar(JSON.stringify({ query, variables }))
+  if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
+  if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
+  const d = await r.json()
+  if (d.errors && d.errors.length) throw falha('api', d.errors[0].message)
+  if (!d.data || !d.data.currentUser) throw falha('recusado', 'sem usuário')
+  return d.data
+}
+
 function mensagemDeErro(e) {
-  if (e.tipo === 'token') return 'Informe o token do GitLab em Opções… (escopo read_api).'
-  if (e.tipo === 'recusado') return 'O GitLab recusou o token. Confira em Opções… (escopo read_api).'
+  if (e.tipo === 'token') return 'Escolha uma conta ou informe o token do GitLab em Opções… (escopo read_api).'
+  if (e.tipo === 'conta') return 'A conta escolhida não existe mais. Escolha outra em Opções….'
+  if (e.tipo === 'versao') return 'Atualize o DeskWeb (0.17 ou mais nova) para usar contas.'
+  if (e.tipo === 'recusado') return 'O GitLab recusou a chave. Confira a conta ou o token em Opções… (escopo read_api).'
   if (e.tipo === 'api') return `GitLab: ${e.message}`
   return 'Sem conexão com o GitLab. Tentando de novo em 5 minutos.'
 }
@@ -132,7 +152,7 @@ onUnmounted(() => {
   clearTimeout(timer)
   clearInterval(relogio)
 })
-watch(() => [props.options.url, props.options.token, props.options.intervalo, props.options.projetos], () => {
+watch(() => [props.options.url, props.options.token, props.options.conta, props.options.intervalo, props.options.projetos], () => {
   dados.value = null
   erro.value = ''
   atualizar()

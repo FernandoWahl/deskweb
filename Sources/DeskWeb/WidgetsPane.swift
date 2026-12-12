@@ -50,7 +50,8 @@ struct WidgetsPane: View {
         }
         .sheet(item: $editingOptions) { target in
             WidgetOptionsSheet(title: target.title, manifest: model.libraryWidget(target.widget)?.compiled?.manifest,
-                               subtitle: target.subtitle, chosen: target.options) { values in
+                               subtitle: target.subtitle, chosen: target.options,
+                               accounts: model.accounts, onManageAccounts: { model.pane = .accounts }) { values in
                 model.setOptions(values, for: target.id, on: target.screen)
             }
         }
@@ -680,23 +681,36 @@ private struct ImportWidgetSheet: View {
 
 // MARK: - Opções da instância
 
-private struct WidgetOptionsSheet: View {
+struct WidgetOptionsSheet: View {
     let title: String
     let manifest: WidgetManifest?
     let subtitle: String
     let specs: [WidgetOptionSpec]
     let onSave: ([String: WidgetOptionValue]?) -> Void
+    /// Contas de Ajustes › Contas, para as opções com `account`.
+    let accounts: [Account]
+    /// Abre Ajustes › Contas (fecha esta janela antes).
+    let onManageAccounts: (() -> Void)?
     @State private var values: [String: WidgetOptionValue]
     /// Campos secretos que estão à mostra (o olho).
     @State private var revealed: Set<String> = []
+    /// Altura medida do conteúdo, para a janela ter o tamanho certo (rola acima de `maxContent`).
+    @State private var contentHeight: CGFloat = 240
     @Environment(\.dismiss) private var dismiss
 
+    private static let maxContent: CGFloat = 560
+    /// Largura dos controles que ficam ao lado do rótulo (escolhas, números, datas, contas).
+    private static let controlWidth: CGFloat = 250
+
     init(title: String, manifest: WidgetManifest?, subtitle: String, chosen: [String: WidgetOptionValue]?,
+         accounts: [Account] = [], onManageAccounts: (() -> Void)? = nil,
          onSave: @escaping ([String: WidgetOptionValue]?) -> Void) {
         self.title = title
         self.manifest = manifest
         self.subtitle = subtitle
         self.specs = manifest?.options ?? []
+        self.accounts = accounts
+        self.onManageAccounts = onManageAccounts
         self.onSave = onSave
         _values = State(initialValue: Dictionary(uniqueKeysWithValues: (manifest?.options ?? []).map { ($0.key, $0.resolve(chosen?[$0.key])) }))
     }
@@ -715,31 +729,45 @@ private struct WidgetOptionsSheet: View {
 
     private var missing: [WidgetOptionSpec] { specs.filter { $0.isMissing(values[$0.key]) } }
 
-    /// Altura que cabe o conteúdo, sem passar de 720.
-    private var idealHeight: CGFloat {
-        let rows = specs.reduce(CGFloat(0)) { total, spec in
-            total + (spec.isMultiline ? 92 : 40) + (spec.help == nil ? 0 : 18)
-        }
-        let groups = CGFloat(sections.filter { $0.title != nil }.count) * 34
-        return min(720, max(300, 170 + rows + groups))
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             header
-            Form {
-                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                    Section {
-                        ForEach(section.specs) { spec in field(spec) }
-                    } header: {
-                        if let title = section.title { Text(title) }
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let title = section.title {
+                                Text(title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.leading, 4)
+                            }
+                            VStack(spacing: 0) {
+                                ForEach(Array(section.specs.enumerated()), id: \.element.key) { index, spec in
+                                    if index > 0 { Divider().padding(.leading, 14) }
+                                    field(spec)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 10)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(nsColor: .separatorColor)))
+                        }
                     }
                 }
+                .padding(20)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: OptionsHeightKey.self, value: proxy.size.height)
+                })
             }
-            .formStyle(.grouped)
+            .frame(height: min(contentHeight, Self.maxContent))
+            .onPreferenceChange(OptionsHeightKey.self) { contentHeight = $0 }
+            Divider()
             footer
         }
-        .frame(width: 560, height: idealHeight)
+        .frame(width: 560)
     }
 
     private var header: some View {
@@ -760,15 +788,14 @@ private struct WidgetOptionsSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 4)
+        .padding(.vertical, 16)
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
             Button("Restaurar padrões") {
                 values = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
             }
@@ -778,7 +805,7 @@ private struct WidgetOptionsSheet: View {
                     .foregroundStyle(.red)
                     .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Salvar") {
                 let resolved = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(values[$0.key])) })
@@ -791,6 +818,23 @@ private struct WidgetOptionsSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
+    }
+
+    /// Rótulo e controle na mesma linha: o rótulo à esquerda, o controle encostado à direita.
+    private func inline<Control: View>(_ spec: WidgetOptionSpec, @ViewBuilder control: () -> Control) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            label(spec)
+            Spacer(minLength: 0)
+            control()
+        }
+    }
+
+    /// Rótulo e ajuda em cima, campo na largura toda embaixo (textos, chaves, endereços).
+    private func stacked<Control: View>(_ spec: WidgetOptionSpec, @ViewBuilder control: () -> Control) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            label(spec)
+            control()
+        }
     }
 
     /// Rótulo com a ajuda embaixo e o asterisco dos obrigatórios.
@@ -814,57 +858,92 @@ private struct WidgetOptionsSheet: View {
     private func field(_ spec: WidgetOptionSpec) -> some View {
         switch spec.type {
         case .text:
-            textField(spec)
+            if let service = spec.accountService {
+                accountField(spec, service: service)
+            } else {
+                textField(spec)
+            }
         case .number:
             let number = Binding<Double>(get: { values[spec.key]?.number ?? 0 }, set: { values[spec.key] = .number($0) })
-            LabeledContent {
+            inline(spec) {
                 HStack(spacing: 6) {
-                    TextField(spec.label, value: number, format: .number).labelsHidden().frame(width: 80).multilineTextAlignment(.trailing)
+                    TextField(spec.label, value: number, format: .number)
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 72)
                     if let unit = spec.unit { Text(unit).foregroundStyle(.secondary) }
                     Stepper(spec.label, value: number, in: (spec.min ?? -1e9)...(spec.max ?? 1e9), step: spec.step ?? 1).labelsHidden()
                 }
-            } label: { label(spec) }
+            }
         case .toggle:
-            Toggle(isOn: Binding(get: { values[spec.key]?.bool ?? false }, set: { values[spec.key] = .bool($0) })) { label(spec) }
+            inline(spec) {
+                Toggle(spec.label, isOn: Binding(get: { values[spec.key]?.bool ?? false }, set: { values[spec.key] = .bool($0) }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
         case .choice:
             let choices = spec.choices ?? []
-            let picker = Picker(selection: string(spec.key)) {
-                ForEach(choices, id: \.value) { Text($0.label).tag($0.value) }
-            } label: { label(spec) }
             if Self.fitsSegmented(choices) {
-                picker.pickerStyle(.segmented)
+                inline(spec) {
+                    Picker(spec.label, selection: string(spec.key)) {
+                        ForEach(choices, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: Self.controlWidth)
+                }
             } else {
-                picker
+                inline(spec) {
+                    Picker(spec.label, selection: string(spec.key)) {
+                        ForEach(choices, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    .labelsHidden()
+                    .frame(width: Self.controlWidth)
+                }
             }
         case .date:
-            DatePicker(selection: Binding(get: { Self.date(values[spec.key]?.string) },
-                                          set: { values[spec.key] = .string(Self.dayFormatter.string(from: $0)) }),
-                       displayedComponents: .date) { label(spec) }
+            inline(spec) {
+                DatePicker(spec.label, selection: Binding(get: { Self.date(values[spec.key]?.string) },
+                                                          set: { values[spec.key] = .string(Self.dayFormatter.string(from: $0)) }),
+                           displayedComponents: .date)
+                    .labelsHidden()
+                    .fixedSize()
+            }
         case .color:
-            ColorPicker(selection: Binding(get: { Self.color(values[spec.key]?.string) },
-                                           set: { values[spec.key] = .string(Self.hex($0)) }),
-                        supportsOpacity: false) { label(spec) }
+            inline(spec) {
+                ColorPicker(spec.label, selection: Binding(get: { Self.color(values[spec.key]?.string) },
+                                                           set: { values[spec.key] = .string(Self.hex($0)) }),
+                            supportsOpacity: false)
+                    .labelsHidden()
+            }
         }
     }
 
     @ViewBuilder
     private func textField(_ spec: WidgetOptionSpec) -> some View {
-        let prompt = spec.placeholder.map(Text.init)
+        // Sem exemplo, o campo fica vazio (sem repetir o rótulo como texto apagado).
+        let prompt = Text(spec.placeholder ?? "")
         let missing = spec.isMissing(values[spec.key])
         if spec.isTime {
-            DatePicker(selection: Binding(get: { Self.time(values[spec.key]?.string) },
-                                          set: { values[spec.key] = .string(Self.timeFormatter.string(from: $0)) }),
-                       displayedComponents: .hourAndMinute) { label(spec) }
+            inline(spec) {
+                DatePicker(spec.label, selection: Binding(get: { Self.time(values[spec.key]?.string) },
+                                                          set: { values[spec.key] = .string(Self.timeFormatter.string(from: $0)) }),
+                           displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .fixedSize()
+            }
         } else if spec.isMultiline {
-            VStack(alignment: .leading, spacing: 6) {
-                label(spec)
+            stacked(spec) {
                 TextField(spec.label, text: string(spec.key), prompt: prompt, axis: .vertical)
                     .labelsHidden()
                     .lineLimit(3...6)
                     .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
             }
         } else {
-            LabeledContent {
+            stacked(spec) {
                 HStack(spacing: 6) {
                     Group {
                         if spec.isSecret && !revealed.contains(spec.key) {
@@ -875,20 +954,47 @@ private struct WidgetOptionsSheet: View {
                     }
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
                     .font(spec.isSecret ? .system(.body, design: .monospaced) : .body)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(missing ? Color.red.opacity(0.7) : .clear))
+                    .frame(maxWidth: .infinity)
                     if spec.isSecret {
                         Button {
                             if revealed.contains(spec.key) { revealed.remove(spec.key) } else { revealed.insert(spec.key) }
                         } label: {
                             Image(systemName: revealed.contains(spec.key) ? "eye.slash" : "eye")
+                                .frame(width: 20)
                         }
                         .buttonStyle(.borderless)
                         .help(revealed.contains(spec.key) ? String(localized: "Esconder", bundle: .ui) : String(localized: "Mostrar", bundle: .ui))
                     }
                 }
-                .frame(minWidth: 220)
-            } label: { label(spec) }
+            }
+        }
+    }
+
+    /// Escolha de uma conta do serviço (Ajustes › Contas). "Nenhuma" deixa o widget usar os próprios campos.
+    private func accountField(_ spec: WidgetOptionSpec, service: AccountService) -> some View {
+        let options = accounts.filter { $0.service == service }
+        let selected = values[spec.key]?.string ?? ""
+        let missingAccount = !selected.isEmpty && !options.contains { $0.id == selected }
+        return inline(spec) {
+            HStack(spacing: 8) {
+                Picker(spec.label, selection: string(spec.key)) {
+                    Text("Nenhuma").tag("")
+                    if missingAccount { Text("Conta apagada").tag(selected) }
+                    ForEach(options) { Text($0.name).tag($0.id) }
+                }
+                .labelsHidden()
+                .frame(maxWidth: Self.controlWidth - 70)
+                if let onManageAccounts {
+                    Button("Contas…") {
+                        dismiss()
+                        onManageAccounts()
+                    }
+                    .help(String(localized: "Abrir Ajustes › Contas", bundle: .ui))
+                }
+            }
         }
     }
 
@@ -933,6 +1039,12 @@ private struct WidgetOptionsSheet: View {
         let channel = { (v: CGFloat) in Int((max(0, min(1, v)) * 255).rounded()) }
         return String(format: "#%02x%02x%02x", channel(rgb.redComponent), channel(rgb.greenComponent), channel(rgb.blueComponent))
     }
+}
+
+/// Altura do conteúdo da tela de Opções, medida para a janela não sobrar nem faltar.
+private struct OptionsHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// Miniatura da tela: a grade, o espaço dos ícones da mesa e cada widget no lugar e no tamanho dele.

@@ -3,7 +3,7 @@ import EventKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, widgets, gallery, widgetGuide, screens, metrics, params, agents, profiles, energy, language, about
+    case page, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .metrics: return String(localized: "Monitoramento", bundle: .ui)
         case .params: return String(localized: "Parâmetros", bundle: .ui)
         case .agents: return String(localized: "Agentes de IA", bundle: .ui)
+        case .accounts: return String(localized: "Contas", bundle: .ui)
         case .profiles: return String(localized: "Perfis", bundle: .ui)
         case .energy: return String(localized: "Energia", bundle: .ui)
         case .language: return String(localized: "Idioma e formatos", bundle: .ui)
@@ -34,6 +35,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .metrics: return "gauge.with.dots.needle.33percent"
         case .params: return "curlybraces"
         case .agents: return "sparkles"
+        case .accounts: return "person.badge.key"
         case .profiles: return "person.crop.rectangle.stack"
         case .energy: return "leaf"
         case .language: return "globe"
@@ -116,6 +118,7 @@ struct SettingsView: View {
                         case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
                         case .agents: AgentsPane(agents: model.agents)
+                        case .accounts: AccountsPane(model: model)
                         case .profiles: ProfilesPane(model: model)
                         case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)

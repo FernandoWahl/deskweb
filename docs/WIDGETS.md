@@ -81,7 +81,7 @@ Cada opção vira um campo em **Opções…**, por tela. O valor escolhido chega
 
 | `type` | Campo | Extras | Padrão |
 |---|---|---|---|
-| `text` | Campo de texto | `placeholder`, `secret`, `multiline`, `format`, `required` | `""` |
+| `text` | Campo de texto | `placeholder`, `secret`, `multiline`, `format`, `required`, `account` | `""` |
 | `number` | Número com setas | `min`, `max`, `step`, `unit` | `min` ou `0` |
 | `toggle` | Liga/desliga (`true`/`false`) | — | `false` |
 | `choice` | Menu; com até 4 escolhas curtas, botões lado a lado | `choices`: lista de textos ou de `{ "value", "label" }` | o primeiro |
@@ -111,6 +111,7 @@ Extras que deixam a tela de Opções mais clara (todos opcionais; versões antig
 | `multiline` | `text` | Texto de várias linhas; o valor guarda as quebras como `\n`. |
 | `format: "time"` | `text` | Seletor de hora; o valor é `"HH:MM"`. |
 | `unit` | `number` | Unidade ao lado do campo (`"min"`, `"%"`, `"dias"`). |
+| `account` | `text` | `"github"`, `"gitlab"` ou `"kanbanize"`: escolhe uma conta de Ajustes › Contas. O valor é o id da conta; use com `deskweb.fetch` (abaixo). Não combina com `secret`, `multiline` nem `format`. |
 
 ```json
 "chave": { "type": "text", "label": "Chave de API", "secret": true, "required": true,
@@ -120,6 +121,27 @@ Extras que deixam a tela de Opções mais clara (todos opcionais; versões antig
 ```
 
 Guarde chaves e tokens só em `props.options`. Não copie para o `localStorage`: ele é da página inteira, e qualquer outro widget consegue ler.
+
+### Contas: `deskweb.fetch`
+
+Para GitHub, GitLab e Kanbanize, prefira uma opção com `account` a pedir a chave no widget. A pessoa cadastra a conta uma vez em Ajustes › Contas, e o app faz a chamada com a chave: o widget nunca vê a chave, e não há CORS nem proxy.
+
+```js
+// "conta": { "type": "text", "label": "Conta", "account": "kanbanize", "group": "Conexão" }
+const r = await window.deskweb.fetch(props.options.conta, '/api/v2/me')   // devolve um Response, como fetch
+if (r.ok) console.log((await r.json()).data)
+```
+
+| Serviço | Caminhos aceitos |
+|---|---|
+| `github` | API REST (`/user/repos`, `/repos/dono/repo/actions/runs`) ou `/graphql`. No github.com vai para api.github.com; no GitHub Enterprise, para `/api/v3` e `/api/graphql` do endereço da conta. |
+| `gitlab` | Começando com `/api/` (`/api/v4/...`, `/api/graphql`). |
+| `kanbanize` | Começando com `/api/` (`/api/v2/...`). Funciona também com uma conta que aponta para um proxy. |
+
+- `init` aceita `method` (`GET` ou `POST`), `headers` (só `content-type` e `accept`) e `body` (texto, até 256 KB). A chave não pode ser trocada pelo widget.
+- O caminho não sai do endereço da conta: `..`, `//` e outros servidores são recusados.
+- Erros do app rejeitam a Promise com `error.code`: `account-missing` (a conta foi apagada), `path`, `method`, `body`, `network` ou `page` (fora da página padrão). Versões do app sem contas (até 0.16) não têm `deskweb.fetch`, e o campo `account` aparece como texto comum: confira com `typeof window.deskweb?.fetch === 'function'`.
+- Deixe o caminho antigo (endereço e chave nas opções) como alternativa, para quem ainda não criou a conta.
 
 ## Props: o que o widget recebe
 

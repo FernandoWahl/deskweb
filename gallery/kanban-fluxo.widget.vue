@@ -5,10 +5,12 @@
   "icon": "rectangle.split.3x1",
   "size": { "default": [4, 1], "min": [2, 1], "max": [4, 2] },
   "options": {
-    "endereco": { "type": "text", "label": "Endereço", "placeholder": "https://empresa.kanbanize.com", "required": true, "group": "Conexão",
-      "help": "O do Kanbanize ou o de um proxy com os mesmos caminhos /api/v2. Direto no Kanbanize o DeskWeb é bloqueado (CORS)." },
+    "conta": { "type": "text", "label": "Conta", "account": "kanbanize", "group": "Conexão",
+      "help": "Uma conta de Ajustes › Contas: o DeskWeb chama o Kanbanize direto, sem proxy. Nenhuma: use o endereço e a chave abaixo." },
+    "endereco": { "type": "text", "label": "Endereço", "placeholder": "https://empresa.kanbanize.com", "group": "Conexão",
+      "help": "Sem conta: um proxy com os mesmos caminhos /api/v2 (direto no Kanbanize o navegador bloqueia, por CORS)." },
     "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
-      "help": "Fica só neste widget. Vazio: a chave fica no proxy." },
+      "help": "Sem conta. Fica só neste widget. Vazio: a chave fica no proxy." },
     "board": { "type": "text", "label": "Board", "placeholder": "42", "required": true, "group": "Conexão",
       "help": "O número no endereço do board: …/ctrl_board/42." },
     "backlog": { "type": "toggle", "label": "Mostrar colunas do backlog", "default": false, "group": "Exibição" },
@@ -31,9 +33,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
 // ---- Kanban (Businessmap/Kanbanize): endereço, chave, consulta e cache (o mesmo bloco nos widgets de kanban) ----
-// O endereço pode ser o do próprio Kanbanize (https://empresa.kanbanize.com) ou o de um proxy que repita os
-// caminhos /api/v2/...: o Kanbanize não libera CORS para outras origens, então dentro do DeskWeb só o proxy
-// funciona. A chave vai no cabeçalho apikey; com proxy ela pode ficar no proxy e o campo, vazio.
+// Com uma conta do Kanbanize (Ajustes › Contas), o app faz as chamadas direto, com a chave da conta.
+// Sem conta: o endereço de um proxy que repita os caminhos /api/v2/... (o Kanbanize não libera CORS para outras
+// origens). A chave vai no cabeçalho apikey; com proxy ela pode ficar no proxy e o campo, vazio.
 const NOVA_TENTATIVA = 5 * 60 * 1000
 const SEM_CONFIG = 60 * 1000
 const UM_DIA = 24 * 60 * 60 * 1000
@@ -58,7 +60,7 @@ function impressao(texto) {
   return h.toString(36)
 }
 const base = () => config('endereco').replace(/\/+$/, '')
-const acesso = () => `${base()}#${impressao(config('chave'))}`
+const acesso = () => (config('conta') ? `conta:${config('conta')}` : `${base()}#${impressao(config('chave'))}`)
 const board = () => config('board')
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 
@@ -68,29 +70,41 @@ function falha(tipo, mensagem) {
   return e
 }
 
-async function api(caminho, params = {}) {
+// Com conta (Ajustes › Contas), o app faz a chamada direto no Kanbanize, sem CORS e sem proxy, com a chave
+// da conta. Sem conta, o widget chama o endereço das opções (um proxy, dentro do DeskWeb).
+async function responder(caminhoCompleto) {
+  const c = config('conta')
+  if (c) {
+    if (!window.deskweb || typeof window.deskweb.fetch !== 'function') throw falha('versao', 'sem deskweb.fetch')
+    try {
+      return await window.deskweb.fetch(c, caminhoCompleto)
+    } catch (e) {
+      throw falha(e && e.code === 'account-missing' ? 'conta' : 'rede', (e && e.message) || 'falha')
+    }
+  }
   const endereco = base()
   if (!endereco) throw falha('config', 'sem endereço')
-  const pares = Object.entries(params)
-    .filter(([, v]) => v !== '' && v !== null && v !== undefined)
-    .map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])
-  const query = new URLSearchParams(pares).toString()
   const chave = config('chave')
   const controle = new AbortController()
   const limite = setTimeout(() => controle.abort(), 15000)
   try {
-    const r = await fetch(`${endereco}/api/v2${caminho}${query ? `?${query}` : ''}`, {
-      headers: chave ? { apikey: chave } : {},
-      signal: controle.signal,
-    })
-    if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
-    if (r.status === 404) throw falha('api', 'caminho não encontrado (404). Confira o endereço.')
-    if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
-    const corpo = await r.json()
-    return corpo && typeof corpo === 'object' && 'data' in corpo ? corpo.data : corpo
+    return await fetch(`${endereco}${caminhoCompleto}`, { headers: chave ? { apikey: chave } : {}, signal: controle.signal })
   } finally {
     clearTimeout(limite)
   }
+}
+
+async function api(caminho, params = {}) {
+  const pares = Object.entries(params)
+    .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    .map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])
+  const query = new URLSearchParams(pares).toString()
+  const r = await responder(`/api/v2${caminho}${query ? `?${query}` : ''}`)
+  if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
+  if (r.status === 404) throw falha('api', 'caminho não encontrado (404). Confira o endereço.')
+  if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
+  const corpo = await r.json()
+  return corpo && typeof corpo === 'object' && 'data' in corpo ? corpo.data : corpo
 }
 
 // Valores que mudam pouco (o usuário, a estrutura do board) ficam guardados por mais tempo.
@@ -169,9 +183,11 @@ function simplificarCard(c) {
 const cardsDe = (lista) => ((lista && (lista.data || lista)) || []).map(simplificarCard)
 
 function mensagemDeErro(e) {
-  if (e.tipo === 'config') return 'Informe o endereço do Kanbanize ou do proxy em Opções….'
+  if (e.tipo === 'config') return 'Escolha uma conta do Kanbanize (Ajustes › Contas) ou informe o endereço de um proxy em Opções….'
+  if (e.tipo === 'conta') return 'A conta escolhida não existe mais. Escolha outra em Opções….'
+  if (e.tipo === 'versao') return 'Atualize o DeskWeb (0.17 ou mais nova) para usar contas.'
   if (e.tipo === 'board') return 'Informe o número do board em Opções….'
-  if (e.tipo === 'recusado') return 'A chave de API foi recusada. Confira em Opções….'
+  if (e.tipo === 'recusado') return 'A chave de API foi recusada. Confira a conta ou a chave em Opções….'
   if (e.tipo === 'api') return `Kanbanize: ${e.message}`
   return 'Sem resposta do endereço. Direto no Kanbanize o navegador bloqueia (CORS): use um proxy. Tentando de novo em 5 minutos.'
 }
@@ -212,7 +228,7 @@ onUnmounted(() => {
   clearTimeout(timer)
   clearInterval(relogio)
 })
-watch(() => [props.options.endereco, props.options.chave, props.options.board, props.options.intervalo], () => {
+watch(() => [props.options.conta, props.options.endereco, props.options.chave, props.options.board, props.options.intervalo], () => {
   dados.value = null
   erro.value = ''
   atualizar()
