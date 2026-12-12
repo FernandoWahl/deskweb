@@ -48,10 +48,16 @@ public struct DeskContext: Codable, Equatable {
     public var agents: [AgentSession]?
     /// Cards da caixa de entrada (webhook e MCP), mais recentes primeiro.
     public var inbox: [InboxCard]?
+    /// Eventos dos calendários do Mac (Ajustes › Monitoramento). Só na página padrão, onde ficam os widgets:
+    /// páginas por URL recebem `null`, porque podem ser sites de terceiros.
+    public var calendar: CalendarFeed?
+    /// Lembretes por fazer, com a mesma regra da agenda.
+    public var reminders: RemindersFeed?
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
                 weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
-                reducedMotion: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil) {
+                reducedMotion: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil,
+                calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -62,6 +68,8 @@ public struct DeskContext: Codable, Equatable {
         self.reducedMotion = reducedMotion
         self.agents = agents
         self.inbox = inbox
+        self.calendar = calendar
+        self.reminders = reminders
     }
 
     public var queryItems: [URLQueryItem] {
@@ -90,8 +98,10 @@ public struct DeskContext: Codable, Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(self), var text = String(data: data, encoding: .utf8) else { return "{}" }
-        // Sem clima ou widgets, manda `null` para a página apagar o anterior (o `assign` da ponte só sobrescreve chaves).
-        for (key, missing) in [("weather", weather == nil), ("widgets", widgets == nil)] where missing && text.hasSuffix("}") {
+        // Sem clima, widgets ou agenda, manda `null` para a página apagar o anterior (o `assign` da ponte só sobrescreve chaves).
+        let missing = [("weather", weather == nil), ("widgets", widgets == nil),
+                       ("calendar", calendar == nil), ("reminders", reminders == nil)]
+        for (key, missing) in missing where missing && text.hasSuffix("}") {
             text.removeLast()
             text += ",\"\(key)\":null}"
         }

@@ -5,7 +5,9 @@
   "icon": "cloud.sun",
   "size": { "default": [2, 2], "min": [2, 1], "max": [3, 3] },
   "options": {},
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

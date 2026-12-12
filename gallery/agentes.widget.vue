@@ -10,7 +10,9 @@
       { "value": "ativas", "label": "Só as que trabalham ou esperam você" }
     ] },
     "detalhe": { "type": "toggle", "label": "Mostrar o que está fazendo", "default": true }
-  }
+  },
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

@@ -3,7 +3,9 @@
   "name": "Agentes: resumo",
   "description": "Quantos agentes de IA esperam você, trabalham ou pararam com erro",
   "icon": "sparkles.rectangle.stack",
-  "size": { "default": [1, 1], "min": [1, 1], "max": [2, 1] }
+  "size": { "default": [1, 1], "min": [1, 1], "max": [2, 1] },
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

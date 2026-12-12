@@ -12,7 +12,9 @@
       { "value": "USD", "label": "Só o dólar" }
     ] }
   },
-  "network": true
+  "network": true,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

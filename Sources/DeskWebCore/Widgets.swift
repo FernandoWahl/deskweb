@@ -1,6 +1,6 @@
 import Foundation
 
-/// Título, ícone e tamanhos de um widget (embutido ou de arquivo), para a grade e os Ajustes.
+/// Título, ícone e tamanhos de um widget de arquivo, para a grade e os Ajustes.
 public struct WidgetSpec: Equatable {
     public var title: String
     public var symbol: String
@@ -20,65 +20,6 @@ public struct WidgetSpec: Equatable {
         self.init(title: title ?? manifest.name, symbol: manifest.icon, defaultSize: manifest.size.default,
                   minSize: manifest.size.min, maxSize: manifest.size.max)
     }
-
-    /// Tamanhos de todos os embutidos, por id.
-    public static var builtIn: [String: WidgetSpec] {
-        Dictionary(uniqueKeysWithValues: BuiltInWidget.allCases.map { ($0.rawValue, $0.spec) })
-    }
-}
-
-/// Widgets que vêm com o app. Os do usuário são arquivos `.widget.vue` (ver WidgetLibrary).
-public enum BuiltInWidget: String, Codable, CaseIterable, Identifiable {
-    case clock, cpu
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .clock: return String(localized: "Relógio", bundle: .ui)
-        case .cpu: return String(localized: "CPU", bundle: .ui)
-        }
-    }
-
-    public var summary: String {
-        switch self {
-        case .clock: return String(localized: "Hora e data", bundle: .ui)
-        case .cpu: return String(localized: "Uso e gráfico do último minuto (Monitoramento)", bundle: .ui)
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .clock: return "clock"
-        case .cpu: return "cpu"
-        }
-    }
-
-    /// Tamanhos em quadros (colunas × linhas).
-    public var defaultSize: WidgetSize {
-        switch self {
-        case .clock: return WidgetSize(w: 2, h: 1)
-        case .cpu: return WidgetSize(w: 2, h: 2)
-        }
-    }
-
-    public var minSize: WidgetSize {
-        switch self {
-        case .clock: return WidgetSize(w: 2, h: 1)
-        case .cpu: return WidgetSize(w: 2, h: 1)
-        }
-    }
-
-    public var maxSize: WidgetSize {
-        switch self {
-        case .clock: return WidgetSize(w: 6, h: 3)
-        case .cpu: return WidgetSize(w: 4, h: 3)
-        }
-    }
-
-    public var spec: WidgetSpec {
-        WidgetSpec(title: title, symbol: symbol, defaultSize: defaultSize, minSize: minSize, maxSize: maxSize)
-    }
 }
 
 public struct WidgetSize: Codable, Equatable {
@@ -95,7 +36,7 @@ public struct WidgetSize: Codable, Equatable {
 public struct WidgetPlacement: Codable, Equatable, Identifiable {
     /// Id da instância (o mesmo widget pode aparecer mais de uma vez).
     public var id: String
-    /// Embutido (`clock`, `cpu`) ou de arquivo (`user:<arquivo>`, `example:<arquivo>`).
+    /// Widget de arquivo: `user:<arquivo>` (sem `.widget.vue`).
     public var widget: String
     public var x: Int, y: Int, w: Int, h: Int
     /// Valores escolhidos em "Opções…" (só widgets de arquivo); o que faltar usa o padrão do arquivo.
@@ -244,7 +185,7 @@ public struct WidgetGrid: Codable, Equatable {
     /// Ajusta a disposição a esta grade: tamanhos dentro dos limites do widget, quem não cabe
     /// onde estava vai para a primeira posição livre, quem não cabe em lugar nenhum sai.
     /// Widgets sem `specs` (arquivo com erro ou apagado) são mantidos como estão se couberem.
-    public func arrange(_ items: [WidgetPlacement], specs: [String: WidgetSpec] = WidgetSpec.builtIn) -> [WidgetPlacement] {
+    public func arrange(_ items: [WidgetPlacement], specs: [String: WidgetSpec] = [:]) -> [WidgetPlacement] {
         var placed: [WidgetPlacement] = []
         for var item in items {
             let spec = specs[item.widget]

@@ -118,7 +118,7 @@ public final class MCPServer {
                     "source": ["type": "string", "description": "Full .widget.vue source."],
                     "replace": ["type": "string", "description": "Id of an existing user widget to overwrite."],
                 ], ["source"]),
-                tool("add_widget_to_screen", "Place a library or built-in widget on a screen, in the first free spot.", [
+                tool("add_widget_to_screen", "Place a library widget on a screen, in the first free spot.", [
                     "widget": ["type": "string", "description": "Widget id from get_desk (e.g. 'user:dolar' or 'clock')."],
                     "screen": ["type": "string", "description": "Screen id or index (1 = main). Default: main screen."],
                     "options": ["type": "object", "description": "Option values by key, as in the widget manifest."],

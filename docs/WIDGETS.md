@@ -72,6 +72,8 @@ Contém um JSON com a configuração. O app lê este bloco para listar o widget,
 | `size.min` / `size.max` | Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão `[1, 1]` e `[12, 12]`. |
 | `options` | Objeto `{ "chave": { "type": ... } }` com os campos de Opções… (abaixo). |
 | `network` | `true` se o widget acessa a internet. Ao importar, o app avisa. Padrão `false`. |
+| `author` | Quem fez o widget (até 60 caracteres). Aparece na Biblioteca e em Opções…. |
+| `github` | Usuário do GitHub de quem fez, como `"FernandoWahl"` (aceita `"@nome"` e o endereço do perfil). Vira um link para o perfil. |
 
 ## Opções
 
@@ -79,10 +81,10 @@ Cada opção vira um campo em **Opções…**, por tela. O valor escolhido chega
 
 | `type` | Campo | Extras | Padrão |
 |---|---|---|---|
-| `text` | Campo de texto | `placeholder` | `""` |
-| `number` | Número com setas | `min`, `max`, `step` | `min` ou `0` |
+| `text` | Campo de texto | `placeholder`, `secret`, `multiline`, `format`, `required` | `""` |
+| `number` | Número com setas | `min`, `max`, `step`, `unit` | `min` ou `0` |
 | `toggle` | Liga/desliga (`true`/`false`) | — | `false` |
-| `choice` | Menu | `choices`: lista de textos ou de `{ "value", "label" }` | o primeiro |
+| `choice` | Menu; com até 4 escolhas curtas, botões lado a lado | `choices`: lista de textos ou de `{ "value", "label" }` | o primeiro |
 | `date` | Data, como texto `"AAAA-MM-DD"` | — | `""` |
 | `color` | Cor, como texto `"#rrggbb"` | — | `"#ffffff"` |
 
@@ -97,6 +99,27 @@ Cada opção vira um campo em **Opções…**, por tela. O valor escolhido chega
   "cor": { "type": "color", "label": "Cor", "default": "#0a84ff" }
 }
 ```
+
+Extras que deixam a tela de Opções mais clara (todos opcionais; versões antigas do app ignoram):
+
+| Extra | Em | O que faz |
+|---|---|---|
+| `group` | todos | Seção do campo ("Conexão", "Exibição"). As seções aparecem na ordem do primeiro campo de cada uma. |
+| `help` | todos | Uma frase embaixo do campo, explicando o que pôr. Use no lugar de dicas longas no `placeholder`. |
+| `required` | `text` | Campo obrigatório: fica marcado com `*` e **Salvar** só libera com ele preenchido. |
+| `secret` | `text` | Chave ou token: aparece mascarado, com o olho para conferir. |
+| `multiline` | `text` | Texto de várias linhas; o valor guarda as quebras como `\n`. |
+| `format: "time"` | `text` | Seletor de hora; o valor é `"HH:MM"`. |
+| `unit` | `number` | Unidade ao lado do campo (`"min"`, `"%"`, `"dias"`). |
+
+```json
+"chave": { "type": "text", "label": "Chave de API", "secret": true, "required": true,
+  "group": "Conexão", "help": "Fica só neste widget." },
+"inicio": { "type": "text", "format": "time", "label": "Começar às", "default": "09:00" },
+"foco": { "type": "number", "label": "Foco", "unit": "min", "default": 25, "min": 5, "max": 90 }
+```
+
+Guarde chaves e tokens só em `props.options`. Não copie para o `localStorage`: ele é da página inteira, e qualquer outro widget consegue ler.
 
 ## Props: o que o widget recebe
 
@@ -144,7 +167,9 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `settings` | Ajustes da página padrão: `template`, `city`, `latitude`, `longitude`, `opacity`… |
 | `weather` | `{ temperature, apparent, code, windSpeed, isDay, … }` com o Clima ao vivo ligado no Céu ao vivo; senão `null`. |
 | `agents` | Sessões dos agentes de IA (Ajustes › Agentes de IA), quem espera você primeiro: `{ id, source, project, state, detail, since, updated }`. `state` é `working`, `waiting`, `done`, `error` ou `idle`; `since` e `updated` em ms desde 1970. Vazio com a conexão local desligada; ausente em versões antigas. |
-| `inbox` | Cards da caixa de entrada, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
+| `calendar` | Eventos dos calendários do Mac, de hoje até 7 dias à frente, já ordenados: `{ access, events: [{ id, title, start, end, allDay, calendar, color, location }] }`. `start` e `end` em ms. Precisa de Ajustes › Monitoramento › Calendários ligado. `access` é `off`, `pending` (esperando a permissão do macOS), `denied` ou `granted`; `events` só vem com `granted`. `null` fora da página padrão; ausente em versões antigas. |
+| `reminders` | Lembretes por fazer, com prazo primeiro: `{ access, items: [{ id, title, due, dueTime, priority, list, color }] }`. `due` em ms ou `null`; `dueTime` diz se o prazo tem hora. `priority` segue o macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa. Mesmas regras de `calendar`. |
+| `inbox` | Avisos (cards) mandados ao DeskWeb por scripts, n8n e agentes, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
 
 ### `props.format`
 

@@ -94,7 +94,11 @@ final class WidgetTests: XCTestCase {
             item("c", 50, 50, 2, 1),               // fora da tela
             item("d", 0, 3, 9, 9, widget: "cpu"),  // maior que o máximo (4×3)
         ]
-        let arranged = grid.arrange(items)
+        let specs = [
+            "clock": WidgetSpec(title: "Relógio", symbol: "clock", defaultSize: WidgetSize(w: 2, h: 1), minSize: WidgetSize(w: 2, h: 1), maxSize: WidgetSize(w: 6, h: 3)),
+            "cpu": WidgetSpec(title: "CPU", symbol: "cpu", defaultSize: WidgetSize(w: 2, h: 2), minSize: WidgetSize(w: 2, h: 1), maxSize: WidgetSize(w: 4, h: 3)),
+        ]
+        let arranged = grid.arrange(items, specs: specs)
         XCTAssertEqual(arranged.map(\.id), ["a", "b", "c", "d"])
         let byID = Dictionary(uniqueKeysWithValues: arranged.map { ($0.id, $0) })
         XCTAssertEqual(byID["a"]?.w, 2)

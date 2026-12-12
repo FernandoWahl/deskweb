@@ -10,7 +10,7 @@ struct AgentsPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Mostre na mesa o que os seus agentes de IA estão fazendo, receba cards de scripts, do n8n e da CI, e deixe um agente mexer na mesa pelo MCP. Os widgets Agentes, Resumo dos agentes e Caixa de entrada estão na galeria.")
+            Text("Mostre na mesa o que os seus agentes de IA estão fazendo, receba cards de scripts, do n8n e da CI, e deixe um agente mexer na mesa pelo MCP. Os widgets Agentes, Resumo dos agentes e Avisos na mesa estão na galeria.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -159,7 +159,7 @@ struct AgentsPane: View {
                     Toggle("Pôr cards na mesa", isOn: binding(\.allowCards)).toggleStyle(.switch)
                 }
                 Divider()
-                row("Criar, editar e pôr widgets nas telas", "Cada mudança gera um aviso na caixa de entrada.") {
+                row("Criar, editar e pôr widgets nas telas", "Cada mudança gera um aviso no widget Avisos na mesa.") {
                     Toggle("Criar, editar e pôr widgets nas telas", isOn: binding(\.allowWidgets)).toggleStyle(.switch)
                 }
                 Divider()
@@ -195,7 +195,7 @@ struct AgentsPane: View {
                     .padding(.vertical, 6)
                 }
                 Divider()
-                row("Cards na caixa de entrada", nil) {
+                row("Avisos na mesa", nil) {
                     HStack(spacing: 8) {
                         Text(verbatim: String(agents.cards.count)).monospacedDigit()
                         Button("Limpar") { agents.clearCards() }.disabled(agents.cards.isEmpty)

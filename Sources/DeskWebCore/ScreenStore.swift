@@ -90,6 +90,30 @@ public final class ScreenStore {
         profiles = list
     }
 
+    /// Usado em alguma tela de algum perfil.
+    public func usesWidget(_ widget: String) -> Bool {
+        profiles.contains { profile in profile.widgets.values.contains { $0.widgets.contains { $0.widget == widget } } }
+    }
+
+    /// Troca o widget de todas as instâncias, em todos os perfis (posição, tamanho e opções ficam). Devolve quantas trocou.
+    @discardableResult
+    public func replaceWidget(_ old: String, with new: String) -> Int {
+        var count = 0
+        var list = profiles
+        for p in list.indices {
+            for screen in list[p].widgets.keys {
+                guard var layer = list[p].widgets[screen] else { continue }
+                for i in layer.widgets.indices where layer.widgets[i].widget == old {
+                    layer.widgets[i].widget = new
+                    count += 1
+                }
+                list[p].widgets[screen] = layer
+            }
+        }
+        if count > 0 { profiles = list }
+        return count
+    }
+
     /// Cria um perfil copiando outro (página, widgets e URLs) ou em branco (nil). Fica no fim da lista.
     @discardableResult
     public func createProfile(name: String, symbol: ProfileSymbol, color: ProfileColor, copying source: String?) -> Profile {

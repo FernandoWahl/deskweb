@@ -140,7 +140,42 @@ describe('parseManifest', () => {
     [{ name: 'x', options: { a: { type: 'date', default: '15/01/2027' } } }, 'AAAA-MM-DD'],
     [{ name: 'x', options: { 'meu-campo': { type: 'text' } } }, 'meu-campo'],
     [{ name: 'x', network: 'sim' }, 'network'],
+    [{ name: 'x', options: { a: { type: 'text', secret: 'sim' } } }, 'a.secret'],
+    [{ name: 'x', options: { a: { type: 'text', secret: true, multiline: true } } }, 'ao mesmo tempo'],
+    [{ name: 'x', options: { a: { type: 'text', format: 'date' } } }, 'a.format'],
+    [{ name: 'x', options: { a: { type: 'text', format: 'time', default: '9h' } } }, 'HH:MM'],
+    [{ name: 'x', options: { a: { type: 'text', help: 3 } } }, 'a.help'],
   ])('rejeita %j', (raw, message) => {
     expect(() => parseManifest(JSON.stringify(raw))).toThrow(message)
+  })
+
+  it('autor e usuário do GitHub (aceita @nome e o endereço do perfil)', () => {
+    const m = parseManifest(JSON.stringify({ name: 'x', author: ' Ana Souza ', github: 'https://github.com/ana-souza/' }))
+    expect(m.author).toBe('Ana Souza')
+    expect(m.github).toBe('ana-souza')
+    expect(parseManifest(JSON.stringify({ name: 'x', github: '@ana' })).github).toBe('ana')
+    const sem = parseManifest(JSON.stringify({ name: 'x', author: '', github: '' }))
+    expect('author' in sem || 'github' in sem).toBe(false)
+    expect(() => parseManifest(JSON.stringify({ name: 'x', github: 'não é usuário' }))).toThrow('"github"')
+    expect(() => parseManifest(JSON.stringify({ name: 'x', github: 'a--b' }))).toThrow('"github"')
+  })
+
+  it('aceita secret, multiline, hora, unidade, grupo, ajuda e obrigatório', () => {
+    const m = parseManifest(JSON.stringify({
+      name: 'x',
+      options: {
+        chave: { type: 'text', secret: true, required: true, group: 'Conexão', help: 'Fica só neste widget.' },
+        texto: { type: 'text', multiline: true, required: false },
+        hora: { type: 'text', format: 'time', default: '09:30' },
+        foco: { type: 'number', unit: 'min', group: 'Ciclo' },
+        cor: { type: 'color', secret: true, unit: 'x' },
+      },
+    }))
+    expect(m.options[0]).toEqual({ key: 'chave', type: 'text', label: 'chave', default: '', secret: true, required: true, group: 'Conexão', help: 'Fica só neste widget.' })
+    expect(m.options[1]).toEqual({ key: 'texto', type: 'text', label: 'texto', default: '', multiline: true })
+    expect(m.options[2]).toMatchObject({ format: 'time', default: '09:30' })
+    expect(m.options[3]).toMatchObject({ unit: 'min', group: 'Ciclo' })
+    // Atributos de outro tipo são ignorados.
+    expect(m.options[4]).toEqual({ key: 'cor', type: 'color', label: 'cor', default: '#ffffff' })
   })
 })

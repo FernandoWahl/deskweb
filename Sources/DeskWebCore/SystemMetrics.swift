@@ -246,32 +246,42 @@ public enum QueryFlattener {
     }
 }
 
-/// Grupos ligados e intervalo de coleta.
+/// Grupos ligados e intervalo de coleta, mais Agenda e Lembretes do Mac (desligados até a pessoa ligar,
+/// porque pedem permissão do macOS e são dados pessoais).
 public struct SystemSettings: Codable, Equatable {
     public static let intervals: [Double] = [1, 2, 5, 10, 30]
 
     public var groups: Set<MetricGroup>
     public var interval: Double       // segundos
+    public var calendar: Bool
+    public var reminders: Bool
 
-    public init(groups: Set<MetricGroup> = Set(MetricGroup.allCases), interval: Double = 2) {
+    public init(groups: Set<MetricGroup> = Set(MetricGroup.allCases), interval: Double = 2,
+                calendar: Bool = false, reminders: Bool = false) {
         self.groups = groups
         self.interval = Self.intervals.contains(interval) ? interval : 2
+        self.calendar = calendar
+        self.reminders = reminders
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let names = try c.decodeIfPresent([String].self, forKey: .groups)
         let groups = names.map { Set($0.compactMap(MetricGroup.init(rawValue:))) } ?? Set(MetricGroup.allCases)
-        self.init(groups: groups, interval: try c.decodeIfPresent(Double.self, forKey: .interval) ?? 2)
+        self.init(groups: groups, interval: try c.decodeIfPresent(Double.self, forKey: .interval) ?? 2,
+                  calendar: try c.decodeIfPresent(Bool.self, forKey: .calendar) ?? false,
+                  reminders: try c.decodeIfPresent(Bool.self, forKey: .reminders) ?? false)
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(groups.map(\.rawValue).sorted(), forKey: .groups)
         try c.encode(interval, forKey: .interval)
+        try c.encode(calendar, forKey: .calendar)
+        try c.encode(reminders, forKey: .reminders)
     }
 
-    private enum CodingKeys: String, CodingKey { case groups, interval }
+    private enum CodingKeys: String, CodingKey { case groups, interval, calendar, reminders }
 }
 
 // MARK: - Cálculos a partir de contadores

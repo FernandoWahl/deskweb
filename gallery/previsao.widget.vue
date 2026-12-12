@@ -7,7 +7,9 @@
   "options": {
     "dias": { "type": "number", "label": "Dias", "default": 5, "min": 3, "max": 7, "step": 1 }
   },
-  "network": true
+  "network": true,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

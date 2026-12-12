@@ -34,6 +34,9 @@ cp "$ROOT/web/dist/index.html" "$APP/Contents/Resources/templates/sky/index.html
 cp "$ROOT/web/dist-compiler/widget-compiler.js" "$APP/Contents/Resources/widget-compiler.js"
 mkdir -p "$APP/Contents/Resources/widget-templates"
 cp "$ROOT"/web/widget-templates/*.widget.vue "$APP/Contents/Resources/widget-templates/"
+# Relógio e CPU deixaram de ser embutidos (0.16): o app leva os arquivos da galeria para quem já usava.
+mkdir -p "$APP/Contents/Resources/retired-widgets"
+cp "$ROOT"/gallery/relogio.widget.vue "$ROOT"/gallery/cpu.widget.vue "$APP/Contents/Resources/retired-widgets/"
 # Guia de widgets, entregue aos agentes de IA pelo MCP (get_widget_guide).
 cp "$ROOT/docs/WIDGETS.md" "$APP/Contents/Resources/WIDGETS.md"
 # Idiomas: cada locales/<código>.json vira <código>.lproj/Localizable.strings (as chaves são os textos em
@@ -48,6 +51,10 @@ for file in "$ROOT"/locales/*.json; do
   plutil -convert binary1 -o "$APP/Contents/Resources/$code.lproj/Localizable.strings" "$file" \
     || { echo "ERRO: $file não é um JSON de textos válido." >&2; exit 1; }
   /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $code" "$APP/Contents/Info.plist"
+  # Frases do pedido de permissão (Calendários, Lembretes), traduzidas; o português fica no Info.plist.
+  if [ -f "$ROOT/Resources/InfoPlist/$code.strings" ]; then
+    plutil -convert binary1 -o "$APP/Contents/Resources/$code.lproj/InfoPlist.strings" "$ROOT/Resources/InfoPlist/$code.strings"
+  fi
 done
 # Assinatura ad-hoc (sem conta paga da Apple): quem baixar libera o app uma vez em Privacidade e Segurança.
 codesign --force --deep --sign - "$APP"

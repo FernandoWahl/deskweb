@@ -1,4 +1,4 @@
-/* Base comum dos widgets embutidos (fica dentro do Shadow DOM de cada um). */
+/* Base comum dos widgets (fica dentro do Shadow DOM de cada um). */
 :host {
   all: initial;
   display: block;

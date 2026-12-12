@@ -26,7 +26,7 @@ O que uma página aberta no DeskWeb recebe do app, e como escrever widgets. Vis�
 | `deskweb_panel_layout` / `_panel_clock` / `_panel_charts` / `_panel_alerts` | `grid` / `1` / `1` / `1` | Painel: disposição (`grid` ou `column`), relógio e data, gráficos do último minuto, alertas |
 
 ## Widgets (0.10.0)
-Na página padrão (Céu ao vivo ou Painel do Mac) há uma camada de widgets por tela, dividida em quadros quadrados que encaixam na tela: a altura útil é dividida pelas linhas (automático, com quadros de uns 120 pt, ou de 3 a 12), cabem quantas colunas der e a sobra da largura vira espaço entre elas; telas maiores têm mais quadros. No canto superior direito fica um espaço para os ícones da mesa, escolhido por tela (0 a 4 colunas × 1 linha até a altura toda; padrão 1 × 1). Em Ajustes › Widgets há também "Mostrar os ícones na mesa", que muda o `CreateDesktop` do Finder e o reinicia; desligado, nada fica reservado. Widgets se adicionam em **Ajustes › Widgets**; posição e tamanho se mudam em **Editar widgets** (barra de menu ou Ajustes), arrastando na própria tela; ao soltar, a página manda a disposição ao app (`window.webkit.messageHandlers.deskweb`, aceito só da página padrão), que grava por tela. A camada chega à página em `window.deskweb.widgets` (`grid`, `items`, `editing`). Embutidos: Relógio e CPU.
+Na página padrão (Céu ao vivo ou Painel do Mac) há uma camada de widgets por tela, dividida em quadros quadrados que encaixam na tela: a altura útil é dividida pelas linhas (automático, com quadros de uns 120 pt, ou de 3 a 12), cabem quantas colunas der e a sobra da largura vira espaço entre elas; telas maiores têm mais quadros. No canto superior direito fica um espaço para os ícones da mesa, escolhido por tela (0 a 4 colunas × 1 linha até a altura toda; padrão 1 × 1). Em Ajustes › Widgets há também "Mostrar os ícones na mesa", que muda o `CreateDesktop` do Finder e o reinicia; desligado, nada fica reservado. Widgets se adicionam em **Ajustes › Widgets**; posição e tamanho se mudam em **Editar widgets** (barra de menu ou Ajustes), arrastando na própria tela; ao soltar, a página manda a disposição ao app (`window.webkit.messageHandlers.deskweb`, aceito só da página padrão), que grava por tela. A camada chega à página em `window.deskweb.widgets` (`grid`, `items`, `editing`). Todos os widgets são arquivos `.widget.vue`; o Relógio e a CPU, que vinham dentro do app até a 0.15, estão na galeria (quem usava ganha os arquivos ao atualizar, com a mesma posição).
 
 ## Widgets próprios (`.widget.vue`, 0.11.0)
 Um widget é um arquivo só: componente Vue 3 (`<script setup>` em JavaScript, `<template>`, `<style>`) mais um bloco `<widget>` com a configuração em JSON:
@@ -40,7 +40,7 @@ Um widget é um arquivo só: componente Vue 3 (`<script setup>` em JavaScript, `
 ```
 - Props: `size` (`cols`, `rows`, `width`, `height`), `options` (o escolhido em "Opções…"), `system` (Monitoramento) e `context` (tela, ajustes, clima). Tipos de opção: `text`, `number` (`min`, `max`, `step`), `toggle`, `choice` (`choices`), `date` (`AAAA-MM-DD`), `color` (`#rrggbb`).
 - Só imports de `'vue'`; TypeScript, `src` e `lang` não são aceitos. O CSS fica no Shadow DOM do widget; a classe `.card` (fundo de vidro) já vem pronta.
-- Ficam em `~/Library/Application Support/DeskWeb/widgets`. Ajustes › Widgets › Biblioteca: Novo widget (modelos em `web/widget-templates`), Importar (ou arrastar o arquivo), Abrir pasta, Recarregar; por widget: Editar no app padrão, Mostrar no Finder, Exportar, Apagar (vai para o Lixo e sai das telas). O exemplo "Contador de dias" tem Duplicar. Salvar o arquivo atualiza as telas sozinho (FSEvents).
+- Ficam em `~/Library/Application Support/DeskWeb/widgets`. Ajustes › Widgets › Biblioteca: Novo widget (modelos em `web/widget-templates`), Importar (ou arrastar o arquivo), Abrir pasta, Recarregar; por widget: Editar no app padrão, Mostrar no Finder, Exportar, Apagar (vai para o Lixo e sai das telas). O "Contador de dias" continua como modelo em Novo widget. Salvar o arquivo atualiza as telas sozinho (FSEvents).
 - Guia completo dentro do app: **Ajustes › Guia de widgets** (formato, opções, todos os campos de `system` e `context`, estilo, regras e erros comuns, com exemplos para copiar).
 - O app compila com `widget-compiler.js` (gerado de `web/src/compiler`, roda no JavaScriptCore) e manda à página o código pronto em `widgets.definitions`; erros aparecem nos Ajustes e no lugar do widget, com a linha.
 
@@ -86,7 +86,7 @@ O token fica nos ajustes do app (chave `agents` do `UserDefaults`) e, para os ho
 - `GET /v1/agents` — as sessões. Terminadas, paradas ou com erro somem depois do tempo escolhido nos Ajustes (30 min); qualquer uma some após 12 h sem evento.
 - **Instalar hooks** acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). **Configurar notify** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa.
 
-### Cards (caixa de entrada)
+### Cards (avisos na mesa)
 ```zsh
 curl -s http://127.0.0.1:47823/v1/cards \
   -H "Authorization: Bearer $DESKWEB_TOKEN" \
@@ -110,14 +110,14 @@ claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp 
 Cada mudança feita por um agente gera um card de aviso que dura 10 minutos.
 
 ### Para a página
-`window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo** e **Caixa de entrada**.
+`window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo** e **Avisos na mesa** (não lê e-mail: mostra os cards).
 
 ## Monitoramento do Mac (por grupo)
 Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`.
 - URL: `deskweb_<grupo>_<campo>` com o valor do carregamento (ex.: `deskweb_cpu_usage`, `deskweb_network_wifi_rssi`); listas viram `a,b,c`, booleanos `1/0`; listas de objetos (volumes) só no JS.
 - JS: `window.deskweb.system.<grupo>` e o evento `deskweb:system` a cada intervalo.
 - A lista completa de campos está em **Ajustes › Parâmetros**, gerada de `ParamCatalog` (um teste garante que bate com a URL real).
-- Só APIs públicas e sem permissões. Fase 2 (exigem permissão): Bluetooth, nome da rede Wi-Fi, Agenda.
+- Só APIs públicas e sem permissões. Ainda não: Bluetooth e nome da rede Wi-Fi (exigem permissão). Agenda e Lembretes ficam à parte, em `calendar` e `reminders` (abaixo).
 - `build/DeskWeb.app/Contents/MacOS/DeskWeb --dump-metrics` imprime uma leitura em JSON.
 
 ## JavaScript (ao vivo)
@@ -130,6 +130,8 @@ window.deskweb
 //   reducedMotion: false,
 //   agents: [{ id, source, project, state, detail, since, updated }],
 //   inbox: [{ id, title, text, level, source, created, updated, expires }],
+//   calendar: { access, events: [{ id, title, start, end, allDay, calendar, color, location }] },
+//   reminders: { access, items: [{ id, title, due, dueTime, priority, list, color }] },
 //   system: { cpu, memory, network, disk, power, gpu, system, activity } }
 
 addEventListener('deskweb:change', (e) => {
@@ -137,6 +139,8 @@ addEventListener('deskweb:change', (e) => {
 })
 ```
 `window.deskweb` existe antes de qualquer script da página.
+
+`calendar` e `reminders` vêm dos apps Calendário e Lembretes do Mac, só com Ajustes › Monitoramento › Agenda e lembretes ligado (o macOS pede permissão uma vez). São dados pessoais: só a página padrão, onde ficam os widgets, recebe; páginas por URL recebem `null`. `access` é `off`, `pending`, `denied` ou `granted`; as listas só vêm com `granted`.
 
 O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, só leitura, a mesma do yabai). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
 

@@ -23,7 +23,7 @@ final class SettingsModel: ObservableObject {
     /// Widgets de arquivo (com o exemplo) e os modelos de "Novo widget".
     @Published private(set) var library: [LibraryWidget] = []
     @Published private(set) var templates: [WidgetTemplate] = []
-    @Published private(set) var specs: [String: WidgetSpec] = WidgetSpec.builtIn
+    @Published private(set) var specs: [String: WidgetSpec] = [:]
     private var widgetObserver: NSObjectProtocol?
     private var libraryObserver: NSObjectProtocol?
     private var profilesObserver: NSObjectProtocol?
@@ -139,6 +139,7 @@ final class SettingsModel: ObservableObject {
     }
 
     var monitor: SystemMonitor { manager.monitor }
+    var agenda: AgendaMonitor { manager.agenda }
     var weather: WeatherMonitor { manager.weather }
     var energy: EnergyController { manager.energy }
     var gallery: GalleryService { manager.gallery }
@@ -303,12 +304,6 @@ final class SettingsModel: ObservableObject {
             widgetMessage = String(localized: "Não foi possível criar o widget: \(Self.describe(error))", bundle: .ui)
             return nil
         }
-    }
-
-    /// "Duplicar" o exemplo: vira um widget seu, com o mesmo conteúdo.
-    func duplicate(_ widget: LibraryWidget) {
-        guard let template = templates.first(where: { $0.file == widget.file }) else { return }
-        createWidget(name: widget.compiled?.manifest.name ?? template.title, from: template, openInEditor: true)
     }
 
     struct ImportPreview: Identifiable {

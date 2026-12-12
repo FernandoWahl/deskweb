@@ -1,0 +1,5 @@
+/* Frases do pedido de permissão do macOS. Copiadas para <código>.lproj/InfoPlist.strings no build. */
+"NSCalendarsUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda, en el fondo de pantalla. Nada sale de tu Mac.";
+"NSCalendarsFullAccessUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda, en el fondo de pantalla. Nada sale de tu Mac.";
+"NSRemindersUsageDescription" = "DeskWeb muestra tus recordatorios pendientes en el widget Recordatorios, en el fondo de pantalla. Nada sale de tu Mac.";
+"NSRemindersFullAccessUsageDescription" = "DeskWeb muestra tus recordatorios pendientes en el widget Recordatorios, en el fondo de pantalla. Nada sale de tu Mac.";

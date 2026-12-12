@@ -1,4 +1,5 @@
 import DeskWebCore
+import EventKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
@@ -112,7 +113,7 @@ struct SettingsView: View {
                         case .widgets: WidgetsPane(model: model, gallery: model.gallery)
                         case .gallery: GalleryPane(model: model, gallery: model.gallery)
                         case .widgetGuide: WidgetGuidePane(model: model)
-                        case .metrics: MetricsPane(model: model, monitor: model.monitor)
+                        case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
                         case .agents: AgentsPane(agents: model.agents)
                         case .profiles: ProfilesPane(model: model)
@@ -1193,6 +1194,7 @@ private extension String {
 private struct MetricsPane: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var monitor: SystemMonitor
+    @ObservedObject var agenda: AgendaMonitor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -1262,9 +1264,85 @@ private struct MetricsPane: View {
                 }
             }
 
-            Label("Bluetooth, nome da rede Wi-Fi e Agenda exigem permissão do macOS e ficam para a fase 2.", systemImage: "lock")
+            AgendaSection(model: model, agenda: agenda)
+        }
+    }
+}
+
+/// Calendários e Lembretes do Mac para os widgets Agenda e Lembretes. Desligados por padrão: pedem permissão.
+private struct AgendaSection: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject var agenda: AgendaMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Agenda e lembretes")
+            Card {
+                row(title: Text("Calendários"), symbol: "calendar",
+                    summary: Text("Eventos de hoje até 7 dias à frente, de todas as contas do app Calendário (iCloud, Google, Exchange…)."),
+                    isOn: $model.metrics.calendar, access: agenda.calendar.access, type: .event,
+                    live: agenda.calendar.access == .granted
+                        ? String(localized: "agora: \(agenda.calendar.events.count) eventos nos próximos 7 dias", bundle: .ui) : nil)
+                Divider()
+                row(title: Text("Lembretes"), symbol: "checklist",
+                    summary: Text("Lembretes por fazer de todas as listas do app Lembretes."),
+                    isOn: $model.metrics.reminders, access: agenda.reminders.access, type: .reminder,
+                    live: agenda.reminders.access == .granted
+                        ? String(localized: "agora: \(agenda.reminders.items.count) lembretes por fazer", bundle: .ui) : nil)
+            }
+            Label("Só a página padrão, onde ficam os widgets, recebe estes dados; páginas por URL, não. Widgets com acesso à internet também os veem: instale só os que você confia.", systemImage: "lock")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(title: Text, symbol: String, summary: Text, isOn: Binding<Bool>,
+                     access: AgendaAccess, type: EKEntityType, live: String?) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 3) {
+                title.fontWeight(.semibold)
+                summary
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                status(isOn: isOn.wrappedValue, access: access, type: type, live: live)
+            }
+            Spacer()
+            Toggle(isOn: isOn) { title }
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+        .padding(14)
+    }
+
+    @ViewBuilder
+    private func status(isOn: Bool, access: AgendaAccess, type: EKEntityType, live: String?) -> some View {
+        if isOn && access == .off {
+            Text("Clique em Salvar para pedir a permissão ao macOS.")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        } else if isOn && access == .pending {
+            Text("Responda ao pedido de permissão do macOS.")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        } else if access == .denied {
+            HStack(spacing: 8) {
+                Text("O macOS negou o acesso.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                Button("Abrir Ajustes do Sistema") { AgendaMonitor.openPrivacySettings(for: type) }
+                    .controlSize(.small)
+            }
+        } else if let live {
+            Text(verbatim: live)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.tertiary)
         }
     }
 }

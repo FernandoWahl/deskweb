@@ -46,6 +46,8 @@ struct WidgetGuidePane: View {
                     ("size.min / size.max", "Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão [1, 1] e [12, 12]."),
                     ("options", "Objeto { \"chave\": { \"type\": ... } }: os campos de Opções… (abaixo)."),
                     ("network", "true se o widget acessa a internet. Ao importar, o app avisa. Padrão false."),
+                    ("author", "Quem fez o widget (opcional). Aparece na Biblioteca e em Opções…."),
+                    ("github", "Usuário do GitHub de quem fez, como \"FernandoWahl\" (opcional). Vira um link para o perfil."),
                 ])
             }
 
@@ -53,13 +55,15 @@ struct WidgetGuidePane: View {
                 Text("Cada opção vira um campo em Opções…, por tela. O valor escolhido chega em props.options.chave; sem escolha, vale o default. As chaves usam letras, números e _.")
                     .guideText()
                 FieldTable(rows: [
-                    ("text", "Campo de texto. Extras: placeholder. Padrão \"\"."),
-                    ("number", "Número com setas. Extras: min, max, step. Padrão: min ou 0."),
+                    ("text", "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório). Padrão \"\"."),
+                    ("number", "Número com setas. Extras: min, max, step, unit (unidade ao lado). Padrão: min ou 0."),
                     ("toggle", "Liga/desliga (true ou false). Padrão false."),
                     ("choice", "Menu. Extras: choices, lista de textos ou { \"value\", \"label\" }. Padrão: o primeiro."),
                     ("date", "Data, como texto \"AAAA-MM-DD\". Padrão \"\"."),
                     ("color", "Cor, como texto \"#rrggbb\". Padrão \"#ffffff\"."),
                 ])
+                Text("Em qualquer opção: group (seção da tela de Opções) e help (frase embaixo do campo). Choice com até 4 escolhas curtas vira botões lado a lado.")
+                    .guideText()
                 CodeBlock(Self.optionsExample)
             }
 
@@ -98,6 +102,8 @@ struct WidgetGuidePane: View {
                     ("interactive", "true no modo interação."),
                     ("settings", "Ajustes da página padrão: template, city, latitude, longitude, opacity..."),
                     ("weather", "{ temperature, apparent, code, windSpeed, isDay, ... } com o Clima ao vivo ligado no Céu ao vivo; senão null."),
+                    ("calendar", "{ access, events: [{ id, title, start, end, allDay, calendar, color, location }] }: eventos de hoje até 7 dias, com Calendários ligado em Monitoramento. access: off, pending, denied ou granted."),
+                    ("reminders", "{ access, items: [{ id, title, due, dueTime, priority, list, color }] }: lembretes por fazer, com Lembretes ligado em Monitoramento."),
                 ])
             }
 

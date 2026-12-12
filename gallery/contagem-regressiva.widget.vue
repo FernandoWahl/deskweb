@@ -7,10 +7,13 @@
   "options": {
     "titulo": { "type": "text", "label": "Título", "default": "Férias", "placeholder": "Viagem, lançamento…" },
     "data": { "type": "date", "label": "Data", "default": "2027-07-01" },
-    "hora": { "type": "text", "label": "Hora (HH:MM)", "default": "00:00", "placeholder": "09:00" },
-    "inicio": { "type": "date", "label": "Contar a partir de (para a barra)", "default": "2026-12-01" }
+    "hora": { "type": "text", "format": "time", "label": "Hora", "default": "00:00", "placeholder": "09:00" },
+    "inicio": { "type": "date", "label": "Contar a partir de", "default": "2026-12-01",
+      "help": "Início da barra de progresso." }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

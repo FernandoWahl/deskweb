@@ -22,6 +22,20 @@ export interface WidgetOption {
   step?: number
   /** Só em `text` */
   placeholder?: string
+  /** Só em `text`: campo mascarado (chave, token), com o olho para conferir. */
+  secret?: boolean
+  /** Só em `text`: várias linhas (o valor guarda as quebras com \n). */
+  multiline?: boolean
+  /** Só em `text`: "time" mostra um seletor de hora e guarda "HH:MM". */
+  format?: 'time'
+  /** Só em `number`: unidade mostrada ao lado do campo ("min", "%"). */
+  unit?: string
+  /** Seção em que o campo aparece em Opções… (na ordem em que aparece pela primeira vez). */
+  group?: string
+  /** Explicação curta embaixo do campo. */
+  help?: string
+  /** Campo de texto obrigatório: Salvar fica desligado enquanto estiver vazio. */
+  required?: boolean
 }
 
 export interface Size {
@@ -38,6 +52,10 @@ export interface WidgetManifest {
   options: WidgetOption[]
   /** Declara que o widget usa a internet (o app avisa ao importar). */
   network: boolean
+  /** Quem fez o widget. */
+  author?: string
+  /** Usuário do GitHub de quem fez ("FernandoWahl"); o app mostra o link do perfil. */
+  github?: string
 }
 
 export const MAX_CELLS = 12
@@ -45,6 +63,7 @@ const TYPES: OptionType[] = ['text', 'number', 'toggle', 'choice', 'date', 'colo
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
 const COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export class ManifestError extends Error {}
 
@@ -114,6 +133,23 @@ function optionDefault(type: OptionType, raw: unknown, key: string, option: Part
   }
 }
 
+const GITHUB_USER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+
+/** Usuário do GitHub; aceita "@nome" e "https://github.com/nome". Vazio: sem link. */
+function githubUser(value: string): string | undefined {
+  const user = value.replace(/^(https?:\/\/)?github\.com\//i, '').replace(/^@/, '').replace(/\/$/, '')
+  if (!user) return undefined
+  if (!GITHUB_USER.test(user)) fail('"github" precisa ser um usuário do GitHub, por exemplo "FernandoWahl"')
+  return user
+}
+
+/** true/false opcional: só true fica no JSON. */
+function flag(value: unknown, field: string): true | undefined {
+  if (value === undefined || value === false) return undefined
+  if (value !== true) fail(`"${field}" precisa ser true ou false`)
+  return true
+}
+
 function numberField(value: unknown, field: string): number | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'number' || !Number.isFinite(value)) fail(`"${field}" precisa ser um número`)
@@ -134,7 +170,23 @@ function option(key: string, raw: unknown): WidgetOption {
     if (result.min !== undefined && result.max !== undefined && result.min > result.max) fail(`na opção "${key}", "min" é maior que "max"`)
   }
   if (type === 'text' && raw.placeholder !== undefined) result.placeholder = text(raw.placeholder, `${key}.placeholder`)
+  if (type === 'text') {
+    result.secret = flag(raw.secret, `${key}.secret`)
+    result.multiline = flag(raw.multiline, `${key}.multiline`)
+    result.required = flag(raw.required, `${key}.required`)
+    if (raw.format !== undefined) {
+      if (raw.format !== 'time') fail(`"${key}.format" só aceita "time"`)
+      result.format = 'time'
+    }
+    if (result.secret && result.multiline) fail(`a opção "${key}" não pode ser "secret" e "multiline" ao mesmo tempo`)
+  }
+  if (type === 'number' && raw.unit !== undefined) result.unit = text(raw.unit, `${key}.unit`) || undefined
+  if (raw.group !== undefined) result.group = text(raw.group, `${key}.group`) || undefined
+  if (raw.help !== undefined) result.help = text(raw.help, `${key}.help`) || undefined
   result.default = optionDefault(type, raw.default, key, result)
+  if (result.format === 'time' && result.default !== '' && !TIME.test(result.default as string)) {
+    fail(`o "default" da opção "${key}" precisa ser uma hora HH:MM`)
+  }
   if (type === 'number') {
     const n = result.default as number
     if ((result.min !== undefined && n < result.min) || (result.max !== undefined && n > result.max)) {
@@ -171,6 +223,9 @@ export function parseManifest(source: string): WidgetManifest {
 
   if (raw.network !== undefined && typeof raw.network !== 'boolean') fail('"network" precisa ser true ou false')
 
+  const author = raw.author === undefined ? undefined : text(raw.author, 'author') || undefined
+  if (author && author.length > 60) fail('"author" pode ter até 60 caracteres')
+  const github = raw.github === undefined ? undefined : githubUser(text(raw.github, 'github'))
   return {
     name,
     description: text(raw.description, 'description', ''),
@@ -178,6 +233,8 @@ export function parseManifest(source: string): WidgetManifest {
     size: { default: preferred, min, max },
     options: Object.entries(rawOptions).map(([key, value]) => option(key, value)),
     network: raw.network === true,
+    ...(author ? { author } : {}),
+    ...(github ? { github } : {}),
   }
 }
 

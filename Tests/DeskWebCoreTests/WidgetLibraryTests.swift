@@ -69,7 +69,7 @@ final class WidgetLibraryTests: XCTestCase {
 
     // MARK: Biblioteca
 
-    func testReloadListsExampleTemplatesAndUserFiles() throws {
+    func testReloadListsTemplatesAndUserFiles() throws {
         _ = try write("b-relogio.widget.vue", "<widget>{\"name\":\"Relógio mundial\"}</widget><template><i/></template>")
         _ = try write("a-quebrado.widget.vue", "<template><i/></template>")
         _ = try write("ignorado.vue", "<template><i/></template>")
@@ -77,12 +77,11 @@ final class WidgetLibraryTests: XCTestCase {
         lib.reload()
         XCTAssertEqual(lib.templates.map(\.id), ["clima", "contador-de-dias", "em-branco", "metrica-do-mac"])
         XCTAssertTrue(lib.templates.allSatisfy { $0.manifest != nil })
-        XCTAssertEqual(lib.widgets.map(\.id), ["example:contador-de-dias", "user:a-quebrado", "user:b-relogio"])
-        XCTAssertEqual(lib.widgets[0].title, "Exemplo: Contador de dias")
-        XCTAssertEqual(lib.widgets[0].kind, .example)
-        XCTAssertEqual(lib.widgets[1].title, "a-quebrado")
-        XCTAssertNotNil(lib.widgets[1].error)
-        XCTAssertEqual(lib.widgets[2].title, "Relógio mundial")
+        // Os modelos não aparecem na biblioteca: só os arquivos da pasta.
+        XCTAssertEqual(lib.widgets.map(\.id), ["user:a-quebrado", "user:b-relogio"])
+        XCTAssertEqual(lib.widgets[0].title, "a-quebrado")
+        XCTAssertNotNil(lib.widgets[0].error)
+        XCTAssertEqual(lib.widgets[1].title, "Relógio mundial")
     }
 
     func testReloadPicksUpEdits() throws {
@@ -121,7 +120,7 @@ final class WidgetLibraryTests: XCTestCase {
         XCTAssertEqual(lib.widgets.filter { $0.kind == .user }.map(\.fileName), ["cotacao-cripto-2.widget.vue", "cotacao-cripto.widget.vue"])
     }
 
-    func testDeleteTrashesOnlyUserFiles() throws {
+    func testDeleteTrashesTheFile() throws {
         _ = try write("x.widget.vue", "<widget>{\"name\":\"X\"}</widget><template><i/></template>")
         let fileManager = NoTrashFileManager()
         let lib = library(fileManager: fileManager)
@@ -129,7 +128,6 @@ final class WidgetLibraryTests: XCTestCase {
         try lib.delete(try XCTUnwrap(lib.widget(id: "user:x")))
         XCTAssertEqual(fileManager.trashed.map(\.lastPathComponent), ["x.widget.vue"])
         XCTAssertNil(lib.widget(id: "user:x"))
-        XCTAssertThrowsError(try lib.delete(try XCTUnwrap(lib.widget(id: "example:contador-de-dias"))))
     }
 
     func testMissingCompilerMarksWidgetsWithError() throws {

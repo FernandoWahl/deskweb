@@ -46,7 +46,9 @@
       { "value": "Pacific/Auckland", "label": "Auckland" }, { "value": "UTC", "label": "UTC" }
     ] }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

@@ -50,8 +50,31 @@ public struct WidgetOptionSpec: Codable, Equatable, Identifiable {
     public var max: Double?
     public var step: Double?
     public var placeholder: String?
+    /// text: campo mascarado (chave, token).
+    public var secret: Bool?
+    /// text: várias linhas.
+    public var multiline: Bool?
+    /// text: "time" = seletor de hora, guarda "HH:MM".
+    public var format: String?
+    /// number: unidade ao lado do campo.
+    public var unit: String?
+    /// Seção em Opções….
+    public var group: String?
+    /// Explicação embaixo do campo.
+    public var help: String?
+    /// text: Salvar fica desligado com o campo vazio.
+    public var required: Bool?
 
     public var id: String { key }
+    public var isSecret: Bool { type == .text && secret == true }
+    public var isMultiline: Bool { type == .text && multiline == true }
+    public var isTime: Bool { type == .text && format == "time" }
+    public var isRequired: Bool { type == .text && required == true }
+
+    /// Obrigatório e vazio (só espaços conta como vazio).
+    public func isMissing(_ value: WidgetOptionValue?) -> Bool {
+        isRequired && (value?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     /// O valor gravado, se for do tipo certo (e, em `choice`, uma das escolhas); senão o padrão.
     public func resolve(_ value: WidgetOptionValue?) -> WidgetOptionValue {
@@ -85,6 +108,13 @@ public struct WidgetManifest: Codable, Equatable {
     public var options: [WidgetOptionSpec]
     /// O widget declara que usa a internet.
     public var network: Bool
+    /// Quem fez o widget (opcional).
+    public var author: String?
+    /// Usuário do GitHub de quem fez (opcional).
+    public var github: String?
+
+    /// Perfil do autor no GitHub, só com um usuário válido.
+    public var authorURL: URL? { GitHubProfile.url(from: github) }
 
     public var defaults: [String: WidgetOptionValue] {
         Dictionary(uniqueKeysWithValues: options.map { ($0.key, $0.default) })
@@ -166,13 +196,13 @@ public final class WidgetCompiler {
     }
 }
 
-// MARK: - Biblioteca (pasta de widgets do usuário + exemplo)
+// MARK: - Biblioteca (pasta de widgets do usuário)
 
-/// Um widget de arquivo: do usuário (pasta do DeskWeb) ou o exemplo que vem com o app.
+/// Um widget de arquivo da pasta de widgets do DeskWeb (seu ou instalado da galeria).
 public struct LibraryWidget: Identifiable, Equatable {
-    public enum Kind: Equatable { case user, example }
+    public enum Kind: Equatable { case user }
 
-    /// "user:<arquivo>" ou "example:<arquivo>" (sem `.widget.vue`)
+    /// "user:<arquivo>" (sem `.widget.vue`)
     public var id: String
     public var kind: Kind
     public var file: URL
@@ -187,8 +217,7 @@ public struct LibraryWidget: Identifiable, Equatable {
 
     /// Nome do bloco <widget>; com erro, o nome do arquivo.
     public var title: String {
-        let base = compiled?.manifest.name ?? WidgetLibrary.baseName(of: file)
-        return kind == .example ? String(localized: "Exemplo: \(base)", bundle: .ui) : base
+        compiled?.manifest.name ?? WidgetLibrary.baseName(of: file)
     }
 
     public var symbol: String { compiled?.manifest.icon ?? "exclamationmark.triangle" }
@@ -247,9 +276,6 @@ public final class WidgetLibrary {
             WidgetTemplate(id: Self.baseName(of: url), file: url, manifest: try? compile(url).get().manifest)
         }
         var list: [LibraryWidget] = []
-        if let example = templates.first(where: { $0.id == Self.exampleTemplate }) {
-            list.append(LibraryWidget(id: "example:\(example.id)", kind: .example, file: example.file, result: compile(example.file)))
-        }
         for url in files(in: folder) {
             list.append(LibraryWidget(id: "user:\(Self.baseName(of: url))", kind: .user, file: url, result: compile(url)))
         }
@@ -321,9 +347,8 @@ public final class WidgetLibrary {
         uniqueFile(for: Self.slug(Self.baseName(of: url)))
     }
 
-    /// Manda o arquivo para o Lixo (dá para recuperar). O exemplo não se apaga.
+    /// Manda o arquivo para o Lixo (dá para recuperar).
     public func delete(_ widget: LibraryWidget) throws {
-        guard widget.kind == .user else { throw WidgetCompileError(message: String(localized: "O exemplo vem com o app e não pode ser apagado", bundle: .ui)) }
         try fileManager.trashItem(at: widget.file, resultingItemURL: nil)
         reload()
     }
