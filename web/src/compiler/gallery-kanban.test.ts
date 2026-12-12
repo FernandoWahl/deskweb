@@ -169,6 +169,10 @@ describe('widgets de kanban', () => {
     expect(t).not.toContain('Feito')
     expect(t).not.toContain('Ideias')
     expect(el.querySelector('.col.acima')!.textContent).toContain('Fazendo')
+    // Com algum bloqueado, toda coluna reserva a linha "bloq.": nada fica desalinhado.
+    const colunas = [...el.querySelectorAll('.col')]
+    expect(colunas.some((c) => c.querySelector('.bloq.ruim'))).toBe(true)
+    expect(colunas.every((c) => c.querySelector('.bloq'))).toBe(true)
   })
 
   it('fluxo sem board pede o número do board', async () => {
