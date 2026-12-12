@@ -62,9 +62,18 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             case .page: return [.page, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
-            case .integrations: return [.agents]
+            case .integrations: return [.accounts, .agents]
             }
         }
+    }
+
+    /// Seções no rodapé do menu (fora dos grupos).
+    static let footer: [SettingsPane] = [.profiles, .energy, .language, .about]
+
+    /// Toda seção precisa estar num grupo ou no rodapé; senão some do menu (aconteceu com Contas na 0.17.0).
+    static var unlisted: [SettingsPane] {
+        let listed = Set(Group.allCases.flatMap(\.panes) + footer)
+        return allCases.filter { !listed.contains($0) }
     }
 
     /// Seções com algo para salvar mostram a barra Reverter/Salvar.
@@ -147,7 +156,7 @@ private struct FooterButtons: View {
         VStack(spacing: 0) {
             Divider()
             VStack(spacing: 2) {
-                ForEach([SettingsPane.profiles, .energy, .language, .about]) { pane in
+                ForEach(SettingsPane.footer) { pane in
                     let selected = selection == pane
                     Button { selection = pane } label: {
                         Label(pane.title, systemImage: pane.symbol)

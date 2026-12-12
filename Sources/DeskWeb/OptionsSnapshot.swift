@@ -70,6 +70,7 @@ enum OptionsSnapshot {
     }
 
     static func run(_ arguments: [String]) -> Never {
+        print("seções fora do menu dos Ajustes: \(SettingsPane.unlisted.map(\.rawValue))")
         guard arguments.count >= 3 else {
             print("uso: --snapshot-options <widget-compiler.js> <pasta> <arquivos .widget.vue…>")
             exit(2)
