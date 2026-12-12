@@ -865,5 +865,9 @@
   "Usada por %lld widgets. Eles vão pedir outra conta em Opções….": "Used by %lld widgets. They will ask for another account in Options….",
   "github.com ou o endereço do seu GitHub Enterprise Server.": "github.com or your GitHub Enterprise Server address.",
   "gitlab.com ou o endereço do seu GitLab.": "gitlab.com or your GitLab address.",
-  "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\" ou \"kanbanize\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\".": "Text field. Extras: placeholder, secret (masked), multiline (several lines), format \"time\" (HH:MM), required, account (\"github\", \"gitlab\" or \"kanbanize\": picks an account from Settings › Accounts, used with deskweb.fetch). Default \"\"."
+  "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\" ou \"kanbanize\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\".": "Text field. Extras: placeholder, secret (masked), multiline (several lines), format \"time\" (HH:MM), required, account (\"github\", \"gitlab\" or \"kanbanize\": picks an account from Settings › Accounts, used with deskweb.fetch). Default \"\".",
+  "Clique de novo para remover": "Click again to remove",
+  "Remover?": "Remove?",
+  "Diminua ou tire outro widget e tente de novo.": "Shrink or remove another widget and try again.",
+  "Opções de %@": "%@ Options"
 }

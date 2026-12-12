@@ -11,7 +11,7 @@ import { optionsFor, widgetFor, type WidgetDefinition } from './registry'
 // arrastar (mover) e puxar o canto (redimensionar), sempre em quadros. Ao soltar numa posição
 // válida, manda a disposição ao app, que grava para esta tela.
 const props = defineProps<{ layer: WidgetLayer; system: SystemSnapshot; context: DeskContext | null }>()
-const emit = defineEmits<{ layout: [items: WidgetPlacement[]]; done: [] }>()
+const emit = defineEmits<{ layout: [items: WidgetPlacement[]]; done: []; options: [id: string]; remove: [id: string]; add: [] }>()
 
 const items = ref<WidgetPlacement[]>([...props.layer.items])
 const grid = computed(() => props.layer.grid)
@@ -103,12 +103,46 @@ function end() {
 
 function done() {
   drag.value = null
+  confirming.value = null
   postToApp({ type: 'doneEditing' })
   emit('done')
 }
 
+// Opções e remover em cada widget; Adicionar na barra. Quem abre a tela de Opções e o menu é o app.
+const confirming = ref<string | null>(null)
+
+function hasOptions(item: WidgetPlacement): boolean {
+  return Object.keys(props.layer.definitions?.[item.widget]?.defaults ?? {}).length > 0
+}
+
+function openOptions(item: WidgetPlacement) {
+  confirming.value = null
+  postToApp({ type: 'openOptions', id: item.id })
+  emit('options', item.id)
+}
+
+// Primeiro clique arma, o segundo remove: nada de diálogo do navegador (travaria o WebView).
+function remove(item: WidgetPlacement) {
+  if (confirming.value !== item.id) {
+    confirming.value = item.id
+    return
+  }
+  confirming.value = null
+  items.value = items.value.filter((i) => i.id !== item.id)
+  postToApp({ type: 'removeWidget', id: item.id })
+  emit('remove', item.id)
+}
+
+function add() {
+  confirming.value = null
+  postToApp({ type: 'addWidget' })
+  emit('add')
+}
+
 const onKey = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && editing.value) done()
+  if (event.key !== 'Escape' || !editing.value) return
+  if (confirming.value) confirming.value = null
+  else done()
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -144,6 +178,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :widget-props="{ size: sizeOf(placementOf(item)), options: optionsFor(definitionOf(item)!, item.options), system, context, format: fmt() }"
       />
       <div v-else class="unknown">Widget “{{ item.widget }}” não encontrado</div>
+      <div v-if="editing" class="actions" @pointerdown.stop>
+        <button v-if="hasOptions(item)" type="button" class="action" :title="t('Opções…')" :aria-label="t('Opções…')" @click.stop="openOptions(item)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+        </button>
+        <button
+          type="button"
+          class="action remove"
+          :class="{ armed: confirming === item.id }"
+          :title="confirming === item.id ? t('Clique de novo para remover') : t('Remover da tela')"
+          :aria-label="t('Remover da tela')"
+          @click.stop="remove(item)"
+        >
+          <span v-if="confirming === item.id">{{ t('Remover?') }}</span>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
       <div
         v-if="editing"
         class="handle"
@@ -157,6 +207,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
     <div v-if="editing" class="toolbar" :class="{ faded: drag }">
       <span>{{ t('Editando widgets · arraste para mover, puxe o canto para mudar o tamanho') }}</span>
+      <button type="button" class="secondary" @click="add">+ {{ t('Adicionar widget') }}</button>
       <button type="button" @click="done">{{ t('Concluir') }}</button>
     </div>
   </div>
@@ -233,6 +284,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   white-space: nowrap;
 }
 .toolbar.faded { opacity: 0.15; pointer-events: none; }
+.toolbar button.secondary { background: rgba(255, 255, 255, 0.14); }
+/* Opções e remover no canto de cima de cada widget, fora do conteúdo dele. */
+.actions {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  z-index: 4; /* acima da barra do topo, que cobre a primeira linha */
+  display: flex;
+  gap: 6px;
+}
+.editing .widget.dragging .actions { opacity: 0; }
+.action {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 13px;
+  background: rgba(30, 32, 38, 0.92);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  font: 500 12px Inter, -apple-system, sans-serif;
+}
+.action svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.action:hover { background: rgba(60, 62, 70, 0.95); }
+.action.remove:hover, .action.remove.armed { background: #ff453a; border-color: #ff453a; }
+.action.remove.armed { padding: 0 10px; }
 .toolbar button {
   border: 0;
   border-radius: 999px;
