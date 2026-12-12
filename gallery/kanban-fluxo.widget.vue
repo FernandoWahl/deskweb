@@ -287,6 +287,7 @@ const largo = computed(() => props.size.cols >= 4)
 const mostradas = computed(() => colunas.value.slice(0, largo.value ? 8 : 4))
 const barra = (c) => `${Math.min(100, c.limite ? (c.n / c.limite) * 100 : Math.min(100, c.n * 10))}%`
 
+const temBloqueados = computed(() => mostradas.value.some((c) => c.bloqueados))
 </script>
 
 <template>
@@ -305,7 +306,8 @@ const barra = (c) => `${Math.min(100, c.limite ? (c.n / c.limite) * 100 : Math.m
         <span class="nome">{{ c.nome }}</span>
         <b>{{ c.n }}<small v-if="c.limite">/{{ c.limite }}</small></b>
         <div class="trilho"><div :style="{ width: barra(c) }"></div></div>
-        <small v-if="c.bloqueados" class="ruim">{{ c.bloqueados }} bloq.</small>
+        <!-- Com algum bloqueado, todas as colunas reservam a linha, para nome, número e barra ficarem alinhados. -->
+        <small v-if="temBloqueados" class="bloq" :class="{ ruim: c.bloqueados }">{{ c.bloqueados ? `${c.bloqueados} bloq.` : '\u00a0' }}</small>
       </div>
     </div>
 
