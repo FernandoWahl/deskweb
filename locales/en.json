@@ -221,7 +221,6 @@
   "Desligado (ative o DeskWeb).": "Off (turn DeskWeb on).",
   "Desligar todos": "Turn all off",
   "Desligar tudo": "Turn everything off",
-  "Digite o nome da cidade": "Type the city name",
   "Disco": "Disk",
   "Disposição": "Layout",
   "Distância da borda inferior": "Distance from bottom edge",
@@ -824,5 +823,6 @@
   "Token": "Token",
   "Trocar a URL das telas e o perfil": "Change screen URLs and the profile",
   "Vai no cabeçalho Authorization: Bearer. Gerar outro desconecta quem usa o antigo (os hooks se atualizam sozinhos).": "Goes in the Authorization: Bearer header. A new token disconnects anything using the old one (the hooks update themselves).",
-  "Widget \"%@\" salvo por um agente": "Widget \"%@\" saved by an agent"
+  "Widget \"%@\" salvo por um agente": "Widget \"%@\" saved by an agent",
+  "Cidade, bairro ou endereço": "City, neighborhood or address"
 }

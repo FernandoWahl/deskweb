@@ -221,7 +221,6 @@
   "Desligado (ative o DeskWeb).": "Desactivado (activa DeskWeb).",
   "Desligar todos": "Desactivar todos",
   "Desligar tudo": "Desactivar todo",
-  "Digite o nome da cidade": "Escribe el nombre de la ciudad",
   "Disco": "Disco",
   "Disposição": "Disposición",
   "Distância da borda inferior": "Distancia al borde inferior",
@@ -824,5 +823,6 @@
   "Token": "Token",
   "Trocar a URL das telas e o perfil": "Cambiar la URL de las pantallas y el perfil",
   "Vai no cabeçalho Authorization: Bearer. Gerar outro desconecta quem usa o antigo (os hooks se atualizam sozinhos).": "Va en el encabezado Authorization: Bearer. Generar otro desconecta lo que use el anterior (los hooks se actualizan solos).",
-  "Widget \"%@\" salvo por um agente": "Widget \"%@\" guardado por un agente"
+  "Widget \"%@\" salvo por um agente": "Widget \"%@\" guardado por un agente",
+  "Cidade, bairro ou endereço": "Ciudad, barrio o dirección"
 }
