@@ -13,7 +13,9 @@
     "item5": { "type": "text", "label": "Item 5", "default": "" },
     "item6": { "type": "text", "label": "Item 6", "default": "" }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

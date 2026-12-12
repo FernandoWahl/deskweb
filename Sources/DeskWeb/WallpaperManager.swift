@@ -30,10 +30,12 @@ final class WallpaperManager {
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
     let weather = WeatherMonitor()
+    /// Calendários e Lembretes do Mac, só com o ajuste ligado (pede permissão do macOS).
+    let agenda = AgendaMonitor()
     /// Ajustes › Energia: quando pausar as páginas e reduzir o movimento.
     let energy = EnergyController()
     private var lastReducedMotion = false
-    /// Widgets de arquivo (`~/Library/Application Support/DeskWeb/widgets`) e o exemplo do app.
+    /// Widgets de arquivo (`~/Library/Application Support/DeskWeb/widgets`) e os modelos de Novo widget.
     let library = WidgetLibrary(
         folder: WidgetLibrary.defaultFolder,
         templatesFolder: Bundle.main.url(forResource: "widget-templates", withExtension: nil),
@@ -55,6 +57,7 @@ final class WallpaperManager {
         weather.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
         }
+        agenda.onUpdate = { [weak self] in self?.refreshContexts() }
         energy.settings = store.pageSettings.energy
         lastReducedMotion = energy.reducedMotion
         energy.onChange = { [weak self] in self?.applyEnergy() }
@@ -86,7 +89,9 @@ final class WallpaperManager {
 
     /// Liga, desliga ou reconfigura a coleta de métricas conforme os ajustes e o estado do app.
     func applySystemSettings() {
-        monitor.apply(store.systemSettings, running: isEnabled)
+        let system = store.systemSettings
+        monitor.apply(system, running: isEnabled)
+        agenda.apply(calendar: system.calendar, reminders: system.reminders, running: isEnabled)
         let page = store.pageSettings
         energy.settings = page.energy
         weather.apply(enabled: isEnabled && page.weather && page.template == .sky,
@@ -231,9 +236,9 @@ final class WallpaperManager {
                           iconsVisible: DesktopIcons.visible)
     }
 
-    /// Tamanhos de todos os widgets conhecidos: embutidos e os de arquivo que compilaram.
+    /// Tamanhos de todos os widgets de arquivo que compilaram.
     func widgetSpecs() -> [String: WidgetSpec] {
-        var specs = WidgetSpec.builtIn
+        var specs: [String: WidgetSpec] = [:]
         for widget in library.widgets {
             if let manifest = widget.compiled?.manifest { specs[widget.id] = WidgetSpec(manifest: manifest, title: widget.title) }
         }
@@ -287,6 +292,19 @@ final class WallpaperManager {
     }
 
     /// Relê a pasta (recompila o que mudou) e atualiza as páginas e os Ajustes.
+    /// Relógio, CPU e o exemplo deixaram de vir no app: quem usava passa a usar o arquivo (copiado do app).
+    func migrateRetiredWidgets() {
+        let moved = RetiredWidgets.migrate(store: store, folder: library.folder, installs: gallery.installs) { move in
+            let folder = move.galleryID == nil ? "widget-templates" : "retired-widgets"
+            guard let url = Bundle.main.url(forResource: folder, withExtension: nil)?.appendingPathComponent(move.file) else { return nil }
+            return try? Data(contentsOf: url)
+        }
+        if !moved.isEmpty {
+            NSLog("DeskWeb: widgets antigos trocados pelos arquivos: \(moved.joined(separator: ", "))")
+            library.reload()
+        }
+    }
+
     func reloadLibrary() {
         library.reload()
         refreshContexts()
@@ -365,17 +383,21 @@ final class WallpaperManager {
     }
 
     private func makeContext(for info: ConnectedScreen, spaces: [[String: Any]]) -> DeskContext {
-        DeskContext(
+        let layer = widgetLayer(for: info)
+        return DeskContext(
             screen: .init(id: info.id, name: info.name, index: info.index),
             space: SpaceResolver.current(in: spaces, displayUUID: info.displayUUID),
             interactive: isInteractive,
             settings: store.pageSettings,
             weather: weather.latest,
-            widgets: widgetLayer(for: info),
+            widgets: layer,
             format: store.pageSettings.formats.resolved(system: .current),
             reducedMotion: energy.reducedMotion,
             agents: agents.contextAgents,
-            inbox: agents.contextInbox
+            inbox: agents.contextInbox,
+            // Agenda é dado pessoal: só a página padrão (a dos widgets) recebe; páginas por URL, não.
+            calendar: layer == nil ? nil : agenda.calendar,
+            reminders: layer == nil ? nil : agenda.reminders
         )
     }
 
@@ -391,7 +413,7 @@ final class WallpaperManager {
     /// Código compilado (ou o erro) de cada widget de arquivo usado nos itens.
     private func definitions(for items: [WidgetPlacement]) -> [String: WidgetPageDefinition] {
         var result: [String: WidgetPageDefinition] = [:]
-        for id in Set(items.map(\.widget)) where BuiltInWidget(rawValue: id) == nil {
+        for id in Set(items.map(\.widget)) {
             if let widget = library.widget(id: id) {
                 result[id] = WidgetPageDefinition(widget)
             } else {

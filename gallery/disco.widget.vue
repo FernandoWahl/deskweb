@@ -7,7 +7,9 @@
   "options": {
     "alerta": { "type": "number", "label": "Ficar vermelho com menos de (GB livres)", "default": 20, "min": 1, "max": 500, "step": 5 }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

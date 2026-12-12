@@ -8,7 +8,9 @@
     "cor": { "type": "color", "label": "Cor do dia de hoje", "default": "#0a84ff" },
     "semana": { "type": "toggle", "label": "Mostrar o número da semana", "default": false }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

@@ -4,7 +4,7 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 
 ## Como publicar um widget
 
-1. Escreva o `.widget.vue` (formato no [Guia de widgets](../docs/API.md) e nos modelos em `web/widget-templates`).
+1. Escreva o `.widget.vue` (formato no [Guia de widgets](../docs/WIDGETS.md) e nos modelos em `web/widget-templates`).
 2. Adicione uma entrada em `index.json`:
 
 | Campo | O que é |
@@ -15,7 +15,8 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 | `version` | `1.0`, `1.1`... Subir a versão avisa quem instalou |
 | `file` | O arquivo nesta pasta |
 | `changes` | O que mudou nesta versão (opcional, aparece no detalhe) |
-| `author` | Opcional |
+| `author` | Quem fez (opcional). Ponha também no bloco `<widget>`, para aparecer na Biblioteca depois de instalado |
+| `github` | Usuário do GitHub de quem fez, como `FernandoWahl` (opcional): a galeria mostra o link do perfil |
 | `preview` | `previews/<id>.png` (opcional) |
 
 3. Rode `npm --prefix web test`: `web/src/compiler/gallery.test.ts` compila e renderiza cada widget e confere o índice.

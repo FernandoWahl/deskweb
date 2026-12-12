@@ -1,16 +1,19 @@
 <widget>
 {
-  "name": "Caixa de entrada",
-  "description": "Cards mandados por scripts, n8n, CI e agentes de IA para a mesa",
-  "icon": "tray",
+  "name": "Avisos na mesa",
+  "description": "Avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb (não lê e-mail)",
+  "icon": "bell.badge",
   "size": { "default": [4, 3], "min": [2, 2], "max": [6, 8] },
   "options": {
-    "origem": { "type": "toggle", "label": "Mostrar quem mandou", "default": true },
+    "origem": { "type": "toggle", "label": "Mostrar quem mandou", "default": true,
+      "help": "O script, fluxo do n8n ou agente que mandou o aviso." },
     "nivel": { "type": "choice", "label": "Mostrar", "default": "todos", "choices": [
-      { "value": "todos", "label": "Todos os cards" },
+      { "value": "todos", "label": "Todos os avisos" },
       { "value": "importantes", "label": "Só alertas e erros" }
     ] }
-  }
+  },
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 
@@ -19,7 +22,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-// Os cards chegam do app em context.inbox (POST /v1/cards ou MCP), mais recentes primeiro.
+// Avisos (não é e-mail): chegam do app em context.inbox (POST /v1/cards ou MCP), mais recentes primeiro.
 // Cards com prazo somem sozinhos; o filtro de vencidos aqui só evita mostrar um card no minuto entre a hora e a limpeza do app.
 const agora = ref(Date.now())
 let relogio
@@ -50,13 +53,13 @@ function hora(ms) {
 <template>
   <div class="card">
     <header>
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5" /><path d="M5 5h14l2 8v6H3v-6z" /></svg>
-      <span class="titulo">Caixa de entrada</span>
-      <span v-if="cards.length" class="quando">{{ cards.length }} {{ cards.length === 1 ? 'card' : 'cards' }}</span>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+      <span class="titulo">Avisos</span>
+      <span v-if="cards.length" class="quando">{{ cards.length }} {{ cards.length === 1 ? 'aviso' : 'avisos' }}</span>
     </header>
 
-    <p v-if="!ligado" class="vazio">Ligue a conexão local em Ajustes › Agentes de IA para receber cards de scripts, do n8n e de agentes.</p>
-    <p v-else-if="!cards.length" class="vazio">Nada novo.</p>
+    <p v-if="!ligado" class="vazio">Mostra avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb. Não é e-mail. Para receber, ligue a conexão local em Ajustes › Agentes de IA.</p>
+    <p v-else-if="!cards.length" class="vazio">Nenhum aviso agora.</p>
 
     <ul v-else>
       <li v-for="c in visiveis" :key="c.id" :class="c.level">

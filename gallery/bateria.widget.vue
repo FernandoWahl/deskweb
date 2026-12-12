@@ -5,7 +5,9 @@
   "icon": "battery.75percent",
   "size": { "default": [1, 1], "min": [1, 1], "max": [2, 2] },
   "options": {},
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

@@ -7,7 +7,9 @@
   "options": {
     "swap": { "type": "toggle", "label": "Mostrar swap", "default": true }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

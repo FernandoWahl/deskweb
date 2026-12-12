@@ -34,11 +34,11 @@ With no URL set, it shows one of the pages that come with the app:
 ## Features
 
 - **One URL per display**, remembered when the display is reconnected.
-- **Widgets** on a grid over the page: clock, CPU and any you write in a `.widget.vue` file (with a guide in Settings and in [docs/WIDGETS.md](docs/WIDGETS.md), in Portuguese).
+- **Widgets** on a grid over the page: the ones from the gallery (clock, CPU, weather, GitLab and more) and any you write in a `.widget.vue` file (with a guide in Settings and in [docs/WIDGETS.md](docs/WIDGETS.md), in Portuguese).
 - **Mac data for the page**: screen, desktop, settings, weather and system metrics, through JavaScript (`window.deskweb`) or the URL. See the [API](docs/API.md).
 - **Interaction mode** (`⌃⌥⌘I`): the page comes to the front and takes mouse and keyboard; the same shortcut sends it back.
 - **Language and formats**: English, Portuguese and Spanish; date, 12/24 h time and °C/°F. Changes apply right away, Settings included.
-- **Widget gallery**: 27 ready-made widgets (Mac metrics, weather and sky, time and dates, productivity, AI agents, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
+- **Widget gallery**: 33 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
 - **AI agents**: shows on the desktop what each Claude Code and Codex session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal).
 - **Power**: pauses the page when the desktop is covered, on battery, in Low Power Mode or when the Mac is hot, and reduces motion off the charger. Each rule can be turned off.

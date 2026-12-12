@@ -319,10 +319,15 @@ private struct GalleryDetail: View {
                 GalleryIcon(entry: entry, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: entry.name).font(.title3.weight(.semibold))
-                    Text(verbatim: [entry.category.title, entry.author.map { String(localized: "por \($0)", bundle: .ui) }]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text(verbatim: entry.category.title)
+                        if entry.author != nil || entry.github != nil {
+                            Text(verbatim: "·")
+                            AuthorLabel(author: entry.author, github: entry.github)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if status.hasUpdate {

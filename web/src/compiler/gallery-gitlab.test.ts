@@ -76,6 +76,13 @@ const respostaProjetos = {
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
+/** A mesma impressão da chave que os widgets usam nas chaves do cache. */
+function impressao(texto: string): string {
+  let h = 0
+  for (const ch of texto) h = (h * 31 + ch.codePointAt(0)!) >>> 0
+  return h.toString(36)
+}
+
 describe('widgets do GitLab', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => {
@@ -115,14 +122,17 @@ describe('widgets do GitLab', () => {
     expect(el.textContent).not.toContain('Novo filtro de busca')
   })
 
-  it('o token de um widget vale para os outros do GitLab', async () => {
+  it('cada widget usa só o próprio token e apaga o que a versão 1.0 guardava', async () => {
+    localStorage.setItem('deskweb.gitlab.token.https://gitlab.com', 'glpat-antigo')
     vi.stubGlobal('fetch', vi.fn(async () => ok(respostaMrs)))
-    await mount('gitlab-mrs.widget.vue', { token: 'glpat-compartilhado' })
+    await mount('gitlab-mrs.widget.vue', { token: 'glpat-meu' })
+    expect(localStorage.getItem('deskweb.gitlab.token.https://gitlab.com')).toBeNull()
+    expect(JSON.stringify({ ...localStorage })).not.toContain('glpat-meu')
     const fetch = vi.fn(async () => ok(respostaProjetos))
     vi.stubGlobal('fetch', fetch)
-    await mount('gitlab-pipelines.widget.vue')
-    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect((init.headers as Record<string, string>).authorization).toBe('Bearer glpat-compartilhado')
+    const { el } = await mount('gitlab-pipelines.widget.vue')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(el.textContent).toContain('Informe o token')
   })
 
   it('token recusado (401) pede para conferir', async () => {
@@ -132,7 +142,7 @@ describe('widgets do GitLab', () => {
   })
 
   it('sem rede, com cache vencido, mantém a lista e avisa', async () => {
-    localStorage.setItem('deskweb.gitlab.mrs.https://gitlab.com', JSON.stringify({
+    localStorage.setItem(`deskweb.gitlab.mrs.https://gitlab.com#${impressao('t')}`, JSON.stringify({
       em: Date.now() - 60 * 60_000,
       dados: { revisao: [{ id: 'x', iid: '1', titulo: 'MR guardado', rascunho: false, quando: minutosAtras(90), projeto: 'loja', caminho: 'acme/loja', pipeline: 'ok', exigidas: 0, faltam: 0, pronto: false }], atribuidos: [], meus: [] },
     }))

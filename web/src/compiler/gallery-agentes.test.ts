@@ -96,7 +96,7 @@ describe('Agentes: resumo', () => {
   })
 })
 
-describe('Caixa de entrada', () => {
+describe('Avisos na mesa', () => {
   const card = (id: string, level: InboxCard['level'], extra: Partial<InboxCard> = {}): InboxCard => ({
     id, title: `Card ${id}`, level, created: minutos(5), updated: minutos(5), ...extra,
   })
@@ -114,7 +114,7 @@ describe('Caixa de entrada', () => {
     expect(itens[0]!.querySelector('.origem')?.textContent).toBe('n8n · Deploy')
     expect(itens[0]!.querySelector('.tempo')?.textContent).toBe('agora')
     expect(itens[1]!.querySelector('.tempo')?.textContent).toBe('5 min')
-    expect(el.querySelector('.quando')?.textContent).toBe('2 cards')
+    expect(el.querySelector('.quando')?.textContent).toBe('2 avisos')
   })
 
   it('só importantes, sem origem, vazio e desligado', () => {
@@ -122,7 +122,7 @@ describe('Caixa de entrada', () => {
       { nivel: 'importantes', origem: false })
     expect(el.querySelectorAll('li')).toHaveLength(1)
     expect(el.querySelector('.origem')).toBeNull()
-    expect(mount('caixa-de-entrada.widget.vue', { inbox: [] }).textContent).toContain('Nada novo')
+    expect(mount('caixa-de-entrada.widget.vue', { inbox: [] }).textContent).toContain('Nenhum aviso agora')
     expect(mount('caixa-de-entrada.widget.vue', null).textContent).toContain('Ajustes › Agentes de IA')
   })
 })

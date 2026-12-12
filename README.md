@@ -34,11 +34,11 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 ## Recursos
 
 - **Uma URL por monitor**, lembrada quando o monitor é reconectado.
-- **Widgets** numa grade por cima da página: relógio, CPU e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
+- **Widgets** numa grade por cima da página: os da galeria (relógio, CPU, clima, GitLab e outros) e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
 - **Dados do Mac para a página**: tela, mesa, ajustes, tempo e métricas do sistema, por JavaScript (`window.deskweb`) ou na URL. Veja a [API](docs/API.md).
 - **Modo interação** (`⌃⌥⌘I`): a página passa para a frente e aceita mouse e teclado; o mesmo atalho devolve ao fundo.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
-- **Galeria de widgets**: 27 widgets prontos (métricas do Mac, clima e céu, tempo e datas, produtividade, agentes de IA, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
+- **Galeria de widgets**: 33 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code e do Codex está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.

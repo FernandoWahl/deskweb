@@ -5,18 +5,23 @@
   "icon": "rectangle.split.3x1",
   "size": { "default": [4, 1], "min": [2, 1], "max": [4, 2] },
   "options": {
-    "endereco": { "type": "text", "label": "Endereço", "placeholder": "Proxy ou https://empresa.kanbanize.com (vazio: o de outro widget)" },
-    "chave": { "type": "text", "label": "Chave de API", "placeholder": "Vazio: a do proxy ou a de outro widget" },
-    "board": { "type": "text", "label": "Board (número)", "placeholder": "Vazio: o de outro widget de kanban" },
-    "backlog": { "type": "toggle", "label": "Mostrar colunas do backlog", "default": false },
-    "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "choices": [
-      { "value": "2", "label": "2 minutos" },
-      { "value": "5", "label": "5 minutos" },
-      { "value": "10", "label": "10 minutos" },
-      { "value": "15", "label": "15 minutos" }
+    "endereco": { "type": "text", "label": "Endereço", "placeholder": "https://empresa.kanbanize.com", "required": true, "group": "Conexão",
+      "help": "O do Kanbanize ou o de um proxy com os mesmos caminhos /api/v2. Direto no Kanbanize o DeskWeb é bloqueado (CORS)." },
+    "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
+      "help": "Fica só neste widget. Vazio: a chave fica no proxy." },
+    "board": { "type": "text", "label": "Board", "placeholder": "42", "required": true, "group": "Conexão",
+      "help": "O número no endereço do board: …/ctrl_board/42." },
+    "backlog": { "type": "toggle", "label": "Mostrar colunas do backlog", "default": false, "group": "Exibição" },
+    "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "group": "Exibição", "choices": [
+      { "value": "2", "label": "2 min" },
+      { "value": "5", "label": "5 min" },
+      { "value": "10", "label": "10 min" },
+      { "value": "15", "label": "15 min" }
     ] }
   },
-  "network": true
+  "network": true,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 
@@ -39,18 +44,21 @@ const agora = ref(Date.now())
 let timer
 let relogio
 
-// Endereço, chave e board ficam guardados: os outros widgets de kanban usam esses quando o campo deles está vazio.
+// Cada widget usa só as próprias opções. A versão 1.0 guardava endereço, chave e board para os outros widgets: apaga.
+try {
+  for (const c of ['endereco', 'chave', 'board']) localStorage.removeItem(`deskweb.kanban.${c}`)
+} catch (e) { /* sem acesso ao armazenamento */ }
 function config(campo) {
-  const chave = `deskweb.kanban.${campo}`
-  const proprio = String(props.options[campo] || '').trim()
-  try {
-    if (proprio) localStorage.setItem(chave, proprio)
-    return proprio || localStorage.getItem(chave) || ''
-  } catch (e) {
-    return proprio
-  }
+  return String(props.options[campo] || '').trim()
+}
+// Os dados guardados são separados por endereço e por uma impressão curta da chave (nunca a própria chave).
+function impressao(texto) {
+  let h = 0
+  for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
+  return h.toString(36)
 }
 const base = () => config('endereco').replace(/\/+$/, '')
+const acesso = () => `${base()}#${impressao(config('chave'))}`
 const board = () => config('board')
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 
@@ -96,7 +104,7 @@ async function guardado(chave, validade, buscarValor) {
   return valor
 }
 
-const eu = () => guardado(`deskweb.kanban.eu.${base()}`, UM_DIA, async () => {
+const eu = () => guardado(`deskweb.kanban.eu.${acesso()}`, UM_DIA, async () => {
   const me = await api('/me')
   if (!me || !me.user_id) throw falha('recusado', 'sem usuário')
   return me.user_id
@@ -138,7 +146,7 @@ function resumirEstrutura(d) {
     colunas: ids.map((id) => ({ id, nome: colunas[id].name, secao: Number(colunas[id].section), limite: Number(colunas[id].limit) || 0, topo: topo(id) })),
   }
 }
-const estrutura = (id) => guardado(`deskweb.kanban.estrutura.${base()}.${id}`, 6 * 60 * 60 * 1000,
+const estrutura = (id) => guardado(`deskweb.kanban.estrutura.${acesso()}.${id}`, 6 * 60 * 60 * 1000,
   async () => resumirEstrutura(await api(`/boards/${encodeURIComponent(id)}/currentStructure`)))
 
 const CAMPOS = 'card_id,custom_id,title,board_id,owner_user_id,column_id,section,is_blocked,block_reason,deadline,in_current_position_since'
@@ -235,7 +243,7 @@ const rodape = computed(() => {
 })
 // ---- fim do bloco comum ----
 
-const chaveCache = () => `deskweb.kanban.board.${base()}.${board()}`
+const chaveCache = () => `deskweb.kanban.board.${acesso()}.${board()}`
 async function buscar() {
   const b = board()
   if (!b) throw falha('board', 'sem board')

@@ -5,12 +5,14 @@
   "icon": "timer",
   "size": { "default": [2, 2], "min": [1, 1], "max": [3, 3] },
   "options": {
-    "foco": { "type": "number", "label": "Foco (min)", "default": 25, "min": 5, "max": 90, "step": 5 },
-    "pausa": { "type": "number", "label": "Pausa (min)", "default": 5, "min": 1, "max": 30, "step": 1 },
-    "inicio": { "type": "text", "label": "Começar os ciclos às (HH:MM)", "default": "09:00", "placeholder": "09:00" },
-    "fim": { "type": "text", "label": "Parar às (HH:MM)", "default": "18:00", "placeholder": "18:00" }
+    "foco": { "type": "number", "label": "Foco", "unit": "min", "default": 25, "min": 5, "max": 90, "step": 5, "group": "Ciclo" },
+    "pausa": { "type": "number", "label": "Pausa", "unit": "min", "default": 5, "min": 1, "max": 30, "step": 1, "group": "Ciclo" },
+    "inicio": { "type": "text", "format": "time", "label": "Começar os ciclos às", "default": "09:00", "placeholder": "09:00", "group": "Horário" },
+    "fim": { "type": "text", "format": "time", "label": "Parar às", "default": "18:00", "placeholder": "18:00", "group": "Horário" }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

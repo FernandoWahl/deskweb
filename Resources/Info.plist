@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>me.fwahl.deskweb</string>
     <key>CFBundleExecutable</key><string>DeskWeb</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.15.1</string>
-    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>0.16.0</string>
+    <key>CFBundleVersion</key><string>7</string>
     <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
     <key>CFBundleLocalizations</key>
     <array><string>pt-BR</string><string>en</string><string>es</string></array>
@@ -18,6 +18,10 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Fernando Wahl</string>
     <key>DeskWebRepository</key><string>FernandoWahl/deskweb</string>
+    <key>NSCalendarsUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda, no papel de parede. Nada sai do seu Mac.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda, no papel de parede. Nada sai do seu Mac.</string>
+    <key>NSRemindersUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
+    <key>NSRemindersFullAccessUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key><true/>

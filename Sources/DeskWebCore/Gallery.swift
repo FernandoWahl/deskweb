@@ -23,11 +23,13 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     /// O que mudou nesta versão (opcional).
     public var changes: String?
     public var author: String?
+    /// Usuário do GitHub de quem fez o widget (opcional): "FernandoWahl" ou o endereço do perfil.
+    public var github: String?
     /// Imagem de prévia dentro da pasta da galeria (opcional).
     public var preview: String?
 
     public init(id: String, name: String, description: String, category: GalleryCategory, version: String, file: String,
-                icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, preview: String? = nil) {
+                icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, github: String? = nil, preview: String? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -39,6 +41,7 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
         self.network = network
         self.changes = changes
         self.author = author
+        self.github = github
         self.preview = preview
     }
 
@@ -59,6 +62,9 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     static func isSafeName(_ name: String) -> Bool {
         name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"#, options: .regularExpression) != nil && !name.contains("..")
     }
+
+    /// Perfil do autor no GitHub, só com um usuário válido.
+    public var authorURL: URL? { GitHubProfile.url(from: github) }
 
     public var columns: Int { size.first ?? 1 }
     public var rows: Int { size.count > 1 ? size[1] : 1 }

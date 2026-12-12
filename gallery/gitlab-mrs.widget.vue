@@ -5,24 +5,29 @@
   "icon": "arrow.triangle.merge",
   "size": { "default": [4, 2], "min": [2, 2], "max": [4, 4] },
   "options": {
-    "token": { "type": "text", "label": "Token (read_api)", "placeholder": "glpat-… (vazio: o de outro widget do GitLab)" },
-    "mostrar": { "type": "choice", "label": "Mostrar", "default": "revisao,meus", "choices": [
+    "token": { "type": "text", "label": "Token", "placeholder": "glpat-…", "secret": true, "required": true, "group": "Conexão",
+      "help": "Token pessoal com o escopo read_api. Fica só neste widget." },
+    "mostrar": { "type": "choice", "label": "Mostrar", "default": "revisao,meus", "group": "Exibição", "choices": [
       { "value": "revisao,meus", "label": "Revisão pedida a mim e meus MRs" },
       { "value": "revisao", "label": "Só revisão pedida a mim" },
       { "value": "meus", "label": "Só meus MRs" },
       { "value": "tudo", "label": "Revisão, atribuídos e meus" }
     ] },
-    "rascunhos": { "type": "toggle", "label": "Incluir rascunhos", "default": true },
-    "projetos": { "type": "text", "label": "Projetos", "placeholder": "Vazio: todos. Ex.: loja, grupo/checkout" },
-    "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "choices": [
-      { "value": "2", "label": "2 minutos" },
-      { "value": "5", "label": "5 minutos" },
-      { "value": "10", "label": "10 minutos" },
-      { "value": "15", "label": "15 minutos" }
+    "rascunhos": { "type": "toggle", "label": "Incluir rascunhos", "default": true, "group": "Exibição" },
+    "projetos": { "type": "text", "label": "Projetos", "placeholder": "loja, grupo/checkout", "group": "Exibição",
+      "help": "Separados por vírgula. Vazio: todos." },
+    "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "group": "Exibição", "choices": [
+      { "value": "2", "label": "2 min" },
+      { "value": "5", "label": "5 min" },
+      { "value": "10", "label": "10 min" },
+      { "value": "15", "label": "15 min" }
     ] },
-    "url": { "type": "text", "label": "Endereço do GitLab", "default": "https://gitlab.com" }
+    "url": { "type": "text", "label": "Endereço do GitLab", "default": "https://gitlab.com", "group": "Conexão",
+      "help": "Troque só se usa um GitLab próprio." }
   },
-  "network": true
+  "network": true,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 
@@ -47,17 +52,20 @@ const base = () => String(props.options.url || 'https://gitlab.com').trim().repl
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 const listaProjetos = () => String(props.options.projetos || '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean)
 
-// O token é guardado por endereço: os outros widgets do GitLab usam esse quando o campo deles fica vazio.
+// Cada widget usa só o próprio token. A versão 1.0 guardava o token para os outros widgets do GitLab: apaga.
+try {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('deskweb.gitlab.token.')) localStorage.removeItem(k)
+} catch (e) { /* sem acesso ao armazenamento */ }
 function token() {
-  const chave = `deskweb.gitlab.token.${base()}`
-  const proprio = String(props.options.token || '').trim()
-  try {
-    if (proprio) localStorage.setItem(chave, proprio)
-    return proprio || localStorage.getItem(chave) || ''
-  } catch (e) {
-    return proprio
-  }
+  return String(props.options.token || '').trim()
 }
+// Os dados guardados são separados por endereço e por uma impressão curta da chave (nunca a própria chave).
+function impressao(texto) {
+  let h = 0
+  for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
+  return h.toString(36)
+}
+const acesso = () => `${base()}#${impressao(token())}`
 
 function falha(tipo, mensagem) {
   const e = new Error(mensagem)
@@ -173,7 +181,7 @@ fragment mr on MergeRequest {
   headPipeline { status }
 }`
 
-const chaveCache = () => `deskweb.gitlab.mrs.${base()}`
+const chaveCache = () => `deskweb.gitlab.mrs.${acesso()}`
 const validade = () => intervalo()
 
 function simplificar(m) {

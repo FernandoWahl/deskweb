@@ -13,8 +13,8 @@ function definition(source: string): WidgetPageDefinition {
 const SOURCE = '<widget>{"name":"Teste"}</widget>\n<script setup>\nimport { computed } from "vue"\nconst p = defineProps(["options"])\nconst t = computed(() => p.options.cor.toUpperCase())\n</script>\n<template><b>{{ t }}</b></template>\n<style>b { color: red }</style>'
 
 describe('widgetFor', () => {
-  it('embutidos não precisam de definição', () => {
-    expect(widgetFor('clock')?.title).toBe('Relógio')
+  it('sem definição do app não há widget (nem os antigos embutidos)', () => {
+    expect(widgetFor('clock')).toBeUndefined()
     expect(widgetFor('user:x')).toBeUndefined()
   })
 

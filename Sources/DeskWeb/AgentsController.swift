@@ -296,9 +296,8 @@ extension AgentsController: DeskActions {
             }
             return screen
         }
-        let library: [[String: Any]] = BuiltInWidget.allCases.map { ["id": $0.rawValue, "title": $0.title, "kind": "built-in"] }
-            + manager.library.widgets.map { widget in
-                var item: [String: Any] = ["id": widget.id, "title": widget.title, "kind": widget.kind == .user ? "user" : "example"]
+        let library: [[String: Any]] = manager.library.widgets.map { widget in
+                var item: [String: Any] = ["id": widget.id, "title": widget.title, "kind": "user"]
                 if let manifest = widget.compiled?.manifest {
                     item["size"] = ["default": [manifest.size.default.w, manifest.size.default.h],
                                     "min": [manifest.size.min.w, manifest.size.min.h], "max": [manifest.size.max.w, manifest.size.max.h]]

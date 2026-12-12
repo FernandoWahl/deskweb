@@ -21,6 +21,8 @@ struct WidgetsPane: View {
         let screen: String
         let widget: String
         let title: String
+        /// "2 × 1 quadros"
+        let subtitle: String
         let options: [String: WidgetOptionValue]?
     }
 
@@ -47,7 +49,8 @@ struct WidgetsPane: View {
             ImportWidgetSheet(preview: preview) { model.importWidget(preview) }
         }
         .sheet(item: $editingOptions) { target in
-            WidgetOptionsSheet(title: target.title, specs: model.optionSpecs(for: target.widget), chosen: target.options) { values in
+            WidgetOptionsSheet(title: target.title, manifest: model.libraryWidget(target.widget)?.compiled?.manifest,
+                               subtitle: target.subtitle, chosen: target.options) { values in
                 model.setOptions(values, for: target.id, on: target.screen)
             }
         }
@@ -158,13 +161,15 @@ struct WidgetsPane: View {
             .controlSize(.small)
             Card {
                 VStack(spacing: 0) {
-                    ForEach(Array(BuiltInWidget.allCases.enumerated()), id: \.element.id) { index, widget in
-                        if index > 0 { Divider() }
-                        LibraryRow(symbol: widget.symbol, title: widget.title, subtitle: widget.summary,
-                                   spec: widget.spec, badges: [.builtIn]) { EmptyView() }
+                    if model.library.isEmpty {
+                        Text("Nenhum widget ainda. Instale os prontos na Galeria de widgets ou crie um novo.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
                     }
-                    ForEach(model.library) { widget in
-                        Divider()
+                    ForEach(Array(model.library.enumerated()), id: \.element.id) { index, widget in
+                        if index > 0 { Divider() }
                         libraryRow(widget)
                     }
                 }
@@ -184,19 +189,16 @@ struct WidgetsPane: View {
     private func libraryRow(_ widget: LibraryWidget) -> some View {
         let origin = widget.kind == .user ? gallery.origin(ofFile: widget.fileName) : nil
         let galleryStatus = origin?.entry.map(gallery.status)
-        var badges: [Badge] = [widget.kind == .example ? .example : origin.map { .gallery($0.install.version) } ?? .mine]
+        var badges: [Badge] = [origin.map { .gallery($0.install.version) } ?? .mine]
         if galleryStatus?.hasUpdate == true, let version = origin?.entry?.version { badges.append(.update(version)) }
         if widget.compiled?.manifest.network == true { badges.append(.network) }
         if widget.error != nil { badges.append(.error) }
         let subtitle = widget.error?.text ?? widget.compiled?.manifest.description ?? ""
         return LibraryRow(symbol: widget.symbol, title: widget.title, subtitle: subtitle.isEmpty ? widget.fileName : subtitle,
                           subtitleIsError: widget.error != nil,
-                          spec: widget.compiled.map { WidgetSpec(manifest: $0.manifest) }, badges: badges) {
-            if widget.kind == .example {
-                Button("Duplicar") { model.duplicate(widget) }
-                    .controlSize(.small)
-                    .help("Cria uma cópia sua, para editar")
-            }
+                          spec: widget.compiled.map { WidgetSpec(manifest: $0.manifest) }, badges: badges,
+                          author: widget.compiled?.manifest.author ?? origin?.entry?.author,
+                          github: widget.compiled?.manifest.github ?? origin?.entry?.github) {
             if galleryStatus?.hasUpdate == true, let entry = origin?.entry {
                 Button("Atualizar…") { showInGallery(entry.id) }
                     .controlSize(.small)
@@ -358,7 +360,8 @@ struct WidgetsPane: View {
             Spacer()
             if hasOptions {
                 Button("Opções…") {
-                    editingOptions = OptionsTarget(id: item.id, screen: screen, widget: item.widget, title: title, options: item.options)
+                    editingOptions = OptionsTarget(id: item.id, screen: screen, widget: item.widget, title: title,
+                                                   subtitle: String(localized: "\(item.w) × \(item.h) quadros", bundle: .ui), options: item.options)
                 }
                 .controlSize(.small)
             }
@@ -376,15 +379,10 @@ struct WidgetsPane: View {
 
     private func addMenu(screen: String) -> some View {
         Menu {
-            Section("Embutidos") {
-                ForEach(BuiltInWidget.allCases) { widget in
-                    Button { model.addWidget(widget.rawValue, to: screen) } label: {
-                        Label("\(widget.title) — \(widget.summary)", systemImage: widget.symbol)
-                    }
-                }
-            }
             let files = model.library.filter { $0.compiled != nil }
-            if !files.isEmpty {
+            if files.isEmpty {
+                Button("Abrir a Galeria de widgets") { model.pane = .gallery }
+            } else {
                 Section("Da biblioteca") {
                     ForEach(files) { widget in
                         Button { model.addWidget(widget.id, to: screen) } label: {
@@ -426,14 +424,12 @@ struct WidgetsPane: View {
 // MARK: - Peças da biblioteca
 
 private enum Badge: Hashable {
-    case builtIn, example, mine, network, error
+    case mine, network, error
     /// Da galeria, com a versão instalada; e a versão nova disponível.
     case gallery(String), update(String)
 
     var text: String {
         switch self {
-        case .builtIn: return String(localized: "Embutido", bundle: .ui)
-        case .example: return String(localized: "Exemplo", bundle: .ui)
         case .mine: return String(localized: "Meu", bundle: .ui)
         case .network: return String(localized: "Usa a rede", bundle: .ui)
         case .error: return String(localized: "Erro", bundle: .ui)
@@ -444,8 +440,6 @@ private enum Badge: Hashable {
 
     var color: Color {
         switch self {
-        case .builtIn: return .gray
-        case .example: return .purple
         case .mine: return .blue
         case .network: return .orange
         case .error: return .red
@@ -462,6 +456,8 @@ private struct LibraryRow<Actions: View>: View {
     var subtitleIsError = false
     let spec: WidgetSpec?
     let badges: [Badge]
+    var author: String?
+    var github: String?
     @ViewBuilder let actions: Actions
 
     var body: some View {
@@ -487,6 +483,9 @@ private struct LibraryRow<Actions: View>: View {
                     .foregroundStyle(subtitleIsError ? Color.red : Color.secondary)
                     .lineLimit(2)
                     .textSelection(.enabled)
+                AuthorLabel(author: author, github: github)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if let spec {
@@ -683,76 +682,230 @@ private struct ImportWidgetSheet: View {
 
 private struct WidgetOptionsSheet: View {
     let title: String
+    let manifest: WidgetManifest?
+    let subtitle: String
     let specs: [WidgetOptionSpec]
     let onSave: ([String: WidgetOptionValue]?) -> Void
     @State private var values: [String: WidgetOptionValue]
+    /// Campos secretos que estão à mostra (o olho).
+    @State private var revealed: Set<String> = []
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, specs: [WidgetOptionSpec], chosen: [String: WidgetOptionValue]?,
+    init(title: String, manifest: WidgetManifest?, subtitle: String, chosen: [String: WidgetOptionValue]?,
          onSave: @escaping ([String: WidgetOptionValue]?) -> Void) {
         self.title = title
-        self.specs = specs
+        self.manifest = manifest
+        self.subtitle = subtitle
+        self.specs = manifest?.options ?? []
         self.onSave = onSave
-        _values = State(initialValue: Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(chosen?[$0.key])) }))
+        _values = State(initialValue: Dictionary(uniqueKeysWithValues: (manifest?.options ?? []).map { ($0.key, $0.resolve(chosen?[$0.key])) }))
+    }
+
+    /// Seções na ordem em que o grupo aparece pela primeira vez; campos sem grupo vão para a primeira, sem título.
+    private var sections: [(title: String?, specs: [WidgetOptionSpec])] {
+        var order: [String?] = []
+        var byGroup: [String?: [WidgetOptionSpec]] = [:]
+        for spec in specs {
+            let group = spec.group
+            if byGroup[group] == nil { order.append(group) }
+            byGroup[group, default: []].append(spec)
+        }
+        return order.map { ($0, byGroup[$0] ?? []) }
+    }
+
+    private var missing: [WidgetOptionSpec] { specs.filter { $0.isMissing(values[$0.key]) } }
+
+    /// Altura que cabe o conteúdo, sem passar de 720.
+    private var idealHeight: CGFloat {
+        let rows = specs.reduce(CGFloat(0)) { total, spec in
+            total + (spec.isMultiline ? 92 : 40) + (spec.help == nil ? 0 : 18)
+        }
+        let groups = CGFloat(sections.filter { $0.title != nil }.count) * 34
+        return min(720, max(300, 170 + rows + groups))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Opções de \(title)").font(.title3.weight(.semibold)).padding(.horizontal, 20).padding(.top, 20)
+        VStack(spacing: 0) {
+            header
             Form {
-                ForEach(specs) { spec in
-                    field(spec)
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    Section {
+                        ForEach(section.specs) { spec in field(spec) }
+                    } header: {
+                        if let title = section.title { Text(title) }
+                    }
                 }
             }
             .formStyle(.grouped)
-            HStack {
-                Button("Restaurar padrões") {
-                    values = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
-                }
-                Spacer()
-                Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Salvar") {
-                    let resolved = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(values[$0.key])) })
-                    let defaults = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
-                    onSave(resolved == defaults ? nil : resolved)
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            .padding([.horizontal, .bottom], 20)
+            footer
         }
-        .frame(width: 440, height: min(560, CGFloat(170 + specs.count * 44)))
+        .frame(width: 560, height: idealHeight)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(systemName: manifest?.icon ?? "square.dashed")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(LinearGradient(colors: [.accentColor, .accentColor.opacity(0.7)], startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 9))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title3.weight(.semibold))
+                let detail = [manifest?.description ?? "", subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !detail.isEmpty {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                AuthorLabel(author: manifest?.author, github: manifest?.github)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 4)
+    }
+
+    private var footer: some View {
+        HStack {
+            Button("Restaurar padrões") {
+                values = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
+            }
+            if let first = missing.first {
+                Label(String(localized: "Preencha \(first.label)", bundle: .ui), systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Salvar") {
+                let resolved = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(values[$0.key])) })
+                let defaults = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
+                onSave(resolved == defaults ? nil : resolved)
+                dismiss()
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(!missing.isEmpty)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+    }
+
+    /// Rótulo com a ajuda embaixo e o asterisco dos obrigatórios.
+    private func label(_ spec: WidgetOptionSpec) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 2) {
+                Text(spec.label)
+                if spec.isRequired { Text(verbatim: "*").foregroundStyle(.red) }
+            }
+            if let help = spec.help {
+                Text(help).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func string(_ key: String) -> Binding<String> {
+        Binding(get: { values[key]?.string ?? "" }, set: { values[key] = .string($0) })
     }
 
     @ViewBuilder
     private func field(_ spec: WidgetOptionSpec) -> some View {
         switch spec.type {
         case .text:
-            TextField(spec.label, text: Binding(get: { values[spec.key]?.string ?? "" }, set: { values[spec.key] = .string($0) }),
-                      prompt: spec.placeholder.map(Text.init))
+            textField(spec)
         case .number:
             let number = Binding<Double>(get: { values[spec.key]?.number ?? 0 }, set: { values[spec.key] = .number($0) })
-            LabeledContent(spec.label) {
-                HStack {
-                    TextField(spec.label, value: number, format: .number).labelsHidden().frame(width: 90).multilineTextAlignment(.trailing)
+            LabeledContent {
+                HStack(spacing: 6) {
+                    TextField(spec.label, value: number, format: .number).labelsHidden().frame(width: 80).multilineTextAlignment(.trailing)
+                    if let unit = spec.unit { Text(unit).foregroundStyle(.secondary) }
                     Stepper(spec.label, value: number, in: (spec.min ?? -1e9)...(spec.max ?? 1e9), step: spec.step ?? 1).labelsHidden()
                 }
-            }
+            } label: { label(spec) }
         case .toggle:
-            Toggle(spec.label, isOn: Binding(get: { values[spec.key]?.bool ?? false }, set: { values[spec.key] = .bool($0) }))
+            Toggle(isOn: Binding(get: { values[spec.key]?.bool ?? false }, set: { values[spec.key] = .bool($0) })) { label(spec) }
         case .choice:
-            Picker(spec.label, selection: Binding(get: { values[spec.key]?.string ?? "" }, set: { values[spec.key] = .string($0) })) {
-                ForEach(spec.choices ?? [], id: \.value) { Text($0.label).tag($0.value) }
+            let choices = spec.choices ?? []
+            let picker = Picker(selection: string(spec.key)) {
+                ForEach(choices, id: \.value) { Text($0.label).tag($0.value) }
+            } label: { label(spec) }
+            if Self.fitsSegmented(choices) {
+                picker.pickerStyle(.segmented)
+            } else {
+                picker
             }
         case .date:
-            DatePicker(spec.label, selection: Binding(get: { Self.date(values[spec.key]?.string) },
-                                                     set: { values[spec.key] = .string(Self.dayFormatter.string(from: $0)) }),
-                       displayedComponents: .date)
+            DatePicker(selection: Binding(get: { Self.date(values[spec.key]?.string) },
+                                          set: { values[spec.key] = .string(Self.dayFormatter.string(from: $0)) }),
+                       displayedComponents: .date) { label(spec) }
         case .color:
-            ColorPicker(spec.label, selection: Binding(get: { Self.color(values[spec.key]?.string) },
-                                                       set: { values[spec.key] = .string(Self.hex($0)) }),
-                        supportsOpacity: false)
+            ColorPicker(selection: Binding(get: { Self.color(values[spec.key]?.string) },
+                                           set: { values[spec.key] = .string(Self.hex($0)) }),
+                        supportsOpacity: false) { label(spec) }
         }
+    }
+
+    @ViewBuilder
+    private func textField(_ spec: WidgetOptionSpec) -> some View {
+        let prompt = spec.placeholder.map(Text.init)
+        let missing = spec.isMissing(values[spec.key])
+        if spec.isTime {
+            DatePicker(selection: Binding(get: { Self.time(values[spec.key]?.string) },
+                                          set: { values[spec.key] = .string(Self.timeFormatter.string(from: $0)) }),
+                       displayedComponents: .hourAndMinute) { label(spec) }
+        } else if spec.isMultiline {
+            VStack(alignment: .leading, spacing: 6) {
+                label(spec)
+                TextField(spec.label, text: string(spec.key), prompt: prompt, axis: .vertical)
+                    .labelsHidden()
+                    .lineLimit(3...6)
+                    .textFieldStyle(.roundedBorder)
+            }
+        } else {
+            LabeledContent {
+                HStack(spacing: 6) {
+                    Group {
+                        if spec.isSecret && !revealed.contains(spec.key) {
+                            SecureField(spec.label, text: string(spec.key), prompt: prompt)
+                        } else {
+                            TextField(spec.label, text: string(spec.key), prompt: prompt)
+                        }
+                    }
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .font(spec.isSecret ? .system(.body, design: .monospaced) : .body)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(missing ? Color.red.opacity(0.7) : .clear))
+                    if spec.isSecret {
+                        Button {
+                            if revealed.contains(spec.key) { revealed.remove(spec.key) } else { revealed.insert(spec.key) }
+                        } label: {
+                            Image(systemName: revealed.contains(spec.key) ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.borderless)
+                        .help(revealed.contains(spec.key) ? String(localized: "Esconder", bundle: .ui) : String(localized: "Mostrar", bundle: .ui))
+                    }
+                }
+                .frame(minWidth: 220)
+            } label: { label(spec) }
+        }
+    }
+
+    /// Até 4 escolhas curtas viram botões lado a lado.
+    static func fitsSegmented(_ choices: [WidgetOptionSpec.Choice]) -> Bool {
+        (2...4).contains(choices.count) && choices.reduce(0) { $0 + $1.label.count } <= 32
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static func time(_ text: String?) -> Date {
+        text.flatMap { timeFormatter.date(from: $0) } ?? timeFormatter.date(from: "09:00")!
     }
 
     private static let dayFormatter: DateFormatter = {

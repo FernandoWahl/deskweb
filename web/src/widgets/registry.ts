@@ -1,11 +1,7 @@
 import * as Vue from 'vue'
 import type { Component } from 'vue'
 import type { DeskContext, SystemSnapshot, WidgetOptionValue, WidgetPageDefinition } from '../deskweb/types'
-import baseCss from './builtin/widget.css?inline'
-import ClockWidget from './builtin/ClockWidget.vue'
-import clockCss from './builtin/ClockWidget.css?inline'
-import CpuWidget from './builtin/CpuWidget.vue'
-import cpuCss from './builtin/CpuWidget.css?inline'
+import baseCss from './widget.css?inline'
 import type { Size } from './layout'
 import type { Formatter } from '../i18n/format'
 import { t } from '../i18n/messages'
@@ -14,7 +10,7 @@ import { t } from '../i18n/messages'
 export interface WidgetProps {
   /** Tamanho em quadros e em px */
   size: { cols: number; rows: number; width: number; height: number }
-  /** Opções escolhidas nos Ajustes (com os padrões do arquivo); vazio nos embutidos */
+  /** Opções escolhidas nos Ajustes (com os padrões do arquivo) */
   options: Record<string, WidgetOptionValue>
   /** Métricas do Monitoramento (grupos desligados não vêm) */
   system: SystemSnapshot
@@ -36,12 +32,6 @@ export interface WidgetDefinition {
   error?: string
 }
 
-/** Os mesmos limites de BuiltInWidget no app. */
-export const BUILTIN_WIDGETS: Record<string, WidgetDefinition> = {
-  clock: { title: 'Relógio', component: ClockWidget, css: baseCss + clockCss, min: { w: 2, h: 1 }, max: { w: 6, h: 3 }, defaults: {} },
-  cpu: { title: 'CPU', component: CpuWidget, css: baseCss + cpuCss, min: { w: 2, h: 1 }, max: { w: 4, h: 3 }, defaults: {} },
-}
-
 // O app manda o mesmo código a cada `deskweb:change`: avalia uma vez por código.
 const evaluated = new Map<string, { component?: Component; error?: string }>()
 
@@ -60,10 +50,8 @@ export function evaluateWidget(code: string): { component?: Component; error?: s
   return result
 }
 
-/** Embutido pelo id, ou de arquivo pelas definições que o app mandou para esta tela. */
+/** Widget de arquivo, pelas definições que o app mandou para esta tela. */
 export function widgetFor(id: string, definitions?: Record<string, WidgetPageDefinition>): WidgetDefinition | undefined {
-  const builtIn = BUILTIN_WIDGETS[id]
-  if (builtIn) return builtIn
   const def = definitions?.[id]
   if (!def) return undefined
   const base = { title: def.name, css: baseCss + (def.css ?? ''), min: def.min, max: def.max, defaults: def.defaults ?? {} }

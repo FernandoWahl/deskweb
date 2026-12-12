@@ -130,18 +130,33 @@ describe('widgets de kanban', () => {
     expect(el.textContent).toContain('Ideia guardada')
   })
 
-  it('a chave vai no cabeçalho apikey e a configuração vale para os outros widgets, que dividem o cache', async () => {
+  it('a chave vai no cabeçalho apikey; widgets com a mesma conexão dividem o cache e nada é compartilhado escondido', async () => {
+    localStorage.setItem('deskweb.kanban.chave', 'chave-antiga')
     const fetch = api()
     vi.stubGlobal('fetch', fetch)
     await mount('kanban-meus.widget.vue', { endereco: PROXY, chave: 'chave-teste', board: '10' })
     expect(cabecalhos(fetch)).toEqual({ apikey: 'chave-teste' })
+    expect(localStorage.getItem('deskweb.kanban.chave')).toBeNull()
+    expect(JSON.stringify({ ...localStorage })).not.toContain('chave-teste')
     const antes = fetch.mock.calls.length
-    const { el } = await mount('kanban-resumo.widget.vue', {}, { cols: 2, rows: 1, width: 312, height: 150 })
+    const { el } = await mount('kanban-resumo.widget.vue', { endereco: PROXY, chave: 'chave-teste', board: '10' }, { cols: 2, rows: 1, width: 312, height: 150 })
     expect(fetch.mock.calls.length).toBe(antes)
     const t = texto(el)
     expect(t).toContain('3em andamento')
     expect(t).toContain('1bloqueado')
     expect(t).toContain('1atrasado')
+    const vazio = await mount('kanban-resumo.widget.vue', {}, { cols: 2, rows: 1, width: 312, height: 150 })
+    expect(vazio.el.textContent).toContain('Informe o endereço')
+    expect(fetch.mock.calls.length).toBe(antes)
+  })
+
+  it('outra chave no mesmo endereço não usa o que a primeira guardou', async () => {
+    const fetch = api()
+    vi.stubGlobal('fetch', fetch)
+    await mount('kanban-meus.widget.vue', { endereco: PROXY, chave: 'chave-a', board: '10' })
+    const antes = fetch.mock.calls.length
+    await mount('kanban-meus.widget.vue', { endereco: PROXY, chave: 'chave-b', board: '10' })
+    expect(fetch.mock.calls.length).toBeGreaterThan(antes)
   })
 
   it('fluxo: soma as colunas filhas na mãe e destaca a que passou do limite', async () => {

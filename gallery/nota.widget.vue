@@ -5,13 +5,16 @@
   "icon": "note.text",
   "size": { "default": [2, 2], "min": [1, 1], "max": [6, 4] },
   "options": {
-    "texto": { "type": "text", "label": "Texto (use / para quebrar a linha)", "default": "Beber água / Alongar a cada hora", "placeholder": "Seu lembrete" },
+    "texto": { "type": "text", "label": "Texto", "multiline": true, "default": "Beber água / Alongar a cada hora", "placeholder": "Seu lembrete",
+      "help": "Cada linha vira uma linha da nota (/ também quebra a linha)." },
     "cor": { "type": "color", "label": "Cor do papel", "default": "#ffd60a" },
     "tamanho": { "type": "choice", "label": "Letra", "default": "m", "choices": [
       { "value": "p", "label": "Pequena" }, { "value": "m", "label": "Média" }, { "value": "g", "label": "Grande" }
     ] }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 
@@ -20,7 +23,7 @@ import { computed } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-const linhas = computed(() => String(props.options.texto || '').split('/').map((l) => l.trim()).filter(Boolean))
+const linhas = computed(() => String(props.options.texto || '').split(/[\n/]/).map((l) => l.trim()).filter(Boolean))
 // Texto escuro ou claro conforme a cor do papel.
 const tinta = computed(() => {
   const m = /^#?([0-9a-f]{6})$/i.exec(props.options.cor || '')

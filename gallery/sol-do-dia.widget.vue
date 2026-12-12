@@ -5,7 +5,9 @@
   "icon": "sunrise",
   "size": { "default": [2, 1], "min": [2, 1], "max": [4, 2] },
   "options": {},
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 

@@ -9,7 +9,9 @@
       { "value": "left", "label": "Esquerda" }, { "value": "center", "label": "Centro" }
     ] }
   },
-  "network": false
+  "network": false,
+  "author": "Fernando Wahl",
+  "github": "FernandoWahl"
 }
 </widget>
 
