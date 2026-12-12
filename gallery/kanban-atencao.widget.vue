@@ -1,0 +1,345 @@
+<widget>
+{
+  "name": "Kanban: atenção",
+  "description": "Cards bloqueados, atrasados e parados há muito tempo no board",
+  "icon": "exclamationmark.triangle",
+  "size": { "default": [2, 2], "min": [2, 1], "max": [4, 4] },
+  "options": {
+    "endereco": { "type": "text", "label": "Endereço", "placeholder": "Proxy ou https://empresa.kanbanize.com (vazio: o de outro widget)" },
+    "chave": { "type": "text", "label": "Chave de API", "placeholder": "Vazio: a do proxy ou a de outro widget" },
+    "board": { "type": "text", "label": "Board (número)", "placeholder": "Vazio: o de outro widget de kanban" },
+    "meus": { "type": "toggle", "label": "Só os meus cards", "default": false },
+    "parado": { "type": "number", "label": "Parado há (dias)", "default": 5, "min": 0, "max": 60, "step": 1 },
+    "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "choices": [
+      { "value": "2", "label": "2 minutos" },
+      { "value": "5", "label": "5 minutos" },
+      { "value": "10", "label": "10 minutos" },
+      { "value": "15", "label": "15 minutos" }
+    ] }
+  },
+  "network": true
+}
+</widget>
+
+<script setup>
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+
+const props = defineProps(['size', 'options', 'system', 'context', 'format'])
+
+// ---- Kanban (Businessmap/Kanbanize): endereço, chave, consulta e cache (o mesmo bloco nos widgets de kanban) ----
+// O endereço pode ser o do próprio Kanbanize (https://empresa.kanbanize.com) ou o de um proxy que repita os
+// caminhos /api/v2/...: o Kanbanize não libera CORS para outras origens, então dentro do DeskWeb só o proxy
+// funciona. A chave vai no cabeçalho apikey; com proxy ela pode ficar no proxy e o campo, vazio.
+const NOVA_TENTATIVA = 5 * 60 * 1000
+const SEM_CONFIG = 60 * 1000
+const UM_DIA = 24 * 60 * 60 * 1000
+const dados = ref(null)
+const em = ref(0)
+const erro = ref('')
+const agora = ref(Date.now())
+let timer
+let relogio
+
+// Endereço, chave e board ficam guardados: os outros widgets de kanban usam esses quando o campo deles está vazio.
+function config(campo) {
+  const chave = `deskweb.kanban.${campo}`
+  const proprio = String(props.options[campo] || '').trim()
+  try {
+    if (proprio) localStorage.setItem(chave, proprio)
+    return proprio || localStorage.getItem(chave) || ''
+  } catch (e) {
+    return proprio
+  }
+}
+const base = () => config('endereco').replace(/\/+$/, '')
+const board = () => config('board')
+const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
+
+function falha(tipo, mensagem) {
+  const e = new Error(mensagem)
+  e.tipo = tipo
+  return e
+}
+
+async function api(caminho, params = {}) {
+  const endereco = base()
+  if (!endereco) throw falha('config', 'sem endereço')
+  const pares = Object.entries(params)
+    .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    .map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])
+  const query = new URLSearchParams(pares).toString()
+  const chave = config('chave')
+  const controle = new AbortController()
+  const limite = setTimeout(() => controle.abort(), 15000)
+  try {
+    const r = await fetch(`${endereco}/api/v2${caminho}${query ? `?${query}` : ''}`, {
+      headers: chave ? { apikey: chave } : {},
+      signal: controle.signal,
+    })
+    if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
+    if (r.status === 404) throw falha('api', 'caminho não encontrado (404). Confira o endereço.')
+    if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
+    const corpo = await r.json()
+    return corpo && typeof corpo === 'object' && 'data' in corpo ? corpo.data : corpo
+  } finally {
+    clearTimeout(limite)
+  }
+}
+
+// Valores que mudam pouco (o usuário, a estrutura do board) ficam guardados por mais tempo.
+async function guardado(chave, validade, buscarValor) {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(chave) || 'null')
+    if (salvo && Date.now() - salvo.em < validade) return salvo.valor
+  } catch (e) { /* cache estragado: busca de novo */ }
+  const valor = await buscarValor()
+  try { localStorage.setItem(chave, JSON.stringify({ em: Date.now(), valor })) } catch (e) { /* sem espaço: só não guarda */ }
+  return valor
+}
+
+const eu = () => guardado(`deskweb.kanban.eu.${base()}`, UM_DIA, async () => {
+  const me = await api('/me')
+  if (!me || !me.user_id) throw falha('recusado', 'sem usuário')
+  return me.user_id
+})
+
+// Colunas do workflow de cards na ordem do quadro; cada uma sabe a coluna de cima (topo) a que pertence.
+function resumirEstrutura(d) {
+  const colunas = (d && d.columns) || {}
+  const filhas = (d && d.child_columns) || {}
+  const fluxos = (d && d.workflows) || {}
+  const deCards = (wid) => {
+    const w = fluxos[wid]
+    return !w || (Number(w.type) === 0 && w.is_enabled !== 0)
+  }
+  const topo = (id) => {
+    let atual = Number(id)
+    for (let i = 0; i < 10; i++) {
+      const pai = colunas[atual] && Number(colunas[atual].parent_column_id)
+      if (!pai || !colunas[pai]) return atual
+      atual = pai
+    }
+    return atual
+  }
+  const ids = []
+  const visita = (id) => {
+    if (ids.includes(Number(id)) || !colunas[id]) return
+    ids.push(Number(id))
+    for (const f of filhas[id] || []) visita(f)
+  }
+  for (const wid of (d && d.workflow_order) || Object.keys(fluxos)) {
+    const w = fluxos[wid]
+    if (!w || !deCards(wid)) continue
+    const porSecao = w.section_columns ? Object.keys(w.section_columns).sort((a, b) => a - b).flatMap((s) => w.section_columns[s]) : []
+    for (const id of [...porSecao, ...(w.top_columns || []), ...(w.bottom_columns || [])]) visita(id)
+  }
+  for (const id of Object.keys(colunas)) if (deCards(colunas[id].workflow_id)) visita(id)
+  return {
+    nome: (d && d.name) || '',
+    colunas: ids.map((id) => ({ id, nome: colunas[id].name, secao: Number(colunas[id].section), limite: Number(colunas[id].limit) || 0, topo: topo(id) })),
+  }
+}
+const estrutura = (id) => guardado(`deskweb.kanban.estrutura.${base()}.${id}`, 6 * 60 * 60 * 1000,
+  async () => resumirEstrutura(await api(`/boards/${encodeURIComponent(id)}/currentStructure`)))
+
+const CAMPOS = 'card_id,custom_id,title,board_id,owner_user_id,column_id,section,is_blocked,block_reason,deadline,in_current_position_since'
+function simplificarCard(c) {
+  const motivo = c.block_reason && typeof c.block_reason === 'object' ? (c.block_reason.comment || c.block_reason.label || '') : (c.block_reason || '')
+  return {
+    id: c.card_id,
+    codigo: c.custom_id || '',
+    titulo: c.title || '',
+    board: c.board_id,
+    dono: c.owner_user_id,
+    coluna: c.column_id,
+    secao: Number(c.section),
+    bloqueado: Boolean(Number(c.is_blocked)),
+    motivo: String(motivo),
+    prazo: c.deadline || null,
+    desde: c.in_current_position_since || null,
+  }
+}
+const cardsDe = (lista) => ((lista && (lista.data || lista)) || []).map(simplificarCard)
+
+function mensagemDeErro(e) {
+  if (e.tipo === 'config') return 'Informe o endereço do Kanbanize ou do proxy em Opções….'
+  if (e.tipo === 'board') return 'Informe o número do board em Opções….'
+  if (e.tipo === 'recusado') return 'A chave de API foi recusada. Confira em Opções….'
+  if (e.tipo === 'api') return `Kanbanize: ${e.message}`
+  return 'Sem resposta do endereço. Direto no Kanbanize o navegador bloqueia (CORS): use um proxy. Tentando de novo em 5 minutos.'
+}
+
+function agendar(ms) {
+  clearTimeout(timer)
+  timer = setTimeout(atualizar, ms)
+}
+
+async function atualizar() {
+  let salvo = null
+  try { salvo = JSON.parse(localStorage.getItem(chaveCache()) || 'null') } catch (e) { salvo = null }
+  if (salvo && salvo.dados) {
+    dados.value = salvo.dados
+    em.value = salvo.em
+  }
+  if (salvo && salvo.dados && Date.now() - salvo.em < intervalo()) {
+    agendar(intervalo() - (Date.now() - salvo.em))
+    return
+  }
+  try {
+    dados.value = await buscar()
+    em.value = Date.now()
+    erro.value = ''
+    try { localStorage.setItem(chaveCache(), JSON.stringify({ em: em.value, dados: dados.value })) } catch (e) { /* sem espaço: só não guarda */ }
+    agendar(intervalo())
+  } catch (e) {
+    erro.value = mensagemDeErro(e)
+    agendar(e.tipo === 'config' || e.tipo === 'board' ? SEM_CONFIG : NOVA_TENTATIVA)
+  }
+}
+
+onMounted(() => {
+  atualizar()
+  relogio = setInterval(() => { agora.value = Date.now() }, 60 * 1000)
+})
+onUnmounted(() => {
+  clearTimeout(timer)
+  clearInterval(relogio)
+})
+watch(() => [props.options.endereco, props.options.chave, props.options.board, props.options.intervalo], () => {
+  dados.value = null
+  erro.value = ''
+  atualizar()
+})
+
+const dias = (quando) => (quando ? Math.floor((agora.value - new Date(quando).getTime()) / UM_DIA) : 0)
+function prazo(card) {
+  if (!card.prazo) return null
+  const fim = new Date(card.prazo)
+  if (Number.isNaN(fim.getTime())) return null
+  const hoje = new Date(agora.value)
+  hoje.setHours(0, 0, 0, 0)
+  const alvo = new Date(fim)
+  alvo.setHours(0, 0, 0, 0)
+  const faltam = Math.round((alvo - hoje) / UM_DIA)
+  if (faltam < 0) return { texto: `atrasado ${-faltam} d`, atrasado: true }
+  if (faltam === 0) return { texto: 'vence hoje', atrasado: false, perto: true }
+  if (faltam <= 3) return { texto: `vence em ${faltam} d`, atrasado: false, perto: true }
+  return { texto: `até ${fim.toLocaleDateString(props.format.locale, { day: '2-digit', month: '2-digit' })}`, atrasado: false }
+}
+const atrasado = (card) => Boolean(prazo(card) && prazo(card).atrasado)
+const parado = (card, limite) => card.secao === 3 && limite > 0 && dias(card.desde) >= limite
+const rodape = computed(() => {
+  if (erro.value && dados.value) return 'sem conexão'
+  if (!em.value) return ''
+  const minutos = Math.round((agora.value - em.value) / 60000)
+  return minutos < 1 ? 'agora' : `há ${minutos} min`
+})
+// ---- fim do bloco comum ----
+
+const chaveCache = () => `deskweb.kanban.board.${base()}.${board()}`
+async function buscar() {
+  const b = board()
+  if (!b) throw falha('board', 'sem board')
+  const est = await estrutura(b)
+  const lista = await api('/cards', { board_ids: b, state: 'active', fields: CAMPOS, per_page: 1000 })
+  return { estrutura: est, cards: cardsDe(lista), eu: await eu() }
+}
+
+function tipoDe(c) {
+  if (c.bloqueado) return 'bloqueado'
+  if (atrasado(c)) return 'atrasado'
+  if (parado(c, Number(props.options.parado) || 0)) return 'parado'
+  return 'normal'
+}
+const ROTULOS = { bloqueado: 'bloqueado', atrasado: 'atrasado', parado: 'parado', normal: 'em dia' }
+const rotuloDe = (c) => ROTULOS[tipoDe(c)]
+function metaDe(c, nomeColuna) {
+  const partes = []
+  if (c.codigo) partes.push(c.codigo)
+  if (nomeColuna) partes.push(nomeColuna)
+  if (c.bloqueado) partes.push(c.motivo ? `bloqueado: ${c.motivo}` : 'bloqueado')
+  const p = prazo(c)
+  if (p) partes.push(p.texto)
+  if (c.desde && c.secao === 3) partes.push(`${dias(c.desde)} d na coluna`)
+  return partes.join(' · ')
+}
+
+const nomeColuna = (c) => {
+  const col = dados.value && dados.value.estrutura.colunas.find((x) => x.id === c.coluna)
+  return col ? col.nome : ''
+}
+const ORDEM = { bloqueado: 0, atrasado: 1, parado: 2 }
+const itens = computed(() => {
+  if (!dados.value) return []
+  return dados.value.cards
+    .filter((c) => c.secao !== 4 && c.secao !== 5)
+    .filter((c) => !props.options.meus || c.dono === dados.value.eu)
+    .filter((c) => tipoDe(c) !== 'normal')
+    .sort((a, b) => ORDEM[tipoDe(a)] - ORDEM[tipoDe(b)] || dias(b.desde) - dias(a.desde))
+})
+const conta = (tipo) => itens.value.filter((c) => tipoDe(c) === tipo).length
+const compacto = computed(() => props.size.rows < 2)
+const cabem = computed(() => Math.max(1, Math.floor((props.size.height - 56) / 36)))
+const visiveis = computed(() => itens.value.slice(0, cabem.value))
+
+</script>
+
+<template>
+  <div class="card">
+    <header>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
+      <span class="titulo">Atenção</span>
+      <span class="quando" :class="{ aviso: erro && dados }">{{ rodape }}</span>
+    </header>
+
+    <p v-if="!dados" class="vazio">{{ erro || 'Buscando no Kanbanize…' }}</p>
+    <p v-else-if="!itens.length" class="vazio">Nada bloqueado, atrasado ou parado.</p>
+
+    <div v-else-if="compacto" class="contas">
+      <div><b class="ruim">{{ conta('bloqueado') }}</b><small>bloqueados</small></div>
+      <div><b class="alerta">{{ conta('atrasado') }}</b><small>atrasados</small></div>
+      <div><b>{{ conta('parado') }}</b><small>parados</small></div>
+    </div>
+
+    <template v-else>
+      <div v-for="c in visiveis" :key="c.id" class="item">
+        <svg class="marca" :class="tipoDe(c)" viewBox="0 0 24 24" role="img" :aria-label="rotuloDe(c)">
+          <template v-if="tipoDe(c) === 'bloqueado'"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12h8" /></template>
+          <template v-else-if="tipoDe(c) === 'atrasado'"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></template>
+          <template v-else-if="tipoDe(c) === 'parado'"><circle cx="12" cy="12" r="8" /><path d="M10 9v6M14 9v6" /></template>
+          <circle v-else cx="12" cy="12" r="3" />
+        </svg>
+        <div class="texto">
+          <span class="nome">{{ c.titulo }}</span>
+          <small :class="{ ruim: c.bloqueado, alerta: !c.bloqueado && atrasado(c) }">{{ metaDe(c, nomeColuna(c)) }}</small>
+        </div>
+      </div>
+      <small v-if="itens.length > visiveis.length" class="mais">+{{ itens.length - visiveis.length }} {{ itens.length - visiveis.length === 1 ? 'outro' : 'outros' }}</small>
+    </template>
+  </div>
+</template>
+
+<style>
+.card { display: flex; flex-direction: column; gap: 8px; }
+header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
+.ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
+.titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quando { font-size: 11px; opacity: 0.55; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quando.aviso { color: #ff9f0a; opacity: 1; }
+.vazio { margin: auto 0; font-size: 12px; line-height: 1.4; opacity: 0.7; }
+small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ruim { color: #ff6961; opacity: 1; }
+.alerta { color: #ff9f0a; opacity: 1; }
+.marca { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: rgba(255, 255, 255, 0.45); }
+.marca.bloqueado { color: #ff6961; }
+.marca.atrasado { color: #ff9f0a; }
+.marca.parado { color: #64d2ff; }
+.marca.normal circle { fill: currentColor; stroke: none; }
+.item { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; }
+.texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mais { margin-top: auto; }
+.contas { flex: 1; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.contas div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.contas b { font-size: min(30cqh, 30px); font-weight: 500; line-height: 1.05; font-variant-numeric: tabular-nums; }
+</style>

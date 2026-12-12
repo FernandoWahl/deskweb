@@ -318,6 +318,66 @@
       ],
       "network": true,
       "author": "Fernando Wahl"
+    },
+    {
+      "id": "kanban-meus",
+      "name": "Kanban: meus cards",
+      "description": "Os cards em que você é o responsável, por coluna, com bloqueio, prazo e tempo parado",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "kanban-meus.widget.vue",
+      "icon": "person.text.rectangle",
+      "size": [
+        2,
+        3
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "kanban-fluxo",
+      "name": "Kanban: fluxo do board",
+      "description": "Quantos cards há em cada coluna do board, contra o limite de WIP",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "kanban-fluxo.widget.vue",
+      "icon": "rectangle.split.3x1",
+      "size": [
+        4,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "kanban-atencao",
+      "name": "Kanban: atenção",
+      "description": "Cards bloqueados, atrasados e parados há muito tempo no board",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "kanban-atencao.widget.vue",
+      "icon": "exclamationmark.triangle",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
+    },
+    {
+      "id": "kanban-resumo",
+      "name": "Kanban: resumo",
+      "description": "Seus cards em andamento, bloqueados e atrasados",
+      "category": "productivity",
+      "version": "1.0",
+      "file": "kanban-resumo.widget.vue",
+      "icon": "square.grid.2x2",
+      "size": [
+        2,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl"
     }
   ]
 }
