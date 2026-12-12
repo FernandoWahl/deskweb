@@ -378,6 +378,13 @@ struct WidgetsPane: View {
         .padding(.vertical, 7)
     }
 
+    /// Adiciona e, se o widget tem opções, já abre a tela de Opções da instância nova.
+    private func add(_ widget: LibraryWidget, to screen: String) {
+        guard let item = model.addWidget(widget.id, to: screen), !model.optionSpecs(for: widget.id).isEmpty else { return }
+        editingOptions = OptionsTarget(id: item.id, screen: screen, widget: item.widget, title: widget.title,
+                                       subtitle: String(localized: "\(item.w) × \(item.h) quadros", bundle: .ui), options: item.options)
+    }
+
     private func addMenu(screen: String) -> some View {
         Menu {
             let files = model.library.filter { $0.compiled != nil }
@@ -386,7 +393,7 @@ struct WidgetsPane: View {
             } else {
                 Section("Da biblioteca") {
                     ForEach(files) { widget in
-                        Button { model.addWidget(widget.id, to: screen) } label: {
+                        Button { add(widget, to: screen) } label: {
                             Label(widget.title, systemImage: widget.symbol)
                         }
                     }
@@ -691,6 +698,8 @@ struct WidgetOptionsSheet: View {
     let accounts: [Account]
     /// Abre Ajustes › Contas (fecha esta janela antes).
     let onManageAccounts: (() -> Void)?
+    /// Fecha a janela quando a tela não está num sheet (painel do modo de edição); nil = dismiss do sheet.
+    let onClose: (() -> Void)?
     @State private var values: [String: WidgetOptionValue]
     /// Campos secretos que estão à mostra (o olho).
     @State private var revealed: Set<String> = []
@@ -699,11 +708,15 @@ struct WidgetOptionsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let maxContent: CGFloat = 560
+
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
     /// Largura dos controles que ficam ao lado do rótulo (escolhas, números, datas, contas).
     private static let controlWidth: CGFloat = 250
 
     init(title: String, manifest: WidgetManifest?, subtitle: String, chosen: [String: WidgetOptionValue]?,
-         accounts: [Account] = [], onManageAccounts: (() -> Void)? = nil,
+         accounts: [Account] = [], onManageAccounts: (() -> Void)? = nil, onClose: (() -> Void)? = nil,
          onSave: @escaping ([String: WidgetOptionValue]?) -> Void) {
         self.title = title
         self.manifest = manifest
@@ -711,6 +724,7 @@ struct WidgetOptionsSheet: View {
         self.specs = manifest?.options ?? []
         self.accounts = accounts
         self.onManageAccounts = onManageAccounts
+        self.onClose = onClose
         self.onSave = onSave
         _values = State(initialValue: Dictionary(uniqueKeysWithValues: (manifest?.options ?? []).map { ($0.key, $0.resolve(chosen?[$0.key])) }))
     }
@@ -806,12 +820,12 @@ struct WidgetOptionsSheet: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button("Cancelar") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Cancelar") { close() }.keyboardShortcut(.cancelAction)
             Button("Salvar") {
                 let resolved = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.resolve(values[$0.key])) })
                 let defaults = Dictionary(uniqueKeysWithValues: specs.map { ($0.key, $0.default) })
                 onSave(resolved == defaults ? nil : resolved)
-                dismiss()
+                close()
             }
             .keyboardShortcut(.defaultAction)
             .disabled(!missing.isEmpty)
@@ -989,7 +1003,7 @@ struct WidgetOptionsSheet: View {
                 .frame(maxWidth: Self.controlWidth - 70)
                 if let onManageAccounts {
                     Button("Contas…") {
-                        dismiss()
+                        close()
                         onManageAccounts()
                     }
                     .help(String(localized: "Abrir Ajustes › Contas", bundle: .ui))

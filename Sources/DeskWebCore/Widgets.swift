@@ -268,13 +268,28 @@ public enum PageMessage: Equatable {
     case layout([WidgetPlacement])
     /// Sair do modo "Editar widgets" (Esc ou "Concluir").
     case doneEditing
+    /// Abrir as opções de uma instância (botão de engrenagem no modo de edição).
+    case openOptions(String)
+    /// Tirar uma instância da tela (botão de remover no modo de edição, já confirmado na página).
+    case removeWidget(String)
+    /// Mostrar o menu para adicionar um widget; `x`/`y` em pontos da página, onde o menu aparece.
+    case addWidget(x: Double?, y: Double?)
 
-    /// `{type: "layout", items: [...]}` ou `{type: "doneEditing"}`; qualquer outra coisa é ignorada.
+    /// `{type: "layout", items: [...]}`, `{type: "doneEditing"}`, `{type: "openOptions", id}`, `{type: "removeWidget", id}`
+    /// ou `{type: "addWidget", x?, y?}`; qualquer outra coisa é ignorada.
     public static func parse(_ body: Any) -> PageMessage? {
         guard let object = body as? [String: Any], let type = object["type"] as? String else { return nil }
+        let id = (object["id"] as? String).flatMap { $0.isEmpty || $0.count > 200 ? nil : $0 }
         switch type {
         case "doneEditing":
             return .doneEditing
+        case "openOptions":
+            return id.map(PageMessage.openOptions)
+        case "removeWidget":
+            return id.map(PageMessage.removeWidget)
+        case "addWidget":
+            let number = { (key: String) -> Double? in (object[key] as? NSNumber)?.doubleValue.isFinite == true ? (object[key] as? NSNumber)?.doubleValue : nil }
+            return .addWidget(x: number("x"), y: number("y"))
         case "layout":
             guard let items = object["items"], JSONSerialization.isValidJSONObject(items),
                   let data = try? JSONSerialization.data(withJSONObject: items),

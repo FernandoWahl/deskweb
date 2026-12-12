@@ -41,12 +41,17 @@ const demo = ref<Layer | null>(
           { id: 'demo-cpu', widget: 'cpu', x: 0, y: 2, w: 2, h: 2 },
         ],
         editing: params.has('edit'),
+        // Só para a engrenagem de Opções aparecer no exemplo.
+        definitions: { clock: { name: 'clock', min: { w: 2, h: 1 }, max: { w: 6, h: 4 }, defaults: { cidade: '' } } },
       }
     : null,
 )
 const layer = computed(() => context.value?.widgets ?? demo.value)
 function demoLayout(items: WidgetPlacement[]) {
   if (demo.value) demo.value = { ...demo.value, items }
+}
+function demoRemove(id: string) {
+  if (demo.value) demo.value = { ...demo.value, items: demo.value.items.filter((i) => i.id !== id) }
 }
 function demoDone() {
   if (demo.value) demo.value = { ...demo.value, editing: false }
@@ -76,5 +81,5 @@ const meteorsOften = new URLSearchParams(window.location.search).get('meteors') 
     :weather-info="options.weatherInfo"
     :season="options.season"
   />
-  <WidgetLayer v-if="layer" :layer="layer" :system="system" :context="context" @layout="demoLayout" @done="demoDone" />
+  <WidgetLayer v-if="layer" :layer="layer" :system="system" :context="context" @layout="demoLayout" @done="demoDone" @remove="demoRemove" />
 </template>

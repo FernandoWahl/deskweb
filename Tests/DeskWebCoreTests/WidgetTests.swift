@@ -151,6 +151,12 @@ final class PageMessageTests: XCTestCase {
         let body: [String: Any] = ["type": "layout", "items": [["id": "a", "widget": "cpu", "x": 1, "y": 2, "w": 2, "h": 2]]]
         XCTAssertEqual(PageMessage.parse(body), .layout([WidgetPlacement(id: "a", widget: "cpu", x: 1, y: 2, w: 2, h: 2)]))
         XCTAssertEqual(PageMessage.parse(["type": "doneEditing"]), .doneEditing)
+        XCTAssertEqual(PageMessage.parse(["type": "openOptions", "id": "a"]), .openOptions("a"))
+        XCTAssertEqual(PageMessage.parse(["type": "removeWidget", "id": "a"]), .removeWidget("a"))
+        XCTAssertEqual(PageMessage.parse(["type": "addWidget", "x": 120, "y": 40.5]), .addWidget(x: 120, y: 40.5))
+        XCTAssertEqual(PageMessage.parse(["type": "addWidget"]), .addWidget(x: nil, y: nil))
+        XCTAssertNil(PageMessage.parse(["type": "removeWidget"]))
+        XCTAssertNil(PageMessage.parse(["type": "openOptions", "id": ""]))
     }
 
     func testIgnoresGarbage() {

@@ -1,0 +1,84 @@
+import { type App, createApp, h, nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { WidgetLayer as Layer, WidgetPlacement } from '../deskweb/types'
+import { demoGrid } from './layout'
+import WidgetLayer from './WidgetLayer.vue'
+
+// Modo de edição: engrenagem só em quem tem opções, remover em dois cliques, Adicionar na barra.
+// Quem abre a tela de Opções e o menu é o app: aqui só conferimos as mensagens.
+const posted: unknown[] = []
+const apps: App[] = []
+
+beforeEach(() => {
+  posted.length = 0
+  ;(window as unknown as { webkit: unknown }).webkit = { messageHandlers: { deskweb: { postMessage: (m: unknown) => posted.push(m) } } }
+})
+afterEach(() => {
+  apps.splice(0).forEach((app) => app.unmount()) // tira o ouvinte de teclado de cada camada
+  delete (window as unknown as { webkit?: unknown }).webkit
+  document.body.innerHTML = ''
+})
+
+const item = (id: string, widget: string, x: number): WidgetPlacement => ({ id, widget, x, y: 0, w: 2, h: 2 })
+const definition = (defaults: Record<string, string>) => ({ name: 'x', min: { w: 1, h: 1 }, max: { w: 4, h: 4 }, defaults })
+
+async function mount(editing: boolean) {
+  const layer: Layer = {
+    grid: demoGrid(1440, 900, undefined, 0),
+    items: [item('a', 'com-opcoes', 0), item('b', 'sem-opcoes', 3)],
+    editing,
+    definitions: { 'com-opcoes': definition({ cidade: '' }), 'sem-opcoes': definition({}) },
+  }
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const app = createApp({ render: () => h(WidgetLayer, { layer, system: null as never, context: null }) })
+  app.mount(el)
+  apps.push(app)
+  await nextTick()
+  return el
+}
+
+const widget = (el: HTMLElement, index: number) => el.querySelectorAll<HTMLElement>('.widget')[index]!
+
+describe('camada de widgets no modo de edição', () => {
+  it('fora do modo de edição não mostra botões', async () => {
+    const el = await mount(false)
+    expect(el.querySelector('.actions')).toBeNull()
+    expect(el.querySelector('.toolbar')).toBeNull()
+  })
+
+  it('engrenagem só no widget com opções e pede ao app para abrir as opções dele', async () => {
+    const el = await mount(true)
+    const gear = widget(el, 0).querySelectorAll('.action')
+    expect(gear).toHaveLength(2)
+    expect(widget(el, 1).querySelectorAll('.action')).toHaveLength(1) // só remover
+    ;(gear[0] as HTMLElement).click()
+    expect(posted).toEqual([{ type: 'openOptions', id: 'a' }])
+  })
+
+  it('remover pede um segundo clique; Esc desarma', async () => {
+    const el = await mount(true)
+    const remove = () => widget(el, 1).querySelector<HTMLElement>('.action.remove')!
+    remove().click()
+    await nextTick()
+    expect(remove().classList).toContain('armed')
+    expect(posted).toEqual([])
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(remove().classList).not.toContain('armed')
+    expect(posted).toEqual([]) // o primeiro Esc só desarma, não sai do modo de edição
+    remove().click()
+    await nextTick()
+    remove().click()
+    await nextTick()
+    expect(posted).toEqual([{ type: 'removeWidget', id: 'b' }])
+    expect(el.querySelectorAll('.widget')).toHaveLength(1)
+  })
+
+  it('Adicionar widget pede o menu ao app', async () => {
+    const el = await mount(true)
+    const add = [...el.querySelectorAll<HTMLElement>('.toolbar button')].find((b) => b.classList.contains('secondary'))!
+    add.click()
+    expect(posted).toEqual([{ type: 'addWidget' }])
+  })
+})

@@ -32,6 +32,15 @@ final class WallpaperManager {
     let weather = WeatherMonitor()
     /// Calendários e Lembretes do Mac, só com o ajuste ligado (pede permissão do macOS).
     let agenda = AgendaMonitor()
+    /// Retângulo da tela conectada (nil se não há janela nela).
+    func screenFrame(for id: String) -> NSRect? { wallpapers[id]?.frame }
+    /// Gravado para a tela (perfil ativo): o painel de Opções lê a instância daqui.
+    func placements(for id: String) -> [WidgetPlacement] { store.widgets(for: id).widgets }
+    var accountList: [Account] { store.accounts }
+    /// Tela de Opções aberta pelo modo de edição, por cima da mesa.
+    private(set) lazy var widgetOptions = WidgetOptionsPanel(manager: self)
+    /// Abre uma seção dos Ajustes (o AppDelegate liga ao controlador da janela).
+    var openSettings: ((SettingsPane) -> Void)?
     /// Chamadas dos widgets com a chave de uma conta (Ajustes › Contas) e o botão Testar.
     private(set) lazy var accounts = AccountsClient(store: store)
     /// Ajustes › Energia: quando pausar as páginas e reduzir o movimento.
@@ -186,7 +195,7 @@ final class WallpaperManager {
 
     func setInteractive(_ interactive: Bool) {
         isInteractive = interactive
-        if !interactive { isEditingWidgets = false }
+        if !interactive { isEditingWidgets = false; widgetOptions.close() }
         wallpapers.values.forEach { $0.setInteractive(interactive) }
         applyEnergy()
         refreshContexts()
@@ -248,19 +257,20 @@ final class WallpaperManager {
         return specs
     }
 
-    /// Coloca um widget (embutido ou de arquivo) na primeira posição livre. Devolve false se não houver espaço.
+    /// Coloca um widget de arquivo na primeira posição livre. Devolve o id da instância nova, ou nil sem espaço.
     @discardableResult
-    func addWidget(_ widget: String, to id: String, profile: String? = nil) -> Bool {
-        guard let grid = grid(for: id, profile: profile), let spec = widgetSpecs()[widget] else { return false }
+    func addWidget(_ widget: String, to id: String, profile: String? = nil) -> String? {
+        guard let grid = grid(for: id, profile: profile), let spec = widgetSpecs()[widget] else { return nil }
         var layer = store.widgets(for: id, in: profile)
         for size in [spec.defaultSize, spec.minSize] {
             if let spot = grid.firstFree(size, among: layer.widgets) {
-                layer.widgets.append(WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h))
+                let placement = WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h)
+                layer.widgets.append(placement)
                 saveWidgets(layer, for: id, profile: profile)
-                return true
+                return placement.id
             }
         }
-        return false
+        return nil
     }
 
     func removeWidget(_ instance: String, from id: String, profile: String? = nil) {
@@ -376,6 +386,50 @@ final class WallpaperManager {
             var layer = store.widgets(for: id)
             layer.widgets = grid.arrange(items, specs: widgetSpecs()) // a página já valida; aqui é a garantia
             saveWidgets(layer, for: id)
+        case .openOptions(let instance):
+            guard isEditingWidgets else { return }
+            widgetOptions.show(instance: instance, screen: id)
+        case .removeWidget(let instance):
+            guard isEditingWidgets else { return }
+            if widgetOptions.instance == instance { widgetOptions.close() }
+            removeWidget(instance, from: id)
+        case .addWidget:
+            guard isEditingWidgets else { return }
+            showAddMenu(for: id)
+        }
+    }
+
+    /// Menu com os widgets da biblioteca, onde o mouse está. O escolhido entra na primeira posição livre e,
+    /// se tiver opções, a tela de Opções abre na hora.
+    private func showAddMenu(for id: String) {
+        let menu = NSMenu()
+        let files = library.widgets.filter { $0.compiled != nil }
+        if files.isEmpty {
+            menu.addItem(ClosureMenuItem(title: String(localized: "Abrir a Galeria de widgets", bundle: .ui)) { [weak self] in
+                self?.setEditingWidgets(false)
+                self?.openSettings?(.gallery)
+            })
+        }
+        for widget in files {
+            let item = ClosureMenuItem(title: widget.title) { [weak self] in self?.addFromEditMode(widget, to: id) }
+            item.image = NSImage(systemSymbolName: widget.symbol, accessibilityDescription: nil)
+            menu.addItem(item)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    private func addFromEditMode(_ widget: LibraryWidget, to id: String) {
+        guard let instance = addWidget(widget.id, to: id) else {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Não há espaço livre para \(widget.title) nessa tela.", bundle: .ui)
+            alert.informativeText = String(localized: "Diminua ou tire outro widget e tente de novo.", bundle: .ui)
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            return
+        }
+        if widget.compiled?.manifest.options.isEmpty == false {
+            widgetOptions.show(instance: instance, screen: id)
         }
     }
 

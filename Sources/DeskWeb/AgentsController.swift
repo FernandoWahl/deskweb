@@ -355,7 +355,7 @@ extension AgentsController: DeskActions {
             throw DeskActionError("Unknown or broken widget \(widget). Use get_desk to see ids and compile errors.")
         }
         let before = Set(store.widgets(for: info.id).widgets.map(\.id))
-        guard manager.addWidget(widget, to: info.id) else { throw DeskActionError("No free space for this widget on screen \(info.index)") }
+        guard manager.addWidget(widget, to: info.id) != nil else { throw DeskActionError("No free space for this widget on screen \(info.index)") }
         guard let placed = store.widgets(for: info.id).widgets.first(where: { !before.contains($0.id) }) else {
             throw DeskActionError("The widget was not placed")
         }

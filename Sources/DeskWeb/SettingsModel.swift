@@ -278,9 +278,16 @@ final class SettingsModel: ObservableObject {
         return nil
     }
 
-    func addWidget(_ widget: String, to id: String) {
+    /// Põe o widget na tela e devolve a instância nova (nil sem espaço), para abrir as opções dela em seguida.
+    @discardableResult
+    func addWidget(_ widget: String, to id: String) -> WidgetPlacement? {
         let title = specs[widget]?.title ?? widget
-        widgetMessage = manager.addWidget(widget, to: id, profile: editingProfile) ? nil : String(localized: "Não há espaço livre para \(title) nessa tela.", bundle: .ui)
+        guard let instance = manager.addWidget(widget, to: id, profile: editingProfile) else {
+            widgetMessage = String(localized: "Não há espaço livre para \(title) nessa tela.", bundle: .ui)
+            return nil
+        }
+        widgetMessage = nil
+        return store.widgets(for: id, in: editingProfile).widgets.first { $0.id == instance }
     }
 
     func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {

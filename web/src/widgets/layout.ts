@@ -82,7 +82,14 @@ export function demoGrid(width: number, height: number, wantedRows?: number, ico
 }
 
 /** Manda uma mensagem ao app; fora dele (navegador) não faz nada. */
-export function postToApp(message: { type: 'layout'; items: WidgetPlacement[] } | { type: 'doneEditing' }): boolean {
+export type AppMessage =
+  | { type: 'layout'; items: WidgetPlacement[] }
+  | { type: 'doneEditing' }
+  | { type: 'openOptions'; id: string }
+  | { type: 'removeWidget'; id: string }
+  | { type: 'addWidget'; x?: number; y?: number }
+
+export function postToApp(message: AppMessage): boolean {
   const handler = window.webkit?.messageHandlers?.deskweb
   if (!handler) return false
   handler.postMessage(JSON.parse(JSON.stringify(message)))
