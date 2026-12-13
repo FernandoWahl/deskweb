@@ -86,6 +86,22 @@
       "github": "FernandoWahl"
     },
     {
+      "id": "resumo-do-mac",
+      "name": "Resumo do Mac",
+      "description": "CPU, memória, bateria e armazenamento em gráficos circulares",
+      "category": "mac",
+      "version": "1.0",
+      "file": "resumo-do-mac.widget.vue",
+      "icon": "circle.grid.2x2",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl"
+    },
+    {
       "id": "clima-agora",
       "name": "Clima agora",
       "description": "Temperatura, sensação, vento e o céu do seu lugar",
