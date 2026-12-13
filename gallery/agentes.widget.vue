@@ -1,7 +1,7 @@
 <widget>
 {
   "name": "Agentes",
-  "description": "O que cada sessão do Claude Code, do Codex e de outros agentes está fazendo agora",
+  "description": "O que cada sessão do Claude Code, do Codex, do Cursor, do Antigravity e de outros agentes está fazendo agora",
   "icon": "sparkles",
   "size": { "default": [4, 4], "min": [2, 2], "max": [6, 8] },
   "options": {
@@ -22,9 +22,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
 // Os dados chegam do app em context.agents (Ajustes › Agentes de IA), já em ordem: quem espera você primeiro.
-// Sem internet: o app recebe os eventos dos hooks do Claude Code e do notify do Codex neste Mac.
+// Sem internet: o app recebe os eventos dos hooks do Claude Code, do Cursor e do Antigravity e do notify do Codex neste Mac.
 const NOMES = { working: 'trabalhando', waiting: 'esperando você', done: 'terminou', error: 'erro', idle: 'parada' }
-const FONTES = { claude: 'Claude Code', codex: 'Codex' }
+const FONTES = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor', agy: 'Antigravity' }
 
 const agora = ref(Date.now())
 let relogio
@@ -62,7 +62,7 @@ const fonte = (s) => FONTES[s.source] || s.source
       <span v-else-if="sessoes.length" class="quando">{{ sessoes.length }} {{ sessoes.length === 1 ? 'sessão' : 'sessões' }}</span>
     </header>
 
-    <p v-if="!ligado" class="vazio">Ligue a conexão local em Ajustes › Agentes de IA e instale os hooks do Claude Code ou do Codex.</p>
+    <p v-if="!ligado" class="vazio">Ligue a conexão local em Ajustes › Agentes de IA e instale os hooks do agente que você usa.</p>
     <p v-else-if="!sessoes.length" class="vazio">Nenhum agente {{ props.options.mostrar === 'ativas' ? 'trabalhando agora' : 'por aqui' }}.</p>
 
     <ul v-else>

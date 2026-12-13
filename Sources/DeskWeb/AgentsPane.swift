@@ -2,7 +2,7 @@ import AppKit
 import DeskWebCore
 import SwiftUI
 
-/// Ajustes › Agentes: conexão local, hooks do Claude Code e do Codex, MCP, e o que chegou.
+/// Ajustes › Agentes: conexão local, hooks do Claude Code, do Codex, do Cursor e do Antigravity, MCP, e o que chegou.
 struct AgentsPane: View {
     @ObservedObject var agents: AgentsController
     @State private var portText = ""
@@ -113,6 +113,28 @@ struct AgentsPane: View {
                         Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else {
                         Button("Configurar notify") { agents.installCodexNotify() }
+                    }
+                }
+                Divider()
+                row("Cursor", "Acrescenta hooks ao ~/.cursor/hooks.json (com backup ao lado) para avisar início, ferramentas e fim de cada conversa, no editor e no cursor-agent.") {
+                    HStack(spacing: 8) {
+                        if agents.cursorInstalled {
+                            Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            Button("Remover") { agents.removeCursorHooks() }
+                        } else {
+                            Button("Instalar hooks") { agents.installCursorHooks() }
+                        }
+                    }
+                }
+                Divider()
+                row("Antigravity (agy)", "Acrescenta o grupo deskweb ao ~/.gemini/config/hooks.json (com backup ao lado) para avisar quando o agy começa, usa ferramentas e termina a vez.") {
+                    HStack(spacing: 8) {
+                        if agents.antigravityInstalled {
+                            Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            Button("Remover") { agents.removeAntigravityHooks() }
+                        } else {
+                            Button("Instalar hooks") { agents.installAntigravityHooks() }
+                        }
                     }
                 }
                 Divider()

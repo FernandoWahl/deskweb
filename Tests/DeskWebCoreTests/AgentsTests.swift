@@ -36,6 +36,47 @@ final class AgentEventTests: XCTestCase {
         XCTAssertEqual(AgentEvent.parse(json(["type": "other"]), source: "codex"), .failure(.unknownEvent("other")))
     }
 
+    func testCursorHooksMapToStates() {
+        func cursor(_ name: String, _ extra: [String: Any] = [:]) -> AgentEvent? {
+            var body: [String: Any] = ["conversation_id": "c1", "hook_event_name": name, "workspace_roots": ["/Users/eu/loja"]]
+            body.merge(extra) { $1 }
+            return try? AgentEvent.parse(json(body), source: "cursor").get()
+        }
+        XCTAssertEqual(cursor("beforeSubmitPrompt", ["prompt": "Arruma o login"]),
+                       AgentEvent(source: "cursor", session: "c1", cwd: "/Users/eu/loja", change: .state(.working), detail: "Arruma o login"))
+        XCTAssertEqual(cursor("preToolUse", ["tool_name": "Read", "tool_input": ["path": "/a/App.vue"]])?.detail, "Read: App.vue")
+        XCTAssertEqual(cursor("beforeShellExecution", ["command": "npm test"])?.detail, "Shell: npm test")
+        XCTAssertEqual(cursor("postToolUse")?.change, .touch)
+        XCTAssertEqual(cursor("stop", ["status": "completed"])?.change, .state(.done))
+        XCTAssertEqual(cursor("stop", ["status": "error"])?.change, .state(.error))
+        XCTAssertEqual(cursor("sessionEnd")?.change, .end)
+        XCTAssertEqual(cursor("sessionStart")?.change, .state(.idle))
+        // Sem pasta no JSON: usa a do script (cabeçalho X-DeskWeb-Cwd).
+        let semPasta = try? AgentEvent.parse(json(["conversation_id": "c2", "hook_event_name": "stop"]), source: "cursor", cwd: "/x/site").get()
+        XCTAssertEqual(semPasta?.cwd, "/x/site")
+        XCTAssertEqual(AgentEvent.parse(json(["conversation_id": "c"]), source: "cursor"), .failure(.missing("hook_event_name")))
+        XCTAssertEqual(AgentEvent.parse(json(["hook_event_name": "afterAgentThought"]), source: "cursor"), .failure(.unknownEvent("afterAgentThought")))
+    }
+
+    func testAntigravityHooksMapToStates() throws {
+        func agy(_ event: String?, _ body: [String: Any], cwd: String? = "/script/pasta") -> AgentEvent? {
+            try? AgentEvent.parse(json(body), source: "agy", event: event, cwd: cwd).get()
+        }
+        XCTAssertEqual(agy("PreInvocation", ["conversation_id": "g1", "prompt": "Gera o relatório"]),
+                       AgentEvent(source: "agy", session: "g1", cwd: "/script/pasta", change: .state(.working), detail: "Gera o relatório"))
+        XCTAssertEqual(agy("PreToolUse", ["conversationId": "g1", "toolName": "run_command", "toolInput": ["command": "ls"]])?.detail, "run_command: ls")
+        XCTAssertEqual(agy("PostToolUse", ["conversation_id": "g1"])?.change, .touch)
+        XCTAssertEqual(agy("PostInvocation", ["conversation_id": "g1"])?.change, .touch)
+        XCTAssertEqual(agy("Stop", ["conversation_id": "g1"])?.change, .state(.done))
+        // Pasta do JSON (file://) vence a do script; sem conversa, uma sessão só ("agy").
+        let event = agy("Stop", ["workspace_uri": "file:///Users/eu/rel%C3%A1torios"])
+        XCTAssertEqual(event?.cwd, "/Users/eu/relátorios")
+        XCTAssertEqual(event?.session, "agy")
+        XCTAssertEqual(agy("Stop", ["workspace_paths": ["/Users/eu/app"]])?.cwd, "/Users/eu/app")
+        XCTAssertEqual(AgentEvent.parse(json([:]), source: "agy"), .failure(.missing("event")))
+        XCTAssertEqual(AgentEvent.parse(json([:]), source: "agy", event: "Notification"), .failure(.unknownEvent("Notification")))
+    }
+
     func testNativeFormat() throws {
         let event = try AgentEvent.parse(json(["source": "cursor", "session": "s", "project": "loja", "state": "working",
                                                "detail": "Lendo"]), source: nil).get()
@@ -243,6 +284,15 @@ final class LocalAPITests: XCTestCase {
         XCTAssertEqual(request("GET", "/v1/cards", token: nil, headers: ["x-deskweb-token": "segredo"]).status, 200)
     }
 
+    func testAgentEventUsesScriptEventAndFolder() {
+        let response = request("POST", "/v1/agents/events", body: ["conversation_id": "g1"], query: ["source": "agy", "event": "PreInvocation"],
+                               headers: ["x-deskweb-cwd": "/Users/eu/relatorios"])
+        XCTAssertEqual(response.status, 200)
+        XCTAssertEqual(desk.sessions.first?.id, "agy:g1")
+        XCTAssertEqual(desk.sessions.first?.project, "relatorios")
+        XCTAssertEqual(desk.sessions.first?.state, .working)
+    }
+
     func testEmptyTokenNeverAuthorizes() {
         api.token = ""
         XCTAssertEqual(request("GET", "/v1/cards", token: "").status, 401)
@@ -355,6 +405,43 @@ final class AgentIntegrationsTests: XCTestCase {
         XCTAssertNil(ClaudeHooks.remove(from: ClaudeHooks.install(into: [:], script: script))["hooks"])
     }
 
+    func testCursorInstallKeepsOtherHooksAndIsIdempotent() {
+        let original: [String: Any] = [
+            "version": 1,
+            "hooks": ["stop": [["command": "orca-hook.sh"]], "afterFileEdit": [["command": "fmt.sh"]]],
+        ]
+        let twice = CursorHooks.install(into: CursorHooks.install(into: original, script: script), script: script)
+        XCTAssertTrue(CursorHooks.isInstalled(in: twice))
+        let hooks = twice["hooks"] as? [String: Any]
+        let stop = hooks?["stop"] as? [[String: Any]]
+        XCTAssertEqual(stop?.count, 2, "o hook do usuário fica e o do DeskWeb não duplica")
+        XCTAssertEqual(stop?.last?["command"] as? String, "\"\(script)\" cursor stop")
+        XCTAssertEqual(CursorHooks.install(into: [:], script: script)["version"] as? Int, 1)
+
+        let removed = CursorHooks.remove(from: twice)
+        XCTAssertFalse(CursorHooks.isInstalled(in: removed))
+        XCTAssertEqual((removed["hooks"] as? [String: Any])?.keys.sorted(), ["afterFileEdit", "stop"])
+        XCTAssertEqual(((removed["hooks"] as? [String: Any])?["stop"] as? [[String: Any]])?.count, 1)
+    }
+
+    func testAntigravityInstallOnlyTouchesItsGroup() {
+        let orca: [String: Any] = ["Stop": [["type": "command", "command": "orca.sh"]]]
+        let installed = AntigravityHooks.install(into: ["orca-status": orca], script: script)
+        XCTAssertTrue(AntigravityHooks.isInstalled(in: installed))
+        XCTAssertNotNil(installed["orca-status"], "o grupo do Orca fica")
+        let group = installed["deskweb"] as? [String: Any]
+        XCTAssertEqual(group?.keys.sorted(), AntigravityHooks.events.sorted())
+        let stop = group?["Stop"] as? [[String: Any]]
+        XCTAssertEqual(stop?.first?["command"] as? String, "\"\(script)\" agy Stop")
+        let pre = group?["PreToolUse"] as? [[String: Any]]
+        XCTAssertEqual(pre?.first?["matcher"] as? String, "*")
+        XCTAssertEqual(((pre?.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String), "\"\(script)\" agy PreToolUse")
+
+        let removed = AntigravityHooks.remove(from: installed)
+        XCTAssertFalse(AntigravityHooks.isInstalled(in: removed))
+        XCTAssertEqual(removed.keys.sorted(), ["orca-status"])
+    }
+
     func testCodexNotify() {
         guard case .installed(let empty) = CodexNotify.install(into: "", script: script) else { return XCTFail() }
         XCTAssertTrue(CodexNotify.isInstalled(in: empty))
@@ -384,7 +471,7 @@ final class AgentIntegrationsTests: XCTestCase {
         let script = dir.appendingPathComponent("deskweb-hook")
         try AgentHookScript.source.write(to: script, atomically: true, encoding: .utf8)
 
-        func run(_ args: [String]) throws -> (Int32, String) {
+        func run(_ args: [String], keepInputOpen: Bool = false) throws -> (Int32, String) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
             process.arguments = [script.path] + args
@@ -394,8 +481,9 @@ final class AgentIntegrationsTests: XCTestCase {
             process.standardError = output
             try process.run()
             input.fileHandleForWriting.write(Data(#"{"session_id":"a","hook_event_name":"Stop"}"#.utf8))
-            try input.fileHandleForWriting.close()
+            if !keepInputOpen { try input.fileHandleForWriting.close() }
             process.waitUntilExit()
+            if keepInputOpen { try input.fileHandleForWriting.close() }
             let text = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
             return (process.terminationStatus, text)
         }
@@ -405,6 +493,16 @@ final class AgentIntegrationsTests: XCTestCase {
         XCTAssertEqual(closed.0, 0)
         XCTAssertEqual(closed.1, "")
         XCTAssertEqual(try run(["codex", "{}"]).0, 0)
+        // Cursor e Antigravity leem a saída: recebem a resposta neutra, mesmo sem o DeskWeb ouvindo.
+        XCTAssertEqual(try run(["cursor", "beforeSubmitPrompt"]).1, "{\"continue\":true}\n")
+        XCTAssertEqual(try run(["cursor", "stop"]).1, "{}\n")
+        XCTAssertEqual(try run(["agy", "PreToolUse"]).1, "")
+        // O agy pode não fechar a entrada: o script não pode esperar por ela.
+        let start = Date()
+        let agy = try run(["agy", "Stop"], keepInputOpen: true)
+        XCTAssertEqual(agy.0, 0)
+        XCTAssertEqual(agy.1, "{\"decision\":\"\"}\n")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
     }
 }
 

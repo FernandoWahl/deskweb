@@ -9,6 +9,8 @@ final class AgentsController: ObservableObject {
     @Published private(set) var cards: [InboxCard] = []
     @Published private(set) var claudeInstalled = false
     @Published private(set) var codexInstalled = false
+    @Published private(set) var cursorInstalled = false
+    @Published private(set) var antigravityInstalled = false
     /// Resultado da última instalação (para mostrar nos Ajustes).
     @Published var message: String?
 
@@ -27,6 +29,8 @@ final class AgentsController: ObservableObject {
     private static var stateURL: URL { folder.appendingPathComponent("agents-state.json") }
     static var claudeSettingsURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json") }
     static var codexConfigURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml") }
+    static var cursorHooksURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cursor/hooks.json") }
+    static var antigravityHooksURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/config/hooks.json") }
 
     init(store: ScreenStore, manager: WallpaperManager) {
         self.store = store
@@ -105,13 +109,82 @@ final class AgentsController: ObservableObject {
         }
     }
 
-    // MARK: - Hooks do Claude Code e notify do Codex
+    // MARK: - Hooks do Claude Code, do Cursor e do Antigravity, e notify do Codex
 
     func refreshInstalled() {
-        let claude = (try? Data(contentsOf: Self.claudeSettingsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        claudeInstalled = claude.map(ClaudeHooks.isInstalled) ?? false
+        claudeInstalled = Self.readJSON(Self.claudeSettingsURL).map(ClaudeHooks.isInstalled) ?? false
         let codex = try? String(contentsOf: Self.codexConfigURL, encoding: .utf8)
         codexInstalled = codex.map(CodexNotify.isInstalled) ?? false
+        cursorInstalled = Self.readJSON(Self.cursorHooksURL).map(CursorHooks.isInstalled) ?? false
+        antigravityInstalled = Self.readJSON(Self.antigravityHooksURL).map(AntigravityHooks.isInstalled) ?? false
+    }
+
+    private static func readJSON(_ url: URL) -> [String: Any]? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    func installCursorHooks() {
+        installJSONHooks(at: Self.cursorHooksURL, file: "~/.cursor/hooks.json",
+                         done: String(localized: "Hooks instalados. Valem para as conversas do Cursor abertas daqui em diante.", bundle: .ui)) {
+            CursorHooks.install(into: $0, script: Self.scriptURL.path)
+        }
+    }
+
+    func removeCursorHooks() {
+        removeJSONHooks(at: Self.cursorHooksURL, done: String(localized: "Hooks do DeskWeb removidos do Cursor.", bundle: .ui),
+                        transform: CursorHooks.remove)
+    }
+
+    func installAntigravityHooks() {
+        installJSONHooks(at: Self.antigravityHooksURL, file: "~/.gemini/config/hooks.json",
+                         done: String(localized: "Hooks instalados. Valem para as sessões do agy abertas daqui em diante.", bundle: .ui)) {
+            AntigravityHooks.install(into: $0, script: Self.scriptURL.path)
+        }
+    }
+
+    func removeAntigravityHooks() {
+        removeJSONHooks(at: Self.antigravityHooksURL, done: String(localized: "Hooks do DeskWeb removidos do Antigravity.", bundle: .ui),
+                        transform: AntigravityHooks.remove)
+    }
+
+    /// Lê o JSON (vazio se não existe), guarda backup, aplica `transform` e grava.
+    private func installJSONHooks(at url: URL, file: String, done: String, transform: ([String: Any]) -> [String: Any]) {
+        do {
+            writeSupportFiles()
+            var current: [String: Any] = [:]
+            if let data = try? Data(contentsOf: url), !data.isEmpty {
+                guard let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    throw DeskActionError(String(localized: "O \(file) não é um objeto JSON.", bundle: .ui))
+                }
+                current = parsed
+                try backup(url)
+            }
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Self.writeJSON(transform(current), to: url)
+            message = done
+        } catch let error as DeskActionError {
+            message = error.message
+        } catch {
+            message = String(localized: "Não foi possível instalar os hooks: \(error.localizedDescription)", bundle: .ui)
+        }
+        refreshInstalled()
+    }
+
+    private func removeJSONHooks(at url: URL, done: String, transform: ([String: Any]) -> [String: Any]) {
+        do {
+            guard let current = Self.readJSON(url) else { return refreshInstalled() }
+            try backup(url)
+            try Self.writeJSON(transform(current), to: url)
+            message = done
+        } catch {
+            message = String(localized: "Não foi possível remover os hooks: \(error.localizedDescription)", bundle: .ui)
+        }
+        refreshInstalled()
+    }
+
+    private static func writeJSON(_ object: [String: Any], to url: URL) throws {
+        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            .write(to: url, options: .atomic)
     }
 
     func installClaudeHooks() {

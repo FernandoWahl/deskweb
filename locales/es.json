@@ -869,5 +869,14 @@
   "Clique de novo para remover": "Haz clic de nuevo para quitar",
   "Remover?": "¿Quitar?",
   "Diminua ou tire outro widget e tente de novo.": "Reduce o quita otro widget e inténtalo de nuevo.",
-  "Opções de %@": "Opciones de %@"
+  "Opções de %@": "Opciones de %@",
+  "Acrescenta hooks ao ~/.cursor/hooks.json (com backup ao lado) para avisar início, ferramentas e fim de cada conversa, no editor e no cursor-agent.": "Añade hooks a ~/.cursor/hooks.json (con una copia de seguridad al lado) para avisar el inicio, el uso de herramientas y el fin de cada conversación, en el editor y en cursor-agent.",
+  "Acrescenta o grupo deskweb ao ~/.gemini/config/hooks.json (com backup ao lado) para avisar quando o agy começa, usa ferramentas e termina a vez.": "Añade el grupo deskweb a ~/.gemini/config/hooks.json (con una copia de seguridad al lado) para avisar cuando agy empieza, usa herramientas y termina su turno.",
+  "Antigravity (agy)": "Antigravity (agy)",
+  "Cursor": "Cursor",
+  "Hooks do DeskWeb removidos do Antigravity.": "Hooks de DeskWeb quitados de Antigravity.",
+  "Hooks do DeskWeb removidos do Cursor.": "Hooks de DeskWeb quitados de Cursor.",
+  "Hooks instalados. Valem para as conversas do Cursor abertas daqui em diante.": "Hooks instalados. Valen para las conversaciones de Cursor abiertas a partir de ahora.",
+  "Hooks instalados. Valem para as sessões do agy abertas daqui em diante.": "Hooks instalados. Valen para las sesiones de agy abiertas a partir de ahora.",
+  "O %@ não é um objeto JSON.": "%@ no es un objeto JSON."
 }

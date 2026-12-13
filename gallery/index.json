@@ -37,9 +37,9 @@
     {
       "id": "rede",
       "name": "Rede",
-      "description": "Velocidade de envio e recebimento, com gráfico curto",
+      "description": "Download e upload com gráfico, tipo de conexão, VPN, sinal do Wi-Fi e IP local",
       "category": "mac",
-      "version": "1.1",
+      "version": "1.2",
       "file": "rede.widget.vue",
       "icon": "arrow.up.arrow.down",
       "size": [
@@ -528,9 +528,9 @@
     {
       "id": "agentes",
       "name": "Agentes",
-      "description": "O que cada sessão do Claude Code, do Codex e de outros agentes está fazendo agora",
+      "description": "O que cada sessão do Claude Code, do Codex, do Cursor, do Antigravity e de outros agentes está fazendo agora",
       "category": "productivity",
-      "version": "1.1",
+      "version": "1.2",
       "file": "agentes.widget.vue",
       "icon": "sparkles",
       "size": [

@@ -12,7 +12,7 @@ public protocol LocalAPIHandler: AnyObject {
 
 /// Rotas da conexão local (`http://127.0.0.1:<porta>`). Toda rota, menos `/v1/health`, exige o token.
 ///
-/// - `POST /v1/agents/events?source=claude|codex` — evento de agente (o JSON do hook, como veio)
+/// - `POST /v1/agents/events?source=claude|codex|cursor|agy[&event=...]` — evento de agente (o JSON do hook, como veio)
 /// - `GET /v1/agents` — sessões
 /// - `POST /v1/cards`, `GET /v1/cards`, `DELETE /v1/cards/{id}`, `DELETE /v1/cards` — caixa de entrada
 /// - `POST /mcp` — MCP (JSON-RPC)
@@ -45,7 +45,8 @@ public final class LocalAPI {
 
         switch (request.method, request.path) {
         case ("POST", "/v1/agents/events"):
-            switch AgentEvent.parse(request.body, source: request.query["source"]) {
+            switch AgentEvent.parse(request.body, source: request.query["source"], event: request.query["event"],
+                                    cwd: request.headers["x-deskweb-cwd"]) {
             case .success(let event):
                 handler.receive(event)
                 return .json(200, ["ok": true])

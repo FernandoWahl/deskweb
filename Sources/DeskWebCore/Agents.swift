@@ -73,11 +73,11 @@ public enum AgentState: String, Codable, CaseIterable {
     case idle
 }
 
-/// Uma sessão de agente (Claude Code, Codex ou outro que mande eventos).
+/// Uma sessão de agente (Claude Code, Codex, Cursor, Antigravity ou outro que mande eventos).
 public struct AgentSession: Codable, Equatable, Identifiable {
     /// "<fonte>:<id da sessão>"
     public var id: String
-    /// "claude", "codex" ou o nome mandado por quem usa o formato próprio.
+    /// "claude", "codex", "cursor", "agy" ou o nome mandado por quem usa o formato próprio.
     public var source: String
     /// Nome da pasta do projeto (último pedaço do `cwd`).
     public var project: String
@@ -135,13 +135,17 @@ public struct AgentEvent: Equatable {
         case unknownEvent(String)
     }
 
-    /// Lê o corpo de `POST /v1/agents/events`. `source` vem da query (`claude` ou `codex`); sem ela, o corpo
-    /// é o formato próprio do DeskWeb: `{source, session, project?, cwd?, state, detail?}`.
-    public static func parse(_ body: Data, source: String?) -> Result<AgentEvent, ParseError> {
+    /// Lê o corpo de `POST /v1/agents/events`. `source` vem da query (`claude`, `codex`, `cursor` ou `agy`); sem ela,
+    /// o corpo é o formato próprio do DeskWeb: `{source, session, project?, cwd?, state, detail?}`.
+    /// `event` e `cwd` vêm do script dos hooks (query `event` e cabeçalho `X-DeskWeb-Cwd`) para os agentes que
+    /// não mandam o nome do evento ou a pasta no JSON.
+    public static func parse(_ body: Data, source: String?, event: String? = nil, cwd: String? = nil) -> Result<AgentEvent, ParseError> {
         guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return .failure(.notJSON) }
         switch source {
         case "claude": return claude(json)
         case "codex": return codex(json)
+        case "cursor": return cursor(json, event: event, cwd: cwd)
+        case "agy": return antigravity(json, event: event, cwd: cwd)
         default: return native(json)
         }
     }
@@ -185,6 +189,86 @@ public struct AgentEvent: Equatable {
         let cwd = (json["cwd"] as? String)
         return .success(AgentEvent(source: "codex", session: session, cwd: cwd, change: .state(.done),
                                    detail: (json["last-assistant-message"] as? String).map { clip($0) }))
+    }
+
+    /// Hooks do Cursor (`~/.cursor/hooks.json`, editor e `cursor-agent`): o JSON da entrada, com `hook_event_name`,
+    /// `conversation_id` e `workspace_roots`.
+    static func cursor(_ json: [String: Any], event: String?, cwd: String?) -> Result<AgentEvent, ParseError> {
+        guard let name = string(json, "hook_event_name") ?? event, !name.isEmpty else { return .failure(.missing("hook_event_name")) }
+        let session = string(json, "conversation_id", "session_id") ?? "cursor"
+        let folder = string(json, "cwd") ?? firstPath(json, "workspace_roots") ?? cwd
+        func result(_ change: Change, _ detail: String?) -> Result<AgentEvent, ParseError> {
+            .success(AgentEvent(source: "cursor", session: session, cwd: folder, change: change, detail: detail.map { clip($0) }))
+        }
+        switch name {
+        case "sessionStart":
+            return result(.state(.idle), nil)
+        case "beforeSubmitPrompt":
+            return result(.state(.working), string(json, "prompt"))
+        case "preToolUse":
+            return result(.state(.working), describeTool(string(json, "tool_name"), json["tool_input"] as? [String: Any]))
+        case "beforeShellExecution":
+            return result(.state(.working), string(json, "command").map { "Shell: \($0)" })
+        case "postToolUse", "postToolUseFailure", "afterShellExecution", "afterFileEdit", "afterAgentResponse":
+            return result(.touch, nil)
+        case "stop":
+            // status: completed, aborted ou error.
+            return string(json, "status") == "error" ? result(.state(.error), nil) : result(.state(.done), nil)
+        case "sessionEnd":
+            return result(.end, nil)
+        default:
+            return .failure(.unknownEvent(name))
+        }
+    }
+
+    /// Hooks do Antigravity (`agy`, em `~/.gemini/config/hooks.json`). O nome do evento vem do script (o JSON pode
+    /// não trazer); a conversa e a pasta, dos campos que existirem.
+    static func antigravity(_ json: [String: Any], event: String?, cwd: String?) -> Result<AgentEvent, ParseError> {
+        guard let name = event ?? string(json, "hook_event_name", "hookEventName"), !name.isEmpty else {
+            return .failure(.missing("event"))
+        }
+        let session = string(json, "conversation_id", "conversationId", "session_id", "sessionId") ?? "agy"
+        let folder = string(json, "cwd") ?? firstPath(json, "workspace_paths", "workspacePaths", "workspace_uris", "workspaceUris")
+            ?? string(json, "workspace_uri", "workspaceUri").flatMap(path) ?? cwd
+        func result(_ change: Change, _ detail: String?) -> Result<AgentEvent, ParseError> {
+            .success(AgentEvent(source: "agy", session: session, cwd: folder, change: change, detail: detail.map { clip($0) }))
+        }
+        switch name {
+        case "PreInvocation":
+            return result(.state(.working), string(json, "prompt", "user_prompt", "userPrompt"))
+        case "PreToolUse":
+            let tool = string(json, "tool_name", "toolName", "name")
+            let input = (json["tool_input"] ?? json["toolInput"] ?? json["args"] ?? json["arguments"]) as? [String: Any]
+            return result(.state(.working), describeTool(tool, input))
+        case "PostToolUse", "PostInvocation":
+            return result(.touch, nil)
+        case "Stop":
+            return result(.state(.done), nil)
+        default:
+            return .failure(.unknownEvent(name))
+        }
+    }
+
+    /// O primeiro texto não vazio entre as chaves, na ordem.
+    private static func string(_ json: [String: Any], _ keys: String...) -> String? {
+        for key in keys {
+            if let value = json[key] as? String, !value.isEmpty { return value }
+        }
+        return nil
+    }
+
+    /// O primeiro item de uma lista de pastas (caminho ou `file://`).
+    private static func firstPath(_ json: [String: Any], _ keys: String...) -> String? {
+        for key in keys {
+            if let first = (json[key] as? [Any])?.first as? String, let folder = path(first) { return folder }
+        }
+        return nil
+    }
+
+    /// `file:///Users/eu/loja` → `/Users/eu/loja`; caminho comum fica como está.
+    private static func path(_ text: String) -> String? {
+        if text.hasPrefix("file://") { return URL(string: text)?.path }
+        return text.hasPrefix("/") ? text : nil
     }
 
     /// Formato próprio, para qualquer outro agente ou script.
