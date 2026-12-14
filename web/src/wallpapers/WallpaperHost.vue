@@ -79,6 +79,7 @@ onMounted(mountWallpaper)
 watch(
   () => [props.definition?.id, props.definition?.component, props.definition?.css, props.definition?.error],
   mountWallpaper,
+  { flush: 'post' },
 )
 onBeforeUnmount(teardown)
 </script>
