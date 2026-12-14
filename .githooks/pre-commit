@@ -1,0 +1,31 @@
+#!/bin/sh
+# Gera as prévias da Galeria (wallpapers/previews) dos wallpapers alterados e põe no mesmo commit.
+# Ativar: git config core.hooksPath .githooks · Pular uma vez: SKIP_PREVIEWS=1 git commit ...
+set -e
+
+[ -n "$SKIP_PREVIEWS" ] && exit 0
+git diff --cached --name-only | grep -q '^wallpapers/' || exit 0
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+if [ ! -f web/dist/index.html ] || [ ! -f web/dist-compiler/widget-compiler.js ] \
+  || [ -n "$(find web/src -newer web/dist/index.html -print -quit)" ]; then
+  echo "pre-commit: compilando web/ para gerar as prévias..."
+  npm --prefix web run build >/dev/null || { echo "pre-commit: falha no build do web/ (SKIP_PREVIEWS=1 para pular)"; exit 1; }
+fi
+
+out=$(node scripts/make-wallpaper-previews.mjs --staged) || {
+  echo "pre-commit: falha ao gerar as prévias (SKIP_PREVIEWS=1 para pular)"
+  exit 1
+}
+
+echo "$out" | while IFS= read -r line; do
+  case "$line" in
+    "ok: "*|"index: "*)
+      file=${line#*: }
+      git add -- "$file"
+      echo "pre-commit: prévia atualizada → ${file#"$root"/}"
+      ;;
+  esac
+done

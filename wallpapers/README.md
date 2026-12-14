@@ -15,7 +15,9 @@ Papéis de parede animados que o DeskWeb exibe em **Ajustes › Galeria de papé
 | `changes` | Resumo do que mudou nesta versão (opcional). |
 | `author` | Quem criou (opcional). |
 | `github` | Usuário do GitHub (opcional, vira link para o perfil). |
-| `preview` | `previews/<id>.png` (opcional). |
+| `preview` | `previews/<id>.png` (preenchido sozinho ao gerar a prévia). |
+
+   A prévia (captura em 960×600) sai no `git commit` quando o hook está ativo (`git config core.hooksPath .githooks`; precisa do Google Chrome). Para gerar na mão: `npm --prefix web run build && node scripts/make-wallpaper-previews.mjs [id ...]`.
 
 3. Rode os testes para validar compilação, manifesto e montagem no host:
 

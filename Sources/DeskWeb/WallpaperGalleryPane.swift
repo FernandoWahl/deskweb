@@ -23,6 +23,7 @@ struct WallpaperGalleryPane: View {
     @State private var installedOnly = false
     @State private var conflict: WallpaperGalleryEntry?
     @State private var message: String?
+    @State private var detail: WallpaperGalleryEntry?
 
     private var activeLibraryItem: LibraryWallpaper? {
         guard let id = model.page.wallpaperId else { return nil }
@@ -47,12 +48,25 @@ struct WallpaperGalleryPane: View {
             }
             filters
             galleryGrid
+            opacityCard
             footer
         }
         .onAppear {
             if gallery.entries.isEmpty || gallery.lastUpdated.map({ Date().timeIntervalSince($0) > 10 * 60 }) ?? true {
                 gallery.refresh()
             }
+        }
+        .sheet(item: $detail) { entry in
+            WallpaperDetailSheet(
+                entry: entry,
+                previewURL: gallery.previewURL(entry),
+                status: gallery.status(entry),
+                isActive: model.page.wallpaperId == entry.id,
+                busy: gallery.busy.contains(entry.id),
+                install: { install(entry) },
+                update: { update(entry) },
+                use: { model.selectWallpaper(id: entry.id); detail = nil }
+            )
         }
         .confirmationDialog(
             conflict.map { String(localized: "Você mudou o arquivo de \($0.name)", bundle: .ui) } ?? "",
@@ -181,6 +195,13 @@ struct WallpaperGalleryPane: View {
         let isBusy = gallery.busy.contains(entry.id)
 
         return VStack(alignment: .leading, spacing: 8) {
+            Button { detail = entry } label: {
+                WallpaperPreviewImage(url: gallery.previewURL(entry), icon: entry.icon)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Ver prévia")
             HStack(spacing: 8) {
                 Image(systemName: entry.icon)
                     .font(.title3)
@@ -243,6 +264,29 @@ struct WallpaperGalleryPane: View {
         )
     }
 
+    private var opacityCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Opacidade")
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Opacidade").fontWeight(.medium)
+                        Spacer()
+                        Text("\(Int((model.page.opacity * 100).rounded()))%")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $model.page.opacity, in: PageSettings.minOpacity...1)
+                    Text("Vale para qualquer URL. Abaixo de 100%, o papel de parede do macOS aparece por trás.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+            }
+        }
+    }
+
     private var footer: some View {
         HStack {
             Button("Atualizar lista") { gallery.refresh() }
@@ -277,5 +321,89 @@ struct WallpaperGalleryPane: View {
                 message = String(localized: "Não foi possível instalar \(entry.name): \(GalleryService.describe(error))", bundle: .ui)
             }
         }
+    }
+}
+
+/// Prévia (captura) do papel de parede; sem imagem, mostra o ícone.
+struct WallpaperPreviewImage: View {
+    let url: URL?
+    let icon: String
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().scaledToFill()
+            case .empty where url != nil:
+                ZStack { Color.primary.opacity(0.06); ProgressView().controlSize(.small) }
+            default:
+                ZStack {
+                    Color.primary.opacity(0.06)
+                    Image(systemName: icon).font(.system(size: 28)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .aspectRatio(16.0 / 10.0, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .clipped()
+    }
+}
+
+/// Folha com prévia grande, detalhes e as ações do item da Galeria.
+private struct WallpaperDetailSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let entry: WallpaperGalleryEntry
+    let previewURL: URL?
+    let status: GalleryStatus
+    let isActive: Bool
+    let busy: Bool
+    let install: () -> Void
+    let update: () -> Void
+    let use: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            WallpaperPreviewImage(url: previewURL, icon: entry.icon)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: entry.name).font(.title2.weight(.semibold))
+                Text(verbatim: "v\(entry.version)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Spacer()
+                Text(entry.category.title).font(.caption).foregroundStyle(.secondary)
+            }
+            Text(verbatim: entry.description).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !entry.capabilities.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(entry.capabilities, id: \.self) { capability in
+                        Text(verbatim: capability.rawValue)
+                            .font(.caption2.monospaced())
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.primary.opacity(0.08), in: Capsule())
+                    }
+                }
+            }
+            if let changes = entry.changes {
+                Text(verbatim: changes).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                if entry.interactive {
+                    Label("Responde a cliques no modo interação", systemImage: "hand.tap").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else if status.hasUpdate {
+                    Button("Atualizar") { update(); dismiss() }.buttonStyle(.borderedProminent)
+                } else if status.isInstalled {
+                    Button(isActive ? "Ativo" : "Usar", action: use).buttonStyle(.borderedProminent).disabled(isActive)
+                } else {
+                    Button("Instalar") { install(); dismiss() }.buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 560)
     }
 }
