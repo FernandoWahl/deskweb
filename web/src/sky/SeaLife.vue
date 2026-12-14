@@ -8,7 +8,7 @@ import { mixHex } from './scene'
 import { seeded } from './geometry'
 import type { RareEventTrigger } from './debug'
 import type { CityAgentState, Moments, Season } from './life'
-import { useRecurring } from './recurring'
+import { useRecurring, useSmoothAnimation } from './recurring'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -51,7 +51,22 @@ const beamOpacity = computed(() =>
     : Math.min(0.45, Math.max(props.fog * 0.5, props.storm ? 0.34 : 0, props.agentState === 'working' ? 0.28 : 0)),
 )
 const cpuLoad = computed(() => Math.min(1, Math.max(0, (props.cpu ?? 20) / 100)))
-const beamDuration = computed(() => `${(8.8 - cpuLoad.value * 4.2 - (props.agentState === 'working' ? 1 : 0)).toFixed(1)}s`)
+const beamEl = ref<SVGGElement | null>(null)
+const beamRate = computed(() =>
+  props.paused ? 0 : 1 + cpuLoad.value * 0.9 + (props.agentState === 'working' ? 0.35 : 0),
+)
+useSmoothAnimation(
+  beamEl,
+  [
+    { transform: 'scaleX(1)', offset: 0 },
+    { transform: 'scaleX(0.04)', opacity: 0.9, offset: 0.25 },
+    { transform: 'scaleX(-1)', offset: 0.5 },
+    { transform: 'scaleX(0.04)', opacity: 0.05, offset: 0.75 },
+    { transform: 'scaleX(1)', offset: 1 },
+  ],
+  8_800,
+  () => beamRate.value,
+)
 const pierLampColor = computed(() => {
   if (props.agentState === 'working') return '#38e29d'
   if (props.agentState === 'waiting') return '#ffb340'
@@ -270,8 +285,8 @@ watch(
           <stop offset="1" stop-color="#ffe8a3" stop-opacity="0" />
         </linearGradient>
       </defs>
-      <!-- Fachos rotativos (principal + secundário oposto; acelera com a CPU) -->
-      <g v-if="lighthouseLit" class="beam" :style="{ animationDuration: beamDuration }" :opacity="beamOpacity">
+      <!-- Fachos rotativos (principal + secundário oposto; acelera com a CPU sem trancos) -->
+      <g v-if="lighthouseLit" ref="beamEl" class="beam" :opacity="beamOpacity">
         <path d="M0 -34 L440 -70 L440 -4 Z" :fill="`url(#beam-${uid})`" />
         <path d="M0 -34 L-180 -50 L-180 -20 Z" :fill="`url(#beam-back-${uid})`" />
       </g>
@@ -539,26 +554,6 @@ watch(
 .beam {
   transform-box: view-box;
   transform-origin: 0 -34px;
-  animation: sweep 8s linear infinite;
-}
-@keyframes sweep {
-  0% {
-    transform: scaleX(1);
-  }
-  25% {
-    transform: scaleX(0.04);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scaleX(-1);
-  }
-  75% {
-    transform: scaleX(0.04);
-    opacity: 0.05;
-  }
-  100% {
-    transform: scaleX(1);
-  }
 }
 .chimney-puff {
   opacity: 0;

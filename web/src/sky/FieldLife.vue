@@ -14,7 +14,7 @@ import {
   type Moments,
   type Season,
 } from './life'
-import { useRecurring } from './recurring'
+import { useRecurring, useSmoothAnimation } from './recurring'
 import { mixHex } from './scene'
 
 const props = defineProps<{
@@ -154,10 +154,11 @@ watch(
 // ——— Catavento metálico de campo (back, à esquerda) ———
 const windpump = { x: 256, y: groundY('field', 0, 256)! + 2 }
 const windpumpColor = computed(() => mixHex(props.colors[0], '#4e555e', 0.55 * (1 - props.night * 0.65)))
-const windpumpDuration = computed(() => {
-  const speed = (0.35 + props.wind * 2.2) * (1 + cpuLoad.value * 2.2) * (props.agentState === 'working' ? 1.35 : 1)
-  return `${Math.max(1.2, 9.5 / speed).toFixed(2)}s`
-})
+const windpumpEl = ref<SVGGElement | null>(null)
+const windpumpRate = computed(() =>
+  props.paused ? 0 : (0.35 + props.wind * 2.2) * (1 + cpuLoad.value * 2.2) * (props.agentState === 'working' ? 1.35 : 1),
+)
+useSmoothAnimation(windpumpEl, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 9_500, () => windpumpRate.value)
 const windpumpBlades = Array.from({ length: 8 }, (_, i) => i * 45)
 
 // ——— Árvore solitária no alto do campo (mid, à direita) + balanço + lampião ———
@@ -262,7 +263,7 @@ const fireflies = computed(() => {
       <path d="M1 -32 L11 -34 L11 -29 L1 -31 Z" :fill="windpumpColor" opacity="0.85" />
       <!-- Roda de pás girando -->
       <g transform="translate(0 -32)">
-        <g class="windpump-wheel" :style="{ animationDuration: windpumpDuration }">
+        <g ref="windpumpEl" class="windpump-wheel">
           <circle r="9.5" fill="none" :stroke="windpumpColor" stroke-width="0.65" />
           <g v-for="deg in windpumpBlades" :key="deg" :transform="`rotate(${deg})`">
             <path d="M-0.9 -1.5 L-1.8 -9.2 L1.2 -9.2 L0.8 -1.5 Z" :fill="windpumpColor" />
@@ -453,14 +454,6 @@ const fireflies = computed(() => {
 </template>
 
 <style scoped>
-.windpump-wheel {
-  animation: wp-spin 6s linear infinite;
-}
-@keyframes wp-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .tree-swing {
   transform-box: fill-box;
   transform-origin: top center;

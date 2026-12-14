@@ -55,12 +55,12 @@ describe('Campo (FieldLife)', () => {
 
     const wheel = el.querySelector('.windpump-wheel') as SVGGElement | null
     expect(wheel).not.toBeNull()
-    const slowDur = Number.parseFloat(wheel?.style.animationDuration || '0')
+    const slowRate = Number.parseFloat(wheel?.getAttribute('data-rate') || '0')
 
     cpu.value = 100
     await nextTick()
-    const fastDur = Number.parseFloat(wheel?.style.animationDuration || '0')
-    expect(fastDur).toBeLessThan(slowDur)
+    const fastRate = Number.parseFloat(wheel?.getAttribute('data-rate') || '0')
+    expect(fastRate).toBeGreaterThan(slowRate)
 
     rareEvent.value = { seq: 1, kind: 'horse' }
     await nextTick()

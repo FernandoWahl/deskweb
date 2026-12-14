@@ -25,7 +25,7 @@ import {
   type Moments,
   type Season,
 } from './life'
-import { useRecurring } from './recurring'
+import { useRecurring, useSmoothAnimation } from './recurring'
 import { hasCropCircle, lastUfoVisit, recordUfoVisit } from './ufoTrace'
 
 const props = defineProps<{
@@ -406,9 +406,11 @@ const farmPuffs = Array.from({ length: 4 }, (_, k) => ({
 }))
 /** Pás do moinho: paradas sem vento, disparam com vento forte. */
 const cpuLoad = computed(() => Math.min(1, Math.max(0, (props.cpu ?? 0) / 100)))
-/** Pás do moinho: vento real, mais rápido com a CPU do Mac alta (que também gira o moinho parado). */
+/** Pás do moinho: vento real, mais rápido com a CPU do Mac alta (usa playbackRate contínuo, sem travar ou resetar). */
 const millStill = computed(() => props.wind < 0.04 && cpuLoad.value < 0.5)
-const millDuration = computed(() => (12 / ((0.3 + props.wind * 4) * (1 + cpuLoad.value * 1.6))).toFixed(1))
+const millEl = ref<SVGGElement | null>(null)
+const millRate = computed(() => (props.paused || millStill.value ? 0 : (0.3 + props.wind * 4) * (1 + cpuLoad.value * 1.6)))
+useSmoothAnimation(millEl, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 12_000, () => millRate.value)
 /** Fumaça da casa: mais forte no inverno e com a CPU alta. */
 const farmSmoke = computed(() => Math.min(0.9, (props.season === 'winter' || props.snowy ? 0.65 : props.night > 0.5 ? 0.55 : 0.4) + cpuLoad.value * 0.3))
 const roadPuddles = [5, 11, 17].map((i) => roadPoints[i]!)
@@ -490,7 +492,6 @@ const smokeOpacity = computed(() => {
   const base = wintry.value ? 0.3 : props.night > 0.5 ? 0.22 : 0.16
   return Number(Math.min(0.95, base + cpuLoad.value * 0.72).toFixed(2))
 })
-const cabinSmokeDuration = computed(() => Number((6.6 - cpuLoad.value * 3.4).toFixed(2)))
 const cabinGlowOpacity = computed(() =>
   Math.min(1, dark.value * (0.45 + cpuLoad.value * 0.45) + (props.cpu != null && cpuLoad.value > 0.5 ? (cpuLoad.value - 0.5) * 0.25 : 0)),
 )
@@ -567,10 +568,10 @@ const allCars = Array.from({ length: 14 }, (_, i) => ({
 const cars = computed(() => {
   const t = Math.min(1, Math.max(0, props.traffic ?? 0.25))
   const count = Math.round(6 + t * 8) // 6 veículos em repouso até 14 em tráfego intenso
-  const speedFactor = 1 - t * 0.24
+  // Duração fixa por veículo: mudar animation-duration conforme a rede oscila fazia os carros teletransportarem.
   return allCars.slice(0, count).map((c) => ({
     ...c,
-    duration: Number((c.baseDuration * speedFactor).toFixed(1)),
+    duration: c.baseDuration,
   }))
 })
 </script>
@@ -654,8 +655,7 @@ const cars = computed(() => {
         :fill="night > 0.5 ? '#9aa3b8' : '#eef1f6'"
         :style="{
           '--dx': `${(6 + wind * 18).toFixed(1)}px`,
-          animationDuration: `${cabinSmokeDuration}s`,
-          animationDelay: `-${((k / cabinPuffs.length) * cabinSmokeDuration).toFixed(2)}s`,
+          animationDelay: `-${p.delay}s`,
         }"
       />
     </g>
@@ -881,13 +881,7 @@ const cars = computed(() => {
     <rect x="-2.2" y="-7" width="4.4" height="7" rx="2" :fill="farmRoof" />
     <rect x="-1.5" y="-22" width="3" height="3.6" rx="1.4" :fill="millWindow ? '#ffd98a' : farmRoof" />
     <g transform="translate(0 -35)">
-      <g
-        class="spin"
-        :style="{
-          animationDuration: `${millDuration}s`,
-          animationPlayState: millStill ? 'paused' : undefined,
-        }"
-      >
+      <g ref="millEl" class="spin">
         <g v-for="a in [0, 90, 180, 270]" :key="a" :transform="`rotate(${a})`">
           <rect x="-0.7" y="-27" width="1.4" height="27" :fill="farmRoof" />
           <rect x="0.7" y="-26" width="4.6" height="19" :fill="whitewash(2)" opacity="0.85" :stroke="farmRoof" stroke-width="0.4" />
@@ -1305,14 +1299,6 @@ const cars = computed(() => {
 </template>
 
 <style scoped>
-.spin {
-  animation: spin linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .mist {
   transition: opacity 20s linear;
 }
