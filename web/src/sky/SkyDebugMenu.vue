@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RARE_EVENTS_BY_LANDSCAPE, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
+import { MoonPhase } from 'astronomy-engine'
+import { phaseName } from './astro'
+import { RARE_EVENTS_BY_LANDSCAPE, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
 import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
 import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
+import MoonDisc from './MoonDisc.vue'
 import { CLIMATES, CLIMATE_TITLES, parseClimate } from './weather'
 
 const props = defineProps<{
@@ -133,6 +136,28 @@ const SEASON_LABELS: Record<Season, string> = {
   autumn: 'Outono',
   winter: 'Inverno',
 }
+
+const MOON_PRESETS: { angle: number; label: string }[] = [
+  { angle: 0, label: 'Nova' },
+  { angle: 45, label: 'Cresc.' },
+  { angle: 90, label: 'Q. Cresc.' },
+  { angle: 135, label: 'Gib. Cr.' },
+  { angle: 180, label: 'Cheia' },
+  { angle: 225, label: 'Gib. Ming.' },
+  { angle: 270, label: 'Q. Ming.' },
+  { angle: 315, label: 'Ming.' },
+]
+const effectiveDate = computed(() => {
+  const at = params.value.get('at')
+  const d = at ? new Date(at) : new Date()
+  return Number.isNaN(d.getTime()) ? new Date() : d
+})
+const currentMoonAngle = computed(() => overrides.value.moonPhase ?? MoonPhase(effectiveDate.value))
+const currentMoonIllumination = computed(() => moonIlluminationForAngle(currentMoonAngle.value))
+const currentMoonLabel = computed(() => {
+  const pct = Math.round(currentMoonIllumination.value * 100)
+  return `${phaseName(currentMoonAngle.value)} · ${pct}%`
+})
 
 const AGENT_OPTIONS: { value: CityAgentState | ''; label: string }[] = [
   { value: '', label: 'Inativo' },
@@ -288,6 +313,56 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             @click="apply({ season: s })"
           >
             {{ SEASON_LABELS[s] }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 3.5. Fase da Lua -->
+      <section class="group" data-section="moon-sim">
+        <div class="group-head">
+          <span class="moon-head">
+            <MoonDisc
+              :size="14"
+              :illumination="currentMoonIllumination"
+              :phase-angle="currentMoonAngle"
+              :latitude="-23.5"
+              shadow="rgba(13,20,48,0.85)"
+            />
+            <span>Lua</span>
+          </span>
+          <span class="moon-status">
+            <strong class="mono">{{ currentMoonLabel }}</strong>
+            <button
+              v-if="overrides.moonPhase !== null"
+              type="button"
+              class="clear-x"
+              title="Voltar à fase real da data"
+              @click="apply({ moon: null })"
+            >
+              ×
+            </button>
+          </span>
+        </div>
+        <input
+          type="range"
+          class="slider"
+          min="0"
+          max="355"
+          step="5"
+          :value="Math.round(currentMoonAngle / 5) * 5"
+          @input="apply({ moon: ($event.target as HTMLInputElement).value })"
+        />
+        <div class="grid-4">
+          <button
+            v-for="m in MOON_PRESETS"
+            :key="m.angle"
+            type="button"
+            class="chip-btn"
+            :class="{ active: overrides.moonPhase !== null && Math.abs(overrides.moonPhase - m.angle) < 10 }"
+            :data-moon="m.angle"
+            @click="apply({ moon: String(m.angle) })"
+          >
+            {{ m.label }}
           </button>
         </div>
       </section>
@@ -605,6 +680,16 @@ kbd {
   color: #fff;
   font-size: 11px;
   cursor: pointer;
+}
+.moon-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.moon-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .slider {

@@ -23,10 +23,11 @@ describe('modo debug e menu colapsável', () => {
     const next = patchSearch('?landscape=city&text=0', { landscape: 'lake', weather: 'rain', text: null })
     expect(next).toBe('?landscape=lake&weather=rain')
 
-    expect(parseDebugOverrides('?cpu=80&traffic=0.9&agents=working&meteors=often')).toEqual({
+    expect(parseDebugOverrides('?cpu=80&traffic=0.9&agents=working&moon=180&meteors=often')).toEqual({
       cpu: 80,
       traffic: 0.9,
       agents: 'working',
+      moonPhase: 180,
       meteorsOften: true,
     })
   })
@@ -85,6 +86,14 @@ describe('modo debug e menu colapsável', () => {
         expect(section?.textContent).toContain('CPU (moinho e chaminé)')
       }
     }
+
+    // Seção da Lua: mostra a fase atual e permite definir Cheia (180°)
+    const moonSec = el.querySelector('[data-section="moon-sim"]')
+    expect(moonSec).not.toBeNull()
+    ;(el.querySelector('[data-moon="180"]') as HTMLButtonElement).click()
+    await nextTick()
+    expect(search.value).toContain('moon=180')
+    expect(moonSec?.textContent).toContain('Cheia · 100%')
 
     // Volta para Cidade e aciona "Só desenho" (esconde os textos)
     ;(el.querySelector('[data-landscape="city"]') as HTMLButtonElement).click()
