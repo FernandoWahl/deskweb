@@ -5,7 +5,7 @@ import { seeded } from './geometry'
 
 export const BOX = { width: 1440, height: 340 } as const
 
-export const LANDSCAPES = ['mountains', 'hills', 'dunes', 'sea', 'city', 'forest', 'lake', 'field'] as const
+export const LANDSCAPES = ['mountains', 'hills', 'dunes', 'sea', 'city', 'forest', 'lake', 'field', 'station'] as const
 export type Landscape = (typeof LANDSCAPES)[number]
 export const DEFAULT_LANDSCAPE: Landscape = 'mountains'
 
@@ -18,6 +18,7 @@ export const LANDSCAPE_TITLES: Record<Landscape, string> = {
   forest: 'Floresta',
   lake: 'Lago',
   field: 'Campo',
+  station: 'Estação',
 }
 
 export function parseLandscape(value: unknown): Landscape | null {
@@ -459,6 +460,70 @@ export function makeFireflies(count = 22): Firefly[] {
   }))
 }
 
+// ——— Estação Central: skyline urbano em 3 níveis preparado para 3 linhas de trem ———
+export const STATION_BULLET_Y = 136
+export const STATION_METRO_Y = 186
+export const STATION_FREIGHT_Y = 236
+export const STATION_HUB_X = 720
+export const STATION_CROSSING_X = 1045
+
+export function makeStation() {
+  const rand = seeded(777)
+  const beacons: CityBeacon[] = []
+
+  // Fundo: prédios urbanos variados para emoldurar o viaduto do trem-bala
+  const back = skyline(rand, {
+    layer: 0, minW: 30, maxW: 68, minTop: 70, maxTop: 144, baseY: 184,
+    gapChance: 0.34, gapRange: [4, 10], allowSpires: true,
+  }, beacons)
+
+  // Meio: prédios baixos só nas pontas, deixando o centro amplo (x = 460..980) livre para a grande Estação Central
+  let midD = `M0 194 L${W} 194 L${W} ${H} L0 ${H} Z`
+  for (let x = 0; x < W; ) {
+    const w = Math.round(36 + rand() * 44)
+    if (x + w > 450 && x < 990) {
+      x = 990
+      continue
+    }
+    const top = Math.round(146 + rand() * 34)
+    midD += ` M${x} 196 L${x} ${top} L${x + w} ${top} L${x + w} 196 Z`
+    x += w + Math.round(4 + rand() * 8)
+  }
+
+  // Frente: aterro/esplanada ferroviária plana (<= 204 para respeitar a faixa de informações)
+  const frontD = `M0 203 L${W} 203 L${W} ${H} L0 ${H} Z`
+
+  // Janelas dos prédios de fundo (acendem à noite e reagem à CPU)
+  const windows: CityWindow[] = []
+  for (const b of back.blocks) {
+    const office = rand() < 0.4
+    for (let x = b.x + 6; x + 3.2 <= b.x + b.w - 6; x += 9.5) {
+      for (let y = b.bodyTop + 7; y + 4.5 <= Math.min(168, b.bodyTop + 72); y += 11) {
+        const rank = Math.abs((Math.sin(windows.length * 12.9898) * 43758.5453) % 1)
+        windows.push({
+          x,
+          y,
+          width: 3.2,
+          height: 4.4,
+          layer: 0,
+          blockX: b.x,
+          tone: pickTone(rand, office),
+          lit: rand() < 0.36,
+          period: rand() < 0.05 ? Math.round(45 + rand() * 70) : 0,
+          delay: Math.round(rand() * 120),
+          rank,
+        })
+      }
+    }
+  }
+
+  return {
+    layers: [back.d, midD, frontD] as const,
+    windows,
+    beacons,
+  }
+}
+
 /** Camadas de cada paisagem que são só silhuetas (o mar e o lago têm desenho próprio). */
 export function silhouettes(landscape: Landscape): readonly [string, string, string] | null {
   switch (landscape) {
@@ -470,6 +535,8 @@ export function silhouettes(landscape: Landscape): readonly [string, string, str
       return LAYER_POINTS[landscape]!.map(smoothLayer) as unknown as [string, string, string]
     case 'city':
       return makeCity().layers
+    case 'station':
+      return makeStation().layers
     case 'forest':
       return makeForest()
     case 'sea':

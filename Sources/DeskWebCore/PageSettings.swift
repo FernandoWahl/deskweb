@@ -30,7 +30,7 @@ public enum PageTemplate: String, Codable, CaseIterable, Identifiable {
 
 /// Paisagem do rodapé do Céu ao vivo. Os nomes são os mesmos do `?landscape=` da página.
 public enum SkyLandscape: String, Codable, CaseIterable, Identifiable {
-    case mountains, hills, dunes, sea, city, forest, lake, field
+    case mountains, hills, dunes, sea, city, forest, lake, field, station
 
     public var id: String { rawValue }
 
@@ -44,6 +44,7 @@ public enum SkyLandscape: String, Codable, CaseIterable, Identifiable {
         case .forest: return String(localized: "Floresta", bundle: .ui)
         case .lake: return String(localized: "Lago", bundle: .ui)
         case .field: return String(localized: "Campo", bundle: .ui)
+        case .station: return String(localized: "Estação", bundle: .ui)
         }
     }
 
@@ -58,6 +59,7 @@ public enum SkyLandscape: String, Codable, CaseIterable, Identifiable {
         case .forest: return String(localized: "Pinheiros, neblina de manhã, coruja à noite e folhas no outono.", bundle: .ui)
         case .lake: return String(localized: "Montanhas refletidas, patos, peixes e ondinhas no modo interação.", bundle: .ui)
         case .field: return String(localized: "Capim ao vento, flores da estação, borboletas e vagalumes.", bundle: .ui)
+        case .station: return String(localized: "Trem-bala, metrô na estação central, trem de carga e passagem de nível.", bundle: .ui)
         }
     }
 }

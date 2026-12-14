@@ -174,6 +174,7 @@ const MAC_HINTS: Partial<Record<Landscape, { cpu?: string; traffic?: string; age
   forest: { cpu: 'fogueira e chaminé', traffic: 'rádio, pássaros e vaga-lumes', agents: 'torre e cabana' },
   lake: { traffic: 'barcos, patos e vaga-lumes', agents: 'lampião do deck' },
   field: { cpu: 'catavento', traffic: 'andorinhas, sementes e vaga-lumes', agents: 'lampião da árvore' },
+  station: { cpu: 'trem-bala e janelas', traffic: 'metrô e carga', agents: 'estação e sinais' },
 }
 const macHints = computed(() => MAC_HINTS[activeLandscape.value] ?? null)
 
@@ -229,7 +230,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <!-- 1. Paisagem -->
       <section class="group">
         <div class="group-head"><span>Paisagem</span></div>
-        <div class="grid-4">
+        <div class="grid-3">
           <button
             v-for="id in LANDSCAPES"
             :key="id"

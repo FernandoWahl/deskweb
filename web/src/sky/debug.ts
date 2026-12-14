@@ -43,6 +43,12 @@ export type RareEventId =
   | 'horse'
   | 'swallows'
   | 'dandelion'
+  | 'bullet'
+  | 'metro'
+  | 'freight'
+  | 'steamloco'
+  | 'christmastrain'
+  | 'mainttrain'
   | 'cropcircle'
   | 'dustdevil'
   | 'fennec'
@@ -137,6 +143,16 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
     { id: 'swallows', label: 'Andorinhas' },
     { id: 'dandelion', label: 'Dente-de-leão' },
     { id: 'fireflies', label: 'Vaga-lumes' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  station: [
+    { id: 'bullet', label: 'Trem-bala' },
+    { id: 'metro', label: 'Metrô' },
+    { id: 'freight', label: 'Carga' },
+    { id: 'steamloco', label: 'Maria-Fumaça' },
+    { id: 'christmastrain', label: 'Trem Natal' },
+    { id: 'mainttrain', label: 'Manutenção' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],

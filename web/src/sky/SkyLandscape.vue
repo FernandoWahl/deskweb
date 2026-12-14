@@ -53,7 +53,7 @@ const props = defineProps<{
   rareEvent?: RareEventTrigger | null
 }>()
 
-const emit = defineEmits<{ callTrain: [] }>()
+const emit = defineEmits<{ callTrain: []; callBullet: []; callMetro: []; callFreight: [] }>()
 defineSlots<{ back?: () => unknown; mid?: () => unknown; front?: () => unknown }>()
 
 const layers = computed(() => silhouettes(props.landscape))
@@ -105,6 +105,13 @@ function touchLandscape(event: MouseEvent) {
   if (props.landscape === 'lake') {
     if (y < LAKE_SHORE + 4) return
     ripples.value = [...ripples.value.slice(-5), { id: ++rippleCount, x, y }]
+    return
+  }
+
+  if (props.landscape === 'station') {
+    if (y < 162) emit('callBullet')
+    else if (y < 210) emit('callMetro')
+    else emit('callFreight')
     return
   }
 
@@ -235,7 +242,7 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
 <template>
   <svg
     class="land"
-    :class="{ paused, touchable: landscape === 'lake' || landscape === 'city' }"
+    :class="{ paused, touchable: landscape === 'lake' || landscape === 'city' || landscape === 'station' }"
     aria-hidden="true"
     :viewBox="`0 0 ${BOX.width} ${BOX.height}`"
     preserveAspectRatio="none"
