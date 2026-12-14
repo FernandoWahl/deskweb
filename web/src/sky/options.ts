@@ -45,14 +45,16 @@ export function resolveOptions(search: string, context: DeskContext | null): Sky
     ? parseLocation(search)
     : { lat: settings.latitude!, lon: settings.longitude!, city: settings.city ?? DEFAULT_LOCATION.city }
 
+  const showText = flag(params.get('text'))
+
   return {
     location,
-    info: settings.info ?? true,
+    info: flag(params.get('info')) ?? showText ?? settings.info ?? true,
     infoBottom: Number.isFinite(settings.infoBottom) ? settings.infoBottom! : DEFAULT_INFO_BOTTOM,
-    contextLabel: context && settings.skyContext ? contextLabel(context) : null,
-    clock: flag(params.get('clock')) ?? settings.skyClock ?? true,
-    date: flag(params.get('date')) ?? settings.skyDate ?? true,
-    place: flag(params.get('place')) ?? settings.skyPlace ?? true,
+    contextLabel: showText === false ? null : context && settings.skyContext ? contextLabel(context) : null,
+    clock: flag(params.get('clock')) ?? showText ?? settings.skyClock ?? true,
+    date: flag(params.get('date')) ?? showText ?? settings.skyDate ?? true,
+    place: flag(params.get('place')) ?? showText ?? settings.skyPlace ?? true,
     landscape: parseLandscape(params.get('landscape')) ?? parseLandscape(settings.landscape) ?? DEFAULT_LANDSCAPE,
     sunPath: flag(params.get('sunpath')) ?? settings.sunPath ?? true,
     weather: resolveWeather(params, context),

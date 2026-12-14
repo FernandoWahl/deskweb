@@ -46,22 +46,64 @@ export function smoothLine(points: readonly Point[]): string {
 
 const smoothLayer = (points: readonly Point[]) => close(smoothLine(points))
 
-// ——— Montanhas (o desenho original) ———
+// ——— Montanhas: cristas irregulares, com ombros e entalhes entre os picos ———
+// Os picos (420,40) e (700,60) do fundo seguram o teleférico; a encosta 690→860 do meio leva a trilha.
 const MOUNTAIN_POINTS: readonly (readonly Point[])[] = [
-  [[0, 120], [140, 70], [260, 110], [420, 40], [560, 100], [700, 60], [860, 120], [1010, 50], [1180, 105], [1310, 70], [1440, 100]],
-  [[0, 140], [180, 90], [330, 130], [500, 75], [690, 135], [860, 95], [1040, 140], [1220, 90], [1440, 130]],
-  [[0, 190], [220, 150], [460, 185], [720, 155], [980, 190], [1200, 160], [1440, 185]],
+  [
+    [0, 118], [60, 104], [95, 96], [140, 70], [165, 80], [190, 76], [260, 110], [310, 92], [345, 98], [390, 58],
+    [420, 40], [440, 52], [470, 60], [500, 82], [560, 100], [610, 84], [650, 74], [700, 60], [730, 72], [760, 80],
+    [800, 104], [860, 120], [910, 96], [950, 82], [985, 66], [1010, 50], [1035, 64], [1070, 72], [1120, 96],
+    [1180, 105], [1230, 90], [1270, 84], [1310, 70], [1340, 82], [1390, 92], [1440, 100],
+  ],
+  [
+    [0, 140], [50, 126], [90, 118], [130, 104], [180, 90], [205, 98], [235, 102], [280, 120], [330, 130], [380, 112],
+    [420, 100], [455, 90], [480, 80], [500, 75], [525, 86], [560, 94], [600, 112], [690, 135], [750, 118], [790, 112],
+    [820, 100], [860, 95], [890, 104], [930, 112], [980, 128], [1040, 140], [1090, 122], [1130, 110], [1170, 102],
+    [1220, 90], [1250, 100], [1290, 108], [1350, 116], [1400, 124], [1440, 130],
+  ],
+  [
+    [0, 190], [80, 176], [150, 162], [220, 150], [300, 160], [380, 174], [460, 185], [540, 176], [620, 164], [720, 155],
+    [800, 166], [880, 178], [980, 190], [1060, 178], [1130, 166], [1200, 160], [1300, 170], [1380, 180], [1440, 185],
+  ],
 ]
 const polyline = (points: readonly Point[]) => points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')
 export const MOUNTAIN_PATHS = MOUNTAIN_POINTS.map(polyline) as unknown as readonly [string, string, string]
 
+/** Morros atrás do lago: o desenho antigo das montanhas, mais suave. */
+const LAKE_HILL_POINTS: readonly (readonly Point[])[] = [
+  [[0, 120], [140, 70], [260, 110], [420, 40], [560, 100], [700, 60], [860, 120], [1010, 50], [1180, 105], [1310, 70], [1440, 100]],
+  [[0, 140], [180, 90], [330, 130], [500, 75], [690, 135], [860, 95], [1040, 140], [1220, 90], [1440, 130]],
+]
+export const LAKE_HILL_PATHS = LAKE_HILL_POINTS.map(polyline)
+
+/**
+ * Faces na sombra (luz vinda da esquerda): de cada pico desce pela crista até o vale à direita
+ * e fecha com uma aresta inclinada saindo do pico, como facetas de rocha.
+ */
+export function mountainShadePath(points: readonly Point[], bottom: number = BOX.height): string {
+  const r1 = (n: number) => Math.round(n * 10) / 10
+  let d = ''
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, py] = points[i]!
+    if (!(py < points[i - 1]![1] && py < points[i + 1]![1])) continue
+    let j = i + 1
+    while (j < points.length - 1 && points[j + 1]![1] > points[j]![1]) j++
+    const [vx, vy] = points[j]!
+    if (vy - py < 10) continue
+    const ridge = points.slice(i, j + 1).map(([x, y]) => `${x} ${y}`)
+    d += `M${ridge.join(' L')} L${r1(vx - (vx - px) * 0.15)} ${bottom} L${r1(px + (vx - px) * 0.3)} ${bottom} Z `
+  }
+  return d.trim()
+}
+
 /** Pontos do topo de cada camada (fundo, meio, frente), para pôr coisas no chão. Mar, lago, cidade e floresta não têm. */
 export const LAYER_POINTS: Partial<Record<Landscape, readonly (readonly Point[])[]>> = {
   mountains: MOUNTAIN_POINTS,
+  // Colinas altas o bastante para a colcha de lotes terminar acima da faixa de texto.
   hills: [
-    [[0, 110], [240, 70], [520, 105], [800, 60], [1100, 100], [1440, 75]],
-    [[0, 150], [300, 105], [640, 145], [960, 110], [1260, 140], [1440, 120]],
-    [[0, 185], [360, 150], [760, 180], [1120, 150], [1440, 175]],
+    [[0, 92], [240, 52], [520, 87], [800, 42], [1100, 82], [1440, 57]],
+    [[0, 128], [300, 83], [640, 123], [960, 88], [1260, 118], [1440, 98]],
+    [[0, 157], [360, 122], [760, 152], [1120, 122], [1440, 147]],
   ],
   dunes: [
     [[0, 140], [420, 108], [900, 140], [1300, 104], [1440, 118]],
@@ -91,9 +133,17 @@ export function waveBand(top: number, amplitude: number, wavelength: number): st
 export const LAKE_SHORE = 200
 
 // ——— Cidade ———
+export type WindowTone = 'warm' | 'soft' | 'cool'
+
 export interface CityWindow {
   x: number
   y: number
+  width: number
+  height: number
+  layer: 0 | 1 | 2
+  /** Posição `x` do prédio ao qual a janela pertence. */
+  blockX: number
+  tone: WindowTone
   /** Acesa à noite. */
   lit: boolean
   /** Algumas acendem e apagam devagar: período em segundos, ou 0. */
@@ -103,38 +153,225 @@ export interface CityWindow {
   rank: number
 }
 
-export const WINDOW_SIZE = { width: 5, height: 7 } as const
+export interface CityBeacon {
+  x: number
+  y: number
+  layer: 0 | 1
+  period: number
+  delay: number
+}
 
-function skyline(rand: () => number, minW: number, maxW: number, minTop: number, maxTop: number) {
-  const blocks: { x: number; w: number; top: number }[] = []
-  for (let x = 0; x < W; ) {
-    const w = Math.round(minW + rand() * (maxW - minW))
-    blocks.push({ x, w: Math.min(w, W - x), top: Math.round(minTop + rand() * (maxTop - minTop)) })
-    x += w
-  }
+export interface CityBlock {
+  x: number
+  w: number
+  top: number
+  /** Topo onde toda a largura `w` já é maciça (abaixo de chanfros/telhados). */
+  bodyTop: number
+}
+
+export const WINDOW_SIZE = { width: 5, height: 7 } as const
+/** Centro horizontal da estação do trem elevado, onde a camada da frente abre uma esplanada baixa. */
+export const CITY_STATION_X = 540
+
+interface SkylineSpec {
+  layer: 0 | 1 | 2
+  minW: number
+  maxW: number
+  minTop: number
+  maxTop: number
+  baseY: number
+  gapChance: number
+  gapRange: readonly [number, number]
+  allowSpires: boolean
+}
+
+function skyline(rand: () => number, spec: SkylineSpec, beacons: CityBeacon[]) {
+  const blocks: CityBlock[] = []
   let d = `M0 ${H}`
-  for (const b of blocks) d += ` L${b.x} ${b.top} L${b.x + b.w} ${b.top}`
+  let x = 0
+
+  const canPlaceBeacon = (bx: number) =>
+    bx > 18 && bx < W - 18 && beacons.every((b) => Math.abs(b.x - bx) >= 95)
+
+  const addBeacon = (bx: number, by: number) => {
+    if (spec.layer === 2 || !canPlaceBeacon(bx)) return
+    beacons.push({
+      x: r1(bx),
+      y: r1(by),
+      layer: spec.layer,
+      period: r1(2.4 + rand() * 2.2),
+      delay: r1(rand() * 5),
+    })
+  }
+
+  while (x < W) {
+    const rawW = Math.round(spec.minW + rand() * (spec.maxW - spec.minW))
+    const remaining = W - x
+    const w = remaining < spec.minW + 14 ? remaining : Math.min(rawW, remaining)
+
+    const inStationPlaza = spec.layer === 2 && x + w > CITY_STATION_X - 88 && x < CITY_STATION_X + 88
+    const minTop = inStationPlaza ? 188 : spec.minTop
+    const maxTop = inStationPlaza ? 196 : spec.maxTop
+    const top = Math.round(minTop + rand() * (maxTop - minTop))
+    const tall = !inStationPlaza && top < spec.minTop + (spec.maxTop - spec.minTop) * 0.58
+    const roll = inStationPlaza ? 0.95 : rand()
+
+    let bodyTop = top
+    if (spec.allowSpires && tall && w >= 38 && roll < 0.22) {
+      // Art déco escalonado, opcionalmente com agulha e luz de aviso
+      const step1 = Math.round(7 + rand() * 6)
+      const inset1 = Math.max(5, Math.round(w * 0.2))
+      bodyTop = Math.min(spec.baseY - 8, top + step1)
+      d += ` L${x} ${bodyTop} L${x + inset1} ${bodyTop} L${x + inset1} ${top}`
+      if (w >= 52 && rand() < 0.65) {
+        const inset2 = Math.max(inset1 + 4, Math.round(w * 0.36))
+        const crownTop = top - Math.round(5 + rand() * 5)
+        const cx = r1(x + w / 2)
+        const spireTop = crownTop - Math.round(14 + rand() * 10)
+        d += ` L${x + inset2} ${top} L${x + inset2} ${crownTop} L${r1(cx - 0.9)} ${crownTop} L${r1(cx - 0.6)} ${spireTop} L${r1(cx + 0.6)} ${spireTop} L${r1(cx + 0.9)} ${crownTop} L${x + w - inset2} ${crownTop} L${x + w - inset2} ${top}`
+        addBeacon(cx, spireTop)
+      }
+      d += ` L${x + w - inset1} ${top} L${x + w - inset1} ${bodyTop} L${x + w} ${bodyTop}`
+    } else if (spec.allowSpires && tall && w >= 28 && roll < 0.4) {
+      // Topo reto com casa de máquinas e antena fina
+      const ax = r1(x + Math.round(w * (0.32 + rand() * 0.36)))
+      const mastH = Math.round(14 + rand() * 12)
+      const baseHalf = 3
+      d += ` L${x} ${top} L${r1(ax - baseHalf)} ${top} L${r1(ax - baseHalf)} ${top - 4} L${r1(ax - 0.8)} ${top - 4} L${r1(ax - 0.6)} ${top - mastH} L${r1(ax + 0.6)} ${top - mastH} L${r1(ax + 0.8)} ${top - 4} L${r1(ax + baseHalf)} ${top - 4} L${r1(ax + baseHalf)} ${top} L${x + w} ${top}`
+      addBeacon(ax, top - mastH)
+    } else if (w >= 32 && roll < 0.56) {
+      // Chanfro diagonal moderno
+      const maxDrop = Math.max(4, Math.min(spec.layer === 2 ? 7 : 13, spec.baseY - top - 6))
+      const drop = Math.round(4 + rand() * (maxDrop - 4))
+      bodyTop = top + drop
+      if (rand() < 0.5) d += ` L${x} ${top} L${x + w} ${bodyTop}`
+      else d += ` L${x} ${bodyTop} L${x + w} ${top}`
+    } else if (w >= 34 && roll < 0.7) {
+      // Duas águas / topo piramidal
+      const maxRise = Math.max(4, Math.min(spec.layer === 2 ? 6 : 10, spec.baseY - top - 6))
+      const rise = Math.round(4 + rand() * (maxRise - 4))
+      bodyTop = top + rise
+      d += ` L${x} ${bodyTop} L${r1(x + w / 2)} ${top} L${x + w} ${bodyTop}`
+    } else if (w >= 42 && roll < 0.86) {
+      // Caixa-d'água / casa de máquinas no terraço
+      const boxW = Math.min(w - 14, Math.round(8 + rand() * 10))
+      const boxH = Math.round(4 + rand() * 4)
+      const bx = x + Math.round(5 + rand() * (w - boxW - 10))
+      d += ` L${x} ${top} L${bx} ${top} L${bx} ${top - boxH} L${bx + boxW} ${top - boxH} L${bx + boxW} ${top} L${x + w} ${top}`
+    } else {
+      // Topo reto limpo (ou leve degrau central nos prédios largos da frente)
+      if (spec.layer === 2 && w >= 80 && rand() < 0.45) {
+        const inset = Math.round(w * 0.22)
+        bodyTop = Math.min(spec.baseY - 4, top + 5)
+        d += ` L${x} ${bodyTop} L${x + inset} ${bodyTop} L${x + inset} ${top} L${x + w - inset} ${top} L${x + w - inset} ${bodyTop} L${x + w} ${bodyTop}`
+      } else {
+        d += ` L${x} ${top} L${x + w} ${top}`
+      }
+    }
+
+    blocks.push({ x, w, top, bodyTop })
+    x += w
+
+    // Vão / rua entre prédios (sem abrir fresta colada na borda direita)
+    if (x < W - spec.minW && rand() < spec.gapChance) {
+      const gap = Math.round(spec.gapRange[0] + rand() * (spec.gapRange[1] - spec.gapRange[0]))
+      if (x + gap < W - spec.minW) {
+        d += ` L${x} ${spec.baseY} L${x + gap} ${spec.baseY}`
+        x += gap
+      }
+    }
+  }
+
   return { blocks, d: `${d} L${W} ${H} Z` }
+}
+
+interface WindowGridSpec {
+  layer: 0 | 1 | 2
+  width: number
+  height: number
+  padX: number
+  padTop: number
+  stepX: number
+  stepY: number
+  maxY: (b: CityBlock) => number
+  litChance: number
+  blinkChance: number
+}
+
+function pickTone(rand: () => number, officeBuilding: boolean): WindowTone {
+  const r = rand()
+  if (officeBuilding) return r < 0.52 ? 'soft' : r < 0.78 ? 'cool' : 'warm'
+  return r < 0.76 ? 'warm' : r < 0.93 ? 'soft' : 'cool'
 }
 
 export function makeCity() {
   const rand = seeded(1789)
-  const back = skyline(rand, 28, 70, 60, 135)
-  const mid = skyline(rand, 40, 90, 100, 165)
-  const front = skyline(rand, 60, 140, 172, 200)
-  const lowestFront = Math.min(...front.blocks.map((b) => b.top))
+  const beacons: CityBeacon[] = []
+
+  const back = skyline(rand, {
+    layer: 0, minW: 26, maxW: 62, minTop: 52, maxTop: 132, baseY: 186,
+    gapChance: 0.36, gapRange: [3, 9], allowSpires: true,
+  }, beacons)
+
+  const mid = skyline(rand, {
+    layer: 1, minW: 38, maxW: 86, minTop: 94, maxTop: 162, baseY: 196,
+    gapChance: 0.42, gapRange: [4, 12], allowSpires: true,
+  }, beacons)
+
+  const front = skyline(rand, {
+    layer: 2, minW: 54, maxW: 122, minTop: 164, maxTop: 192, baseY: 204,
+    gapChance: 0.38, gapRange: [5, 13], allowSpires: false,
+  }, beacons)
+
   const windows: CityWindow[] = []
-  for (const b of mid.blocks) {
-    for (let x = b.x + 7; x + WINDOW_SIZE.width <= b.x + b.w - 5; x += 12) {
-      for (let y = b.top + 9; y + WINDOW_SIZE.height < lowestFront; y += 14) {
-        const lit = rand() < 0.38
-        const blink = rand() < 0.07
-        const rank = (Math.sin(windows.length * 12.9898) * 43758.5453) % 1
-        windows.push({ x, y, lit, period: blink ? Math.round(40 + rand() * 80) : 0, delay: Math.round(rand() * 120), rank: Math.abs(rank) })
+  const grids: readonly [CityBlock[], WindowGridSpec][] = [
+    [back.blocks, {
+      layer: 0, width: 3, height: 4.5, padX: 5, padTop: 7, stepX: 9, stepY: 11,
+      maxY: () => 160, litChance: 0.3, blinkChance: 0.04,
+    }],
+    [mid.blocks, {
+      layer: 1, width: WINDOW_SIZE.width, height: WINDOW_SIZE.height, padX: 6, padTop: 8, stepX: 12, stepY: 14,
+      maxY: () => 194, litChance: 0.38, blinkChance: 0.07,
+    }],
+    [front.blocks, {
+      layer: 2, width: 6, height: 8, padX: 9, padTop: 9, stepX: 16, stepY: 16,
+      maxY: (b) => Math.min(b.bodyTop + 36, 224), litChance: 0.26, blinkChance: 0.05,
+    }],
+  ]
+
+  for (const [blocks, g] of grids) {
+    for (const b of blocks) {
+      const office = rand() < 0.34
+      const limitY = g.maxY(b)
+      for (let x = b.x + g.padX; x + g.width <= b.x + b.w - g.padX + 1; x += g.stepX) {
+        for (let y = b.bodyTop + g.padTop; y + g.height <= limitY; y += g.stepY) {
+          const lit = rand() < g.litChance
+          const blink = rand() < g.blinkChance
+          const rank = (Math.sin(windows.length * 12.9898) * 43758.5453) % 1
+          windows.push({
+            x,
+            y,
+            width: g.width,
+            height: g.height,
+            layer: g.layer,
+            blockX: b.x,
+            tone: pickTone(rand, office),
+            lit,
+            period: blink ? Math.round(40 + rand() * 80) : 0,
+            delay: Math.round(rand() * 120),
+            rank: Math.abs(rank),
+          })
+        }
       }
     }
   }
-  return { layers: [back.d, mid.d, front.d] as const, windows }
+
+  return {
+    layers: [back.d, mid.d, front.d] as const,
+    blocks: [back.blocks, mid.blocks, front.blocks] as const,
+    windows,
+    beacons,
+  }
 }
 
 // ——— Floresta: pinheiros de dois andares sobre uma base ———

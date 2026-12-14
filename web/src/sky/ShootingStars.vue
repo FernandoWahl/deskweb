@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import type { RareEventTrigger } from './debug'
 import { makeMeteor, nextMeteorDelay, type Meteor } from './meteors'
 import { useRecurring } from './recurring'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   height: number
   /** `?meteors=often` na URL: uma a cada poucos segundos, para ver o efeito. */
   often?: boolean
+  rareEvent?: RareEventTrigger | null
 }>()
 
 const meteor = ref<(Meteor & { id: number }) | null>(null)
@@ -21,6 +23,15 @@ useRecurring(
   () => props.active && !props.paused,
   (first) => (props.often ? 2 + Math.random() * 3 : nextMeteorDelay(Math.random, first)),
   () => (meteor.value = { ...makeMeteor(props.width, props.height), id: ++count }),
+)
+
+watch(
+  () => props.rareEvent?.seq,
+  () => {
+    if (props.rareEvent?.kind === 'meteor') {
+      meteor.value = { ...makeMeteor(props.width, props.height), id: ++count }
+    }
+  },
 )
 </script>
 

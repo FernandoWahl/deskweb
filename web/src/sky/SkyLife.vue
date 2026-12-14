@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // Vida no céu, por cima da paisagem: águia (montanhas), pássaros em V ao entardecer (colinas),
-// fogos no Réveillon (cidade), borboletas de dia (campo) e folhas caindo no outono (floresta).
-import { computed, ref } from 'vue'
+// urubus circulando ao meio-dia (dunas), fogos no Réveillon (cidade), borboletas de dia (campo), folhas caindo no outono (floresta)
+// e o OVNI, easter egg muito raro de qualquer paisagem à noite.
+import { computed, ref, watch } from 'vue'
+import type { RareEventTrigger } from './debug'
 import type { Landscape } from './landscapes'
 import { makeBurst, type Burst, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
+import SkyUfo from './SkyUfo.vue'
 
 const props = defineProps<{
   landscape: Landscape
@@ -14,10 +17,13 @@ const props = defineProps<{
   newYear: boolean
   /** Chovendo ou nevando: bichos ficam quietos. */
   wet: boolean
+  /** Hora local (0 a 23). */
+  hour?: number
   width: number
   height: number
   paused: boolean
   often?: boolean
+  rareEvent?: RareEventTrigger | null
 }>()
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -79,6 +85,87 @@ useRecurring(
 )
 const doneBurst = (id: number) => (bursts.value = bursts.value.filter((b) => b.id !== id))
 
+let manualFlightId = 20_000
+watch(
+  () => props.rareEvent?.seq,
+  () => {
+    const kind = props.rareEvent?.kind
+    if (!kind) return
+    if (kind === 'fireworks') {
+      const batch = Array.from({ length: 4 }, () => makeBurst(++burstCount, props.width, props.height))
+      bursts.value = [...bursts.value.slice(-4), ...batch]
+    } else if (kind === 'eagle' && props.landscape === 'mountains') {
+      eagle.value = { id: ++manualFlightId, y: props.height * between(0.18, 0.4), toRight: Math.random() < 0.5, duration: 36 }
+    } else if (kind === 'balloons' && props.landscape === 'hills') {
+      launchBalloons()
+    } else if (kind === 'vultures' && props.landscape === 'dunes') {
+      manualVultures.value = true
+      window.setTimeout(() => (manualVultures.value = false), 60_000)
+    } else if (kind === 'birds' && props.landscape === 'hills') {
+      birds.value = { id: ++manualFlightId, y: props.height * between(0.2, 0.42), toRight: Math.random() < 0.5, duration: 30 }
+    }
+  },
+)
+
+// Balões de ar quente subindo ao amanhecer nas colinas (raro): 2 a 4, um depois do outro.
+interface Balloon {
+  x: number
+  envelope: string
+  stripe: string
+  size: number
+  delay: number
+  drift: number
+}
+const BALLOON_COLORS = [
+  ['#e8533f', '#ffd34d'],
+  ['#3d7bd9', '#f4f6fa'],
+  ['#7cc36b', '#f2a33a'],
+  ['#b05cc8', '#ffe08a'],
+] as const
+const BALLOON_SECONDS = 80
+const balloons = ref<{ id: number; list: Balloon[] } | null>(null)
+let balloonId = 0
+function launchBalloons() {
+  const count = 2 + Math.floor(Math.random() * 3)
+  const start = Math.floor(Math.random() * BALLOON_COLORS.length)
+  balloons.value = {
+    id: ++balloonId,
+    list: Array.from({ length: count }, (_, i) => {
+      const [envelope, stripe] = BALLOON_COLORS[(start + i) % BALLOON_COLORS.length]!
+      return {
+        x: props.width * between(0.12, 0.85),
+        envelope,
+        stripe,
+        size: between(20, 34),
+        delay: i * between(4, 10),
+        drift: between(-120, 120),
+      }
+    }),
+  }
+}
+useRecurring(
+  () => props.landscape === 'hills' && props.moments.dawn && !props.paused && !props.wet,
+  (first) => (props.often ? 6 : first ? between(20, 120) : between(900, 2400)),
+  () => {
+    if (!balloons.value) launchBalloons()
+  },
+)
+const balloonDone = (i: number) => {
+  if (balloons.value && i === balloons.value.list.length - 1) balloons.value = null
+}
+
+// Urubus circulando lá no alto ao meio-dia, nas dunas.
+const manualVultures = ref(false)
+const VULTURES = [
+  { x: 0.32, y: 0.2, radius: 46, duration: 34, delay: 0, size: 26 },
+  { x: 0.36, y: 0.24, radius: 70, duration: 46, delay: 9, size: 22 },
+  { x: 0.7, y: 0.16, radius: 38, duration: 40, delay: 4, size: 18 },
+]
+const vultures = computed(() => {
+  const noon = props.landscape === 'dunes' && props.moments.day && (props.hour ?? 12) >= 10 && (props.hour ?? 12) <= 15 && !props.wet
+  return noon || manualVultures.value ? VULTURES : []
+})
+
 // Borboletas de dia no campo (menos no inverno).
 const butterflies = computed(() =>
   props.landscape === 'field' && props.moments.day && props.season !== 'winter' && !props.wet
@@ -94,8 +181,8 @@ const butterflies = computed(() =>
 // Folhas caindo no outono, na floresta.
 const LEAF_COLORS = ['#d9822b', '#c0472f', '#e6b33a', '#9c5a2e']
 const leaves = computed(() =>
-  props.landscape === 'forest' && props.season === 'autumn'
-    ? Array.from({ length: 14 }, (_, i) => ({
+  (props.landscape === 'forest' || props.landscape === 'hills') && props.season === 'autumn'
+    ? Array.from({ length: props.landscape === 'hills' ? 8 : 14 }, (_, i) => ({
         left: (i * 37 + 11) % 100,
         color: LEAF_COLORS[i % LEAF_COLORS.length]!,
         duration: 11 + (i % 5) * 2.3,
@@ -138,6 +225,44 @@ const leaves = computed(() =>
       </g>
     </svg>
 
+    <div
+      v-for="(v, i) in vultures"
+      :key="`v${i}`"
+      class="vulture-orbit"
+      :style="{ left: `${v.x * width}px`, top: `${v.y * height}px`, '--r': `${v.radius}px`, animationDuration: often ? '10s' : `${v.duration}s`, animationDelay: `-${v.delay}s` }"
+    >
+      <svg class="vulture" :width="v.size" :height="v.size / 2" viewBox="-20 -10 40 20">
+        <path d="M-19 0 Q-14 -3 -9 -2 Q-4 -4 -1.5 -1 L0 -2 L1.5 -1 Q4 -4 9 -2 Q14 -3 19 0 L17 1 L15 0.2 L13 1.2 Q6 -0.4 1.5 2 L0 4 L-1.5 2 Q-6 -0.4 -13 1.2 L-15 0.2 L-17 1 Z" fill="#2a2420" :opacity="0.8 - night * 0.4" />
+      </svg>
+    </div>
+
+    <template v-if="balloons">
+      <svg
+        v-for="(b, i) in balloons.list"
+        :key="`${balloons.id}-${i}`"
+        class="balloon"
+        :style="{
+          left: `${b.x}px`,
+          top: `${height - 300}px`,
+          '--rise': `${-(height - 300) + height * 0.12}px`,
+          '--drift': `${b.drift}px`,
+          animationDuration: `${BALLOON_SECONDS}s`,
+          animationDelay: `${b.delay}s`,
+        }"
+        :width="b.size"
+        :height="b.size * 1.45"
+        viewBox="-10 -12 20 29"
+        @animationend.self="balloonDone(i)"
+      >
+        <g :opacity="1 - night * 0.55">
+          <path d="M0 -12 C8 -12 10 -5 9 0 C8 4 4 7 2 9 L-2 9 C-4 7 -8 4 -9 0 C-10 -5 -8 -12 0 -12 Z" :fill="b.envelope" />
+          <path d="M0 -12 C3 -12 3.6 -5 3.2 0 C2.8 4 1.4 7 0.8 9 L-0.8 9 C-1.4 7 -2.8 4 -3.2 0 C-3.6 -5 -3 -12 0 -12 Z" :fill="b.stripe" />
+          <path d="M-2 9 L-1.6 13 M2 9 L1.6 13" stroke="#5a4636" stroke-width="0.4" />
+          <rect x="-1.8" y="13" width="3.6" height="2.8" rx="0.4" fill="#8a6440" />
+        </g>
+      </svg>
+    </template>
+
     <div v-for="b in bursts" :key="b.id" class="burst" :style="{ left: `${b.x}px`, top: `${b.y}px`, '--r': `${b.radius}px`, '--c': b.color }">
       <i v-for="(a, k) in b.sparks" :key="k" :style="{ '--a': `${a}deg` }" @animationend="k === 0 && doneBurst(b.id)" />
     </div>
@@ -157,6 +282,8 @@ const leaves = computed(() =>
       class="leaf"
       :style="{ left: `${l.left}%`, background: l.color, animationDuration: `${l.duration}s, ${l.sway}s`, animationDelay: `-${l.delay}s, -${l.delay}s` }"
     />
+
+    <SkyUfo :active="night >= 0.9 && !wet" :paused="paused" :width="width" :height="height" :often="often" :rare-event="rareEvent" />
   </div>
 </template>
 
@@ -166,6 +293,29 @@ const leaves = computed(() =>
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+}
+.balloon {
+  position: absolute;
+  opacity: 0;
+  animation-name: balloon-rise;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+@keyframes balloon-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift), var(--rise));
+    opacity: 0;
+  }
 }
 .flier {
   position: absolute;
@@ -331,5 +481,28 @@ const leaves = computed(() =>
 }
 :root.deskweb-reduce-motion .leaf {
   display: none;
+}
+.vulture-orbit {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: orbit linear infinite;
+}
+.vulture {
+  position: absolute;
+  left: var(--r);
+  top: 0;
+  transform: translate(-50%, -50%) rotate(90deg);
+  animation: tilt 5s ease-in-out infinite;
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tilt {
+  50% {
+    transform: translate(-50%, -50%) rotate(90deg) scaleX(0.82);
+  }
 }
 </style>
