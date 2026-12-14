@@ -15,7 +15,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "CPU",
+          "description": "Current CPU usage and a chart of the last minute"
+        },
+        "es": {
+          "name": "CPU",
+          "description": "Uso de CPU actual y el gráfico del último minuto"
+        }
+      }
     },
     {
       "id": "memoria",
@@ -32,7 +42,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/memoria.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Memory",
+          "description": "Memory usage, pressure and how it is split"
+        },
+        "es": {
+          "name": "Memoria",
+          "description": "Uso de memoria, presión y cómo se reparte"
+        }
+      }
     },
     {
       "id": "rede",
@@ -49,7 +69,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/rede.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Network",
+          "description": "Download and upload with a chart, connection type, VPN, Wi-Fi signal and local IP"
+        },
+        "es": {
+          "name": "Red",
+          "description": "Descarga y subida con gráfico, tipo de conexión, VPN, señal Wi-Fi e IP local"
+        }
+      }
     },
     {
       "id": "disco",
@@ -66,7 +96,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/disco.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Disk",
+          "description": "Free space on the disk and connected volumes"
+        },
+        "es": {
+          "name": "Disco",
+          "description": "Espacio libre en el disco y en los volúmenes conectados"
+        }
+      }
     },
     {
       "id": "bateria",
@@ -83,7 +123,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/bateria.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Battery",
+          "description": "Charge, time remaining and whether it is plugged in"
+        },
+        "es": {
+          "name": "Batería",
+          "description": "Carga, tiempo restante y si está enchufada"
+        }
+      }
     },
     {
       "id": "resumo-do-mac",
@@ -99,7 +149,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Mac Summary",
+          "description": "CPU, memory, battery and storage in ring charts"
+        },
+        "es": {
+          "name": "Resumen del Mac",
+          "description": "CPU, memoria, batería y almacenamiento en gráficos circulares"
+        }
+      }
     },
     {
       "id": "clima-agora",
@@ -116,7 +176,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/clima-agora.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Weather Now",
+          "description": "Temperature, feels-like, wind and the sky where you are"
+        },
+        "es": {
+          "name": "Clima ahora",
+          "description": "Temperatura, sensación térmica, viento y el cielo de tu lugar"
+        }
+      }
     },
     {
       "id": "previsao",
@@ -134,7 +204,19 @@
       "author": "Fernando Wahl",
       "preview": "previews/previsao.png",
       "changes": "Mostra na hora a última previsão guardada, em vez de \"Buscando a previsão…\", e tenta de novo em 5 minutos se a busca falhar.",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "5-Day Forecast",
+          "description": "High, low and sky for the coming days, from Open‑Meteo",
+          "changes": "Shows the last saved forecast right away instead of \"Fetching the forecast…\", and retries in 5 minutes if the request fails."
+        },
+        "es": {
+          "name": "Pronóstico de 5 días",
+          "description": "Máxima, mínima y el cielo de los próximos días, de Open‑Meteo",
+          "changes": "Muestra al instante el último pronóstico guardado en lugar de \"Buscando el pronóstico…\" y vuelve a intentarlo en 5 minutos si la búsqueda falla."
+        }
+      }
     },
     {
       "id": "fase-da-lua",
@@ -151,7 +233,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/fase-da-lua.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Moon Phase",
+          "description": "Today's moon, drawn, with the next full moon"
+        },
+        "es": {
+          "name": "Fase lunar",
+          "description": "La luna de hoy dibujada, con la próxima luna llena"
+        }
+      }
     },
     {
       "id": "sol-do-dia",
@@ -168,7 +260,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/sol-do-dia.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Today's Sun",
+          "description": "Sunrise, sunset and how much daylight is left today"
+        },
+        "es": {
+          "name": "Sol del día",
+          "description": "Salida, puesta y cuánta luz queda hoy"
+        }
+      }
     },
     {
       "id": "relogio",
@@ -184,7 +286,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Clock",
+          "description": "Time and date, in the format chosen in Settings › Language"
+        },
+        "es": {
+          "name": "Reloj",
+          "description": "Hora y fecha, en el formato elegido en Ajustes › Idioma"
+        }
+      }
     },
     {
       "id": "relogio-mundial",
@@ -201,7 +313,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/relogio-mundial.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "World Clock",
+          "description": "Up to four cities, with day and night and the time difference"
+        },
+        "es": {
+          "name": "Reloj mundial",
+          "description": "Hasta cuatro ciudades, con día y noche y la diferencia horaria"
+        }
+      }
     },
     {
       "id": "contagem-regressiva",
@@ -218,7 +340,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/contagem-regressiva.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Countdown",
+          "description": "Days, hours and minutes until a date, with how much has passed"
+        },
+        "es": {
+          "name": "Cuenta regresiva",
+          "description": "Días, horas y minutos hasta una fecha, con cuánto ha pasado"
+        }
+      }
     },
     {
       "id": "calendario",
@@ -235,7 +367,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/calendario.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Month Calendar",
+          "description": "The whole month with today marked"
+        },
+        "es": {
+          "name": "Calendario del mes",
+          "description": "El mes entero con el día de hoy marcado"
+        }
+      }
     },
     {
       "id": "agenda",
@@ -251,7 +393,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agenda",
+          "description": "Your upcoming events from the Mac calendars (iCloud, Google, Exchange…)"
+        },
+        "es": {
+          "name": "Agenda",
+          "description": "Tus próximos eventos de los calendarios del Mac (iCloud, Google, Exchange…)"
+        }
+      }
     },
     {
       "id": "frase-do-dia",
@@ -268,7 +420,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/frase-do-dia.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Quote of the Day",
+          "description": "A popular proverb each day, changing at midnight"
+        },
+        "es": {
+          "name": "Frase del día",
+          "description": "Un refrán popular por día, que cambia a medianoche"
+        }
+      }
     },
     {
       "id": "pomodoro",
@@ -285,7 +447,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/pomodoro.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Pomodoro",
+          "description": "Focus and break cycles that follow the clock, no clicking needed"
+        },
+        "es": {
+          "name": "Pomodoro",
+          "description": "Ciclos de enfoque y descanso que siguen el reloj, sin hacer clic"
+        }
+      }
     },
     {
       "id": "nota",
@@ -302,7 +474,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/nota.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Sticky Note",
+          "description": "A reminder on your desktop, in the color you choose"
+        },
+        "es": {
+          "name": "Nota fija",
+          "description": "Un recordatorio en el escritorio, del color que elijas"
+        }
+      }
     },
     {
       "id": "lista",
@@ -319,7 +501,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "preview": "previews/lista.png",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Short List",
+          "description": "Up to six items; start an item with x to cross it out"
+        },
+        "es": {
+          "name": "Lista corta",
+          "description": "Hasta seis elementos; empieza un elemento con x para tacharlo"
+        }
+      }
     },
     {
       "id": "lembretes",
@@ -335,7 +527,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Reminders",
+          "description": "Open reminders from the Reminders app, overdue ones first"
+        },
+        "es": {
+          "name": "Recordatorios",
+          "description": "Recordatorios pendientes de la app Recordatorios, primero los atrasados"
+        }
+      }
     },
     {
       "id": "cotacao",
@@ -353,7 +555,19 @@
       "author": "Fernando Wahl",
       "preview": "previews/cotacao.png",
       "changes": "Mostra na hora a última cotação guardada e tenta de novo em 5 minutos se a busca falhar.",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Exchange Rates",
+          "description": "Dollar, euro and bitcoin in Brazilian reais, updated every hour",
+          "changes": "Shows the last saved rate right away and retries in 5 minutes if the request fails."
+        },
+        "es": {
+          "name": "Cotización de monedas",
+          "description": "Dólar, euro y bitcoin en reales, actualizados cada hora",
+          "changes": "Muestra al instante la última cotización guardada y vuelve a intentarlo en 5 minutos si la búsqueda falla."
+        }
+      }
     },
     {
       "id": "gitlab-mrs",
@@ -370,7 +584,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitLab: Merge Requests",
+          "description": "MRs awaiting your review and your own, with pipeline and approvals",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitLab: merge requests",
+          "description": "MRs con revisión pedida a ti y los tuyos, con pipeline y aprobaciones",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "gitlab-pipelines",
@@ -387,7 +613,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitLab: Pipelines",
+          "description": "The latest pipeline of each project, with branch, stage and duration",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitLab: pipelines",
+          "description": "La última pipeline de cada proyecto, con rama, etapa y duración",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "gitlab-andamento",
@@ -404,7 +642,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitLab: Running Pipeline",
+          "description": "The stages of your most recent pipeline while it runs",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitLab: pipeline en curso",
+          "description": "Las etapas de tu pipeline más reciente mientras se ejecuta",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "gitlab-resumo",
@@ -421,7 +671,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitLab: Summary",
+          "description": "How many MRs are waiting for you and how many pipelines failed or are running",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitLab: resumen",
+          "description": "Cuántos MRs te esperan y cuántas pipelines fallaron o se están ejecutando",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "github-prs",
@@ -438,7 +700,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitHub: Pull Requests",
+          "description": "PRs awaiting your review and your own, with checks and approval",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitHub: pull requests",
+          "description": "PRs con revisión pedida a ti y los tuyos, con checks y aprobación",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "github-actions",
@@ -455,7 +729,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget.",
+      "localized": {
+        "en": {
+          "name": "GitHub: Actions",
+          "description": "The latest Actions run in each repository, with who ran it and the branch",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget."
+        },
+        "es": {
+          "name": "GitHub: Actions",
+          "description": "La última ejecución de Actions en cada repositorio, con quién la ejecutó y la rama",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
+        }
+      }
     },
     {
       "id": "kanban-meus",
@@ -472,7 +758,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy.",
+      "localized": {
+        "en": {
+          "name": "Kanban: My Cards",
+          "description": "Cards you own, by column, with blockers, due dates and idle time",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget. Straight to Kanbanize, no proxy."
+        },
+        "es": {
+          "name": "Kanban: mis tarjetas",
+          "description": "Las tarjetas de las que eres responsable, por columna, con bloqueo, plazo y tiempo detenido",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
+        }
+      }
     },
     {
       "id": "kanban-fluxo",
@@ -489,7 +787,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Colunas alinhadas quando alguma tem cards bloqueados."
+      "changes": "Colunas alinhadas quando alguma tem cards bloqueados.",
+      "localized": {
+        "en": {
+          "name": "Kanban: Board Flow",
+          "description": "How many cards are in each board column, against the WIP limit",
+          "changes": "Columns stay aligned when some have blocked cards."
+        },
+        "es": {
+          "name": "Kanban: flujo del tablero",
+          "description": "Cuántas tarjetas hay en cada columna del tablero, frente al límite de WIP",
+          "changes": "Columnas alineadas cuando alguna tiene tarjetas bloqueadas."
+        }
+      }
     },
     {
       "id": "kanban-atencao",
@@ -506,7 +816,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy.",
+      "localized": {
+        "en": {
+          "name": "Kanban: Attention",
+          "description": "Blocked, overdue and long-idle cards on the board",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget. Straight to Kanbanize, no proxy."
+        },
+        "es": {
+          "name": "Kanban: atención",
+          "description": "Tarjetas bloqueadas, atrasadas y detenidas hace mucho en el tablero",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
+        }
+      }
     },
     {
       "id": "kanban-resumo",
@@ -523,7 +845,19 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy."
+      "changes": "Escolha uma conta de Ajustes › Contas (DeskWeb 0.17) em vez de colar a chave em cada widget. Direto no Kanbanize, sem proxy.",
+      "localized": {
+        "en": {
+          "name": "Kanban: Summary",
+          "description": "Your in-progress, blocked and overdue cards",
+          "changes": "Choose an account in Settings › Accounts (DeskWeb 0.17) instead of pasting the key into each widget. Straight to Kanbanize, no proxy."
+        },
+        "es": {
+          "name": "Kanban: resumen",
+          "description": "Tus tarjetas en curso, bloqueadas y atrasadas",
+          "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
+        }
+      }
     },
     {
       "id": "agentes",
@@ -539,7 +873,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agents",
+          "description": "What each Claude Code, Codex, Cursor, Antigravity and other agent session is doing right now"
+        },
+        "es": {
+          "name": "Agentes",
+          "description": "Qué está haciendo ahora cada sesión de Claude Code, Codex, Cursor, Antigravity y otros agentes"
+        }
+      }
     },
     {
       "id": "agentes-resumo",
@@ -555,7 +899,17 @@
       ],
       "network": false,
       "author": "Fernando Wahl",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agents: Summary",
+          "description": "How many AI agents are waiting for you, working or stopped with an error"
+        },
+        "es": {
+          "name": "Agentes: resumen",
+          "description": "Cuántos agentes de IA te esperan, trabajan o se detuvieron con error"
+        }
+      }
     },
     {
       "id": "caixa-de-entrada",
@@ -572,7 +926,19 @@
       "network": false,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Novo nome: Avisos na mesa, para não confundir com e-mail."
+      "changes": "Novo nome: Avisos na mesa, para não confundir com e-mail.",
+      "localized": {
+        "en": {
+          "name": "Desktop Notices",
+          "description": "Notices your scripts, n8n and AI agents send to DeskWeb (does not read email)",
+          "changes": "New name: Desktop Notices, so it is not confused with email."
+        },
+        "es": {
+          "name": "Avisos en el escritorio",
+          "description": "Avisos que tus scripts, n8n y agentes de IA envían a DeskWeb (no lee correo)",
+          "changes": "Nuevo nombre: Avisos en el escritorio, para no confundirlo con el correo."
+        }
+      }
     }
   ]
 }

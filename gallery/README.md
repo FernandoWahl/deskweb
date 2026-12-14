@@ -18,6 +18,7 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 | `author` | Quem fez (opcional). Ponha também no bloco `<widget>`, para aparecer na Biblioteca depois de instalado |
 | `github` | Usuário do GitHub de quem fez, como `FernandoWahl` (opcional): a galeria mostra o link do perfil |
 | `preview` | `previews/<id>.png` (opcional) |
+| `localized` | `name`, `description` e `changes` por idioma do app: `{"en": {...}, "es": {...}}`. O que faltar aparece em português; os testes exigem todos os idiomas de `locales/`. |
 
 3. Rode `npm --prefix web test`: `web/src/compiler/gallery.test.ts` compila e renderiza cada widget e confere o índice.
 

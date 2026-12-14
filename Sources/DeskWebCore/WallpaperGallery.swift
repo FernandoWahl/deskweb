@@ -18,11 +18,12 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
     public var author: String?
     public var github: String?
     public var preview: String?
+    public var localized: [String: GalleryText]?
 
     public init(id: String, name: String, description: String, category: WallpaperCategory, version: String,
                 file: String, icon: String = "photo", network: Bool = false, interactive: Bool = false,
                 capabilities: [WallpaperCapability] = [], changes: String? = nil, author: String? = nil,
-                github: String? = nil, preview: String? = nil) {
+                github: String? = nil, preview: String? = nil, localized: [String: GalleryText]? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -37,6 +38,7 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
         self.author = author
         self.github = github
         self.preview = preview
+        self.localized = localized
     }
 
     public init(from decoder: Decoder) throws {
@@ -55,6 +57,17 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
         author = try c.decodeIfPresent(String.self, forKey: .author)
         github = try c.decodeIfPresent(String.self, forKey: .github)
         preview = try c.decodeIfPresent(String.self, forKey: .preview)
+        localized = try? c.decodeIfPresent([String: GalleryText].self, forKey: .localized)
+    }
+
+    /// Com nome, descrição e novidades no idioma (código de `AppLocalization`), quando o index traz.
+    public func translated(to language: String) -> WallpaperGalleryEntry {
+        guard let text = localized?[language] else { return self }
+        var copy = self
+        copy.name = text.name ?? name
+        copy.description = text.description ?? description
+        copy.changes = text.changes ?? changes
+        return copy
     }
 
     /// Só nomes simples de arquivo: nada de pastas, `..` ou caminhos absolutos vindos da rede.

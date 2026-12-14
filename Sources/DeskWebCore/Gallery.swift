@@ -6,6 +6,20 @@ public enum GalleryCategory: String, CaseIterable, Codable {
     case mac, sky, time, productivity
 }
 
+/// Nome, descrição e novidades em outro idioma (campo `localized` do index.json, por código: "en", "es").
+/// O que faltar fica em português.
+public struct GalleryText: Codable, Equatable {
+    public var name: String?
+    public var description: String?
+    public var changes: String?
+
+    public init(name: String? = nil, description: String? = nil, changes: String? = nil) {
+        self.name = name
+        self.description = description
+        self.changes = changes
+    }
+}
+
 /// Um widget da galeria, como está no `gallery/index.json` do repositório.
 public struct GalleryEntry: Codable, Equatable, Identifiable {
     public var id: String
@@ -27,9 +41,11 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     public var github: String?
     /// Imagem de prévia dentro da pasta da galeria (opcional).
     public var preview: String?
+    public var localized: [String: GalleryText]?
 
     public init(id: String, name: String, description: String, category: GalleryCategory, version: String, file: String,
-                icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, github: String? = nil, preview: String? = nil) {
+                icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, github: String? = nil,
+                preview: String? = nil, localized: [String: GalleryText]? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -43,6 +59,36 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
         self.author = author
         self.github = github
         self.preview = preview
+        self.localized = localized
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        description = try c.decode(String.self, forKey: .description)
+        category = try c.decode(GalleryCategory.self, forKey: .category)
+        version = try c.decode(String.self, forKey: .version)
+        file = try c.decode(String.self, forKey: .file)
+        icon = try c.decode(String.self, forKey: .icon)
+        size = try c.decode([Int].self, forKey: .size)
+        network = try c.decode(Bool.self, forKey: .network)
+        changes = try c.decodeIfPresent(String.self, forKey: .changes)
+        author = try c.decodeIfPresent(String.self, forKey: .author)
+        github = try c.decodeIfPresent(String.self, forKey: .github)
+        preview = try c.decodeIfPresent(String.self, forKey: .preview)
+        // Tradução malformada não tira o widget da lista: só fica em português.
+        localized = try? c.decodeIfPresent([String: GalleryText].self, forKey: .localized)
+    }
+
+    /// Com nome, descrição e novidades no idioma (código de `AppLocalization`), quando o index traz.
+    public func translated(to language: String) -> GalleryEntry {
+        guard let text = localized?[language] else { return self }
+        var copy = self
+        copy.name = text.name ?? name
+        copy.description = text.description ?? description
+        copy.changes = text.changes ?? changes
+        return copy
     }
 
     /// Só nomes simples de arquivo: nada de pastas, `..` ou caminhos absolutos vindos da rede.

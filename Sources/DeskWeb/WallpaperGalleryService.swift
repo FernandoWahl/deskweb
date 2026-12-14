@@ -14,7 +14,9 @@ final class WallpaperGalleryService: ObservableObject {
         URL(string: "https://raw.githubusercontent.com/\(UpdateChecker.repository)/main/wallpapers/")!
     }
 
+    /// A lista no idioma do app; `all` guarda como veio do index.
     @Published private(set) var entries: [WallpaperGalleryEntry] = []
+    private var all: [WallpaperGalleryEntry] = [] { didSet { translate() } }
     @Published private(set) var statuses: [String: GalleryStatus] = [:]
     @Published private(set) var loading = false
     @Published private(set) var lastUpdated: Date?
@@ -28,6 +30,7 @@ final class WallpaperGalleryService: ObservableObject {
     private let libraryChanged: () -> Void
     private var timer: Timer?
     private var observer: NSObjectProtocol?
+    private var languageObserver: NSObjectProtocol?
 
     private enum Keys {
         static let base = "wallpaperGalleryURL"
@@ -43,16 +46,23 @@ final class WallpaperGalleryService: ObservableObject {
         installs = WallpaperGalleryInstalls(defaults: defaults)
         lastUpdated = defaults.object(forKey: Keys.lastCheck) as? Date
         if let data = try? Data(contentsOf: cacheFile), let index = try? WallpaperGalleryIndex.decode(data) {
-            entries = index.wallpapers
+            all = index.wallpapers
         }
         recompute()
         observer = NotificationCenter.default.addObserver(forName: .deskwebWallpaperLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.recompute()
         }
+        languageObserver = NotificationCenter.default.addObserver(forName: AppLocalization.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.translate()
+        }
     }
 
     deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        [observer, languageObserver].compactMap { $0 }.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    private func translate() {
+        entries = all.map { $0.translated(to: AppLocalization.code) }
     }
 
     var base: URL {
@@ -93,7 +103,7 @@ final class WallpaperGalleryService: ObservableObject {
             self.loading = false
             switch result.flatMap({ data in Result { (data, try WallpaperGalleryIndex.decode(data)) } }) {
             case .success(let (data, index)):
-                self.entries = index.wallpapers
+                self.all = index.wallpapers
                 self.fetchError = nil
                 self.lastUpdated = Date()
                 self.defaults.set(self.lastUpdated, forKey: Keys.lastCheck)

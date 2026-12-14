@@ -27,6 +27,27 @@ final class GalleryTests: XCTestCase {
         XCTAssertNil(index.widgets[2].preview, "prévia fora de previews/ é ignorada, o widget fica")
     }
 
+    func testTranslatedUsesLocalizedTextAndFallsBackToPortuguese() throws {
+        let json = """
+        {"widgets": [
+          {"id": "lua", "name": "Lua", "description": "Fase de hoje", "category": "sky", "version": "1.0", "file": "lua.widget.vue", "icon": "moon", "size": [1, 1], "network": false, "changes": "Fase certa",
+           "localized": {"en": {"name": "Moon", "description": "Today's phase"}, "es": {"name": "Luna", "description": "Fase de hoy", "changes": "Fase correcta"}}},
+          {"id": "sol", "name": "Sol", "description": "d", "category": "sky", "version": "1.0", "file": "sol.widget.vue", "icon": "sun.max", "size": [1, 1], "network": false,
+           "localized": {"en": 42}}
+        ]}
+        """
+        let index = try GalleryIndex.decode(Data(json.utf8))
+        XCTAssertEqual(index.widgets.map(\.id), ["lua", "sol"], "tradução malformada não tira o widget da lista")
+        let lua = index.widgets[0]
+
+        let en = lua.translated(to: "en")
+        XCTAssertEqual([en.name, en.description, en.changes], ["Moon", "Today's phase", "Fase certa"])
+        let es = lua.translated(to: "es")
+        XCTAssertEqual([es.name, es.description, es.changes], ["Luna", "Fase de hoy", "Fase correcta"])
+        XCTAssertEqual(lua.translated(to: "pt"), lua)
+        XCTAssertEqual(index.widgets[1].translated(to: "en").name, "Sol")
+    }
+
     func testDecodeRejectsNonJSON() {
         XCTAssertThrowsError(try GalleryIndex.decode(Data("<html>404</html>".utf8)))
     }

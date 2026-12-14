@@ -121,6 +121,36 @@ final class WallpaperCoreTests: XCTestCase {
         XCTAssertEqual(filtered.map(\.id), ["ceu-estacao"])
     }
 
+    func testGalleryEntryTranslated() throws {
+        let json = """
+        {"wallpapers": [{"id": "ceu-lago", "name": "Céu · Lago", "description": "Lago", "category": "sky", "version": "1.0",
+          "file": "ceu-lago.wallpaper.vue", "localized": {"en": {"name": "Sky · Lake"}}}]}
+        """
+        let entry = try XCTUnwrap(WallpaperGalleryIndex.decode(Data(json.utf8)).wallpapers.first)
+        XCTAssertEqual(entry.translated(to: "en").name, "Sky · Lake")
+        XCTAssertEqual(entry.translated(to: "en").description, "Lago", "o que falta fica em português")
+        XCTAssertEqual(entry.translated(to: "es"), entry)
+    }
+
+    /// O index publicado traz nome e descrição (e novidades, quando há) em todos os idiomas do app.
+    func testPublishedIndexesAreFullyTranslated() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let languages = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("locales").path)
+            .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
+        XCTAssertFalse(languages.isEmpty)
+        let widgets = try GalleryIndex.decode(Data(contentsOf: root.appendingPathComponent("gallery/index.json"))).widgets
+        let wallpapers = try WallpaperGalleryIndex.decode(Data(contentsOf: root.appendingPathComponent("wallpapers/index.json"))).wallpapers
+        let entries = widgets.map { ($0.id, $0.changes, $0.localized) } + wallpapers.map { ($0.id, $0.changes, $0.localized) }
+        for (id, changes, localized) in entries {
+            for language in languages {
+                let text = localized?[language]
+                XCTAssertNotNil(text?.name, "\(id): falta name em \(language)")
+                XCTAssertNotNil(text?.description, "\(id): falta description em \(language)")
+                if changes != nil { XCTAssertNotNil(text?.changes, "\(id): falta changes em \(language)") }
+            }
+        }
+    }
+
     func testMigratesV21SettingsToGalleryWallpaperAndRoundTripsCodable() throws {
         var sky = PageSettings(template: .sky, city: "Curitiba", latitude: -25.43, longitude: -49.27, infoBottom: 110, landscape: .station, weather: true)
         let migratedSky = WallpaperMigration.migrate(from: sky)
