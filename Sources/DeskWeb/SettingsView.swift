@@ -3,14 +3,13 @@ import EventKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, wallpapers, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
+    case wallpapers, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .screens: return String(localized: "Telas e URLs", bundle: .ui)
-        case .page: return String(localized: "Página padrão", bundle: .ui)
         case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
         case .wallpaperGuide: return String(localized: "Guia de papéis de parede", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
@@ -30,7 +29,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .screens: return "display.2"
-        case .page: return "clock"
         case .wallpapers: return "photo.on.rectangle.angled"
         case .wallpaperGuide: return "book.closed"
         case .widgets: return "square.grid.2x2"
@@ -63,7 +61,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.page, .wallpapers, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
+            case .page: return [.wallpapers, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
@@ -82,9 +80,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     /// Seções com algo para salvar mostram a barra Reverter/Salvar.
     /// Seções que mostram e gravam um perfil (com o aviso de qual).
-    var perProfile: Bool { self == .page || self == .wallpapers || self == .widgets || self == .screens }
+    var perProfile: Bool { self == .wallpapers || self == .widgets || self == .screens }
 
-    var editable: Bool { self == .screens || self == .page || self == .wallpapers || self == .metrics || self == .energy || self == .language }
+    var editable: Bool { self == .screens || self == .wallpapers || self == .metrics || self == .energy || self == .language }
 }
 
 struct SettingsView: View {
@@ -115,7 +113,7 @@ struct SettingsView: View {
             .safeAreaInset(edge: .bottom) { FooterButtons(selection: $model.pane) }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
-            let current = model.pane ?? .page
+            let current = model.pane ?? .wallpapers
             VStack(spacing: 0) {
                 ScrollView {
                     if current.perProfile {
@@ -124,7 +122,6 @@ struct SettingsView: View {
                     Group {
                         switch current {
                         case .screens: ScreensPane(model: model)
-                        case .page: PagePane(model: model)
                         case .wallpapers: WallpaperGalleryPane(model: model, gallery: model.wallpaperGallery)
                         case .wallpaperGuide: WallpaperGuidePane(model: model)
                         case .widgets: WidgetsPane(model: model, gallery: model.gallery)

@@ -109,23 +109,7 @@ struct WallpaperOptionsView: View {
                     }
                 }
             case .city:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(spec.label)
-                    HStack(spacing: 8) {
-                        TextField("Cidade", text: cityNameBinding(for: spec))
-                            .textFieldStyle(.roundedBorder)
-                        TextField(value: cityLatBinding(for: spec), format: .number, prompt: Text(verbatim: "Lat")) {
-                            EmptyView()
-                        }
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 78)
-                        TextField(value: cityLonBinding(for: spec), format: .number, prompt: Text(verbatim: "Lon")) {
-                            EmptyView()
-                        }
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 78)
-                    }
-                }
+                WallpaperCityField(label: spec.label, value: cityBinding(for: spec))
             case .color:
                 HStack {
                     Text(spec.label)
@@ -183,36 +167,72 @@ struct WallpaperOptionsView: View {
         resolved[spec.key]?.city ?? spec.default.city ?? WallpaperCityValue(city: "São Paulo", lat: -23.5505, lon: -46.6333)
     }
 
-    private func cityNameBinding(for spec: WallpaperOptionSpec) -> Binding<String> {
+    private func cityBinding(for spec: WallpaperOptionSpec) -> Binding<WallpaperCityValue> {
         Binding(
-            get: { currentCity(for: spec).city },
-            set: {
-                var c = currentCity(for: spec)
-                c.city = $0
-                values[spec.key] = .city(c)
-            }
+            get: { currentCity(for: spec) },
+            set: { values[spec.key] = .city($0) }
         )
     }
+}
 
-    private func cityLatBinding(for spec: WallpaperOptionSpec) -> Binding<Double> {
-        Binding(
-            get: { currentCity(for: spec).lat },
-            set: {
-                var c = currentCity(for: spec)
-                c.lat = max(-90, min(90, $0))
-                values[spec.key] = .city(c)
+private struct WallpaperCityField: View {
+    let label: String
+    @Binding var value: WallpaperCityValue
+    @StateObject private var search = CitySearch()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+            HStack(spacing: 8) {
+                TextField("Cidade", text: $search.query, prompt: Text("Cidade, bairro ou endereço"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { search.search() }
+                Button("Buscar") { search.search() }
+                    .disabled(search.query.trimmingCharacters(in: .whitespaces).isEmpty)
+                if search.searching { ProgressView().controlSize(.small) }
             }
-        )
+            if !search.results.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(search.results.enumerated()), id: \.element.id) { offset, result in
+                        if offset > 0 { Divider() }
+                        Button {
+                            value = WallpaperCityValue(city: result.city, lat: result.latitude, lon: result.longitude)
+                            search.clear()
+                            search.query = ""
+                        } label: {
+                            HStack {
+                                Text(result.label)
+                                Spacer()
+                                Text(Self.coordinates(result.latitude, result.longitude))
+                                    .font(.system(.caption, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
+            }
+            if let message = search.message {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
+                Text(value.city).fontWeight(.medium)
+                Text(Self.coordinates(value.lat, value.lon))
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
-    private func cityLonBinding(for spec: WallpaperOptionSpec) -> Binding<Double> {
-        Binding(
-            get: { currentCity(for: spec).lon },
-            set: {
-                var c = currentCity(for: spec)
-                c.lon = max(-180, min(180, $0))
-                values[spec.key] = .city(c)
-            }
-        )
+    private static func coordinates(_ lat: Double, _ lon: Double) -> String {
+        let ns = lat >= 0 ? "N" : "S"
+        let ew = lon >= 0 ? "E" : "W"
+        return String(format: "%.2f° %@, %.2f° %@", abs(lat), ns, abs(lon), ew)
     }
 }

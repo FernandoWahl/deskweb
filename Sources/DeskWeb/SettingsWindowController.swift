@@ -34,7 +34,7 @@ final class SettingsWindowController {
         window.center()
         let languageChanged = NotificationCenter.default.publisher(for: AppLocalization.didChange).map { _ in () }.prepend(())
         titleSubscription = model.$pane.combineLatest(languageChanged).sink { [weak window] pane, _ in
-            window?.title = (pane ?? .page).title
+            window?.title = (pane ?? .wallpapers).title
         }
         return window
     }
