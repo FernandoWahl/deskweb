@@ -23,6 +23,7 @@ const props = defineProps<{
   height: number
   paused: boolean
   often?: boolean
+  traffic?: number
   rareEvent?: RareEventTrigger | null
 }>()
 
@@ -63,6 +64,42 @@ const birds = useFlight(
   [40, 90],
   () => ({ y: props.height * between(0.2, 0.42), toRight: Math.random() < 0.5, duration: 38 }),
 )
+// Gaivotas planando no céu do mar (de dia e ao entardecer).
+const seagulls = useFlight(
+  () => props.landscape === 'sea' && (props.moments.day || props.moments.dusk || props.moments.dawn),
+  [12, 36],
+  [45, 110],
+  () => ({ y: props.height * between(0.24, 0.48), toRight: Math.random() < 0.5, duration: 42 }),
+)
+// Bando de pássaros sobre a floresta (dia e amanhecer; mais frequente com tráfego de rede alto).
+const forestBirds = ref<Flight | null>(null)
+let forestBirdId = 0
+useRecurring(
+  () => props.landscape === 'forest' && (props.moments.day || props.moments.dawn || props.moments.dusk) && !props.paused && !props.wet,
+  (first) => {
+    if (props.often) return between(3, 6)
+    const factor = 1.35 - Math.min(1, props.traffic ?? 0.25) * 0.75
+    return (first ? between(12, 36) : between(45, 110)) * factor
+  },
+  () => {
+    if (!forestBirds.value) {
+      forestBirds.value = { id: ++forestBirdId, y: props.height * between(0.32, 0.54), toRight: Math.random() < 0.5, duration: 30 }
+    }
+  },
+)
+const FOREST_FLOCK = [
+  [0, 0],
+  [-15, -7],
+  [-24, 6],
+  [-36, -4],
+  [-48, 8],
+]
+const GULLS = [
+  [0, 0],
+  [-22, -10],
+  [-36, 7],
+  [-56, -4],
+]
 const V = [
   [0, 0],
   [-16, -9],
@@ -103,6 +140,10 @@ watch(
       window.setTimeout(() => (manualVultures.value = false), 60_000)
     } else if (kind === 'birds' && props.landscape === 'hills') {
       birds.value = { id: ++manualFlightId, y: props.height * between(0.2, 0.42), toRight: Math.random() < 0.5, duration: 30 }
+    } else if (kind === 'seagulls' && props.landscape === 'sea') {
+      seagulls.value = { id: ++manualFlightId, y: props.height * between(0.24, 0.48), toRight: Math.random() < 0.5, duration: 32 }
+    } else if (kind === 'forestbirds' && props.landscape === 'forest') {
+      forestBirds.value = { id: ++manualFlightId, y: props.height * between(0.32, 0.54), toRight: Math.random() < 0.5, duration: 24 }
     }
   },
 )
@@ -225,6 +266,21 @@ const leaves = computed(() =>
       </g>
     </svg>
 
+    <svg
+      v-if="forestBirds"
+      :key="`fb${forestBirds.id}`"
+      class="flier forest-birds"
+      :style="{ top: `${forestBirds.y}px`, '--from': forestBirds.toRight ? '-80px' : `${width + 80}px`, '--to': forestBirds.toRight ? `${width + 80}px` : '-80px', animationDuration: often ? '10s' : `${forestBirds.duration}s` }"
+      width="68"
+      height="40"
+      viewBox="-56 -20 68 40"
+      @animationend.self="forestBirds = null"
+    >
+      <g :transform="forestBirds.toRight ? '' : 'translate(-46 0) scale(-1 1)'" fill="none" stroke="#1d2722" stroke-width="1.35" stroke-linecap="round">
+        <path v-for="(p, i) in FOREST_FLOCK" :key="i" class="flap" :style="{ animationDelay: `-${i * 0.16}s` }" :d="`M${p[0]! - 4.5} ${p[1]! - 1.8} Q${p[0]! - 2} ${p[1]! - 3.6} ${p[0]} ${p[1]} Q${p[0]! + 2} ${p[1]! - 3.6} ${p[0]! + 4.5} ${p[1]! - 1.8}`" />
+      </g>
+    </svg>
+
     <div
       v-for="(v, i) in vultures"
       :key="`v${i}`"
@@ -262,6 +318,32 @@ const leaves = computed(() =>
         </g>
       </svg>
     </template>
+
+    <svg
+      v-if="seagulls"
+      :key="`g${seagulls.id}`"
+      class="flier sea-gulls"
+      :style="{
+        top: `${seagulls.y}px`,
+        '--from': seagulls.toRight ? '-90px' : `${width + 90}px`,
+        '--to': seagulls.toRight ? `${width + 90}px` : '-90px',
+        animationDuration: often ? '14s' : `${seagulls.duration}s`,
+      }"
+      width="80"
+      height="46"
+      viewBox="-66 -22 80 46"
+      @animationend.self="seagulls = null"
+    >
+      <g :transform="seagulls.toRight ? '' : 'translate(-54 0) scale(-1 1)'" fill="none" stroke="#f2f6ff" stroke-width="1.5" stroke-linecap="round" :opacity="0.88 - night * 0.45">
+        <path
+          v-for="(p, i) in GULLS"
+          :key="i"
+          class="flap"
+          :style="{ animationDelay: `-${i * 0.24}s` }"
+          :d="`M${p[0]! - 7} ${p[1]! - 1} Q${p[0]! - 3.5} ${p[1]! - 5.5} ${p[0]} ${p[1]} Q${p[0]! + 3.5} ${p[1]! - 5.5} ${p[0]! + 7} ${p[1]! - 1}`"
+        />
+      </g>
+    </svg>
 
     <div v-for="b in bursts" :key="b.id" class="burst" :style="{ left: `${b.x}px`, top: `${b.y}px`, '--r': `${b.radius}px`, '--c': b.color }">
       <i v-for="(a, k) in b.sparks" :key="k" :style="{ '--a': `${a}deg` }" @animationend="k === 0 && doneBurst(b.id)" />

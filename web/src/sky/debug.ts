@@ -8,14 +8,32 @@ export type RareEventId =
   | 'fireworks'
   | 'meteor'
   | 'whale'
+  | 'dolphins'
   | 'boat'
+  | 'ship'
+  | 'fisher'
+  | 'seagulls'
+  | 'submarine'
+  | 'ghostship'
+  | 'biolum'
+  | 'iceberg'
   | 'caravan'
   | 'deer'
+  | 'fox'
+  | 'bear'
+  | 'wolf'
+  | 'owl'
+  | 'forestbirds'
+  | 'fireflies'
   | 'sheep'
   | 'birds'
   | 'eagle'
   | 'fish'
   | 'ducks'
+  | 'swan'
+  | 'rowboat'
+  | 'heron'
+  | 'dragonfly'
   | 'goats'
   | 'tractor'
   | 'car'
@@ -48,13 +66,26 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
   ],
   sea: [
     { id: 'whale', label: 'Baleia' },
+    { id: 'dolphins', label: 'Golfinhos' },
     { id: 'boat', label: 'Barco' },
+    { id: 'ship', label: 'Navio' },
+    { id: 'fisher', label: 'Pesqueiro' },
+    { id: 'seagulls', label: 'Gaivotas' },
+    { id: 'submarine', label: 'Submarino' },
+    { id: 'ghostship', label: 'Fantasma' },
+    { id: 'biolum', label: 'Biolum.' },
+    { id: 'iceberg', label: 'Iceberg' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],
   lake: [
     { id: 'fish', label: 'Peixe' },
     { id: 'ducks', label: 'Patos' },
+    { id: 'swan', label: 'Cisne' },
+    { id: 'rowboat', label: 'Barco' },
+    { id: 'heron', label: 'Garça' },
+    { id: 'dragonfly', label: 'Libélulas' },
+    { id: 'fireflies', label: 'Vaga-lumes' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],
@@ -88,6 +119,12 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
   ],
   forest: [
     { id: 'deer', label: 'Cervo' },
+    { id: 'fox', label: 'Raposa' },
+    { id: 'bear', label: 'Urso' },
+    { id: 'wolf', label: 'Lobo' },
+    { id: 'owl', label: 'Coruja' },
+    { id: 'forestbirds', label: 'Pássaros' },
+    { id: 'fireflies', label: 'Vaga-lumes' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],

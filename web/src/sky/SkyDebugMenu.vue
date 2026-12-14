@@ -140,6 +140,17 @@ const AGENT_OPTIONS: { value: CityAgentState | ''; label: string }[] = [
   { value: 'working', label: 'Trabalhando' },
 ]
 
+const MAC_HINTS: Partial<Record<Landscape, { cpu?: string; traffic?: string; agents?: string }>> = {
+  city: { cpu: 'janelas', traffic: 'trânsito', agents: 'estação e trem' },
+  mountains: { cpu: 'cabana', agents: 'teleférico e trilha' },
+  hills: { cpu: 'moinho e chaminé', traffic: 'estrada', agents: 'trator e celeiro' },
+  dunes: { cpu: 'acampamento', agents: 'fogueira e lampião' },
+  sea: { cpu: 'farol', traffic: 'barcos e navios', agents: 'píer e farol' },
+  forest: { cpu: 'fogueira e chaminé', traffic: 'rádio, pássaros e vaga-lumes', agents: 'torre e cabana' },
+  lake: { cpu: 'cabana na margem', traffic: 'barcos, patos e vaga-lumes', agents: 'lampião do deck' },
+}
+const macHints = computed(() => MAC_HINTS[activeLandscape.value] ?? null)
+
 function onKeydown(e: KeyboardEvent) {
   const tag = (e.target as HTMLElement | null)?.tagName
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
@@ -336,44 +347,48 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </div>
       </section>
 
-      <!-- 6. Simulador Cidade / Mac -->
-      <section v-if="activeLandscape === 'city'" class="group">
+      <!-- 6. Simulador de Atividade do Mac (CPU, Rede e Agentes nas paisagens conectadas) -->
+      <section v-if="macHints" class="group" data-section="mac-sim">
         <div class="group-head">
-          <span>Cidade &amp; Mac</span>
+          <span>Atividade do Mac</span>
         </div>
 
-        <div class="slider-row">
-          <span>CPU (janelas)</span>
-          <strong class="mono">{{ overrides.cpu === null ? 'Auto' : `${Math.round(overrides.cpu)}%` }}</strong>
-          <button v-if="overrides.cpu !== null" type="button" class="clear-x" title="Voltar ao automático" @click="apply({ cpu: null })">×</button>
-        </div>
-        <input
-          type="range"
-          class="slider"
-          min="0"
-          max="100"
-          step="5"
-          :value="overrides.cpu ?? 40"
-          @input="apply({ cpu: ($event.target as HTMLInputElement).value })"
-        />
+        <template v-if="macHints.cpu">
+          <div class="slider-row">
+            <span>CPU ({{ macHints.cpu }})</span>
+            <strong class="mono">{{ overrides.cpu === null ? 'Auto' : `${Math.round(overrides.cpu)}%` }}</strong>
+            <button v-if="overrides.cpu !== null" type="button" class="clear-x" title="Voltar ao automático" @click="apply({ cpu: null })">×</button>
+          </div>
+          <input
+            type="range"
+            class="slider"
+            min="0"
+            max="100"
+            step="5"
+            :value="overrides.cpu ?? 40"
+            @input="apply({ cpu: ($event.target as HTMLInputElement).value })"
+          />
+        </template>
 
-        <div class="slider-row">
-          <span>Rede (trânsito)</span>
-          <strong class="mono">{{ overrides.traffic === null ? 'Padrão' : `${Math.round(overrides.traffic * 100)}%` }}</strong>
-          <button v-if="overrides.traffic !== null" type="button" class="clear-x" title="Voltar ao padrão" @click="apply({ traffic: null })">×</button>
-        </div>
-        <input
-          type="range"
-          class="slider"
-          min="0"
-          max="100"
-          step="5"
-          :value="Math.round((overrides.traffic ?? 0.25) * 100)"
-          @input="apply({ traffic: (Number(($event.target as HTMLInputElement).value) / 100).toFixed(2) })"
-        />
+        <template v-if="macHints.traffic">
+          <div class="slider-row">
+            <span>Rede ({{ macHints.traffic }})</span>
+            <strong class="mono">{{ overrides.traffic === null ? 'Padrão' : `${Math.round(overrides.traffic * 100)}%` }}</strong>
+            <button v-if="overrides.traffic !== null" type="button" class="clear-x" title="Voltar ao padrão" @click="apply({ traffic: null })">×</button>
+          </div>
+          <input
+            type="range"
+            class="slider"
+            min="0"
+            max="100"
+            step="5"
+            :value="Math.round((overrides.traffic ?? 0.25) * 100)"
+            @input="apply({ traffic: (Number(($event.target as HTMLInputElement).value) / 100).toFixed(2) })"
+          />
+        </template>
 
-        <div class="row-inline">
-          <span class="sub-label">Agentes IA</span>
+        <div v-if="macHints.agents" class="row-inline">
+          <span class="sub-label">Agentes ({{ macHints.agents }})</span>
           <div class="pills">
             <button
               v-for="ag in AGENT_OPTIONS"
