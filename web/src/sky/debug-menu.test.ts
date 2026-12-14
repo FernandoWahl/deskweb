@@ -51,9 +51,9 @@ describe('modo debug e menu colapsável', () => {
     })
     app.mount(el)
 
-    // Começa aberto mostrando o painel de controles e todas as 8 paisagens
+    // Começa aberto mostrando o painel de controles e todas as paisagens
     expect(el.querySelector('.debug-panel')).not.toBeNull()
-    expect(el.querySelectorAll('[data-landscape]')).toHaveLength(8)
+    expect(el.querySelectorAll('[data-landscape]')).toHaveLength(LANDSCAPES.length)
 
     // Na Cidade, oferece simulação de helicóptero e trem entre os eventos raros
     expect(el.querySelector('[data-rare="helicopter"]')).not.toBeNull()

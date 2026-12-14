@@ -22,6 +22,7 @@ import SeaLife from './SeaLife.vue'
 import ForestLife from './ForestLife.vue'
 import LakeLife from './LakeLife.vue'
 import FieldLife from './FieldLife.vue'
+import StationLife from './StationLife.vue'
 import DesertSky from './DesertSky.vue'
 import { desertCover, desertSky, desertWeather } from './desert'
 import { FIREFLIES_BY_SEASON, agentActivity, isNewYear, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
@@ -135,6 +136,9 @@ onBeforeUnmount(() => {
 const { context, system } = useDeskweb()
 const paused = computed(() => system.value.power?.lowPowerMode === true)
 const trainSignal = ref(0)
+const bulletSignal = ref(0)
+const metroSignal = ref(0)
+const freightSignal = ref(0)
 
 const stars = makeStars()
 const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
@@ -354,6 +358,24 @@ const fieldProps = computed(() => ({
   agentState: agentState.value,
   rareEvent: props.rareEvent,
 }))
+const stationProps = computed(() => ({
+  colors: landColors.value,
+  night: nightLevel.value,
+  moments: moments.value,
+  season: season.value,
+  wind: wind.value,
+  snowy: groundCover.value === 'snow',
+  width: size.value.width,
+  paused: paused.value,
+  often: props.meteorsOften,
+  cpu: cpu.value,
+  traffic: traffic.value,
+  agentState: agentState.value,
+  rareEvent: props.rareEvent,
+  bulletSignal: bulletSignal.value,
+  metroSignal: metroSignal.value,
+  freightSignal: freightSignal.value,
+}))
 
 /** Quem brilha na água (mar e lago): o sol acima do horizonte; senão, a lua. */
 const reflection = computed<Reflection | null>(() => {
@@ -503,10 +525,13 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :season="season"
       :rare-event="rareEvent"
       @call-train="trainSignal++"
+      @call-bullet="bulletSignal++"
+      @call-metro="metroSignal++"
+      @call-freight="freightSignal++"
     >
-      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /></template>
-      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /></template>
-      <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="front" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="front" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="front" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="front" v-bind="fieldProps" /></template>
+      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /></template>
+      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /></template>
+      <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="front" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="front" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="front" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="front" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="front" v-bind="stationProps" /></template>
     </SkyLandscape>
 
     <SkyLife

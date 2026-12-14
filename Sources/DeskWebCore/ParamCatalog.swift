@@ -66,7 +66,7 @@ public enum ParamCatalog {
             base("settings.skyClock", "deskweb_sky_clock", "1", "Céu: hora no alto (1 ou 0)"),
             base("settings.skyDate", "deskweb_sky_date", "1", "Céu: data no alto (1 ou 0)"),
             base("settings.skyPlace", "deskweb_sky_place", "1", "Céu: cidade no alto (1 ou 0)"),
-            base("settings.landscape", "deskweb_landscape", "mountains", "Céu: paisagem (mountains, hills, dunes, sea, city, forest, lake, field)"),
+            base("settings.landscape", "deskweb_landscape", "mountains", "Céu: paisagem (mountains, hills, dunes, sea, city, forest, lake, field, station)"),
             base("settings.sunPath", "deskweb_sun_path", "1", "Céu: pontilhado do caminho do sol (1 ou 0)"),
             base("settings.weather", "deskweb_weather", "0", "Céu: clima ao vivo ligado (1 ou 0)"),
             base("settings.weatherEffects", "deskweb_weather_effects", "1", "Céu: chuva, nuvens e neve na cena (1 ou 0)"),
