@@ -85,9 +85,10 @@ describe('paisagem', () => {
     expect(resolveOptions('?landscape=xyz', withLandscape('forest')).landscape).toBe('forest')
     expect(resolveOptions('', withLandscape('xyz')).landscape).toBe('mountains')
   })
-  it('desliga hora, data e cidade pelos ajustes ou pela URL', () => {
+  it('desliga hora, data, cidade e faixa inferior pelos ajustes ou pela URL (inclusive com text=0)', () => {
     const ctx = { settings: { skyClock: false, skyDate: true, skyPlace: false } } as never
-    expect(resolveOptions('', ctx)).toMatchObject({ clock: false, date: true, place: false })
-    expect(resolveOptions('?clock=1&date=0', ctx)).toMatchObject({ clock: true, date: false, place: false })
+    expect(resolveOptions('', ctx)).toMatchObject({ clock: false, date: true, place: false, info: true })
+    expect(resolveOptions('?clock=1&date=0&info=0', ctx)).toMatchObject({ clock: true, date: false, place: false, info: false })
+    expect(resolveOptions('?text=0', null)).toMatchObject({ clock: false, date: false, place: false, info: false })
   })
 })

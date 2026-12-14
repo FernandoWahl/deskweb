@@ -1,0 +1,646 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RARE_EVENTS_BY_LANDSCAPE, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
+import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
+import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
+import { CLIMATES, CLIMATE_TITLES, parseClimate } from './weather'
+
+const props = defineProps<{
+  search: string
+}>()
+
+const emit = defineEmits<{
+  updateSearch: [next: string]
+  triggerRare: [kind: RareEventId]
+}>()
+
+const collapsed = ref(false)
+
+const params = computed(() => new URLSearchParams(props.search))
+const activeLandscape = computed<Landscape>(() => parseLandscape(params.value.get('landscape')) ?? DEFAULT_LANDSCAPE)
+const rareEvents = computed(() => RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value])
+const activeClimate = computed(() => parseClimate(params.value.get('weather')) ?? '')
+const activeSeason = computed<Season | ''>(() => parseSeason(params.value.get('season')) ?? '')
+const overrides = computed(() => parseDebugOverrides(props.search))
+
+const textAllOff = computed(() => params.value.get('text') === '0')
+const clockOn = computed(() => (params.value.get('clock') ?? (textAllOff.value ? '0' : '1')) !== '0')
+const dateOn = computed(() => (params.value.get('date') ?? (textAllOff.value ? '0' : '1')) !== '0')
+const placeOn = computed(() => (params.value.get('place') ?? (textAllOff.value ? '0' : '1')) !== '0')
+const infoOn = computed(() => (params.value.get('info') ?? (textAllOff.value ? '0' : '1')) !== '0')
+const sunPathOn = computed(() => params.value.get('sunpath') !== '0')
+const allTextsHidden = computed(() => !clockOn.value && !dateOn.value && !placeOn.value && !infoOn.value)
+
+const currentSpeed = computed(() => {
+  const s = params.value.get('speed')
+  if (s !== null) return Number.parseFloat(s)
+  return params.value.has('at') ? 0 : 1
+})
+
+/** Minutos desde 00:00 para o slider de horário. */
+const timeMinutes = computed(() => {
+  const at = params.value.get('at')
+  const d = at ? new Date(at) : new Date()
+  const valid = Number.isNaN(d.getTime()) ? new Date() : d
+  return valid.getHours() * 60 + valid.getMinutes()
+})
+
+const timeLabel = computed(() => {
+  const total = timeMinutes.value
+  const hh = String(Math.floor(total / 60)).padStart(2, '0')
+  const mm = String(total % 60).padStart(2, '0')
+  return params.value.has('at') ? `${hh}:${mm}` : `Agora (${hh}:${mm})`
+})
+
+function apply(patch: Record<string, string | null | undefined>) {
+  emit('updateSearch', patchSearch(props.search, patch))
+}
+
+function setLandscape(id: Landscape) {
+  apply({ landscape: id })
+}
+
+function setTimeMinutes(mins: number) {
+  const hh = String(Math.floor(mins / 60)).padStart(2, '0')
+  const mm = String(mins % 60).padStart(2, '0')
+  const currentAt = params.value.get('at')
+  const datePart = currentAt && /^\d{4}-\d{2}-\d{2}/.test(currentAt) ? currentAt.slice(0, 10) : todayISO()
+  apply({ at: `${datePart}T${hh}:${mm}` })
+}
+
+function todayISO() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyear') {
+  const day = todayISO()
+  switch (kind) {
+    case 'now':
+      apply({ at: null, speed: null })
+      break
+    case 'dawn':
+      apply({ at: `${day}T05:35` })
+      break
+    case 'day':
+      apply({ at: `${day}T15:00` })
+      break
+    case 'dusk':
+      apply({ at: `${day}T18:35` })
+      break
+    case 'night':
+      apply({ at: `${day}T21:30` })
+      break
+    case 'newyear':
+      apply({ at: `${new Date().getFullYear()}-12-31T23:55` })
+      break
+  }
+}
+
+function setSpeed(speed: number) {
+  if (speed === 1 && !params.value.has('at')) apply({ speed: null })
+  else apply({ speed: String(speed) })
+}
+
+function toggleAllText() {
+  if (allTextsHidden.value) {
+    apply({ text: null, clock: null, date: null, place: null, info: null })
+  } else {
+    apply({ text: '0', clock: null, date: null, place: null, info: null })
+  }
+}
+
+function toggleTextPart(key: 'clock' | 'date' | 'place' | 'info', current: boolean) {
+  if (textAllOff.value) {
+    // Expande text=0 nas partes individuais e liga só a clicada
+    const base: Record<string, string | null> = {
+      text: null,
+      clock: '0',
+      date: '0',
+      place: '0',
+      info: '0',
+    }
+    base[key] = '1'
+    apply(base)
+  } else {
+    apply({ [key]: current ? '0' : null })
+  }
+}
+
+const SEASON_LABELS: Record<Season, string> = {
+  spring: 'Primavera',
+  summer: 'Verão',
+  autumn: 'Outono',
+  winter: 'Inverno',
+}
+
+const AGENT_OPTIONS: { value: CityAgentState | ''; label: string }[] = [
+  { value: '', label: 'Inativo' },
+  { value: 'waiting', label: 'Esperando' },
+  { value: 'working', label: 'Trabalhando' },
+]
+
+function onKeydown(e: KeyboardEvent) {
+  const tag = (e.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+  if ((e.key === 'd' || e.key === 'D') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    collapsed.value = !collapsed.value
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <aside class="debug-root" @click.stop>
+    <button
+      v-if="collapsed"
+      type="button"
+      class="debug-toggle"
+      data-action="expand"
+      title="Abrir menu de debug (tecla D)"
+      @click="collapsed = false"
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <line x1="4" y1="18" x2="20" y2="18" />
+        <circle cx="9" cy="6" r="2" fill="currentColor" />
+        <circle cx="15" cy="12" r="2" fill="currentColor" />
+        <circle cx="10" cy="18" r="2" fill="currentColor" />
+      </svg>
+      <span>Debug</span>
+      <kbd>D</kbd>
+    </button>
+
+    <div v-else class="debug-panel">
+      <header class="panel-head">
+        <span class="panel-title">Debug da Cena</span>
+        <button
+          type="button"
+          class="icon-btn"
+          data-action="collapse"
+          title="Recolher menu para ver tudo (tecla D)"
+          @click="collapsed = true"
+        >
+          <span>Ocultar</span>
+          <kbd>D</kbd>
+        </button>
+      </header>
+
+      <!-- 1. Paisagem -->
+      <section class="group">
+        <div class="group-head"><span>Paisagem</span></div>
+        <div class="grid-4">
+          <button
+            v-for="id in LANDSCAPES"
+            :key="id"
+            type="button"
+            class="chip-btn"
+            :class="{ active: activeLandscape === id }"
+            :data-landscape="id"
+            @click="setLandscape(id)"
+          >
+            {{ LANDSCAPE_TITLES[id] }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Horário e Velocidade -->
+      <section class="group">
+        <div class="group-head">
+          <span>Horário</span>
+          <strong class="mono">{{ timeLabel }}</strong>
+        </div>
+        <input
+          type="range"
+          class="slider"
+          min="0"
+          max="1435"
+          step="5"
+          :value="timeMinutes"
+          @input="setTimeMinutes(Number(($event.target as HTMLInputElement).value))"
+        />
+        <div class="grid-3">
+          <button type="button" class="chip-btn" :class="{ active: !params.has('at') }" @click="setTimePreset('now')">Agora</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('dawn')">Aurora</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('day')">Dia</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('dusk')">Pôr do sol</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('night')">Noite</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('newyear')">Réveillon</button>
+        </div>
+        <div class="row-inline">
+          <span class="sub-label">Velocidade</span>
+          <div class="pills">
+            <button
+              v-for="sp in [0, 1, 60, 300, 1200]"
+              :key="sp"
+              type="button"
+              class="mini-btn"
+              :class="{ active: currentSpeed === sp }"
+              @click="setSpeed(sp)"
+            >
+              {{ sp }}×
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Clima e Estação -->
+      <section class="group">
+        <div class="group-head"><span>Clima &amp; Estação</span></div>
+        <select
+          class="select"
+          :value="activeClimate"
+          @change="apply({ weather: ($event.target as HTMLSelectElement).value || null })"
+        >
+          <option value="">Sem clima forçado</option>
+          <option v-for="c in CLIMATES" :key="c" :value="c">{{ CLIMATE_TITLES[c] }}</option>
+        </select>
+        <div class="grid-5">
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: activeSeason === '' }"
+            @click="apply({ season: null })"
+          >
+            Auto
+          </button>
+          <button
+            v-for="s in SEASONS"
+            :key="s"
+            type="button"
+            class="chip-btn"
+            :class="{ active: activeSeason === s }"
+            @click="apply({ season: s })"
+          >
+            {{ SEASON_LABELS[s] }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Simular Eventos Raros -->
+      <section class="group">
+        <div class="group-head">
+          <span>Eventos raros</span>
+          <button
+            type="button"
+            class="link-btn"
+            :class="{ active: overrides.meteorsOften }"
+            @click="apply({ meteors: overrides.meteorsOften ? null : 'often' })"
+          >
+            {{ overrides.meteorsOften ? 'Auto rápido: ON' : 'Auto rápido' }}
+          </button>
+        </div>
+        <div class="grid-3">
+          <button
+            v-for="ev in rareEvents"
+            :key="ev.id"
+            type="button"
+            class="chip-btn"
+            :data-rare="ev.id"
+            @click="emit('triggerRare', ev.id)"
+          >
+            {{ ev.label }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 5. Informações e Elementos na Tela -->
+      <section class="group">
+        <div class="group-head">
+          <span>Informações na tela</span>
+          <button
+            type="button"
+            class="link-btn"
+            data-action="toggle-all-text"
+            @click="toggleAllText"
+          >
+            {{ allTextsHidden ? 'Mostrar textos' : 'Só desenho' }}
+          </button>
+        </div>
+        <div class="grid-3">
+          <button type="button" class="chip-btn" :class="{ active: clockOn }" @click="toggleTextPart('clock', clockOn)">Relógio</button>
+          <button type="button" class="chip-btn" :class="{ active: dateOn }" @click="toggleTextPart('date', dateOn)">Data</button>
+          <button type="button" class="chip-btn" :class="{ active: placeOn }" @click="toggleTextPart('place', placeOn)">Cidade</button>
+          <button type="button" class="chip-btn" :class="{ active: infoOn }" @click="toggleTextPart('info', infoOn)">Faixa inf.</button>
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: sunPathOn }"
+            @click="apply({ sunpath: sunPathOn ? '0' : null })"
+          >
+            Arco do sol
+          </button>
+        </div>
+      </section>
+
+      <!-- 6. Simulador Cidade / Mac -->
+      <section v-if="activeLandscape === 'city'" class="group">
+        <div class="group-head">
+          <span>Cidade &amp; Mac</span>
+        </div>
+
+        <div class="slider-row">
+          <span>CPU (janelas)</span>
+          <strong class="mono">{{ overrides.cpu === null ? 'Auto' : `${Math.round(overrides.cpu)}%` }}</strong>
+          <button v-if="overrides.cpu !== null" type="button" class="clear-x" title="Voltar ao automático" @click="apply({ cpu: null })">×</button>
+        </div>
+        <input
+          type="range"
+          class="slider"
+          min="0"
+          max="100"
+          step="5"
+          :value="overrides.cpu ?? 40"
+          @input="apply({ cpu: ($event.target as HTMLInputElement).value })"
+        />
+
+        <div class="slider-row">
+          <span>Rede (trânsito)</span>
+          <strong class="mono">{{ overrides.traffic === null ? 'Padrão' : `${Math.round(overrides.traffic * 100)}%` }}</strong>
+          <button v-if="overrides.traffic !== null" type="button" class="clear-x" title="Voltar ao padrão" @click="apply({ traffic: null })">×</button>
+        </div>
+        <input
+          type="range"
+          class="slider"
+          min="0"
+          max="100"
+          step="5"
+          :value="Math.round((overrides.traffic ?? 0.25) * 100)"
+          @input="apply({ traffic: (Number(($event.target as HTMLInputElement).value) / 100).toFixed(2) })"
+        />
+
+        <div class="row-inline">
+          <span class="sub-label">Agentes IA</span>
+          <div class="pills">
+            <button
+              v-for="ag in AGENT_OPTIONS"
+              :key="ag.label"
+              type="button"
+              class="mini-btn"
+              :class="{ active: (overrides.agents ?? '') === ag.value }"
+              @click="apply({ agents: ag.value || null })"
+            >
+              {{ ag.label }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="panel-foot">
+        <button
+          type="button"
+          class="reset-btn"
+          @click="emit('updateSearch', activeLandscape === DEFAULT_LANDSCAPE ? '' : `?landscape=${activeLandscape}`)"
+        >
+          Resetar ajustes da cena
+        </button>
+      </footer>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.debug-root {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 60;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #f3f6ff;
+  user-select: none;
+}
+
+.debug-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 17, 30, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #f3f6ff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.debug-toggle:hover {
+  opacity: 1;
+  background: rgba(16, 23, 40, 0.82);
+}
+
+.debug-panel {
+  width: 306px;
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(11, 16, 28, 0.76);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  opacity: 0.92;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e8eeff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  opacity: 0.85;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: rgba(235, 242, 255, 0.72);
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.chip-btn,
+.mini-btn {
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(240, 245, 255, 0.84);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.chip-btn:hover,
+.mini-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.chip-btn.active,
+.mini-btn.active {
+  background: rgba(100, 210, 255, 0.24);
+  border-color: rgba(100, 210, 255, 0.62);
+  color: #ffffff;
+}
+
+.row-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sub-label {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.pills {
+  display: flex;
+  gap: 3px;
+}
+.mini-btn {
+  padding: 3px 6px;
+  font-size: 10.5px;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(235, 242, 255, 0.78);
+}
+.slider-row span {
+  flex: 1;
+}
+.clear-x {
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.slider {
+  width: 100%;
+  height: 4px;
+  accent-color: #64d2ff;
+  cursor: pointer;
+}
+
+.select {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 28, 46, 0.9);
+  color: #f3f6ff;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.link-btn {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(100, 210, 255, 0.35);
+  background: rgba(100, 210, 255, 0.13);
+  color: #9ee4ff;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.link-btn:hover,
+.link-btn.active {
+  background: rgba(100, 210, 255, 0.28);
+  border-color: rgba(100, 210, 255, 0.65);
+  color: #ffffff;
+}
+
+.panel-foot {
+  display: flex;
+}
+.reset-btn {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(240, 245, 255, 0.75);
+  font-size: 11px;
+  cursor: pointer;
+}
+.reset-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+</style>

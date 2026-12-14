@@ -12,11 +12,15 @@ import ShootingStars from './ShootingStars.vue'
 import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
 import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
 import { createClock, isSimulated, type Simulation } from './clock'
+import type { RareEventTrigger } from './debug'
 import { mixHex } from './scene'
 import LandLife from './LandLife.vue'
 import SkyLife from './SkyLife.vue'
 import SkyWeather from './SkyWeather.vue'
-import { FIREFLIES_BY_SEASON, isNewYear, momentsFor, seasonFor, type Season } from './life'
+import DunesLife from './DunesLife.vue'
+import DesertSky from './DesertSky.vue'
+import { desertCover, desertSky, desertWeather } from './desert'
+import { FIREFLIES_BY_SEASON, agentActivity, isNewYear, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
 import { classifyWeather, weatherSummary } from './weather'
 import type { WeatherSnapshot } from '../deskweb/types'
 
@@ -46,6 +50,11 @@ const props = withDefaults(
     weatherInfo?: boolean
     /** Estação forçada (`?season=`); senão, pela data e latitude. */
     season?: Season | null
+    /** Overrides do modo debug (CPU, tráfego, agentes e chamada manual do trem). */
+    cpuOverride?: number | null
+    trafficOverride?: number | null
+    agentsOverride?: CityAgentState | null
+    rareEvent?: RareEventTrigger | null
   }>(),
   {
     info: true,
@@ -61,29 +70,47 @@ const props = withDefaults(
     weatherEffects: true,
     weatherInfo: true,
     season: null,
+    cpuOverride: null,
+    trafficOverride: null,
+    agentsOverride: null,
+    rareEvent: null,
   },
 )
 
 /** Recálculo do céu: o sol anda ~0,25° por minuto, então 10 s já fica contínuo. */
 const SKY_INTERVAL = 10_000
-/** Com o tempo acelerado, o céu é recalculado a cada quadro do relógio. */
-const fast = props.simulation.speed > 1
-const TICK = fast ? 200 : 1000
 
-const clock = createClock(props.simulation)
+let clock = createClock(props.simulation)
 const now = ref(clock())
 const sky = shallowRef(computeSky(now.value, props.location))
 const size = ref({ width: window.innerWidth, height: window.innerHeight })
 
 let lastSky = Date.now()
-const timer = window.setInterval(() => {
-  now.value = clock()
-  if (fast || Date.now() - lastSky >= SKY_INTERVAL) {
+let timer = 0
+function startTimer() {
+  window.clearInterval(timer)
+  const fast = props.simulation.speed > 1
+  timer = window.setInterval(() => {
+    now.value = clock()
+    if (fast || Date.now() - lastSky >= SKY_INTERVAL) {
+      sky.value = computeSky(now.value, props.location)
+      lastSky = Date.now()
+    }
+  }, fast ? 200 : 1000)
+}
+startTimer()
+
+// Simulação trocada no menu de debug ou cidade trocada nos Ajustes: recalcula na hora, sem recarregar.
+watch(
+  () => [props.simulation.start?.getTime() ?? null, props.simulation.speed],
+  () => {
+    clock = createClock(props.simulation)
+    now.value = clock()
     sky.value = computeSky(now.value, props.location)
     lastSky = Date.now()
-  }
-}, TICK)
-// Cidade trocada nos Ajustes: recalcula na hora, sem recarregar.
+    startTimer()
+  },
+)
 watch(
   () => [props.location.lat, props.location.lon],
   () => {
@@ -99,8 +126,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
 })
 
-const { system } = useDeskweb()
+const { context, system } = useDeskweb()
 const paused = computed(() => system.value.power?.lowPowerMode === true)
+const trainSignal = ref(0)
 
 const stars = makeStars()
 const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
@@ -120,18 +148,48 @@ const weatherScene = computed(() =>
 )
 /** Efeitos na cena: só com o clima e a opção ligados. */
 const effects = computed(() => (props.weatherEffects ? weatherScene.value : null))
-const cloudCover = computed(() => effects.value?.clouds ?? 0)
+// No deserto não chove nem fica nublado: o clima vira poeira, virga, tempestade de areia, miragem...
+const dunes = computed(() => props.landscape === 'dunes')
+const desert = computed(() =>
+  dunes.value
+    ? desertWeather(effects.value, {
+        hour: now.value.getHours(),
+        day: sky.value.sunAltitude > 0,
+        cpu: cpu.value,
+        rainRecently: !!effects.value && !!props.weather?.snapshot.rainRecently,
+      })
+    : null,
+)
+/** O que o SkyWeather desenha: no deserto, sem nuvens, chuva, neve nem neblina. */
+const skyEffects = computed(() => (effects.value && dunes.value ? desertSky(effects.value) : effects.value))
+const cloudCover = computed(() => (desert.value ? desertCover(desert.value) : (effects.value?.clouds ?? 0)))
 /** Quanto do sol, da lua e das estrelas passa pelas nuvens. */
 const veil = computed(() => 1 - cloudCover.value * 0.85)
 const night = computed(() => colors.value.stars > 0.9 && cloudCover.value < 0.5)
 const nightLevel = computed(() => colors.value.stars)
-const wet = computed(() => !!effects.value && (effects.value.rain > 0 || effects.value.snow > 0))
-const groundCover = computed(() => (effects.value?.snow ? 'snow' : effects.value?.frost ? 'frost' : null))
+const wet = computed(() => !dunes.value && !!effects.value && (effects.value.rain > 0 || effects.value.snow > 0))
+const groundCover = computed(() => {
+  if (desert.value) return desert.value.frost ? 'frost' : null
+  return effects.value?.snow ? 'snow' : effects.value?.frost ? 'frost' : null
+})
 /** Céu carregado escurece a paisagem (de dia; à noite ela já é escura). */
 const landColors = computed(() => {
+  if (desert.value) return desertLand(colors.value.mountains, desert.value)
   const dim = (effects.value?.overcast ?? 0) * 0.35 * (1 - nightLevel.value)
   return dim > 0 ? (colors.value.mountains.map((c) => mixHex(c, '#4b525e', dim)) as [string, string, string]) : colors.value.mountains
 })
+const SAND = ['#e6b46e', '#cf9655', '#7a5634']
+/** Deserto: a poeira deixa a areia ocre, a tempestade alaranjada e a umidade mais escura. */
+function desertLand(base: readonly [string, string, string], d: NonNullable<typeof desert.value>): [string, string, string] {
+  const day = 1 - nightLevel.value
+  return base.map((c, i) => {
+    // De dia a areia puxa para o ocre (menos na camada da frente, onde fica o texto).
+    let out = mixHex(c, SAND[i]!, [0.62, 0.55, 0.34][i]! * day)
+    out = mixHex(out, '#b88d5a', d.dust * 0.25 * day)
+    if (d.sandstorm) out = mixHex(out, '#9a5a32', 0.35)
+    return mixHex(out, '#4e3a28', d.wetSand * 0.35 * (1 - nightLevel.value * 0.5))
+  }) as [string, string, string]
+}
 const weatherText = computed(() => (props.weatherInfo && weatherScene.value ? weatherSummary(weatherScene.value) : null))
 
 // ——— Vida nos biomas ———
@@ -140,7 +198,15 @@ const moments = computed(() => momentsFor(sky.value.sunAltitude, sky.value.morni
 const newYear = computed(() => isNewYear(now.value))
 /** Sem clima, uma brisa leve balança o capim e gira o moinho. */
 const wind = computed(() => effects.value?.wind ?? 0.15)
-const cpu = computed(() => system.value.cpu?.usage ?? null)
+const cpu = computed(() => props.cpuOverride ?? system.value.cpu?.usage ?? null)
+const traffic = computed(() => {
+  if (props.trafficOverride !== null && props.trafficOverride !== undefined) return props.trafficOverride
+  const net = system.value.network
+  return net ? networkTrafficLevel(net.download + net.upload) : 0.25
+})
+const agentState = computed<CityAgentState>(() => props.agentsOverride ?? agentActivity(context.value?.agents))
+/** Sol na caixa da paisagem (0 a 1440), para a sombra nas faces das dunas. */
+const sunX = computed(() => (sunPoint.value && sky.value.sunAltitude > -2 ? (sunPoint.value.x / Math.max(1, size.value.width)) * 1440 : null))
 const layers = computed(() => silhouettes(props.landscape))
 const sunForWeather = computed(() => (sunPoint.value ? { x: sunPoint.value.x, altitude: sky.value.sunAltitude } : null))
 const lifeProps = computed(() => ({
@@ -155,6 +221,30 @@ const lifeProps = computed(() => ({
   width: size.value.width,
   paused: paused.value,
   often: props.meteorsOften,
+  traffic: traffic.value,
+  agentState: agentState.value,
+  trainSignal: trainSignal.value,
+  rareEvent: props.rareEvent,
+  hour: now.value.getHours(),
+  cloudCover: cloudCover.value,
+  cpu: cpu.value,
+  puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow),
+}))
+const dunesProps = computed(() => ({
+  layers: layers.value,
+  colors: landColors.value,
+  night: nightLevel.value,
+  moments: moments.value,
+  wind: wind.value,
+  width: size.value.width,
+  paused: paused.value,
+  often: props.meteorsOften,
+  hour: now.value.getHours(),
+  cpu: cpu.value,
+  agentState: agentState.value,
+  rareEvent: props.rareEvent,
+  desert: desert.value!,
+  sunX: sunX.value,
 }))
 
 /** Quem brilha na água (mar e lago): o sol acima do horizonte; senão, a lua. */
@@ -222,6 +312,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :width="size.width"
       :height="size.height"
       :often="meteorsOften"
+      :rare-event="rareEvent"
     />
 
     <svg v-if="sunPath" class="layer" aria-hidden="true" :width="size.width" :height="size.height" :viewBox="`0 0 ${size.width} ${size.height}`">
@@ -274,9 +365,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
     </template>
 
     <SkyWeather
-      v-if="effects"
+      v-if="skyEffects"
       part="sky"
-      :scene="effects"
+      :scene="skyEffects"
       :night="nightLevel"
       :sun="sunForWeather"
       :width="size.width"
@@ -284,6 +375,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :paused="paused"
       :often="meteorsOften"
     />
+
+    <DesertSky v-if="desert" part="sky" :desert="desert" :night="nightLevel" :paused="paused" />
 
     <SkyLandscape
       :landscape="landscape"
@@ -295,12 +388,15 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :height="size.height"
       :often="meteorsOften"
       :cpu="landscape === 'city' ? cpu : null"
-      :firefly-count="FIREFLIES_BY_SEASON[season]"
+      :firefly-count="landscape === 'hills' ? (season === 'summer' ? 20 : 0) : FIREFLIES_BY_SEASON[season]"
       :cover="groundCover"
+      :wet="wet"
+      :rare-event="rareEvent"
+      @call-train="trainSignal++"
     >
-      <template #back><LandLife part="back" v-bind="lifeProps" /></template>
-      <template #mid><LandLife part="mid" v-bind="lifeProps" /></template>
-      <template #front><LandLife part="front" v-bind="lifeProps" /></template>
+      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /></template>
+      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /></template>
+      <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /></template>
     </SkyLandscape>
 
     <SkyLife
@@ -310,16 +406,20 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :season="season"
       :new-year="newYear"
       :wet="wet"
+      :hour="now.getHours()"
       :width="size.width"
       :height="size.height"
       :paused="paused"
       :often="meteorsOften"
+      :rare-event="rareEvent"
     />
 
+    <DesertSky v-if="desert" part="air" :desert="desert" :night="nightLevel" :paused="paused" />
+
     <SkyWeather
-      v-if="effects"
+      v-if="skyEffects"
       part="air"
-      :scene="effects"
+      :scene="skyEffects"
       :night="nightLevel"
       :sun="sunForWeather"
       :width="size.width"

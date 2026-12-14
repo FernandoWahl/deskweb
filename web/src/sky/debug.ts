@@ -1,0 +1,143 @@
+import type { Landscape } from './landscapes'
+import type { CityAgentState } from './life'
+
+export type RareEventId =
+  | 'helicopter'
+  | 'train'
+  | 'plane'
+  | 'fireworks'
+  | 'meteor'
+  | 'whale'
+  | 'boat'
+  | 'caravan'
+  | 'deer'
+  | 'sheep'
+  | 'birds'
+  | 'eagle'
+  | 'fish'
+  | 'ducks'
+  | 'goats'
+  | 'tractor'
+  | 'car'
+  | 'balloons'
+  | 'steamtrain'
+  | 'hare'
+  | 'cropcircle'
+  | 'dustdevil'
+  | 'fennec'
+  | 'lizard'
+  | 'scarab'
+  | 'vultures'
+  | 'ufo'
+
+export interface RareEventTrigger {
+  seq: number
+  kind: RareEventId
+}
+
+const UFO = { id: 'ufo', label: 'OVNI 👽' } as const
+
+export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEventId; label: string }[]> = {
+  city: [
+    { id: 'helicopter', label: 'Helicóptero' },
+    { id: 'train', label: 'Trem aéreo' },
+    { id: 'plane', label: 'Avião' },
+    { id: 'fireworks', label: 'Fogos' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  sea: [
+    { id: 'whale', label: 'Baleia' },
+    { id: 'boat', label: 'Barco' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  lake: [
+    { id: 'fish', label: 'Peixe' },
+    { id: 'ducks', label: 'Patos' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  mountains: [
+    { id: 'eagle', label: 'Águia' },
+    { id: 'goats', label: 'Cabras' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  hills: [
+    { id: 'sheep', label: 'Ovelhas' },
+    { id: 'tractor', label: 'Trator' },
+    { id: 'car', label: 'Carro' },
+    { id: 'balloons', label: 'Balões' },
+    { id: 'steamtrain', label: 'Trem a vapor' },
+    { id: 'hare', label: 'Lebre' },
+    { id: 'cropcircle', label: 'Círculo no trigo' },
+    { id: 'birds', label: 'Bando em V' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  dunes: [
+    { id: 'caravan', label: 'Caravana' },
+    { id: 'dustdevil', label: 'Redemoinho' },
+    { id: 'fennec', label: 'Feneco' },
+    { id: 'lizard', label: 'Lagarto' },
+    { id: 'scarab', label: 'Escaravelho' },
+    { id: 'vultures', label: 'Urubus' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  forest: [
+    { id: 'deer', label: 'Cervo' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  field: [
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+}
+
+export interface DebugOverrides {
+  cpu: number | null
+  traffic: number | null
+  agents: CityAgentState | null
+  meteorsOften: boolean
+}
+
+/**
+ * O modo debug fica ativo automaticamente fora do DeskWeb.app real (sem ponte ou com `version === 'mock'` do `npm run dev`),
+ * a menos que `?debug=0`. Dentro do DeskWeb.app real, só aparece se `?debug=1` (ou `?debug`).
+ */
+export function isDebugEnabled(search: string, appVersion: string | null | undefined): boolean {
+  const params = new URLSearchParams(search)
+  const raw = params.get('debug')
+  if (raw === '0') return false
+  if (params.has('debug')) return true
+  const isRealApp = Boolean(appVersion && appVersion !== 'mock')
+  return !isRealApp
+}
+
+export function parseDebugOverrides(search: string): DebugOverrides {
+  const params = new URLSearchParams(search)
+  const cpuRaw = params.has('cpu') ? Number.parseFloat(params.get('cpu')!) : Number.NaN
+  const trafficRaw = params.has('traffic') ? Number.parseFloat(params.get('traffic')!) : Number.NaN
+  const agentsRaw = params.get('agents')
+
+  return {
+    cpu: Number.isFinite(cpuRaw) ? Math.min(100, Math.max(0, cpuRaw)) : null,
+    traffic: Number.isFinite(trafficRaw) ? Math.min(1, Math.max(0, trafficRaw)) : null,
+    agents: agentsRaw === 'working' || agentsRaw === 'waiting' || agentsRaw === 'idle' ? agentsRaw : null,
+    meteorsOften: params.get('meteors') === 'often',
+  }
+}
+
+/** Aplica alterações na query string removendo chaves com valor `null` ou vazio. */
+export function patchSearch(currentSearch: string, patch: Record<string, string | null | undefined>): string {
+  const params = new URLSearchParams(currentSearch)
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null || value === undefined || value === '') params.delete(key)
+    else params.set(key, value)
+  }
+  const str = params.toString()
+  return str ? `?${str}` : ''
+}
