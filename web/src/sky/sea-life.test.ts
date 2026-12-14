@@ -136,9 +136,9 @@ describe('Mar — Fases 1, 2 e 3', () => {
     const busy = mountAgent(95, 'working')
     const waiting = mountAgent(20, 'waiting')
 
-    const calmBeam = Number.parseFloat((calm.el.querySelector('.beam') as HTMLElement).style.animationDuration)
-    const busyBeam = Number.parseFloat((busy.el.querySelector('.beam') as HTMLElement).style.animationDuration)
-    expect(busyBeam).toBeLessThan(calmBeam)
+    const calmBeam = Number.parseFloat((calm.el.querySelector('.beam') as Element).getAttribute('data-rate') || '0')
+    const busyBeam = Number.parseFloat((busy.el.querySelector('.beam') as Element).getAttribute('data-rate') || '0')
+    expect(busyBeam).toBeGreaterThan(calmBeam)
     expect(busy.el.querySelector('.pier-lamp.working')).not.toBeNull()
     expect(waiting.el.querySelector('.pier-lamp.waiting')).not.toBeNull()
 

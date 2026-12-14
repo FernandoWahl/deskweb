@@ -233,7 +233,6 @@ const towerBeaconColor = computed(() => {
   if (props.agentState === 'working') return '#ffdc82'
   return '#ff6454'
 })
-const radioPulseDuration = computed(() => `${(4.2 - trafficLevel.value * 2.4).toFixed(2)}s`)
 const towerBeamDuration = computed(() => `${(props.agentState === 'working' ? 5.6 : 9.4).toFixed(1)}s`)
 
 // ——— Cabana de guarda-florestal e fogueira (mid, na clareira) ———
@@ -241,18 +240,17 @@ const cabin = { x: FOREST_CABIN_X, y: forestGroundY(1, FOREST_CABIN_X) + 5 }
 const campfire = { x: FOREST_CAMPFIRE_X, y: forestGroundY(1, FOREST_CAMPFIRE_X) + 6 }
 const cabinWall = computed(() => mixHex(props.colors[1], '#8e5c3a', 0.72 * (1 - props.night * 0.78)))
 const cabinRoof = computed(() => mixHex(props.colors[1], '#42291e', 0.72 * (1 - props.night * 0.75)))
-const cabinPuffs = Array.from({ length: 4 }, (_, k) => ({ r: 1.1 + k * 0.55 }))
+const cabinPuffs = Array.from({ length: 4 }, (_, k) => ({ r: 1.1 + k * 0.55, delay: k * 1.35 }))
 
-// Fumaça da chaminé reage à CPU: 0% apaga fora do inverno; 100% densa e rápida
+// Fumaça da chaminé reage à CPU sem mudar animationDuration (evita resetar quando a CPU oscila)
 const cabinSmokeOpacity = computed(() => {
   if (!hasCpuOverride.value) return wintry.value || props.night > 0.45 ? 0.62 : 0.35
   if (cpuLoad.value <= 0) return wintry.value ? 0.16 : 0
   const base = wintry.value ? 0.28 : props.night > 0.45 ? 0.22 : 0.14
   return Number(Math.min(0.95, base + cpuLoad.value * 0.74).toFixed(2))
 })
-const cabinSmokeDuration = computed(() => Number((6.4 - cpuLoad.value * 3.4).toFixed(2)))
 
-// Fogueira reage à CPU: 0% apagada; 100% chama alta, halo forte e faíscas rápidas
+// Fogueira reage à CPU: 0% apagada; 100% chama alta e halo forte
 const campfireStrength = computed(() => {
   if (hasCpuOverride.value && cpuLoad.value <= 0) return 0
   const timeBoost = props.night > 0.25 || props.moments.dusk || props.moments.dawn ? 1 : 0.65
@@ -260,7 +258,6 @@ const campfireStrength = computed(() => {
   return Number(Math.min(1, raw * (0.65 + 0.35 * timeBoost)).toFixed(2))
 })
 const campfireScale = computed(() => Number((0.55 + campfireStrength.value * 0.75).toFixed(2)))
-const sparkDuration = computed(() => `${(2.8 - campfireStrength.value * 1.4).toFixed(2)}s`)
 
 const porchLampColor = computed(() => {
   if (props.agentState === 'waiting') return '#ffb340'
@@ -409,7 +406,7 @@ const fireflies = computed(() => {
         fill="none"
         stroke="#ffe39a"
         stroke-width="0.65"
-        :style="{ animationDuration: radioPulseDuration }"
+        :stroke-opacity="Math.min(1, 0.35 + trafficLevel * 0.65)"
       />
     </g>
 
@@ -467,8 +464,7 @@ const fireflies = computed(() => {
           :fill="night > 0.5 ? '#a2acc2' : '#eef2f7'"
           :style="{
             '--dx': `${(6 + wind * 20).toFixed(1)}px`,
-            animationDuration: `${cabinSmokeDuration}s`,
-            animationDelay: `-${((k / cabinPuffs.length) * cabinSmokeDuration).toFixed(2)}s`,
+            animationDelay: `-${p.delay}s`,
           }"
         />
       </g>
@@ -527,7 +523,7 @@ const fireflies = computed(() => {
           cy="-4"
           r="0.6"
           fill="#ffe48f"
-          :style="{ animationDuration: sparkDuration, animationDelay: `-${k * 0.65}s` }"
+          :style="{ animationDelay: `-${k * 0.7}s` }"
         />
       </g>
     </g>

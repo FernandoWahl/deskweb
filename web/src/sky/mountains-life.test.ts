@@ -43,16 +43,16 @@ describe('Montanhas — reação da cabana à CPU', () => {
     await nextTick()
     const op20 = Number(smoke?.getAttribute('opacity'))
     const puff = smoke?.querySelector('.steam-puff') as SVGCircleElement | null
-    const dur20 = Number.parseFloat(puff?.style.animationDuration || '0')
+    const r20 = Number.parseFloat(puff?.getAttribute('r') || '0')
     expect(op20).toBeGreaterThan(0.2)
 
     cpu.value = 95
     await nextTick()
     const op95 = Number(smoke?.getAttribute('opacity'))
-    const dur95 = Number.parseFloat(puff?.style.animationDuration || '0')
+    const r95 = Number.parseFloat(puff?.getAttribute('r') || '0')
     expect(op95).toBeGreaterThan(op20)
     expect(op95).toBeGreaterThan(0.7)
-    expect(dur95).toBeLessThan(dur20)
+    expect(r95).toBeGreaterThan(r20)
 
     unmount()
   })
