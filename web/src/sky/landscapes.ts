@@ -70,7 +70,7 @@ const polyline = (points: readonly Point[]) => points.map(([x, y], i) => `${i ? 
 export const MOUNTAIN_PATHS = MOUNTAIN_POINTS.map(polyline) as unknown as readonly [string, string, string]
 
 /** Morros atrás do lago: o desenho antigo das montanhas, mais suave. */
-const LAKE_HILL_POINTS: readonly (readonly Point[])[] = [
+export const LAKE_HILL_POINTS: readonly (readonly Point[])[] = [
   [[0, 120], [140, 70], [260, 110], [420, 40], [560, 100], [700, 60], [860, 120], [1010, 50], [1180, 105], [1310, 70], [1440, 100]],
   [[0, 140], [180, 90], [330, 130], [500, 75], [690, 135], [860, 95], [1040, 140], [1220, 90], [1440, 130]],
 ]
@@ -374,16 +374,58 @@ export function makeCity() {
   }
 }
 
-// ——— Floresta: pinheiros de dois andares sobre uma base ———
-function pine(x: number, base: number, h: number, w: number) {
-  const p = (dx: number, dy: number) => `${r1(x + dx)} ${r1(base - dy)}`
-  return `M${p(-w / 2, 0)} L${p(-w * 0.2, h * 0.45)} L${p(-w * 0.38, h * 0.45)} L${p(0, h)} L${p(w * 0.38, h * 0.45)} L${p(w * 0.2, h * 0.45)} L${p(w / 2, 0)} Z`
+// ——— Floresta: terreno ondulado, pinheiros de três andares e clareiras ———
+export const FOREST_TOWER_X = 1082
+export const FOREST_CABIN_X = 372
+export const FOREST_CAMPFIRE_X = 426
+
+/** Altura base (y) do solo em cada camada da floresta: ondulada, com pico à direita (torre) e clareira à esquerda (cabana). */
+export function forestGroundY(layer: 0 | 1 | 2, x: number): number {
+  const t = x / W
+  if (layer === 0) {
+    // Morro alto perto da torre (x ≈ 1082), vale suave no meio
+    const ridge = 146 - 16 * Math.sin(t * Math.PI * 2.1 + 0.3) - 18 * Math.exp(-(((x - FOREST_TOWER_X) / 190) ** 2))
+    return r1(ridge)
+  }
+  if (layer === 1) {
+    // Clareira estável perto da cabana (x ≈ 372..440), encostas subindo nas pontas
+    const ridge = 176 - 12 * Math.cos(t * Math.PI * 2.4 - 0.5) + 8 * Math.exp(-(((x - 395) / 140) ** 2))
+    return r1(ridge)
+  }
+  // Camada da frente: sempre <= 204 para manter a faixa de texto livre (<= 207 nos testes)
+  const ridge = 197 - 8 * Math.sin(t * Math.PI * 2.2 + 0.8) + 5 * Math.exp(-(((x - 395) / 150) ** 2))
+  return r1(Math.min(203, ridge))
 }
 
-function treeRow(rand: () => number, base: number, h: [number, number], w: [number, number], step: [number, number]) {
-  let d = `M0 ${base} L${W} ${base} L${W} ${H} L0 ${H} Z`
+function pine(x: number, base: number, h: number, w: number) {
+  const p = (dx: number, dy: number) => `${r1(x + dx)} ${r1(base - dy)}`
+  return (
+    `M${p(-w / 2, 0)} L${p(-w * 0.22, h * 0.34)} L${p(-w * 0.42, h * 0.34)} ` +
+    `L${p(-w * 0.16, h * 0.68)} L${p(-w * 0.32, h * 0.68)} L${p(0, h)} ` +
+    `L${p(w * 0.32, h * 0.68)} L${p(w * 0.16, h * 0.68)} L${p(w * 0.42, h * 0.34)} ` +
+    `L${p(w * 0.22, h * 0.34)} L${p(w / 2, 0)} Z`
+  )
+}
+
+function treeRow(
+  rand: () => number,
+  layer: 0 | 1 | 2,
+  h: [number, number],
+  w: [number, number],
+  step: [number, number],
+  clearing?: { from: number; to: number; mode: 'skip' | 'low' },
+) {
+  const groundPts: Point[] = []
+  for (let x = 0; x <= W; x += 40) groundPts.push([x, forestGroundY(layer, x)])
+  let d = `M${groundPts.map(([gx, gy]) => `${gx} ${gy}`).join(' L')} L${W} ${H} L0 ${H} Z`
   for (let x = -10; x < W + 20; x += step[0] + rand() * (step[1] - step[0])) {
-    d += ` ${pine(x, base + 2, h[0] + rand() * (h[1] - h[0]), w[0] + rand() * (w[1] - w[0]))}`
+    const inClearing = clearing && x >= clearing.from && x <= clearing.to
+    if (inClearing && clearing.mode === 'skip') continue
+    const scale = inClearing && clearing.mode === 'low' ? 0.46 : 1
+    const base = Math.min(205, forestGroundY(layer, Math.max(0, Math.min(W, x))) + 2)
+    const th = (h[0] + rand() * (h[1] - h[0])) * scale
+    const tw = (w[0] + rand() * (w[1] - w[0])) * (0.65 + 0.35 * scale)
+    d += ` ${pine(x, base, th, tw)}`
   }
   return d
 }
@@ -391,9 +433,9 @@ function treeRow(rand: () => number, base: number, h: [number, number], w: [numb
 export function makeForest() {
   const rand = seeded(2024)
   return [
-    treeRow(rand, 150, [25, 50], [20, 30], [12, 20]),
-    treeRow(rand, 182, [40, 75], [26, 40], [18, 28]),
-    treeRow(rand, 205, [55, 100], [34, 52], [26, 40]),
+    treeRow(rand, 0, [28, 56], [20, 32], [11, 19], { from: FOREST_TOWER_X - 24, to: FOREST_TOWER_X + 24, mode: 'skip' }),
+    treeRow(rand, 1, [42, 78], [26, 42], [17, 27], { from: 325, to: 465, mode: 'skip' }),
+    treeRow(rand, 2, [52, 92], [32, 48], [24, 38], { from: 295, to: 495, mode: 'low' }),
   ] as const
 }
 

@@ -2,14 +2,17 @@
 import { computed, ref } from 'vue'
 import type { RareEventTrigger } from './debug'
 import { litByCpu } from './life'
+import { mixHex } from './scene'
 import {
   BOX,
   CITY_STATION_X,
   LAKE_SHORE,
   LAKE_HILL_PATHS,
+  LAKE_HILL_POINTS,
   SEA_HORIZON,
   makeCity,
   makeFireflies,
+  mountainShadePath,
   silhouettes,
   smoothLine,
   waveBand,
@@ -43,6 +46,10 @@ const props = defineProps<{
   cover?: 'snow' | 'frost' | null
   /** Chovendo ou nevando: avião diurno com rastro não aparece. */
   wet?: boolean
+  /** Vento (0 a 1): acelera as ondas do mar e aumenta a espuma nas cristas. */
+  wind?: number
+  /** Estação do ano (usada para tom da água/neve do lago). */
+  season?: 'spring' | 'summer' | 'autumn' | 'winter'
   rareEvent?: RareEventTrigger | null
 }>()
 
@@ -135,13 +142,70 @@ function touchLandscape(event: MouseEvent) {
 }
 const dropRipple = (id: number) => (ripples.value = ripples.value.filter((r) => r.id !== id))
 
-// Mar: um cabo à esquerda no horizonte e duas faixas de ondas.
-const seaCape = `${smoothLine([[0, 112], [110, 100], [240, 124], [360, 146], [430, 150]])} L1440 150 L1440 340 L0 340 Z`
+// Mar: um cabo à esquerda no horizonte (encosta com vegetação + falésia rochosa + espuma na costa) e duas faixas de ondas.
+const seaCape = `${smoothLine([[0, 112], [110, 100], [240, 124], [360, 146], [430, 150]])} L430 150 L0 150 Z`
+const seaCliff =
+  'M0 132 L46 125 L82 128 L126 118 L178 124 L224 134 L276 135 L334 143 L386 146 L432 150 L0 150 Z'
+const seaCliffShade =
+  'M46 125 L66 150 L82 150 L82 128 Z M126 118 L152 150 L186 150 L178 124 Z M224 134 L244 150 L280 150 L276 135 Z M334 143 L356 150 L392 150 L386 146 Z'
+const capeGrass = computed(() => mixHex(props.colors[0], props.night > 0.5 ? '#1b2c21' : '#4a6d45', 0.68 - props.night * 0.1))
+const capeCliff = computed(() => mixHex(props.colors[1], props.night > 0.5 ? '#2b231e' : '#7d634c', 0.74 - props.night * 0.1))
+const capeCliffShadow = computed(() => mixHex(capeCliff.value, '#17110d', 0.38))
 const waveMid = waveBand(196, 4, 180)
 const waveFront = waveBand(232, 6, 240)
+const seaWind = computed(() => Math.min(1, Math.max(0, props.wind ?? 0.15)))
+const waveMidDuration = computed(() => `${(115 / (0.65 + seaWind.value * 1.8)).toFixed(1)}s`)
+const waveFrontDuration = computed(() => `${(62 / (0.65 + seaWind.value * 1.8)).toFixed(1)}s`)
+const waveFoamOpacity = computed(() => (0.07 + seaWind.value * 0.32) * (1 - props.night * 0.45))
 
-// Lago: as duas camadas de trás das montanhas param na margem.
+// Lago: montanhas com faces na sombra, degradê real de água (distinto das montanhas!) e reflexo espelhado.
 const lakeHills = LAKE_HILL_PATHS.map((d) => `${d} L1440 ${LAKE_SHORE} L0 ${LAKE_SHORE} Z`)
+const lakeShades = LAKE_HILL_POINTS.map((pts) => mountainShadePath(pts, LAKE_SHORE))
+const lakeShadeOpacity = computed(() => 0.18 * (1 - props.night * 0.72))
+const lakeWintry = computed(() => props.cover === 'snow' || props.season === 'winter')
+const lakeMountainColors = computed(() => {
+  const day = 1 - props.night * 0.72
+  const tintBack =
+    props.season === 'autumn' ? '#6c5a4b' : props.season === 'winter' ? '#5c6f82' : '#4a645a'
+  const tintFront =
+    props.season === 'autumn' ? '#564234' : props.season === 'winter' ? '#3f5263' : '#2d4b3f'
+  return [
+    mixHex(props.colors[0], tintBack, 0.48 * day),
+    mixHex(props.colors[1], tintFront, 0.56 * day),
+  ] as const
+})
+const lakeWaterColors = computed(() => {
+  const day = 1 - props.night
+  const refColor = props.reflection?.color ?? '#8ec8e8'
+  const surfaceBase =
+    props.season === 'winter'
+      ? '#7ca8c4'
+      : props.season === 'autumn'
+        ? '#4c7c94'
+        : props.season === 'spring'
+          ? '#4ea8b8'
+          : '#3c96b2'
+  const midBase =
+    props.season === 'winter'
+      ? '#3d637d'
+      : props.season === 'autumn'
+        ? '#2a4f66'
+        : '#235e78'
+  const deepBase = props.season === 'winter' ? '#17293a' : '#11293d'
+
+  // Superfície reflete o tom do céu/sol/lua; bem mais clara e aquática que a montanha encostada na margem
+  const topDay = mixHex(surfaceBase, refColor, 0.28)
+  const topNight = mixHex(props.colors[0], '#1c3352', 0.65)
+  const midNight = mixHex(props.colors[1], '#12243d', 0.7)
+  const deepNight = mixHex(props.colors[2], '#0a1426', 0.72)
+
+  return {
+    top: mixHex(topNight, topDay, day),
+    mid: mixHex(midNight, midBase, day),
+    deep: mixHex(deepNight, deepBase, day),
+  }
+})
+const lakeRipples = [208, 219, 232, 248, 267, 289, 312]
 
 const water = computed(() => (props.landscape === 'sea' ? SEA_HORIZON : props.landscape === 'lake' ? LAKE_SHORE : null))
 
@@ -183,8 +247,9 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         <stop offset="1" :stop-color="colors[2]" />
       </linearGradient>
       <linearGradient :id="`lake-water-${id}`" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" :stop-color="colors[1]" />
-        <stop offset="1" :stop-color="colors[2]" />
+        <stop offset="0" :stop-color="lakeWaterColors.top" />
+        <stop offset="0.38" :stop-color="lakeWaterColors.mid" />
+        <stop offset="1" :stop-color="lakeWaterColors.deep" />
       </linearGradient>
       <linearGradient :id="`cover-${id}`" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#f6f9ff" :stop-opacity="cover === 'snow' ? 0.8 : 0.55" />
@@ -309,8 +374,20 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
 
     <!-- Mar -->
     <template v-else-if="landscape === 'sea'">
-      <path :d="seaCape" :fill="colors[0]" />
+      <path class="sea-cape" :d="seaCape" :fill="capeGrass" />
+      <path class="cape-cliff" :d="seaCliff" :fill="capeCliff" />
+      <path :d="seaCliffShade" :fill="capeCliffShadow" opacity="0.52" />
+      <path v-if="cover" :d="seaCape" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
       <rect x="0" :y="SEA_HORIZON" :width="BOX.width" :height="BOX.height - SEA_HORIZON" :fill="`url(#water-${id})`" />
+      <path
+        class="cape-shore-foam"
+        d="M0 150.6 Q70 149.4 140 150.8 T280 150.6 T434 150.4"
+        fill="none"
+        stroke="#eef6ff"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        :stroke-opacity="(0.32 + seaWind * 0.35) * (1 - night * 0.45)"
+      />
       <rect
         v-for="(g, i) in glints"
         :key="i"
@@ -324,26 +401,49 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
       />
       <slot name="back" />
-      <g class="waves slow"><path :d="waveMid" :fill="colors[1]" fill-opacity="0.92" /></g>
+      <g class="waves slow" :style="{ animationDuration: waveMidDuration }">
+        <path :d="waveMid" :fill="colors[1]" fill-opacity="0.92" />
+        <path class="wave-foam" :d="waveMid" fill="none" stroke="#eef6ff" stroke-width="1.4" :stroke-opacity="waveFoamOpacity * 0.75" />
+      </g>
       <slot name="mid" />
-      <g class="waves"><path :d="waveFront" :fill="colors[2]" /></g>
+      <g class="waves" :style="{ animationDuration: waveFrontDuration }">
+        <path :d="waveFront" :fill="colors[2]" />
+        <path class="wave-foam" :d="waveFront" fill="none" stroke="#eef6ff" stroke-width="1.8" :stroke-opacity="waveFoamOpacity" />
+      </g>
       <slot name="front" />
     </template>
 
     <!-- Lago -->
     <template v-else-if="landscape === 'lake'">
-      <path :d="lakeHills[0]" :fill="colors[0]" />
-      <path :d="lakeHills[1]" :fill="colors[1]" />
-      <path v-if="cover" :d="lakeHills[0]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
+      <path :d="lakeHills[0]" :fill="lakeMountainColors[0]" />
+      <path v-if="lakeShades[0]" :d="lakeShades[0]" fill="#0b1020" :opacity="lakeShadeOpacity" />
+      <path v-if="cover || lakeWintry" :d="lakeHills[0]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.45" />
+      <path :d="lakeHills[1]" :fill="lakeMountainColors[1]" />
+      <path v-if="lakeShades[1]" :d="lakeShades[1]" fill="#0b1020" :opacity="lakeShadeOpacity * 0.85" />
+      <path v-if="cover || lakeWintry" :d="lakeHills[1]" :fill="`url(#cover-${id})`" :opacity="(1 - night * 0.45) * 0.75" />
       <slot name="back" />
       <rect x="0" :y="LAKE_SHORE" :width="BOX.width" :height="BOX.height - LAKE_SHORE" :fill="`url(#lake-water-${id})`" />
-      <g :clip-path="`url(#lake-${id})`" opacity="0.35">
+      <g :clip-path="`url(#lake-${id})`" opacity="0.32">
         <g class="shimmer">
-          <g :transform="`translate(0 ${LAKE_SHORE * 2}) scale(1 -1)`">
-            <path :d="lakeHills[0]" :fill="colors[0]" />
-            <path :d="lakeHills[1]" :fill="colors[1]" />
+          <g :transform="`translate(0 ${LAKE_SHORE * 2}) scale(1 -0.68)`">
+            <path :d="lakeHills[0]" :fill="lakeMountainColors[0]" />
+            <path :d="lakeHills[1]" :fill="lakeMountainColors[1]" />
           </g>
         </g>
+      </g>
+      <!-- Linhas sutis de espelho d'água -->
+      <g :opacity="0.14 * (1 - night * 0.4)">
+        <line
+          v-for="(ry, ri) in lakeRipples"
+          :key="`lr-${ri}`"
+          :x1="((ri * 211) % 600)"
+          :y1="ry"
+          :x2="((ri * 211) % 600) + 220 + (ri % 3) * 140"
+          :y2="ry"
+          stroke="#e4f4ff"
+          stroke-width="0.9"
+          stroke-linecap="round"
+        />
       </g>
       <rect
         v-for="(g, i) in glints"
@@ -352,12 +452,13 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         :x="g.x"
         :y="g.y"
         :width="g.w"
-        height="2"
-        rx="1"
+        height="2.2"
+        rx="1.1"
         :fill="reflection!.color"
-        :style="{ '--o': g.opacity * 0.8, animationDelay: `-${g.delay}s` }"
+        :style="{ '--o': g.opacity * 0.9, animationDelay: `-${g.delay}s` }"
       />
-      <rect x="0" :y="LAKE_SHORE" :width="BOX.width" height="1.5" fill="#ffffff" fill-opacity="0.08" />
+      <!-- Linha nítida de encontro da água com a margem -->
+      <rect x="0" :y="LAKE_SHORE" :width="BOX.width" height="2" fill="#e6f5ff" :fill-opacity="0.26 * (1 - night * 0.55)" />
       <slot name="mid" />
       <g v-for="r in ripples" :key="r.id" :transform="`translate(${r.x} ${r.y}) scale(${sx} 1)`">
         <ellipse v-for="k in 3" :key="k" class="ripple" :style="{ animationDelay: `${(k - 1) * 0.35}s` }" rx="16" ry="3.5" fill="none" stroke="#ffffff" stroke-width="1" @animationend="k === 3 && dropRipple(r.id)" />

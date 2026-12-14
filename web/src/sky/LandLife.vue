@@ -71,8 +71,6 @@ const is = (landscape: Landscape, part: typeof props.part) => props.landscape ==
 const day = computed(() => props.moments.day)
 const dark = computed(() => Math.min(1, props.night * 1.4))
 const uid = Math.random().toString(36).slice(2, 8)
-/** Mais claro que a camada da frente, para a cabana e o farol aparecerem de dia. */
-const lighter = computed(() => mixHex(props.colors[2], props.colors[0], 0.55))
 
 // ——— Quem anda ———
 interface WalkFrame {
@@ -129,15 +127,6 @@ const route = (landscape: Landscape, layer: 0 | 1 | 2, length: number, margin = 
   const [from, to] = toRight ? [start, start + length] : [start + length, start]
   return { frames: walkFrames(landscape, layer, from, to), flip: !toRight }
 }
-const flat = (y: number, length: number, margin = 40) => {
-  const toRight = Math.random() < 0.5
-  const start = between(margin, 1440 - margin - length)
-  const [from, to] = toRight ? [start, start + length] : [start + length, start]
-  return {
-    frames: [0, 0.5, 1].map((t) => ({ x: from + (to - from) * t, y })),
-    flip: !toRight,
-  }
-}
 const trainStopRoute = (y: number, stationX: number, sxVal: number, carsCount = 4, pad = 185) => {
   const toRight = Math.random() < 0.5
   const dir = toRight ? 1 : -1
@@ -189,24 +178,6 @@ const sheep = useWalker(
   () => is('hills', 'front') && day.value,
   (first) => (first ? between(20, 60) : between(60, 160)),
   () => ({ ...route('hills', 2, 180), duration: 55 }),
-)
-// Cervo ao amanhecer, entre as fileiras de pinheiros.
-const deer = useWalker(
-  () => is('forest', 'mid') && props.moments.dawn,
-  (first) => (first ? between(10, 40) : between(60, 180)),
-  () => ({ ...flat(185, 260), duration: 32 }),
-)
-// Barco à vela no mar.
-const boat = useWalker(
-  () => is('sea', 'back') && props.night < 0.85,
-  (first) => (first ? between(20, 80) : between(100, 260)),
-  () => ({ ...flat(178, 900, 120), duration: 110 }),
-)
-// Patos no lago de dia.
-const ducks = useWalker(
-  () => is('lake', 'mid') && day.value,
-  (first) => (first ? between(5, 25) : between(40, 120)),
-  () => ({ ...flat(268, 700), duration: 140 }),
 )
 // Cabras-monteses de dia na encosta da frente das montanhas.
 const goats = useWalker(
@@ -360,18 +331,6 @@ function useSpot(active: () => boolean, delay: (first: boolean) => number, make:
   )
   return spot
 }
-// Baleia saltando: bem rara.
-const whale = useSpot(
-  () => is('sea', 'mid') && props.night < 0.85,
-  (first) => (first ? between(120, 400) : between(300, 900)),
-  () => ({ x: between(500, 1300), y: 226 }),
-)
-// Peixe pulando no lago.
-const fish = useSpot(
-  () => is('lake', 'front'),
-  (first) => (first ? between(15, 50) : between(30, 90)),
-  () => ({ x: between(200, 1240), y: between(240, 300) }),
-)
 // Helicóptero pousando e decolando de um heliponto (cidade, bem raro).
 const helicopter = useSpot(
   () => is('city', 'mid'),
@@ -388,12 +347,7 @@ watch(
     const id = ++manualRareId
     if (kind === 'helicopter' && is('city', 'mid')) helicopter.value = { id, x: Math.random() < 0.5 ? 1 : -1, y: 0 }
     else if (kind === 'train' && is('city', 'mid')) train.value = { ...makeTrainWalk(), id }
-    else if (kind === 'whale' && is('sea', 'mid')) whale.value = { id, x: between(500, 1300), y: 226 }
-    else if (kind === 'boat' && is('sea', 'back')) boat.value = { ...flat(178, 900, 120), duration: 70, id }
-    else if (kind === 'deer' && is('forest', 'mid')) deer.value = { ...flat(185, 260), duration: 26, id }
     else if (kind === 'sheep' && is('hills', 'front')) sheep.value = { ...route('hills', 2, 180), duration: 40, id }
-    else if (kind === 'fish' && is('lake', 'front')) fish.value = { id, x: between(200, 1240), y: between(240, 300) }
-    else if (kind === 'ducks' && is('lake', 'mid')) ducks.value = { ...flat(268, 700), duration: 90, id }
     else if (kind === 'steamtrain' && is('hills', 'back')) steamTrain.value = { ...steamTrainWalk(22), id }
     else if (kind === 'hare' && is('hills', 'front')) hare.value = { ...route('hills', 2, 240), duration: 11, id }
     else if (kind === 'cropcircle' && is('hills', 'front')) recordUfoVisit()
@@ -520,16 +474,13 @@ const hillMist = computed(() => {
   const h = props.hour ?? 20
   return props.moments.dawn ? 0.75 : props.night > 0.6 && h >= 3 && h < 6 ? 0.35 : 0
 })
-const lighthouse = { x: 112, y: 100 }
 const mist = (points: readonly (readonly [number, number])[] | undefined, dy: number) =>
   (points ?? []).filter((_, i, all) => i > 0 && i < all.length - 1).map(([x, y]) => ({ x, y: y + dy }))
 const mountainMist = mist(
   LAYER_POINTS.mountains?.[1]?.filter((_, i) => i % 2 === 0),
   -4,
 )
-const forestMist = [180, 520, 860, 1200].map((x) => ({ x, y: 196 }))
 const mistAmount = computed(() => (props.moments.dawn ? 1 : 0))
-const owl = { x: 288, y: 176 }
 
 // ——— Montanhas: cabana, pinheiros, teleférico e trilha ———
 /** Faces na sombra de cada camada; mais marcadas de dia, quase somem à noite. */
@@ -542,7 +493,17 @@ const cabinPuffs = Array.from({ length: 4 }, (_, k) => ({
   delay: k * 1.35,
   r: 1.2 + k * 0.6,
 }))
-const smokeOpacity = computed(() => (wintry.value || props.night > 0.5 ? 0.7 : 0.4))
+/** Fumaça e lareira da cabana nas montanhas: reagem à CPU do Mac (0% apaga fora do inverno; 100% intensifica e acelera). */
+const smokeOpacity = computed(() => {
+  if (props.cpu == null) return wintry.value || props.night > 0.5 ? 0.7 : 0.4
+  if (cpuLoad.value <= 0) return wintry.value ? 0.18 : 0
+  const base = wintry.value ? 0.3 : props.night > 0.5 ? 0.22 : 0.16
+  return Number(Math.min(0.95, base + cpuLoad.value * 0.72).toFixed(2))
+})
+const cabinSmokeDuration = computed(() => Number((6.6 - cpuLoad.value * 3.4).toFixed(2)))
+const cabinGlowOpacity = computed(() =>
+  Math.min(1, dark.value * (0.45 + cpuLoad.value * 0.45) + (props.cpu != null && cpuLoad.value > 0.5 ? (cpuLoad.value - 0.5) * 0.25 : 0)),
+)
 /** Cabo do teleférico entre dois picos do fundo (curva com barriga); as cabines seguem os keyframes `cable`. */
 const CABLE_PATH = 'M420 44 Q560 72 700 62'
 const cableExpress = computed(() => props.agentState === 'working')
@@ -693,17 +654,18 @@ const cars = computed(() => {
         <stop offset="1" stop-color="#ffd98a" stop-opacity="0" />
       </radialGradient>
     </defs>
-    <circle cx="-2.5" cy="-5" r="14" :fill="`url(#cabin-glow-${uid})`" :opacity="dark * 0.6" />
-    <g :opacity="smokeOpacity" transform="translate(5.5 -19)">
+    <circle cx="-2.5" cy="-5" r="14" :fill="`url(#cabin-glow-${uid})`" :opacity="cabinGlowOpacity" />
+    <g class="cabin-smoke" :opacity="smokeOpacity" transform="translate(5.5 -19)">
       <circle
         v-for="(p, k) in cabinPuffs"
         :key="k"
         class="steam-puff"
-        :r="p.r"
+        :r="(p.r * (0.85 + cpuLoad * 0.45)).toFixed(2)"
         :fill="night > 0.5 ? '#9aa3b8' : '#eef1f6'"
         :style="{
           '--dx': `${(6 + wind * 18).toFixed(1)}px`,
-          animationDelay: `-${p.delay}s`,
+          animationDuration: `${cabinSmokeDuration}s`,
+          animationDelay: `-${((k / cabinPuffs.length) * cabinSmokeDuration).toFixed(2)}s`,
         }"
       />
     </g>
@@ -1111,38 +1073,6 @@ const cars = computed(() => {
   </g>
 
 
-  <!-- Mar: farol, barco e baleia -->
-  <g v-if="is('sea', 'back')" :transform="`translate(${lighthouse.x} ${lighthouse.y + 2}) scale(${sx} 1)`">
-    <defs>
-      <linearGradient :id="`beam-${uid}`" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#fff6d0" stop-opacity="0.9" />
-        <stop offset="1" stop-color="#fff6d0" stop-opacity="0" />
-      </linearGradient>
-    </defs>
-    <path v-if="night > 0.3" class="beam" d="M0 -33 L300 -52 L300 -16 Z" :fill="`url(#beam-${uid})`" :opacity="dark * 0.45" />
-    <path d="M-5 0 L-3 -30 L3 -30 L5 0 Z" :fill="lighter" />
-    <rect x="-4.5" y="-21" width="9" height="3" fill="#c0473f" :opacity="1 - night * 0.7" />
-    <rect x="-4.5" y="-11" width="9" height="3" fill="#c0473f" :opacity="1 - night * 0.7" />
-    <rect x="-3" y="-36" width="6" height="6" :fill="night > 0.3 ? '#fff3c0' : lighter" />
-    <circle cx="0" cy="-33" r="9" fill="#fff3c0" :opacity="dark * 0.4" />
-  </g>
-  <g v-if="boat" :key="boat.id" :ref="(el) => play(el, boat!, () => (boat = null))" opacity="0">
-    <g :transform="`scale(${sx * (boat.flip ? -1 : 1)} 1)`">
-      <path d="M-14 0 L14 0 L10 5 L-10 5 Z" :fill="colors[2]" />
-      <line x1="0" y1="0" x2="0" y2="-30" :stroke="colors[2]" stroke-width="1.2" />
-      <path d="M1.5 -2 L1.5 -30 L14 -2 Z" fill="#f3efe4" :opacity="1 - night * 0.75" />
-      <path d="M-1.5 -4 L-1.5 -25 L-12 -4 Z" fill="#f3efe4" :opacity="0.85 - night * 0.65" />
-    </g>
-  </g>
-  <g v-if="whale" :key="whale.id" :transform="`translate(${whale.x} ${whale.y})`">
-    <g :transform="`scale(${sx} 1)`">
-      <path class="whale" d="M-30 0 Q-10 -16 16 -7 Q26 -4 30 3 L22 2 Q0 8 -30 0 Z M-30 0 L-40 -9 L-36 0 L-41 7 Z" :fill="colors[0]" @animationend="whale = null" />
-      <g class="splash" :fill="night > 0.5 ? '#9fb0d8' : '#ffffff'">
-        <circle v-for="k in 7" :key="k" :cx="(k - 4) * 6" :cy="-2 - (k % 3) * 3" r="1.6" />
-      </g>
-    </g>
-  </g>
-
   <!-- Cidade: guindaste ao fundo, viaduto/estação/vapor no meio e avenida iluminada na frente -->
   <g v-if="is('city', 'back')" class="city-crane" :transform="`translate(${crane.x} ${crane.y + 1}) scale(${sx} 1)`">
     <g :fill="colors[0]" :stroke="colors[0]">
@@ -1379,63 +1309,6 @@ const cars = computed(() => {
           </g>
         </template>
       </g>
-    </g>
-  </g>
-
-  <!-- Floresta: neblina, cervo e coruja -->
-  <g v-if="is('forest', 'mid')" class="mist" :style="{ opacity: mistAmount * 0.55 }">
-    <defs>
-      <radialGradient :id="`fmist-${uid}`">
-        <stop offset="0" stop-color="#ffffff" stop-opacity="0.75" />
-        <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
-      </radialGradient>
-    </defs>
-    <ellipse v-for="(m, i) in forestMist" :key="i" :cx="m.x" :cy="m.y" rx="230" ry="18" :fill="`url(#fmist-${uid})`" />
-  </g>
-  <g v-if="deer" :key="deer.id" :ref="(el) => play(el, deer!, () => (deer = null))" opacity="0" :fill="colors[2]" :stroke="colors[2]">
-    <g :transform="`scale(${sx * (deer.flip ? -1 : 1) * 0.9} 0.9)`">
-      <ellipse cx="0" cy="-12" rx="9" ry="4" stroke="none" />
-      <path d="M7 -14 L10 -20 L13 -20 L12.5 -17 L9 -12 Z" stroke="none" />
-      <path d="M11 -20 L10 -25 M11 -21 L14 -25 M10 -23 L8 -25" fill="none" stroke-width="0.9" />
-      <path d="M-6 -9 L-7 0 M-3 -9 L-3 0 M4 -9 L4.5 0 M7 -9 L8 0" fill="none" stroke-width="1.3" />
-    </g>
-  </g>
-  <g v-if="is('forest', 'front') && night > 0.5" :transform="`translate(${owl.x} ${owl.y}) scale(${sx} 1)`" :opacity="(night - 0.5) * 2">
-    <g class="owl">
-      <circle cx="-2.6" cy="0" r="1.5" fill="#ffd34d" />
-      <circle cx="2.6" cy="0" r="1.5" fill="#ffd34d" />
-    </g>
-  </g>
-
-  <!-- Lago: patos e peixe -->
-  <g v-if="ducks" :key="ducks.id" :ref="(el) => play(el, ducks!, () => (ducks = null))" opacity="0">
-    <g :transform="`scale(${sx * (ducks.flip ? -1 : 1)} 1)`">
-      <g v-for="(dx, i) in [0, -18, -32]" :key="i" :transform="`translate(${dx} ${i})`">
-        <path d="M-12 1 L-30 1" stroke="#ffffff" stroke-opacity="0.18" stroke-width="0.8" />
-        <ellipse cx="0" cy="-2" rx="6" ry="3" :fill="mixHex(colors[2], '#5a4a32', 0.4)" />
-        <circle cx="5" cy="-6" r="2.2" :fill="i === 0 ? '#2f5d3a' : mixHex(colors[2], '#5a4a32', 0.4)" />
-        <path d="M7 -6 L9.5 -5.4 L7 -4.8 Z" fill="#e0a040" />
-      </g>
-    </g>
-  </g>
-  <g v-if="fish" :key="fish.id" :transform="`translate(${fish.x} ${fish.y})`">
-    <g :transform="`scale(${sx} 1)`">
-      <ellipse class="fish" cx="0" cy="0" rx="4" ry="1.6" :fill="mixHex(colors[0], '#c8d4e0', 0.5)" />
-      <ellipse v-for="k in 2" :key="k" class="ring" :class="`ring${k}`" cx="0" cy="1" rx="10" ry="2.2" fill="none" stroke="#ffffff" stroke-width="0.8" />
-      <ellipse
-        v-for="k in 2"
-        :key="`b${k}`"
-        class="ring"
-        :class="`ring${k + 2}`"
-        cx="28"
-        cy="1"
-        rx="10"
-        ry="2.2"
-        fill="none"
-        stroke="#ffffff"
-        stroke-width="0.8"
-        @animationend="k === 2 && (fish = null)"
-      />
     </g>
   </g>
 
