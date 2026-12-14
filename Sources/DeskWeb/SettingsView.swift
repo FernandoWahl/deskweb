@@ -876,6 +876,10 @@ private enum PreviewLandscape {
                     skyline(seed: 9, width: 60...140, top: 172...200)]
         case .forest:
             return [trees(base: 150, height: 40, step: 16), trees(base: 182, height: 60, step: 24), trees(base: 205, height: 80, step: 34)]
+        case .station:
+            return [skyline(seed: 11, width: 32...68, top: 76...142),
+                    curve([(0, 186), (520, 186), (620, 152), (720, 138), (820, 152), (920, 186), (1440, 186)]),
+                    (points([(0, 204), (1440, 204)]), false)]
         }
     }
 
