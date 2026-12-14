@@ -12,7 +12,8 @@
       "interactive": false,
       "capabilities": [],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/relogio-classico.png"
     },
     {
       "id": "painel-mac",
@@ -24,9 +25,13 @@
       "icon": "gauge.with.dots.needle.67percent",
       "network": false,
       "interactive": false,
-      "capabilities": ["system", "network"],
+      "capabilities": [
+        "system",
+        "network"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/painel-mac.png"
     },
     {
       "id": "ceu-montanhas",
@@ -38,9 +43,14 @@
       "icon": "mountain.2",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-montanhas.png"
     },
     {
       "id": "ceu-colinas",
@@ -52,9 +62,15 @@
       "icon": "wind",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system", "network"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system",
+        "network"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-colinas.png"
     },
     {
       "id": "ceu-dunas",
@@ -66,9 +82,14 @@
       "icon": "sun.dust",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-dunas.png"
     },
     {
       "id": "ceu-mar",
@@ -80,9 +101,15 @@
       "icon": "water.waves",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system", "agents"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system",
+        "agents"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-mar.png"
     },
     {
       "id": "ceu-cidade",
@@ -94,9 +121,16 @@
       "icon": "building.2",
       "network": false,
       "interactive": true,
-      "capabilities": ["location", "weather", "system", "network", "agents"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system",
+        "network",
+        "agents"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-cidade.png"
     },
     {
       "id": "ceu-floresta",
@@ -108,9 +142,14 @@
       "icon": "tree",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-floresta.png"
     },
     {
       "id": "ceu-lago",
@@ -122,9 +161,14 @@
       "icon": "drop",
       "network": false,
       "interactive": true,
-      "capabilities": ["location", "weather", "system"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-lago.png"
     },
     {
       "id": "ceu-campo",
@@ -136,9 +180,14 @@
       "icon": "leaf",
       "network": false,
       "interactive": false,
-      "capabilities": ["location", "weather", "system"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-campo.png"
     },
     {
       "id": "ceu-estacao",
@@ -150,9 +199,16 @@
       "icon": "tram.fill",
       "network": false,
       "interactive": true,
-      "capabilities": ["location", "weather", "system", "network", "agents"],
+      "capabilities": [
+        "location",
+        "weather",
+        "system",
+        "network",
+        "agents"
+      ],
       "author": "DeskWeb",
-      "github": "FernandoWahl"
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-estacao.png"
     }
   ]
 }
