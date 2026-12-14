@@ -51,16 +51,11 @@ function mountLake(
 }
 
 describe('Lago (LakeLife)', () => {
-  it('renderiza margem, cabana reagindo à CPU (0% apaga fora do inverno, 90% intensifica)', async () => {
-    const { el, cpu, unmount } = mountLake('back', { cpu: 0, season: 'summer' })
+  it('renderiza margem oposta com vegetação sem cabana', () => {
+    const { el, unmount } = mountLake('back', { season: 'summer' })
 
     expect(el.querySelector('.lake-shore-bank')).not.toBeNull()
-    expect(el.querySelector('.lake-cabin')).not.toBeNull()
-    expect(Number(el.querySelector('.lake-cabin-smoke')?.getAttribute('opacity'))).toBe(0)
-
-    cpu.value = 90
-    await nextTick()
-    expect(Number(el.querySelector('.lake-cabin-smoke')?.getAttribute('opacity'))).toBeGreaterThan(0.7)
+    expect(el.querySelector('.lake-cabin')).toBeNull()
 
     unmount()
   })
