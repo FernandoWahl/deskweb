@@ -146,7 +146,13 @@ export interface DebugOverrides {
   cpu: number | null
   traffic: number | null
   agents: CityAgentState | null
+  moonPhase: number | null
   meteorsOften: boolean
+}
+
+/** Fração iluminada (0 a 1) a partir do ângulo de fase lunar em graus (0 = nova, 180 = cheia). */
+export function moonIlluminationForAngle(angle: number): number {
+  return (1 - Math.cos((((angle % 360) + 360) % 360) * (Math.PI / 180))) / 2
 }
 
 /**
@@ -166,12 +172,14 @@ export function parseDebugOverrides(search: string): DebugOverrides {
   const params = new URLSearchParams(search)
   const cpuRaw = params.has('cpu') ? Number.parseFloat(params.get('cpu')!) : Number.NaN
   const trafficRaw = params.has('traffic') ? Number.parseFloat(params.get('traffic')!) : Number.NaN
+  const moonRaw = params.has('moon') ? Number.parseFloat(params.get('moon')!) : Number.NaN
   const agentsRaw = params.get('agents')
 
   return {
     cpu: Number.isFinite(cpuRaw) ? Math.min(100, Math.max(0, cpuRaw)) : null,
     traffic: Number.isFinite(trafficRaw) ? Math.min(1, Math.max(0, trafficRaw)) : null,
     agents: agentsRaw === 'working' || agentsRaw === 'waiting' || agentsRaw === 'idle' ? agentsRaw : null,
+    moonPhase: Number.isFinite(moonRaw) ? ((moonRaw % 360) + 360) % 360 : null,
     meteorsOften: params.get('meteors') === 'often',
   }
 }

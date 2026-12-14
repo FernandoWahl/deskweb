@@ -101,6 +101,7 @@ function triggerRare(kind: RareEventId) {
     :cpu-override="debugOverrides.cpu"
     :traffic-override="debugOverrides.traffic"
     :agents-override="debugOverrides.agents"
+    :moon-phase-override="debugOverrides.moonPhase"
     :rare-event="rareEvent"
   />
   <SkyDebugMenu

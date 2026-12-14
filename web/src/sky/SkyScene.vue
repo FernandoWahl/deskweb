@@ -12,7 +12,7 @@ import ShootingStars from './ShootingStars.vue'
 import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
 import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
 import { createClock, isSimulated, type Simulation } from './clock'
-import type { RareEventTrigger } from './debug'
+import { moonIlluminationForAngle, type RareEventTrigger } from './debug'
 import { mixHex } from './scene'
 import LandLife from './LandLife.vue'
 import SkyLife from './SkyLife.vue'
@@ -58,6 +58,7 @@ const props = withDefaults(
     cpuOverride?: number | null
     trafficOverride?: number | null
     agentsOverride?: CityAgentState | null
+    moonPhaseOverride?: number | null
     rareEvent?: RareEventTrigger | null
   }>(),
   {
@@ -77,6 +78,7 @@ const props = withDefaults(
     cpuOverride: null,
     trafficOverride: null,
     agentsOverride: null,
+    moonPhaseOverride: null,
     rareEvent: null,
   },
 )
@@ -138,8 +140,16 @@ const stars = makeStars()
 const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
 const colors = computed(() => resolveColors(blend.value))
 const arc = computed(() => arcFor(size.value.width, size.value.height))
+const moonPhaseAngle = computed(() => props.moonPhaseOverride ?? sky.value.moonPhaseAngle)
+const moonIllumination = computed(() =>
+  props.moonPhaseOverride != null ? moonIlluminationForAngle(props.moonPhaseOverride) : sky.value.moonIllumination,
+)
 const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
-const moonPoint = computed(() => (sky.value.moonArc === null ? null : pointOnArc(arc.value, sky.value.moonArc)))
+// Quando a fase da lua é forçada no debug à noite, garante que ela fique visível no céu mesmo se estivesse abaixo do horizonte.
+const effectiveMoonArc = computed(() =>
+  sky.value.moonArc !== null ? sky.value.moonArc : props.moonPhaseOverride != null ? 0.56 : null,
+)
+const moonPoint = computed(() => (effectiveMoonArc.value === null ? null : pointOnArc(arc.value, effectiveMoonArc.value)))
 /** A lua só aparece com o céu escuro, como no design; some aos poucos no crepúsculo. */
 /** Estrelas cadentes só com a noite fechada (estrelas no brilho máximo). */
 const moonOpacity = computed(() => Math.min(1, Math.max(0, -sky.value.sunAltitude / 6)) * veil.value)
@@ -352,7 +362,7 @@ const reflection = computed<Reflection | null>(() => {
     return { x: sunPoint.value.x / w, color: colors.value.sun, strength: 0.6 * veil.value }
   }
   if (moonPoint.value && moonOpacity.value > 0) {
-    const light = Math.max(0.2, sky.value.moonIllumination)
+    const light = Math.max(0.2, moonIllumination.value)
     return { x: moonPoint.value.x / w, color: '#dfe6ff', strength: 0.45 * light * moonOpacity.value }
   }
   return null
@@ -372,7 +382,7 @@ const place = computed(() =>
 )
 const note = computed(() => contextNote(sky.value, now.value))
 const moonText = computed(
-  () => `${t(phaseName(sky.value.moonPhaseAngle))} · ${Math.round(sky.value.moonIllumination * 100)}%`,
+  () => `${t(phaseName(moonPhaseAngle.value))} · ${Math.round(moonIllumination.value * 100)}%`,
 )
 
 const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px` })
@@ -454,8 +464,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         class="body"
         :style="{ ...at(moonPoint), opacity: moonOpacity }"
         :size="64"
-        :illumination="sky.moonIllumination"
-        :phase-angle="sky.moonPhaseAngle"
+        :illumination="moonIllumination"
+        :phase-angle="moonPhaseAngle"
         :latitude="location.lat"
         shadow="#0d1430"
         glow
@@ -556,8 +566,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         <span class="value moon-line">
           <MoonDisc
             :size="14"
-            :illumination="sky.moonIllumination"
-            :phase-angle="sky.moonPhaseAngle"
+            :illumination="moonIllumination"
+            :phase-angle="moonPhaseAngle"
             :latitude="location.lat"
             shadow="rgba(13,20,48,0.85)"
           />
