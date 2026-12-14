@@ -13,7 +13,17 @@
       "capabilities": [],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/relogio-classico.png"
+      "preview": "previews/relogio-classico.png",
+      "localized": {
+        "en": {
+          "name": "Classic Clock",
+          "description": "Minimalist clock with subtle rings, the date and a label for the active screen and desktop."
+        },
+        "es": {
+          "name": "Reloj clásico",
+          "description": "Reloj minimalista con anillos sutiles, fecha y etiqueta de la pantalla y el escritorio activos."
+        }
+      }
     },
     {
       "id": "painel-mac",
@@ -31,7 +41,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/painel-mac.png"
+      "preview": "previews/painel-mac.png",
+      "localized": {
+        "en": {
+          "name": "Mac Dashboard",
+          "description": "Live dashboard of CPU, memory, network, disk, battery, GPU, system and activity, with charts and alerts."
+        },
+        "es": {
+          "name": "Panel del Mac",
+          "description": "Panel en vivo de CPU, memoria, red, disco, batería, GPU, sistema y actividad, con gráficos y alertas."
+        }
+      }
     },
     {
       "id": "ceu-montanhas",
@@ -50,7 +70,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-montanhas.png"
+      "preview": "previews/ceu-montanhas.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Mountains",
+          "description": "Live mountain range with seasonal snow, a cable car, a cabin that reacts to the CPU and an eagle."
+        },
+        "es": {
+          "name": "Cielo · Montañas",
+          "description": "Cordillera en vivo con nieve estacional, teleférico, cabaña que reacciona a la CPU y águila."
+        }
+      }
     },
     {
       "id": "ceu-colinas",
@@ -70,7 +100,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-colinas.png"
+      "preview": "previews/ceu-colinas.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Hills",
+          "description": "Hills with seasonal crops, a CPU-driven windmill, a road that follows the network, a steam train and balloons."
+        },
+        "es": {
+          "name": "Cielo · Colinas",
+          "description": "Colinas con cultivos estacionales, molino movido por la CPU, carretera según la red, tren de vapor y globos."
+        }
+      }
     },
     {
       "id": "ceu-dunas",
@@ -89,7 +129,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-dunas.png"
+      "preview": "previews/ceu-dunas.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Dunes",
+          "description": "Live desert with arid weather, a camel caravan, an oasis, a camp and mirages."
+        },
+        "es": {
+          "name": "Cielo · Dunas",
+          "description": "Desierto en vivo con clima árido, caravana de camellos, oasis, campamento y espejismos."
+        }
+      }
     },
     {
       "id": "ceu-mar",
@@ -109,7 +159,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-mar.png"
+      "preview": "previews/ceu-mar.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Sea",
+          "description": "Ocean with wind-driven waves, a lighthouse that reacts to the CPU, a pier with agents, a whale, dolphins and ships."
+        },
+        "es": {
+          "name": "Cielo · Mar",
+          "description": "Océano con olas al viento, faro que reacciona a la CPU, muelle con agentes, ballena, delfines y barcos."
+        }
+      }
     },
     {
       "id": "ceu-cidade",
@@ -130,7 +190,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-cidade.png"
+      "preview": "previews/ceu-cidade.png",
+      "localized": {
+        "en": {
+          "name": "Sky · City",
+          "description": "City skyline with windows lit by the CPU, an avenue driven by the network, an elevated metro, a helicopter and clicks."
+        },
+        "es": {
+          "name": "Cielo · Ciudad",
+          "description": "Horizonte urbano con ventanas según la CPU, avenida según la red, metro elevado, helicóptero y clics."
+        }
+      }
     },
     {
       "id": "ceu-floresta",
@@ -149,7 +219,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-floresta.png"
+      "preview": "previews/ceu-floresta.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Forest",
+          "description": "Forest with sunbeams, a radio tower, a cabin with a campfire tied to the CPU and wildlife."
+        },
+        "es": {
+          "name": "Cielo · Bosque",
+          "description": "Bosque con rayos de sol, torre de radio, cabaña con fogata ligada a la CPU y fauna silvestre."
+        }
+      }
     },
     {
       "id": "ceu-lago",
@@ -168,7 +248,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-lago.png"
+      "preview": "previews/ceu-lago.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Lake",
+          "description": "Lake through the 4 seasons with a pier on the shore, a swan, a heron, a fish and ripples when you click."
+        },
+        "es": {
+          "name": "Cielo · Lago",
+          "description": "Lago en las 4 estaciones con muelle en la orilla, cisne, garza, pez y ondas al hacer clic."
+        }
+      }
     },
     {
       "id": "ceu-campo",
@@ -187,7 +277,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-campo.png"
+      "preview": "previews/ceu-campo.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Countryside",
+          "description": "Prairie with a lone tree and swing, a wooden fence, a CPU-driven windmill, a horse and fireflies."
+        },
+        "es": {
+          "name": "Cielo · Campo",
+          "description": "Pradera con árbol solitario y columpio, cerca de madera, molinete según la CPU, caballo y luciérnagas."
+        }
+      }
     },
     {
       "id": "ceu-estacao",
@@ -208,7 +308,17 @@
       ],
       "author": "DeskWeb",
       "github": "FernandoWahl",
-      "preview": "previews/ceu-estacao.png"
+      "preview": "previews/ceu-estacao.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Central Station",
+          "description": "Three-level station with a bullet train, metro, freight train, steam locomotive and a level crossing."
+        },
+        "es": {
+          "name": "Cielo · Estación Central",
+          "description": "Estación de 3 niveles con tren bala, metro, tren de carga, locomotora de vapor y paso a nivel."
+        }
+      }
     }
   ]
 }
