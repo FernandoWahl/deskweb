@@ -182,7 +182,7 @@ struct ProfilesPane: View {
                         ColorPickerRow(selection: Binding(get: { profile.color }, set: { model.updateProfile(profile.id, color: $0) }))
                     }
                     Divider()
-                    contents("Página padrão", profile.page.template.title, pane: .page, profile: profile)
+                    contents("Papéis de parede", profile.page.wallpaperId ?? String(localized: "Nenhum", bundle: .ui), pane: .wallpapers, profile: profile)
                     Divider()
                     contents("Widgets", widgetsText(profile), pane: .widgets, profile: profile)
                     Divider()

@@ -35,7 +35,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var activeProfile: String
     @Published var status: String?
     /// O idioma do app mudou: os Ajustes e o menu só mudam ao reabrir (as páginas já mudaram).
-    @Published var pane: SettingsPane? = .page
+    @Published var pane: SettingsPane? = .wallpapers
 
     private let store: ScreenStore
     private let manager: WallpaperManager
