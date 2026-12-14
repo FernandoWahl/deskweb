@@ -95,6 +95,53 @@ const props = defineProps(['options', 'location'])
     app.unmount()
   })
 
+  it('aplica o escopo do <style scoped> aos elementos montados no DOM da página', async () => {
+    const compiled = compileWallpaper(
+      `<wallpaper>{ "name": "Escopo", "category": "ambient" }</wallpaper><template><div class="esc">x</div></template><style scoped>.esc { color: red; }</style>`,
+      'escopo.wallpaper.vue',
+    )
+    expect(compiled.ok).toBe(true)
+    if (!compiled.ok) return
+    const scope = /\[(data-v-[0-9a-f]+)\]/.exec(compiled.css)?.[1]
+    expect(scope).toBeTruthy()
+
+    const host = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(WallpaperHost, {
+          definition: { id: 'escopo', title: 'Escopo', component: instantiateWallpaper(compiled.code), css: compiled.css },
+          wallpaperProps: baseProps(),
+        }),
+    })
+    app.mount(host)
+    expect(host.querySelector('.esc')?.hasAttribute(scope!)).toBe(true)
+    app.unmount()
+  })
+
+  it('transiciona ao vivo da tela de boas-vindas (null) para um papel instalado sem erro', async () => {
+    const compiled = compileWallpaper(
+      `<wallpaper>{ "name": "Vivo", "category": "ambient" }</wallpaper><template><div class="vivo-ok">OK</div></template>`,
+      'vivo.wallpaper.vue',
+    )
+    expect(compiled.ok).toBe(true)
+    if (!compiled.ok) return
+
+    const current = ref<WallpaperDefinition | null>(null)
+    const host = document.createElement('div')
+    const app = createApp({
+      render: () => h(WallpaperHost, { definition: current.value, wallpaperProps: baseProps() }),
+    })
+    app.mount(host)
+    expect(host.querySelector('.welcome')).not.toBeNull()
+
+    current.value = { id: 'vivo', title: 'Vivo', component: instantiateWallpaper(compiled.code), css: compiled.css }
+    await nextTick()
+    expect(host.querySelector('.wallpaper-error')).toBeNull()
+    expect(host.querySelector('.vivo-ok')?.textContent).toBe('OK')
+
+    app.unmount()
+  })
+
   it('exibe erro amigável quando a definição vem com falha de compilação', () => {
     const definition: WallpaperDefinition = {
       id: 'quebrado',

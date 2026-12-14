@@ -99,7 +99,7 @@ function checkImports(descriptor: SFCDescriptor) {
   }
 }
 
-function toFunctionBody(moduleCode: string): string {
+function toFunctionBody(moduleCode: string, scopeId?: string): string {
   const program = babelParse(moduleCode, { sourceType: 'module' }).program
   let out = ''
   let last = 0
@@ -132,7 +132,9 @@ function toFunctionBody(moduleCode: string): string {
     }
   }
   out += moduleCode.slice(last)
-  return `"use strict";\n${header.join(';\n')};\n${out.trim()}\nreturn __sfc__`
+  // <style scoped>: o papel é montado no DOM da página (sem Shadow DOM), então o componente precisa levar o id do escopo.
+  const scope = scopeId ? `\n__sfc__.__scopeId = ${JSON.stringify(scopeId)}` : ''
+  return `"use strict";\n${header.join(';\n')};\n${out.trim()}${scope}\nreturn __sfc__`
 }
 
 function runScript(descriptor: SFCDescriptor, id: string, inlineTemplate: boolean): string {
@@ -153,13 +155,14 @@ function compileComponent(descriptor: SFCDescriptor, filename: string, id: strin
     throw new WallpaperCompileError('O arquivo precisa de um <template>')
   }
 
+  const scopeId = descriptor.styles.some((style) => style.scoped) ? id : undefined
   if (descriptor.scriptSetup) {
     const script = runScript(descriptor, id, true)
-    return toFunctionBody(script)
+    return toFunctionBody(script, scopeId)
   }
 
   const script = descriptor.script ? runScript(descriptor, id, false) : 'const __sfc__ = {}'
-  if (!template) return toFunctionBody(script)
+  if (!template) return toFunctionBody(script, scopeId)
   const compiled = compileTemplate({ source: template.content, filename, id, isProd: true })
   if (compiled.errors.length) {
     const error = compiled.errors[0]!
@@ -169,7 +172,7 @@ function compileComponent(descriptor: SFCDescriptor, filename: string, id: strin
       typeof error === 'string' ? template.loc.start.line : lineOf(error, blockOffset(template)),
     )
   }
-  return toFunctionBody(`${script}\n${compiled.code}\n__sfc__.render = render`)
+  return toFunctionBody(`${script}\n${compiled.code}\n__sfc__.render = render`, scopeId)
 }
 
 function compileCss(descriptor: SFCDescriptor, filename: string, id: string): string {
