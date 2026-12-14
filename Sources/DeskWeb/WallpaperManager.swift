@@ -55,6 +55,14 @@ final class WallpaperManager {
     private var libraryWatcher: FolderWatcher?
     /// Galeria de widgets (instala na pasta da biblioteca).
     private(set) lazy var gallery = GalleryService(library: library) { [weak self] in self?.reloadLibrary() }
+    /// Papéis de parede animados (`~/Library/Application Support/DeskWeb/wallpapers`).
+    let wallpaperLibrary = WallpaperLibrary(
+        folder: WallpaperLibrary.defaultFolder,
+        compilerScript: Bundle.main.url(forResource: "widget-compiler", withExtension: "js")
+    )
+    private var wallpaperLibraryWatcher: FolderWatcher?
+    /// Galeria de papéis de parede animados (`wallpapers/` no repositório).
+    private(set) lazy var wallpaperGallery = WallpaperGalleryService(library: wallpaperLibrary) { [weak self] in self?.reloadWallpaperLibrary() }
     /// Ajustes › Agentes: servidor local, sessões dos agentes, cards e MCP.
     private(set) lazy var agents = AgentsController(store: store, manager: self)
 
@@ -62,6 +70,7 @@ final class WallpaperManager {
         self.store = store
         self.isEnabled = store.isEnabled
         startLibrary()
+        startWallpaperLibrary()
         monitor.onUpdate = { [weak self] snapshot in
             self?.wallpapers.values.forEach { $0.updateSystem(snapshot) }
         }
@@ -105,8 +114,18 @@ final class WallpaperManager {
         agenda.apply(calendar: system.calendar, reminders: system.reminders, running: isEnabled)
         let page = store.pageSettings
         energy.settings = page.energy
-        weather.apply(enabled: isEnabled && page.weather && page.template == .sky,
-                      latitude: page.latitude, longitude: page.longitude)
+        if let id = page.wallpaperId, !id.isEmpty,
+           let item = wallpaperLibrary.wallpaper(id: id),
+           let manifest = item.compiled?.manifest {
+            let resolved = manifest.resolve(page.wallpaperOptions)
+            let weatherOn = manifest.capabilities.contains(.weather) && (resolved["weather"]?.bool ?? false)
+            let city = resolved["city"]?.city
+            weather.apply(enabled: isEnabled && weatherOn,
+                          latitude: city?.lat ?? page.latitude,
+                          longitude: city?.lon ?? page.longitude)
+        } else {
+            weather.apply(enabled: false, latitude: page.latitude, longitude: page.longitude)
+        }
     }
 
     /// Registra as telas conectadas e, se ativado, cria janelas para as novas,
@@ -318,6 +337,18 @@ final class WallpaperManager {
         }
     }
 
+    private func startWallpaperLibrary() {
+        try? FileManager.default.createDirectory(at: wallpaperLibrary.folder, withIntermediateDirectories: true)
+        wallpaperLibrary.reload()
+        wallpaperLibraryWatcher = FolderWatcher(url: wallpaperLibrary.folder) { [weak self] in self?.reloadWallpaperLibrary() }
+    }
+
+    func reloadWallpaperLibrary() {
+        wallpaperLibrary.reload()
+        refreshContexts()
+        NotificationCenter.default.post(name: .deskwebWallpaperLibraryChanged, object: nil)
+    }
+
     func reloadLibrary() {
         library.reload()
         refreshContexts()
@@ -396,6 +427,8 @@ final class WallpaperManager {
         case .addWidget:
             guard isEditingWidgets else { return }
             showAddMenu(for: id)
+        case .openWallpaperGallery:
+            openSettings?(.wallpapers)
         }
     }
 
@@ -441,6 +474,7 @@ final class WallpaperManager {
 
     private func makeContext(for info: ConnectedScreen, spaces: [[String: Any]]) -> DeskContext {
         let layer = widgetLayer(for: info)
+        let activeWallpaper = activeWallpaperDefinition(for: info)
         return DeskContext(
             screen: .init(id: info.id, name: info.name, index: info.index),
             space: SpaceResolver.current(in: spaces, displayUUID: info.displayUUID),
@@ -454,13 +488,21 @@ final class WallpaperManager {
             inbox: agents.contextInbox,
             // Agenda é dado pessoal: só a página padrão (a dos widgets) recebe; páginas por URL, não.
             calendar: layer == nil ? nil : agenda.calendar,
-            reminders: layer == nil ? nil : agenda.reminders
+            reminders: layer == nil ? nil : agenda.reminders,
+            wallpaper: activeWallpaper
         )
     }
 
-    /// Só a página padrão (Céu ou Painel) tem a camada de widgets.
+    private func activeWallpaperDefinition(for info: ConnectedScreen) -> WallpaperPageDefinition? {
+        guard resolvedURL(for: info.id) == nil,
+              let id = store.pageSettings.wallpaperId, !id.isEmpty,
+              let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
+        return WallpaperPageDefinition(item, chosen: store.pageSettings.wallpaperOptions)
+    }
+
+    /// Toda página padrão (host de papéis de parede da Galeria) tem a camada de widgets.
     private func widgetLayer(for info: ConnectedScreen) -> WidgetLayer? {
-        guard resolvedURL(for: info.id) == nil, store.pageSettings.template != .classic else { return nil }
+        guard resolvedURL(for: info.id) == nil else { return nil }
         let layer = store.widgets(for: info.id)
         let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
         let items = grid.arrange(layer.widgets, specs: widgetSpecs())

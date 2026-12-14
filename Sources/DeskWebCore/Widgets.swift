@@ -274,6 +274,8 @@ public enum PageMessage: Equatable {
     case removeWidget(String)
     /// Mostrar o menu para adicionar um widget; `x`/`y` em pontos da página, onde o menu aparece.
     case addWidget(x: Double?, y: Double?)
+    /// Abrir os Ajustes na Galeria de Papéis de Parede (botão da tela de boas-vindas).
+    case openWallpaperGallery
 
     /// `{type: "layout", items: [...]}`, `{type: "doneEditing"}`, `{type: "openOptions", id}`, `{type: "removeWidget", id}`
     /// ou `{type: "addWidget", x?, y?}`; qualquer outra coisa é ignorada.
@@ -295,6 +297,8 @@ public enum PageMessage: Equatable {
                   let data = try? JSONSerialization.data(withJSONObject: items),
                   let placements = try? JSONDecoder().decode([WidgetPlacement].self, from: data) else { return nil }
             return .layout(placements)
+        case "openWallpaperGallery":
+            return .openWallpaperGallery
         default:
             return nil
         }

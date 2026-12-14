@@ -1,0 +1,94 @@
+<wallpaper>
+{
+  "name": "Céu · Colinas",
+  "description": "Colinas com lavouras sazonais, moinho movido pela CPU, estrada pela rede, trem a vapor e balões.",
+  "category": "sky",
+  "version": "1.0",
+  "icon": "wind",
+  "capabilities": ["location", "weather", "system", "network"],
+  "interactive": false,
+  "options": {
+    "city": {
+      "type": "city",
+      "label": "Cidade",
+      "default": { "city": "São Paulo", "lat": -23.55, "lon": -46.63 },
+      "group": "Localização"
+    },
+    "clock": { "type": "toggle", "label": "Mostrar relógio", "default": true, "group": "Exibição" },
+    "date": { "type": "toggle", "label": "Mostrar data", "default": true, "group": "Exibição" },
+    "place": { "type": "toggle", "label": "Mostrar cidade e momento", "default": true, "group": "Exibição" },
+    "context": { "type": "toggle", "label": "Mostrar tela e mesa", "default": false, "group": "Exibição" },
+    "sunPath": { "type": "toggle", "label": "Caminho do sol", "default": true, "group": "Cena" },
+    "info": { "type": "toggle", "label": "Faixa de informações", "default": true, "group": "Faixa inferior" },
+    "infoBottom": {
+      "type": "range",
+      "label": "Altura da faixa",
+      "default": 90,
+      "min": 20,
+      "max": 240,
+      "step": 5,
+      "unit": "px",
+      "group": "Faixa inferior",
+      "when": { "info": true }
+    },
+    "weather": { "type": "toggle", "label": "Clima ao vivo", "default": false, "group": "Clima" },
+    "weatherEffects": { "type": "toggle", "label": "Efeitos na cena", "default": true, "group": "Clima", "when": { "weather": true } },
+    "weatherInfo": { "type": "toggle", "label": "Tempo na faixa inferior", "default": true, "group": "Clima", "when": { "weather": true } }
+  }
+}
+</wallpaper>
+
+<script setup>
+import { computed } from 'vue'
+import { SkyScene } from 'deskweb/sky'
+import { t } from 'deskweb/format'
+
+const props = defineProps({
+  options: { type: Object, default: () => ({}) },
+  location: { type: Object, default: () => ({ lat: -23.55, lon: -46.63, city: 'São Paulo' }) },
+  weather: { type: Object, default: null },
+  context: { type: Object, default: null },
+})
+
+const resolvedLocation = computed(() => {
+  const c = props.options?.city
+  if (c && typeof c.lat === 'number' && typeof c.lon === 'number') {
+    return { lat: c.lat, lon: c.lon, city: c.city || props.location?.city || '' }
+  }
+  return props.location
+})
+
+const weatherProp = computed(() =>
+  props.options?.weather !== false && props.weather ? { snapshot: props.weather, forced: false } : null,
+)
+
+const contextLabel = computed(() => {
+  if (!props.options?.context || !props.context?.screen) return null
+  const screen = props.context.screen.name
+  const space = props.context.space
+  if (!space) return screen
+  if (space.fullscreen) return t('{screen} · tela cheia', { screen })
+  if (space.index == null) return screen
+  return space.count
+    ? t('{screen} · Mesa {n} de {count}', { screen, n: space.index, count: space.count })
+    : t('{screen} · Mesa {n}', { screen, n: space.index })
+})
+</script>
+
+<template>
+  <SkyScene
+    landscape="hills"
+    :location="resolvedLocation"
+    :simulation="{ start: null, speed: 1 }"
+    :show-clock="options.clock !== false"
+    :show-date="options.date !== false"
+    :show-place="options.place !== false"
+    :info="options.info !== false"
+    :info-bottom="typeof options.infoBottom === 'number' ? options.infoBottom : 90"
+    :sun-path="options.sunPath !== false"
+    :weather="weatherProp"
+    :weather-effects="options.weatherEffects !== false"
+    :weather-info="options.weatherInfo !== false"
+    :context-label="contextLabel"
+  />
+</template>

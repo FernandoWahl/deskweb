@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { setFormat } from './i18n/format'
+import { fmt, setFormat } from './i18n/format'
 import { t } from './i18n/messages'
-import { computed, ref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import type { WidgetLayer as Layer, WidgetPlacement } from './deskweb/types'
 import WidgetLayer from './widgets/WidgetLayer.vue'
 import { demoGrid } from './widgets/layout'
 import SkyScene from './sky/SkyScene.vue'
 import SkyDebugMenu from './sky/SkyDebugMenu.vue'
 import PanelScene from './panel/PanelScene.vue'
+import WallpaperHost from './wallpapers/WallpaperHost.vue'
+import { instantiateWallpaper, type WallpaperDefinition, type WallpaperProps } from './wallpapers/runtime'
 import { isPanel, resolvePanelOptions } from './panel/panel'
 import { parseSimulation } from './sky/clock'
 import { isDebugEnabled, parseDebugOverrides, type RareEventId, type RareEventTrigger } from './sky/debug'
@@ -71,7 +73,64 @@ function demoDone() {
 const options = computed(() => resolveOptions(search.value, context.value))
 const simulation = computed(() => parseSimulation(search.value))
 const debugOverrides = computed(() => parseDebugOverrides(search.value))
-const showDebug = computed(() => !panel.value && isDebugEnabled(search.value, version.value))
+
+// Papel de parede da Galeria (*.wallpaper.vue): quando `wallpaper` ou `settings.wallpaperId` vem do app.
+const screenSize = ref({ width: window.innerWidth, height: window.innerHeight })
+function onResize() {
+  screenSize.value = { width: window.innerWidth, height: window.innerHeight }
+}
+onMounted(() => window.addEventListener('resize', onResize))
+onBeforeUnmount(() => window.removeEventListener('resize', onResize))
+
+const usingGalleryWallpaper = computed(() => {
+  // No app nativo (quando `window.deskweb` existe), a página padrão sempre usa o WallpaperHost:
+  // se nenhum papel de parede estiver instalado, o host exibe a tela de boas-vindas com acesso à Galeria.
+  // Fora do app (navegador em desenvolvimento), URLs com ?landscape=, ?template=, ?at=, etc. continuam funcionando.
+  if (context.value) return true
+  return false
+})
+
+const activeWallpaper = computed<WallpaperDefinition | null>(() => {
+  const def = context.value?.wallpaper
+  if (!def) return null
+  if (def.error || !def.code) {
+    return { id: def.id, title: def.name, component: null, css: def.css ?? '', error: def.error ?? t('sem componente') }
+  }
+  try {
+    return { id: def.id, title: def.name, component: instantiateWallpaper(def.code), css: def.css ?? '' }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { id: def.id, title: def.name, component: null, css: def.css ?? '', error: message }
+  }
+})
+
+const wallpaperProps = computed<WallpaperProps>(() => {
+  const ctx = context.value
+  const opts = ctx?.wallpaper?.options ?? ctx?.settings?.wallpaperOptions ?? {}
+  const cityOpt = opts.city as { city?: string; lat?: number; lon?: number } | undefined
+  return {
+    options: opts,
+    system: system.value,
+    context: ctx,
+    weather: ctx?.weather ?? null,
+    location: {
+      lat: typeof cityOpt?.lat === 'number' ? cityOpt.lat : options.value.location.lat,
+      lon: typeof cityOpt?.lon === 'number' ? cityOpt.lon : options.value.location.lon,
+      city: typeof cityOpt?.city === 'string' && cityOpt.city ? cityOpt.city : options.value.location.city,
+    },
+    format: fmt(),
+    reducedMotion: Boolean(ctx?.reducedMotion),
+    screen: screenSize.value,
+  }
+})
+
+const suggestedWallpaper = computed(() => context.value?.settings?.wallpaperId ?? null)
+
+function openWallpaperGallery() {
+  window.webkit?.messageHandlers?.deskweb?.postMessage({ type: 'openWallpaperGallery' })
+}
+
+const showDebug = computed(() => !usingGalleryWallpaper.value && !panel.value && isDebugEnabled(search.value, version.value))
 const rareEvent = ref<RareEventTrigger | null>(null)
 let rareSeq = 0
 function triggerRare(kind: RareEventId) {
@@ -80,7 +139,14 @@ function triggerRare(kind: RareEventId) {
 </script>
 
 <template>
-  <PanelScene v-if="panel" :options="panelOptions" :snapshot="system" :place="place" />
+  <WallpaperHost
+    v-if="usingGalleryWallpaper"
+    :definition="activeWallpaper"
+    :wallpaper-props="wallpaperProps"
+    :suggested-name="suggestedWallpaper"
+    @open-gallery="openWallpaperGallery"
+  />
+  <PanelScene v-else-if="panel" :options="panelOptions" :snapshot="system" :place="place" />
   <SkyScene
     v-else
     :location="options.location"

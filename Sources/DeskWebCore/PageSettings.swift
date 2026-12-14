@@ -145,6 +145,10 @@ public struct PageSettings: Codable, Equatable {
     public var formats: FormatSettings
     /// Ajustes › Energia (valem para o app todo).
     public var energy: EnergySettings
+    /// Papel de parede da Galeria selecionado (ex.: "ceu-estacao", "relogio-classico", "painel-mac").
+    public var wallpaperId: String?
+    /// Valores salvos para as opções declaradas pelo papel de parede ativo.
+    public var wallpaperOptions: [String: WallpaperOptionValue]?
 
     public static let defaultPanelGroups: [MetricGroup] = [.cpu, .memory, .network, .disk, .power, .system]
 
@@ -157,7 +161,8 @@ public struct PageSettings: Codable, Equatable {
                 panelGroups: [MetricGroup] = PageSettings.defaultPanelGroups, panelLayout: PanelLayout = .grid,
                 panelClock: Bool = true, panelCharts: Bool = true, panelAlerts: Bool = true,
                 skyClock: Bool = true, skyDate: Bool = true, skyPlace: Bool = true,
-                formats: FormatSettings = FormatSettings(), energy: EnergySettings = EnergySettings()) {
+                formats: FormatSettings = FormatSettings(), energy: EnergySettings = EnergySettings(),
+                wallpaperId: String? = nil, wallpaperOptions: [String: WallpaperOptionValue]? = nil) {
         self.opacity = Self.clamp(opacity)
         self.clock = clock
         self.seconds = seconds
@@ -185,6 +190,8 @@ public struct PageSettings: Codable, Equatable {
         self.skyPlace = skyPlace
         self.formats = formats
         self.energy = energy
+        self.wallpaperId = wallpaperId
+        self.wallpaperOptions = wallpaperOptions
     }
 
     /// Chaves ausentes (versões antigas) ou inválidas ficam com o padrão.
@@ -222,7 +229,9 @@ public struct PageSettings: Codable, Equatable {
             skyDate: try c.decodeIfPresent(Bool.self, forKey: .skyDate) ?? base.skyDate,
             skyPlace: try c.decodeIfPresent(Bool.self, forKey: .skyPlace) ?? base.skyPlace,
             formats: (try? c.decodeIfPresent(FormatSettings.self, forKey: .formats)) ?? base.formats,
-            energy: (try? c.decodeIfPresent(EnergySettings.self, forKey: .energy)) ?? base.energy
+            energy: (try? c.decodeIfPresent(EnergySettings.self, forKey: .energy)) ?? base.energy,
+            wallpaperId: try? c.decodeIfPresent(String.self, forKey: .wallpaperId),
+            wallpaperOptions: try? c.decodeIfPresent([String: WallpaperOptionValue].self, forKey: .wallpaperOptions)
         )
     }
 

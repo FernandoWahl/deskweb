@@ -3,7 +3,7 @@ import EventKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case page, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
+    case page, wallpapers, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -11,6 +11,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return String(localized: "Telas e URLs", bundle: .ui)
         case .page: return String(localized: "Página padrão", bundle: .ui)
+        case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
+        case .wallpaperGuide: return String(localized: "Guia de papéis de parede", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
         case .gallery: return String(localized: "Galeria de widgets", bundle: .ui)
         case .widgetGuide: return String(localized: "Guia de widgets", bundle: .ui)
@@ -29,6 +31,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return "display.2"
         case .page: return "clock"
+        case .wallpapers: return "photo.on.rectangle.angled"
+        case .wallpaperGuide: return "book.closed"
         case .widgets: return "square.grid.2x2"
         case .gallery: return "square.grid.3x2"
         case .widgetGuide: return "book"
@@ -59,7 +63,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.page, .widgets, .gallery, .widgetGuide]
+            case .page: return [.page, .wallpapers, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
@@ -78,9 +82,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     /// Seções com algo para salvar mostram a barra Reverter/Salvar.
     /// Seções que mostram e gravam um perfil (com o aviso de qual).
-    var perProfile: Bool { self == .page || self == .widgets || self == .screens }
+    var perProfile: Bool { self == .page || self == .wallpapers || self == .widgets || self == .screens }
 
-    var editable: Bool { self == .screens || self == .page || self == .metrics || self == .energy || self == .language }
+    var editable: Bool { self == .screens || self == .page || self == .wallpapers || self == .metrics || self == .energy || self == .language }
 }
 
 struct SettingsView: View {
@@ -121,6 +125,8 @@ struct SettingsView: View {
                         switch current {
                         case .screens: ScreensPane(model: model)
                         case .page: PagePane(model: model)
+                        case .wallpapers: WallpaperGalleryPane(model: model, gallery: model.wallpaperGallery)
+                        case .wallpaperGuide: WallpaperGuidePane(model: model)
                         case .widgets: WidgetsPane(model: model, gallery: model.gallery)
                         case .gallery: GalleryPane(model: model, gallery: model.gallery)
                         case .widgetGuide: WidgetGuidePane(model: model)

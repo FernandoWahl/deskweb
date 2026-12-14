@@ -133,36 +133,23 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         }
     }
 
-    /// Página padrão (tela sem URL própria), conforme o template escolhido nos Ajustes.
+    /// Página padrão (tela sem URL própria): sempre carrega o host Vue que monta papéis de parede da Galeria
+    /// ou a tela de boas-vindas quando nenhum papel de parede está instalado.
     private func loadDefaultPage() {
-        switch context.settings.template {
-        case .classic:
-            webView.loadHTMLString(Pages.welcome, baseURL: nil)
-        case .sky, .panel:
-            let template = context.settings.template
-            guard let file = TemplateFiles.url(for: template) else {
-                webView.loadHTMLString(Pages.error(url: nil,
-                                                   message: String(localized: "O template \(template.title) não está dentro do app. Gere o app com scripts/build-app.sh.", bundle: .ui)),
-                                       baseURL: nil)
-                return
-            }
-            let target = context.applying(to: file, extra: system?.queryItems ?? [])
-            webView.loadFileURL(target, allowingReadAccessTo: file.deletingLastPathComponent())
+        guard let file = TemplateFiles.url(for: .sky) else {
+            webView.loadHTMLString(Pages.error(url: nil,
+                                               message: String(localized: "O host da página padrão não está dentro do app. Gere o app com scripts/build-app.sh.", bundle: .ui)),
+                                   baseURL: nil)
+            return
         }
+        let target = context.applying(to: file, extra: system?.queryItems ?? [])
+        webView.loadFileURL(target, allowingReadAccessTo: file.deletingLastPathComponent())
     }
 
     /// Atualiza `window.deskweb` na página aberta e dispara `deskweb:change`, sem recarregar.
-    /// Se a tela usa a página padrão e o template mudou, carrega o novo template.
     func updateContext(_ newContext: DeskContext) {
         guard newContext != context else { return }
-        // Céu e Painel são a mesma página, que troca de cena ao vivo; só o Clássico pede outro carregamento.
-        let templateChanged = (newContext.settings.template == .classic) != (context.settings.template == .classic)
         context = newContext
-        if currentURL == nil && templateChanged {
-            applyOpacity()
-            load(nil)
-            return
-        }
         applyOpacity()
         installBridge() // vale para o próximo carregamento
         webView.evaluateJavaScript("window.deskweb && window.deskweb.__update(\(context.json()));") { _, error in
