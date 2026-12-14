@@ -88,7 +88,7 @@ const cityBeacons = computed(() => [
 ] as const)
 const allFireflies = makeFireflies(40)
 // Reativo: trocar a paisagem nos Ajustes vale sem recarregar.
-const fireflies = computed(() => (props.landscape === 'field' || props.landscape === 'hills' ? allFireflies.slice(0, props.fireflyCount ?? 22) : []))
+const fireflies = computed(() => (props.landscape === 'hills' ? allFireflies.slice(0, props.fireflyCount ?? 22) : []))
 
 // Interação ao clicar: ondinhas na água do lago; na cidade, chama o trem na estação/viaduto ou alterna luzes e levanta pássaros nos prédios.
 const ripples = ref<{ id: number; x: number; y: number }[]>([])

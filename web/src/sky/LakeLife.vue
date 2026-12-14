@@ -36,12 +36,9 @@ const props = defineProps<{
 const sx = computed(() => 1440 / Math.max(1, props.width))
 const uid = Math.random().toString(36).slice(2, 8)
 const day = computed(() => props.moments.day)
-const dark = computed(() => Math.min(1, props.night * 1.4))
 const wintry = computed(() => props.snowy || props.season === 'winter')
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
-const cpuLoad = computed(() => Math.min(1, Math.max(0, (props.cpu ?? 35) / 100)))
-const hasCpuOverride = computed(() => props.cpu !== null && props.cpu !== undefined)
 const trafficLevel = computed(() => Math.min(1, Math.max(0, props.traffic ?? 0.25)))
 
 // ——— Caminhantes / nadadores / voadores ———
@@ -187,25 +184,13 @@ const shoreEarth = computed(() =>
 const shorePineColor = computed(() =>
   mixHex(props.colors[1], props.season === 'autumn' ? '#8c5a2c' : props.season === 'winter' ? '#3a5261' : '#244530', 0.68 * (1 - props.night * 0.7)),
 )
-const shorePines = [62, 95, 134, 178, 224, 345, 392, 446, 520, 610, 740, 825, 912, 990, 1055, 1245, 1310, 1378].map((x, i) => ({
+const shorePines = [62, 95, 134, 178, 224, 276, 324, 372, 426, 520, 610, 740, 825, 912, 990, 1055, 1245, 1310, 1378].map((x, i) => ({
   x,
   h: 16 + (i % 4) * 6,
   w: 10 + (i % 3) * 3,
   autumn: props.season === 'autumn' && i % 3 === 1,
 }))
 const autumnTreeColor = computed(() => mixHex(props.colors[1], '#c97630', 0.75 * (1 - props.night * 0.7)))
-
-const cabin = { x: 288, y: LAKE_SHORE - 1 }
-const cabinWall = computed(() => mixHex(props.colors[1], '#8f5e3b', 0.74 * (1 - props.night * 0.76)))
-const cabinRoof = computed(() => mixHex(props.colors[1], '#462c20', 0.74 * (1 - props.night * 0.74)))
-const cabinPuffs = Array.from({ length: 4 }, (_, k) => ({ r: 1 + k * 0.5 }))
-const cabinSmokeOpacity = computed(() => {
-  if (!hasCpuOverride.value) return wintry.value || props.night > 0.45 ? 0.62 : 0.34
-  if (cpuLoad.value <= 0) return wintry.value ? 0.16 : 0
-  const base = wintry.value ? 0.28 : props.night > 0.45 ? 0.22 : 0.14
-  return Number(Math.min(0.95, base + cpuLoad.value * 0.74).toFixed(2))
-})
-const cabinSmokeDuration = computed(() => Number((6.4 - cpuLoad.value * 3.4).toFixed(2)))
 
 const mistOpacity = computed(() => {
   if (props.fog > 0.15) return Math.min(0.82, 0.34 + props.fog * 0.52)
@@ -323,40 +308,6 @@ const fireflies = computed(() => {
       />
     </g>
 
-    <!-- Cabana à beira do lago (CPU controla fumaça da chaminé) -->
-    <g class="lake-cabin" :transform="`translate(${cabin.x} ${cabin.y}) scale(${sx * 1.15} 1.15)`">
-      <defs>
-        <radialGradient :id="`lcab-glow-${uid}`">
-          <stop offset="0" stop-color="#ffe094" stop-opacity="0.68" />
-          <stop offset="0.55" stop-color="#ffbb5c" stop-opacity="0.2" />
-          <stop offset="1" stop-color="#ffbb5c" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-      <circle v-if="night > 0.22" cx="-2" cy="-6" r="14" :fill="`url(#lcab-glow-${uid})`" :opacity="dark * 0.72" />
-      <!-- Fumaça da chaminé (CPU) -->
-      <g class="lake-cabin-smoke" :opacity="cabinSmokeOpacity" transform="translate(6.2 -17.5)">
-        <circle
-          v-for="(p, k) in cabinPuffs"
-          :key="k"
-          class="steam-puff"
-          :r="(p.r * (0.85 + cpuLoad * 0.45)).toFixed(2)"
-          :fill="night > 0.5 ? '#a2acc2' : '#eef2f7'"
-          :style="{
-            '--dx': `${(5 + wind * 18).toFixed(1)}px`,
-            animationDuration: `${cabinSmokeDuration}s`,
-            animationDelay: `-${((k / cabinPuffs.length) * cabinSmokeDuration).toFixed(2)}s`,
-          }"
-        />
-      </g>
-      <rect x="4.8" y="-17.5" width="2.8" height="6" :fill="cabinRoof" />
-      <rect x="-9.5" y="-9.5" width="19" height="9.5" :fill="cabinWall" />
-      <path d="M-12 -9 L0 -16.8 L12 -9 Z" :fill="cabinRoof" />
-      <path v-if="wintry" d="M-11.5 -9.1 L0 -16.8 L11.5 -9.1 L9.8 -9.1 L0 -15.4 L-9.8 -9.1 Z" fill="#f3f8ff" :opacity="0.92 * (1 - night * 0.4)" />
-      <rect x="3" y="-6.2" width="3.4" height="6.2" :fill="cabinRoof" />
-      <rect x="-6.4" y="-6.8" width="5.4" height="3.8" rx="0.3" :fill="night > 0.22 ? '#ffe39a' : '#c6dfee'" :opacity="night > 0.22 ? 0.96 : 0.65" />
-      <line x1="-3.7" y1="-6.8" x2="-3.7" y2="-3" :stroke="cabinRoof" stroke-width="0.4" />
-    </g>
-
     <!-- Neblina baixa sobre o espelho d'água -->
     <g v-if="mistOpacity > 0" class="mist" :style="{ opacity: mistOpacity }">
       <defs>
@@ -369,15 +320,8 @@ const fireflies = computed(() => {
     </g>
   </template>
 
-  <!-- ========== MID (reflexos, gelo, deck, nenúfares e fauna aquática) ========== -->
+  <!-- ========== MID (gelo, deck, nenúfares e fauna aquática) ========== -->
   <template v-else-if="part === 'mid'">
-    <!-- Reflexo dourado da janela da cabana na água à noite -->
-    <g v-if="night > 0.22" class="cabin-water-reflection" :opacity="dark * 0.62">
-      <rect :x="cabin.x - 10 * sx" :y="LAKE_SHORE + 5" :width="14 * sx" height="1.6" rx="0.8" fill="#ffe094" />
-      <rect :x="cabin.x - 13 * sx" :y="LAKE_SHORE + 11" :width="19 * sx" height="1.4" rx="0.7" fill="#ffd478" opacity="0.75" />
-      <rect :x="cabin.x - 8 * sx" :y="LAKE_SHORE + 18" :width="11 * sx" height="1.2" rx="0.6" fill="#ffd478" opacity="0.45" />
-    </g>
-
     <!-- Bordas parcialmente congeladas no inverno -->
     <g v-if="wintry" class="lake-ice" :opacity="0.58 * (1 - night * 0.35)">
       <path d="M0 200 L260 200 Q210 212 135 215 Q68 220 0 226 Z" fill="#d9ecfa" />
@@ -587,23 +531,6 @@ const fireflies = computed(() => {
 @keyframes lake-mist {
   to {
     transform: translateX(52px);
-  }
-}
-.steam-puff {
-  opacity: 0;
-  animation: lsteam-rise 5.4s ease-out infinite;
-}
-@keyframes lsteam-rise {
-  0% {
-    transform: translate(0, 0) scale(0.5);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.85;
-  }
-  100% {
-    transform: translate(var(--dx), -20px) scale(1.65);
-    opacity: 0;
   }
 }
 .dock-lamp.waiting {

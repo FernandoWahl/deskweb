@@ -20,8 +20,6 @@ import {
   tractorPath,
   type Crop,
   groundY,
-  makeFlowers,
-  makeTufts,
   walkFrames,
   type CityAgentState,
   type Moments,
@@ -356,14 +354,6 @@ watch(
     else if (kind === 'goats' && is('mountains', 'front')) goats.value = { ...route('mountains', 2, 150), duration: 40, id }
   },
 )
-
-// ——— Campo ———
-const tufts = makeTufts()
-const flowers = computed(() => (props.landscape === 'field' ? makeFlowers(props.season) : []))
-const frontFlowers = computed(() => flowers.value.filter((f) => f.y > (groundY('field', 2, f.x) ?? 0)))
-const midFlowers = computed(() => flowers.value.filter((f) => f.y <= (groundY('field', 2, f.x) ?? 0)))
-const grassColors = computed(() => [mixHex(props.colors[2], props.colors[1], 0.5), mixHex(props.colors[2], '#6f8f4a', 0.25 * (1 - props.night))])
-const swayAngle = computed(() => 2 + props.wind * 9)
 
 // ——— Mapas de lugar ———
 const cabin = {
@@ -1312,31 +1302,6 @@ const cars = computed(() => {
     </g>
   </g>
 
-  <!-- Campo: flores e capim -->
-  <g v-if="is('field', 'mid')" :opacity="1 - night * 0.7">
-    <circle v-for="(f, i) in midFlowers" :key="i" :cx="f.x" :cy="f.y" :r="f.r" :fill="f.color" :transform="`translate(${f.x} 0) scale(${sx} 1) translate(${-f.x} 0)`" />
-  </g>
-  <g v-if="is('field', 'front')">
-    <g v-for="(t, i) in tufts" :key="i" :transform="`translate(${t.x} ${t.y}) scale(${sx} 1)`" :fill="t.shade > 0.5 ? grassColors[0] : grassColors[1]">
-      <g
-        class="sway"
-        :style="{
-          '--a': `${swayAngle}deg`,
-          animationDuration: `${t.sway}s`,
-          animationDelay: `-${t.delay}s`,
-        }"
-      >
-        <path
-          v-for="(b, k) in t.blades"
-          :key="k"
-          :d="`M${b.lean * 0.3 - 1.3} 0 Q${b.lean * 0.4} ${-b.h * 0.6} ${b.lean} ${-b.h} Q${b.lean * 0.4 + 0.6} ${-b.h * 0.5} ${b.lean * 0.3 + 1.3} 0 Z`"
-        />
-      </g>
-    </g>
-    <g :opacity="1 - night * 0.7">
-      <circle v-for="(f, i) in frontFlowers" :key="i" :cx="f.x" :cy="f.y" :r="f.r" :fill="f.color" :transform="`translate(${f.x} 0) scale(${sx} 1) translate(${-f.x} 0)`" />
-    </g>
-  </g>
 </template>
 
 <style scoped>

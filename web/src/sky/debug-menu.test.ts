@@ -75,8 +75,8 @@ describe('modo debug e menu colapsável', () => {
       expect(RARE_EVENTS_BY_LANDSCAPE[id].some((e) => e.id === 'ufo')).toBe(true)
     }
 
-    // Seção de atividade do Mac (CPU, Rede, Agentes) aparece em todas as paisagens conectadas (não só na Cidade)
-    for (const id of ['city', 'mountains', 'hills', 'dunes', 'sea', 'forest', 'lake'] as const) {
+    // Seção de atividade do Mac (CPU, Rede, Agentes) aparece em todas as 8 paisagens
+    for (const id of LANDSCAPES) {
       ;(el.querySelector(`[data-landscape="${id}"]`) as HTMLButtonElement).click()
       await nextTick()
       const section = el.querySelector('[data-section="mac-sim"]')

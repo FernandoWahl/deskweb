@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import { createApp, h, nextTick, ref } from 'vue'
+import FieldLife from './FieldLife.vue'
+import type { RareEventTrigger } from './debug'
+import type { CityAgentState, Season } from './life'
+
+const DAY = { dawn: false, day: true, dusk: false, night: false }
+const NIGHT = { dawn: false, day: false, dusk: false, night: true }
+const COLORS = ['#6ea161', '#4d8247', '#2f5932'] as const
+
+function mountField(
+  part: 'back' | 'mid' | 'front',
+  opts: {
+    night?: number
+    moments?: typeof DAY
+    season?: Season
+    snowy?: boolean
+    cpu?: number | null
+    traffic?: number
+    agentState?: CityAgentState
+  } = {},
+) {
+  const cpu = ref<number | null>(opts.cpu ?? null)
+  const traffic = ref<number>(opts.traffic ?? 0.25)
+  const agentState = ref<CityAgentState>(opts.agentState ?? 'idle')
+  const rareEvent = ref<RareEventTrigger | null>(null)
+  const el = document.createElement('div')
+  const app = createApp({
+    render: () =>
+      h('svg', { viewBox: '0 0 1440 340' }, [
+        h(FieldLife, {
+          part,
+          colors: COLORS,
+          night: opts.night ?? 0,
+          moments: opts.moments ?? DAY,
+          season: opts.season ?? 'spring',
+          wind: 0.25,
+          snowy: opts.snowy ?? false,
+          width: 1440,
+          paused: false,
+          cpu: cpu.value,
+          traffic: traffic.value,
+          agentState: agentState.value,
+          rareEvent: rareEvent.value,
+        }),
+      ]),
+  })
+  app.mount(el)
+  return { el, cpu, traffic, agentState, rareEvent, unmount: () => app.unmount() }
+}
+
+describe('Campo (FieldLife)', () => {
+  it('acelera o catavento com a CPU e dispara cavalo correndo por trigger manual', async () => {
+    const { el, cpu, rareEvent, unmount } = mountField('back', { cpu: 0 })
+
+    const wheel = el.querySelector('.windpump-wheel') as SVGGElement | null
+    expect(wheel).not.toBeNull()
+    const slowDur = Number.parseFloat(wheel?.style.animationDuration || '0')
+
+    cpu.value = 100
+    await nextTick()
+    const fastDur = Number.parseFloat(wheel?.style.animationDuration || '0')
+    expect(fastDur).toBeLessThan(slowDur)
+
+    rareEvent.value = { seq: 1, kind: 'horse' }
+    await nextTick()
+    expect(el.querySelector('.field-horse')).not.toBeNull()
+
+    unmount()
+  })
+
+  it('renderiza árvore solitária com balanço, cerca, lampião reagindo a Agentes e andorinhas', async () => {
+    const { el, agentState, rareEvent, unmount } = mountField('mid', { night: 0 })
+
+    expect(el.querySelector('.field-tree')).not.toBeNull()
+    expect(el.querySelector('.tree-swing')).not.toBeNull()
+    expect(el.querySelector('.field-fence')).not.toBeNull()
+    expect(el.querySelector('.tree-lamp')).toBeNull()
+
+    agentState.value = 'working'
+    await nextTick()
+    expect(el.querySelector('.tree-lamp.working')).not.toBeNull()
+
+    agentState.value = 'waiting'
+    await nextTick()
+    expect(el.querySelector('.tree-lamp.waiting')).not.toBeNull()
+
+    rareEvent.value = { seq: 1, kind: 'swallows' }
+    await nextTick()
+    expect(el.querySelector('.field-swallows')).not.toBeNull()
+
+    unmount()
+  })
+
+  it('escala vaga-lumes com a Rede à noite e dispara lebre e dentes-de-leão', async () => {
+    const { el, traffic, rareEvent, unmount } = mountField('front', { night: 0.9, moments: NIGHT, season: 'summer', traffic: 0.1 })
+
+    const lowCount = el.querySelectorAll('.ff-dot').length
+    expect(lowCount).toBeGreaterThan(0)
+
+    traffic.value = 1
+    await nextTick()
+    expect(el.querySelectorAll('.ff-dot').length).toBeGreaterThan(lowCount)
+
+    rareEvent.value = { seq: 1, kind: 'hare' }
+    await nextTick()
+    expect(el.querySelector('.field-hare')).not.toBeNull()
+
+    rareEvent.value = { seq: 2, kind: 'dandelion' }
+    await nextTick()
+    expect(el.querySelector('.field-dandelions')).not.toBeNull()
+
+    unmount()
+  })
+})

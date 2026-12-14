@@ -40,6 +40,9 @@ export type RareEventId =
   | 'balloons'
   | 'steamtrain'
   | 'hare'
+  | 'horse'
+  | 'swallows'
+  | 'dandelion'
   | 'cropcircle'
   | 'dustdevil'
   | 'fennec'
@@ -129,6 +132,11 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
     UFO,
   ],
   field: [
+    { id: 'horse', label: 'Cavalo' },
+    { id: 'hare', label: 'Lebre' },
+    { id: 'swallows', label: 'Andorinhas' },
+    { id: 'dandelion', label: 'Dente-de-leão' },
+    { id: 'fireflies', label: 'Vaga-lumes' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],
