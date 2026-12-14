@@ -59,7 +59,7 @@ final class PageSettingsTests: XCTestCase {
     /// Os nomes precisam bater com o `?landscape=` da página (web/src/sky/landscapes.ts).
     func testLandscapeNamesMatchThePage() {
         XCTAssertEqual(SkyLandscape.allCases.map(\.rawValue),
-                       ["mountains", "hills", "dunes", "sea", "city", "forest", "lake", "field"])
+                       ["mountains", "hills", "dunes", "sea", "city", "forest", "lake", "field", "station"])
     }
 
     func testUnknownTemplateFallsBackToSky() throws {

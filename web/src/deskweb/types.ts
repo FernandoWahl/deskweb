@@ -57,6 +57,10 @@ export interface PageSettings {
   panelClock?: boolean
   panelCharts?: boolean
   panelAlerts?: boolean
+  /** Papel de parede da Galeria (*.wallpaper.vue) ativo na página padrão. */
+  wallpaperId?: string
+  /** Valores escolhidos nas opções do papel de parede ativo. */
+  wallpaperOptions?: Record<string, unknown>
 }
 
 /** Tempo atual (Open-Meteo), buscado pelo app. */
@@ -292,6 +296,18 @@ export interface InboxCard {
   expires?: number
 }
 
+/** Papel de parede da Galeria (*.wallpaper.vue) já compilado pelo app. */
+export interface WallpaperPageDefinition {
+  id: string
+  name: string
+  /** Corpo de função `(Vue, __deskweb__) => componente`; ausente quando o arquivo tem erro. */
+  code?: string
+  css?: string
+  /** Opções resolvidas (valores escolhidos + padrões do manifesto). */
+  options: Record<string, unknown>
+  error?: string
+}
+
 export interface DeskContext {
   screen: DeskScreen
   space?: DeskSpace
@@ -309,6 +325,8 @@ export interface DeskContext {
   agents?: AgentSession[]
   /** Cards da caixa de entrada (webhook e MCP), mais recentes primeiro. Versões antigas não mandam. */
   inbox?: InboxCard[]
+  /** Papel de parede da Galeria compilado para a página padrão; null quando nenhum está ativo/instalado. */
+  wallpaper?: WallpaperPageDefinition | null
 }
 
 export interface DeskwebAPI extends DeskContext {

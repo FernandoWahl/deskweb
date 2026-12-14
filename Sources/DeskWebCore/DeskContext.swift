@@ -1,5 +1,34 @@
 import Foundation
 
+/// Papel de parede da Galeria (*.wallpaper.vue) compilado e pronto para o host web montar.
+public struct WallpaperPageDefinition: Codable, Equatable {
+    public var id: String
+    public var name: String
+    public var code: String?
+    public var css: String?
+    public var options: [String: WallpaperOptionValue]
+    public var error: String?
+
+    public init(id: String, name: String, code: String? = nil, css: String? = nil,
+                options: [String: WallpaperOptionValue] = [:], error: String? = nil) {
+        self.id = id
+        self.name = name
+        self.code = code
+        self.css = css
+        self.options = options
+        self.error = error
+    }
+
+    public init(_ wallpaper: LibraryWallpaper, chosen: [String: WallpaperOptionValue]? = nil) {
+        self.id = wallpaper.id
+        self.name = wallpaper.title
+        self.code = wallpaper.compiled?.code
+        self.css = wallpaper.compiled?.css
+        self.options = wallpaper.compiled?.manifest.resolve(chosen) ?? (chosen ?? [:])
+        self.error = wallpaper.error?.localizedDescription
+    }
+}
+
 /// O que a página recebe sobre onde está: tela, workspace (Space) e modo interação.
 /// Vai como query string (`deskweb_*`) ao carregar e como `window.deskweb` no JavaScript.
 public struct DeskContext: Codable, Equatable {
@@ -53,11 +82,14 @@ public struct DeskContext: Codable, Equatable {
     public var calendar: CalendarFeed?
     /// Lembretes por fazer, com a mesma regra da agenda.
     public var reminders: RemindersFeed?
+    /// Papel de parede da Galeria compilado para a página padrão; nil quando nenhum está ativo/instalado.
+    public var wallpaper: WallpaperPageDefinition?
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
                 weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
                 reducedMotion: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil,
-                calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil) {
+                calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil,
+                wallpaper: WallpaperPageDefinition? = nil) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -70,6 +102,7 @@ public struct DeskContext: Codable, Equatable {
         self.inbox = inbox
         self.calendar = calendar
         self.reminders = reminders
+        self.wallpaper = wallpaper
     }
 
     public var queryItems: [URLQueryItem] {
@@ -98,9 +131,10 @@ public struct DeskContext: Codable, Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(self), var text = String(data: data, encoding: .utf8) else { return "{}" }
-        // Sem clima, widgets ou agenda, manda `null` para a página apagar o anterior (o `assign` da ponte só sobrescreve chaves).
+        // Sem clima, widgets, agenda ou papel de parede, manda `null` para a página apagar o anterior (o `assign` da ponte só sobrescreve chaves).
         let missing = [("weather", weather == nil), ("widgets", widgets == nil),
-                       ("calendar", calendar == nil), ("reminders", reminders == nil)]
+                       ("calendar", calendar == nil), ("reminders", reminders == nil),
+                       ("wallpaper", wallpaper == nil)]
         for (key, missing) in missing where missing && text.hasSuffix("}") {
             text.removeLast()
             text += ",\"\(key)\":null}"

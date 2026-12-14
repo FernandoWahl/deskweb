@@ -24,8 +24,10 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var library: [LibraryWidget] = []
     @Published private(set) var templates: [WidgetTemplate] = []
     @Published private(set) var specs: [String: WidgetSpec] = [:]
+    @Published private(set) var installedWallpapers: [LibraryWallpaper] = []
     private var widgetObserver: NSObjectProtocol?
     private var libraryObserver: NSObjectProtocol?
+    private var wallpaperLibraryObserver: NSObjectProtocol?
     private var profilesObserver: NSObjectProtocol?
     /// Perfil que as seções Página padrão, Widgets e Telas e URLs mostram e gravam (pode não ser o ativo).
     @Published private(set) var editingProfile: String
@@ -58,11 +60,15 @@ final class SettingsModel: ObservableObject {
         libraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.refreshLibrary()
         }
+        wallpaperLibraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWallpaperLibraryChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshWallpaperLibrary()
+        }
         refreshLibrary()
+        refreshWallpaperLibrary()
     }
 
     deinit {
-        for observer in [widgetObserver, libraryObserver, profilesObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [widgetObserver, libraryObserver, wallpaperLibraryObserver, profilesObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Lê a configuração gravada, descartando o que não foi salvo.
@@ -171,6 +177,7 @@ final class SettingsModel: ObservableObject {
     var weather: WeatherMonitor { manager.weather }
     var energy: EnergyController { manager.energy }
     var gallery: GalleryService { manager.gallery }
+    var wallpaperGallery: WallpaperGalleryService { manager.wallpaperGallery }
     var agents: AgentsController { manager.agents }
     /// Widget da galeria a abrir em detalhe (vindo da Biblioteca, "Ver na galeria").
     @Published var galleryFocus: String?
@@ -315,6 +322,22 @@ final class SettingsModel: ObservableObject {
         library = manager.library.widgets
         templates = manager.library.templates
         specs = manager.widgetSpecs()
+    }
+
+    private func refreshWallpaperLibrary() {
+        installedWallpapers = manager.wallpaperLibrary.wallpapers
+    }
+
+    func selectWallpaper(id: String) {
+        page.wallpaperId = id
+        if let manifest = installedWallpapers.first(where: { $0.id == id })?.compiled?.manifest {
+            page.wallpaperOptions = manifest.resolvedOptions(from: page.wallpaperOptions)
+        }
+    }
+
+    func openWallpaperFolder() {
+        try? FileManager.default.createDirectory(at: manager.wallpaperLibrary.folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(manager.wallpaperLibrary.folder)
     }
 
     func reloadLibrary() {
