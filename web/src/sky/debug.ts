@@ -61,6 +61,7 @@ export type RareEventId =
   | 'arcticfox'
   | 'calving'
   | 'snowowl'
+  | 'crows'
 
 export interface RareEventTrigger {
   seq: number
@@ -118,6 +119,7 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
     { id: 'hare', label: 'Lebre' },
     { id: 'cropcircle', label: 'Círculo no trigo' },
     { id: 'birds', label: 'Bando em V' },
+    { id: 'crows', label: 'Corvos no espantalho' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],
