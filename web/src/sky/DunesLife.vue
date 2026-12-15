@@ -4,6 +4,7 @@
 // Em todas: sombra nas faces das dunas pelo lado do sol, ondulações na areia e areia voando das cristas.
 // O SVG estica na largura da tela: `scale(sx 1)` desfaz isso para os bichos não ficarem largos.
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { gustLean } from './gust'
 import { seeded } from './geometry'
 import { mixHex } from './scene'
 import { groundY, type CityAgentState, type Moments } from './life'
@@ -18,6 +19,8 @@ const props = defineProps<{
   night: number
   moments: Moments
   wind: number
+  /** Rajada de vento (SkyScene): inclina as plantas por alguns segundos. */
+  gust?: boolean
   width: number
   paused: boolean
   often?: boolean
@@ -143,6 +146,7 @@ const palms = [
 const FRONDS = [-150, -118, -86, -55, -24, 8]
 const palmGreen = computed(() => mixHex(mixHex('#4f7a3a', props.colors[2], 0.25), props.colors[2], dark.value))
 const trunkColor = computed(() => mixHex('#7a5636', props.colors[2], 0.4 + dark.value * 0.6))
+const leanStyle = computed(() => ({ transform: `rotate(${props.gust ? (gustLean(props.wind) * 0.6).toFixed(1) : 0}deg)` }))
 const palmSway = computed(() => 1.5 + props.wind * 7 + (props.desert.sandstorm ? 6 : 0))
 const tufts = [976, 994, 1034, 1046].map((x) => ({ x, y: ground(1, x) + 2 }))
 
@@ -467,7 +471,7 @@ onBeforeUnmount(() => fennecTimers.forEach(clearTimeout))
         <path d="M-3 0 L-2 -5 L-1 0 L0 -6.5 L1 0 L2 -4.5 L3 0 Z" />
       </g>
       <g v-for="(p, i) in palms" :key="`p${i}`" :transform="`translate(${p.x} ${p.y}) scale(${sx * p.size} ${p.size})`">
-        <g class="palm" :style="{ '--sway': `${palmSway}deg`, animationDelay: `-${p.delay}s`, animationDuration: `${(4.5 - wind * 2).toFixed(1)}s` }">
+        <g class="lean" :style="leanStyle"><g class="palm" :style="{ '--sway': `${palmSway}deg`, animationDelay: `-${p.delay}s`, animationDuration: `${(4.5 - wind * 2).toFixed(1)}s` }">
           <path :d="`M-1.6 0 Q${p.lean * 0.4 - 1.4} -20 ${p.lean - 0.9} -40 L${p.lean + 0.9} -40 Q${p.lean * 0.4 + 1.4} -20 1.6 0 Z`" :fill="trunkColor" />
           <path v-for="k in 6" :key="k" :d="`M-1.4 ${-k * 6.2} L1.4 ${-k * 6.2 - 0.8}`" :transform="`translate(${(p.lean * k * 6.2) / 40 * 0.7} 0)`" :stroke="mixHex(trunkColor, '#000000', 0.25)" stroke-width="0.6" />
           <g :transform="`translate(${p.lean} -40)`">
@@ -483,7 +487,7 @@ onBeforeUnmount(() => fennecTimers.forEach(clearTimeout))
               <circle cx="1.2" cy="1.8" r="1.2" :fill="trunkColor" />
             </g>
           </g>
-        </g>
+        </g></g>
       </g>
     </g>
 
@@ -703,6 +707,12 @@ onBeforeUnmount(() => fennecTimers.forEach(clearTimeout))
 </template>
 
 <style scoped>
+/* Rajada: inclina a planta inteira para o lado do vento e volta devagar. */
+.lean {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 2.2s ease-in-out;
+}
 .leg {
   transform-box: fill-box;
   transform-origin: 50% 0%;

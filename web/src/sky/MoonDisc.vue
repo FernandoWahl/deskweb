@@ -8,6 +8,8 @@ const props = defineProps<{
   latitude: number
   shadow: string
   glow?: boolean
+  /** 0–1: quanto aparece o lado escuro (de dia ele some no azul do céu, como na lua de verdade). Padrão 1. */
+  darkSide?: number
 }>()
 
 const uid = Math.random().toString(36).slice(2, 8)
@@ -149,6 +151,7 @@ const CRATERS = [
 
     <g :clip-path="`url(#mclip-${uid})`">
       <!-- Fundo escuro muito sutil (mistura com o céu) + luz cinérea da Terra -->
+      <g :opacity="darkSide ?? 1">
       <circle cx="50" cy="50" :r="R" :fill="shadow" :fill-opacity="isLarge ? 0.42 : 0.72" />
       <circle cx="50" cy="50" :r="R" :fill="`url(#mdark-${uid})`" />
 
@@ -165,6 +168,7 @@ const CRATERS = [
           fill="#1b2640"
           :opacity="m.op"
         />
+      </g>
       </g>
 
       <!-- Face iluminada mascarada com terminador elíptico suave -->

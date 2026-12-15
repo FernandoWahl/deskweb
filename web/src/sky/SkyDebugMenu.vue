@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MoonPhase } from 'astronomy-engine'
 import { phaseName } from './astro'
-import { RARE_EVENTS_BY_LANDSCAPE, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
+import { RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
 import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
 import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
 import MoonDisc from './MoonDisc.vue'
@@ -27,7 +27,8 @@ const params = computed(() => new URLSearchParams(props.search))
 const activeLandscape = computed<Landscape>(
   () => props.landscape ?? parseLandscape(params.value.get('landscape')) ?? DEFAULT_LANDSCAPE,
 )
-const rareEvents = computed(() => RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value])
+/** Efeitos da cena (qualquer paisagem) e depois os eventos raros da paisagem. */
+const rareEvents = computed(() => [...SCENE_EFFECTS, ...RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value]])
 const activeClimate = computed(() => parseClimate(params.value.get('weather')) ?? '')
 const activeSeason = computed<Season | ''>(() => parseSeason(params.value.get('season')) ?? '')
 const overrides = computed(() => parseDebugOverrides(props.search))

@@ -62,6 +62,10 @@ export type RareEventId =
   | 'calving'
   | 'snowowl'
   | 'crows'
+  // Efeitos da cena, em qualquer paisagem (Debug da Cena › Efeitos).
+  | 'gust'
+  | 'lightning'
+  | 'mist'
 
 export interface RareEventTrigger {
   seq: number
@@ -69,6 +73,13 @@ export interface RareEventTrigger {
 }
 
 const UFO = { id: 'ufo', label: 'OVNI 👽' } as const
+
+/** Efeitos que valem em qualquer paisagem: forçam na hora o que normalmente depende do tempo e da hora. */
+export const SCENE_EFFECTS: readonly { id: RareEventId; label: string }[] = [
+  { id: 'gust', label: 'Rajada de vento' },
+  { id: 'lightning', label: 'Raio' },
+  { id: 'mist', label: 'Neblina no vale' },
+]
 
 export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEventId; label: string }[]> = {
   city: [

@@ -2,6 +2,9 @@
 // Aurora boreal no céu do Glaciar: três cortinas de raios verticais ao longo de curvas ondulantes,
 // verdes embaixo e violeta no alto, com um brilho difuso por trás. As cortinas derivam devagar, se
 // esticam e os raios cintilam. Aparece e some aos poucos (transição de opacidade).
+// Desempenho: cada cortina é uma camada HTML (só translate/scale/skew) e cada grupo de raios um <svg>
+// próprio que só muda de opacidade; o brilho desfocado fica parado dentro da camada. Assim o navegador
+// rasteriza tudo uma vez e só compõe a cada quadro (animar dentro do SVG redesenhava o desfoque sempre).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { seeded } from './geometry'
 
@@ -26,6 +29,8 @@ interface Ray {
 }
 interface Curtain {
   rays: Ray[][]
+  /** Caixa da cortina no espaço 1440×900 (com folga para o brilho). */
+  box: { x: number; y: number; w: number; h: number }
   glow: string
   drift: number
   delay: number
@@ -48,7 +53,8 @@ function makeCurtains(seed: number): Curtain[] {
     const p2 = rand() * Math.PI * 2
     const baseAt = (x: number) => s.baseY + s.amp * Math.sin(x * f1 + p1) + s.amp * 0.6 * Math.sin(x * f2 + p2)
     // Os raios ficam em 5 grupos que cintilam em ritmos diferentes.
-    const groups: Ray[][] = [[], [], [], [], []]
+    // Os raios ficam em 3 grupos (3 camadas) que cintilam em ritmos diferentes.
+    const groups: Ray[][] = [[], [], []]
     let glow = ''
     for (let x = s.from; x <= s.to; x += 5 + rand() * 4) {
       const y = baseAt(x)
@@ -64,7 +70,12 @@ function makeCurtains(seed: number): Curtain[] {
       })
       glow += `${glow ? 'L' : 'M'}${Math.round(x)} ${Math.round(y - 18)} `
     }
-    return { rays: groups, glow, drift: 18 + c * 5 + rand() * 6, delay: -rand() * 20, hue: s.hue }
+    const all = groups.flat()
+    const pad = 70 // brilho: traço de 46 com desfoque de 16
+    const top = Math.min(...all.map((r) => r.y - r.h)) - pad
+    const bottom = Math.max(...all.map((r) => r.y)) + pad
+    const box = { x: s.from - pad, y: top, w: s.to - s.from + pad * 2, h: bottom - top }
+    return { rays: groups, box, glow, drift: 18 + c * 5 + rand() * 6, delay: -rand() * 20, hue: s.hue }
   })
 }
 
@@ -85,62 +96,68 @@ onBeforeUnmount(() => window.clearTimeout(hideTimer))
 </script>
 
 <template>
-  <svg
-    v-if="mounted"
-    class="aurora"
-    :class="{ paused }"
-    aria-hidden="true"
-    :viewBox="`0 0 ${W} ${H}`"
-    preserveAspectRatio="none"
-    :style="{ opacity: level }"
-  >
-    <defs>
-      <linearGradient :id="`aurora-green-${uid}`" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#9b6bff" stop-opacity="0" />
-        <stop offset="0.3" stop-color="#b07cff" stop-opacity="0.28" />
-        <stop offset="0.62" stop-color="#43f5a0" stop-opacity="0.7" />
-        <stop offset="0.9" stop-color="#b8ffd9" stop-opacity="0.95" />
-        <stop offset="1" stop-color="#43f5a0" stop-opacity="0" />
-      </linearGradient>
-      <linearGradient :id="`aurora-teal-${uid}`" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ff6bd0" stop-opacity="0" />
-        <stop offset="0.35" stop-color="#d77bff" stop-opacity="0.24" />
-        <stop offset="0.68" stop-color="#3fe8c8" stop-opacity="0.62" />
-        <stop offset="0.92" stop-color="#c2fff1" stop-opacity="0.85" />
-        <stop offset="1" stop-color="#3fe8c8" stop-opacity="0" />
-      </linearGradient>
-      <filter :id="`aurora-blur-${uid}`" x="-10%" y="-50%" width="120%" height="200%">
-        <feGaussianBlur stdDeviation="16" />
-      </filter>
-    </defs>
+  <div v-if="mounted" class="aurora" :class="{ paused }" aria-hidden="true" :style="{ opacity: level }">
+    <svg class="defs" width="0" height="0">
+      <defs>
+        <linearGradient :id="`aurora-green-${uid}`" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0" stop-color="#9b6bff" stop-opacity="0" />
+          <stop offset="0.3" stop-color="#b07cff" stop-opacity="0.28" />
+          <stop offset="0.62" stop-color="#43f5a0" stop-opacity="0.7" />
+          <stop offset="0.9" stop-color="#b8ffd9" stop-opacity="0.95" />
+          <stop offset="1" stop-color="#43f5a0" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient :id="`aurora-teal-${uid}`" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0" stop-color="#ff6bd0" stop-opacity="0" />
+          <stop offset="0.35" stop-color="#d77bff" stop-opacity="0.24" />
+          <stop offset="0.68" stop-color="#3fe8c8" stop-opacity="0.62" />
+          <stop offset="0.92" stop-color="#c2fff1" stop-opacity="0.85" />
+          <stop offset="1" stop-color="#3fe8c8" stop-opacity="0" />
+        </linearGradient>
+        <filter :id="`aurora-blur-${uid}`" x="-10%" y="-50%" width="120%" height="200%">
+          <feGaussianBlur stdDeviation="16" />
+        </filter>
+      </defs>
+    </svg>
 
-    <g
+    <div
       v-for="(curtain, c) in curtains"
       :key="c"
       class="curtain"
-      :style="{ animationDuration: `${curtain.drift}s`, animationDelay: `${curtain.delay}s` }"
+      :style="{
+        left: `${(curtain.box.x / W) * 100}%`,
+        top: `${(curtain.box.y / H) * 100}%`,
+        width: `${(curtain.box.w / W) * 100}%`,
+        height: `${(curtain.box.h / H) * 100}%`,
+        animationDuration: `${curtain.drift}s`,
+        animationDelay: `${curtain.delay}s`,
+      }"
     >
-      <!-- Brilho difuso ao longo da base -->
-      <path
-        :d="curtain.glow"
-        fill="none"
-        :stroke="curtain.hue === 'green' ? '#38f29a' : '#36e2c4'"
-        stroke-width="46"
-        stroke-linecap="round"
-        stroke-opacity="0.35"
-        :filter="`url(#aurora-blur-${uid})`"
-      />
-      <g
+      <!-- Brilho difuso ao longo da base (parado dentro da camada) -->
+      <svg :viewBox="`${curtain.box.x} ${curtain.box.y} ${curtain.box.w} ${curtain.box.h}`" preserveAspectRatio="none">
+        <path
+          :d="curtain.glow"
+          fill="none"
+          :stroke="curtain.hue === 'green' ? '#38f29a' : '#36e2c4'"
+          stroke-width="46"
+          stroke-linecap="round"
+          stroke-opacity="0.35"
+          :filter="`url(#aurora-blur-${uid})`"
+        />
+      </svg>
+      <svg
         v-for="(group, g) in curtain.rays"
         :key="g"
         class="rays"
-        :style="{ animationDuration: `${1.6 + g * 0.45}s`, animationDelay: `${-g * 0.7}s` }"
-        :fill="`url(#aurora-${curtain.hue}-${uid})`"
+        :viewBox="`${curtain.box.x} ${curtain.box.y} ${curtain.box.w} ${curtain.box.h}`"
+        preserveAspectRatio="none"
+        :style="{ animationDuration: `${1.6 + g * 0.7}s`, animationDelay: `${-g * 0.7}s` }"
       >
-        <rect v-for="(r, i) in group" :key="i" :x="r.x" :y="r.y - r.h" :width="r.w" :height="r.h" :opacity="r.o" />
-      </g>
-    </g>
-  </svg>
+        <g :fill="`url(#aurora-${curtain.hue}-${uid})`">
+          <rect v-for="(r, i) in group" :key="i" :x="r.x" :y="r.y - r.h" :width="r.w" :height="r.h" :opacity="r.o" />
+        </g>
+      </svg>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -153,9 +170,13 @@ onBeforeUnmount(() => window.clearTimeout(hideTimer))
   mix-blend-mode: screen;
   transition: opacity 8s ease;
 }
+.defs {
+  position: absolute;
+}
 .curtain {
-  transform-box: fill-box;
+  position: absolute;
   transform-origin: 50% 100%;
+  will-change: transform;
   animation: aurora-drift 20s ease-in-out infinite alternate;
 }
 @keyframes aurora-drift {
@@ -169,7 +190,15 @@ onBeforeUnmount(() => window.clearTimeout(hideTimer))
     transform: translateX(40px) scaleY(0.96) skewX(-2deg);
   }
 }
+.curtain svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
 .rays {
+  will-change: opacity;
   animation: aurora-shimmer 2s ease-in-out infinite alternate;
 }
 @keyframes aurora-shimmer {

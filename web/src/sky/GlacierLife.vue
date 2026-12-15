@@ -733,17 +733,13 @@ const snowLine = computed(() => mixHex('#f4f8fc', props.colors[2], 0.35 + props.
 .ripples {
   animation: ripple-shimmer 9s ease-in-out infinite alternate;
 }
+/* Só desliza: animar stroke-opacity redesenhava a paisagem inteira a cada quadro (~7 pontos de CPU). */
 @keyframes ripple-shimmer {
   0% {
     transform: translateX(0);
-    stroke-opacity: 0.5;
-  }
-  50% {
-    stroke-opacity: 1;
   }
   100% {
     transform: translateX(-14px);
-    stroke-opacity: 0.6;
   }
 }
 .paused,

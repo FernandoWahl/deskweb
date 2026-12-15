@@ -4,6 +4,7 @@
 // `mid`:  árvore solitária com balanço de corda e lampião (Agentes IA), cerca de madeira rústica, flores e andorinhas.
 // `front`: tufos de capim balançando, flores/espigas sazonais, lebre saltando, sementes de dente-de-leão e vaga-lumes (Rede).
 import { computed, ref, watch } from 'vue'
+import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import {
   groundY,
@@ -25,6 +26,8 @@ const props = defineProps<{
   season: Season
   /** 0 a 1. */
   wind: number
+  /** Rajada de vento (SkyScene): inclina as plantas por alguns segundos. */
+  gust?: boolean
   snowy: boolean
   width: number
   paused: boolean
@@ -189,7 +192,7 @@ const windpump = { x: 256, y: groundY('field', 0, 256)! + 2 }
 const windpumpColor = computed(() => mixHex(props.colors[0], '#4e555e', 0.55 * (1 - props.night * 0.65)))
 const windpumpEl = ref<SVGGElement | null>(null)
 const windpumpRate = computed(() =>
-  props.paused ? 0 : (0.35 + props.wind * 2.2) * (1 + cpuLoad.value * 2.2) * (props.agentState === 'working' ? 1.35 : 1),
+  props.paused ? 0 : (0.35 + props.wind * 2.2) * (1 + cpuLoad.value * 2.2) * (props.gust ? 1.7 : 1) * (props.agentState === 'working' ? 1.35 : 1),
 )
 useSmoothAnimation(windpumpEl, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 9_500, () => windpumpRate.value)
 const windpumpBlades = Array.from({ length: 8 }, (_, i) => i * 45)
@@ -248,6 +251,8 @@ const grassColors = computed(() => {
   ]
 })
 const swayAngle = computed(() => 2 + props.wind * 9)
+/** Inclinação na rajada (o balanço normal continua por dentro). */
+const leanStyle = computed(() => ({ transform: `rotate(${props.gust ? gustLean(props.wind).toFixed(1) : 0}deg)` }))
 
 // Sementes de dente-de-leão voando ao vento de dia
 const ALL_SEEDS = Array.from({ length: 14 }, (_, i) => ({
@@ -439,6 +444,7 @@ const fireflies = computed(() => {
   <template v-else>
     <!-- Tufos de capim balançando ao vento -->
     <g v-for="(t, i) in tufts" :key="i" :transform="`translate(${t.x} ${t.y}) scale(${sx} 1)`" :fill="t.shade > 0.5 ? grassColors[0] : grassColors[1]">
+      <g class="lean" :style="leanStyle">
       <g
         class="sway"
         :style="{
@@ -452,6 +458,7 @@ const fireflies = computed(() => {
           :key="k"
           :d="`M${b.lean * 0.3 - 1.3} 0 Q${b.lean * 0.4} ${-b.h * 0.6} ${b.lean} ${-b.h} Q${b.lean * 0.4 + 0.6} ${-b.h * 0.5} ${b.lean * 0.3 + 1.3} 0 Z`"
         />
+      </g>
       </g>
     </g>
 
@@ -503,6 +510,12 @@ const fireflies = computed(() => {
 </template>
 
 <style scoped>
+/* Rajada: inclina a planta inteira para o lado do vento e volta devagar. */
+.lean {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 2.2s ease-in-out;
+}
 .tree-swing {
   transform-box: fill-box;
   transform-origin: top center;

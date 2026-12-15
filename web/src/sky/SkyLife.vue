@@ -17,6 +17,8 @@ const props = defineProps<{
   newYear: boolean
   /** Chovendo ou nevando: bichos ficam quietos. */
   wet: boolean
+  /** Rajada de vento (SkyScene): o bando é empurrado e desvia, depois volta ao rumo. */
+  gust?: boolean
   /** Hora local (0 a 23). */
   hour?: number
   width: number
@@ -261,8 +263,10 @@ const leaves = computed(() =>
       viewBox="-60 -35 70 70"
       @animationend.self="birds = null"
     >
+      <g class="dodge" :class="{ gusted: gust }">
       <g :transform="birds.toRight ? '' : 'translate(-50 0) scale(-1 1)'" fill="none" stroke="#1d1a2e" stroke-width="1.4" stroke-linecap="round">
         <path v-for="(p, i) in V" :key="i" class="flap" :style="{ animationDelay: `-${i * 0.15}s` }" :d="`M${p[0]! - 5} ${p[1]! - 2} Q${p[0]! - 2.5} ${p[1]! - 4} ${p[0]} ${p[1]} Q${p[0]! + 2.5} ${p[1]! - 4} ${p[0]! + 5} ${p[1]! - 2}`" />
+      </g>
       </g>
     </svg>
 
@@ -276,8 +280,10 @@ const leaves = computed(() =>
       viewBox="-56 -20 68 40"
       @animationend.self="forestBirds = null"
     >
+      <g class="dodge" :class="{ gusted: gust }">
       <g :transform="forestBirds.toRight ? '' : 'translate(-46 0) scale(-1 1)'" fill="none" stroke="#1d2722" stroke-width="1.35" stroke-linecap="round">
         <path v-for="(p, i) in FOREST_FLOCK" :key="i" class="flap" :style="{ animationDelay: `-${i * 0.16}s` }" :d="`M${p[0]! - 4.5} ${p[1]! - 1.8} Q${p[0]! - 2} ${p[1]! - 3.6} ${p[0]} ${p[1]} Q${p[0]! + 2} ${p[1]! - 3.6} ${p[0]! + 4.5} ${p[1]! - 1.8}`" />
+      </g>
       </g>
     </svg>
 
@@ -398,6 +404,15 @@ const leaves = computed(() =>
     transform: translate(var(--drift), var(--rise));
     opacity: 0;
   }
+}
+/* Rajada: o bando sobe e se abre um pouco contra o vento, e volta devagar. */
+.dodge {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 1.6s ease-in-out;
+}
+.dodge.gusted {
+  transform: translate(6px, -9px) rotate(-9deg) scale(1.08, 0.92);
 }
 .flier {
   position: absolute;

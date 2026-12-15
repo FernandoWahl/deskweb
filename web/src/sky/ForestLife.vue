@@ -5,6 +5,7 @@
 // `mid`:  cabana de guarda-florestal com chaminé + fogueira (reagem à CPU), lanterna de agentes, cervo, urso raro e coruja em voo.
 // `front`: riacho da clareira, samambaias/cogumelos/pedras, coruja no galho, raposa e vaga-lumes (reagem à Rede).
 import { computed, ref, watch } from 'vue'
+import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import {
   FOREST_CABIN_X,
@@ -24,6 +25,8 @@ const props = defineProps<{
   season: Season
   /** 0 a 1. */
   wind: number
+  /** Rajada de vento (SkyScene): inclina as plantas por alguns segundos. */
+  gust?: boolean
   snowy: boolean
   fog: number
   cloudCover: number
@@ -44,6 +47,8 @@ const props = defineProps<{
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
 const uid = Math.random().toString(36).slice(2, 8)
+/** Inclinação na rajada (o balanço normal continua por dentro). */
+const leanStyle = computed(() => ({ transform: `rotate(${props.gust ? gustLean(props.wind).toFixed(1) : 0}deg)` }))
 const day = computed(() => props.moments.day)
 const dark = computed(() => Math.min(1, props.night * 1.4))
 const wintry = computed(() => props.snowy || props.season === 'winter')
@@ -477,7 +482,7 @@ const fireflies = computed(() => {
       </g>
       <!-- Corpo da cabana de toras -->
       <rect x="-11" y="-11" width="22" height="11" :fill="cabinWall" />
-      <line v-for="ly in [-8.4, -5.8, -3.2]" :key="ly" x1="-11" :y1="ly" x2="11" y2="ly" :stroke="cabinRoof" stroke-width="0.4" opacity="0.55" />
+      <line v-for="ly in [-8.4, -5.8, -3.2]" :key="ly" x1="-11" :y1="ly" x2="11" :y2="ly" :stroke="cabinRoof" stroke-width="0.4" opacity="0.55" />
       <!-- Telhado em duas águas + neve no inverno -->
       <path d="M-13.5 -10.5 L0 -19.5 L13.5 -10.5 Z" :fill="cabinRoof" />
       <path v-if="wintry" d="M-13.5 -10.5 L0 -19.5 L13.5 -10.5 L11.5 -10.5 L0 -18 L-11.5 -10.5 Z" fill="#f3f7ff" :opacity="0.92 * (1 - night * 0.4)" />
@@ -576,9 +581,9 @@ const fireflies = computed(() => {
         :key="`fn-${i}`"
         :transform="`translate(${f.x} ${f.y}) scale(${sx * f.scale} ${f.scale})`"
       >
-        <g class="fern-sway" :style="{ animationDelay: `-${f.delay}s`, '--a': `${(3 + wind * 9).toFixed(1)}deg` }" :stroke="mixHex(colors[2], '#2c5c39', 0.55 * (1 - night * 0.65))" stroke-width="0.9" fill="none" stroke-linecap="round">
+        <g class="lean" :style="leanStyle"><g class="fern-sway" :style="{ animationDelay: `-${f.delay}s`, '--a': `${(3 + wind * 9).toFixed(1)}deg` }" :stroke="mixHex(colors[2], '#2c5c39', 0.55 * (1 - night * 0.65))" stroke-width="0.9" fill="none" stroke-linecap="round">
           <path d="M0 0 Q-4 -6 -8 -8 M0 0 Q-1 -7 -2 -11 M0 0 Q4 -6 8 -7" />
-        </g>
+        </g></g>
       </g>
       <g v-for="(m, i) in mushrooms" :key="`ms-${i}`" :transform="`translate(${m.x} ${m.y}) scale(${sx} 1)`" :opacity="1 - night * 0.65">
         <rect x="-0.5" y="-3" width="1" height="3" fill="#e8dfd2" />
@@ -627,6 +632,12 @@ const fireflies = computed(() => {
 </template>
 
 <style scoped>
+/* Rajada: inclina a planta inteira para o lado do vento e volta devagar. */
+.lean {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 2.2s ease-in-out;
+}
 .mist {
   transition: opacity 14s linear;
 }

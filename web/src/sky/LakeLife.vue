@@ -5,6 +5,7 @@
 //         nenúfares (primavera/verão) / folhas flutuando (outono), patos, cisne, barco a remo e garça.
 // `front`: peixe saltando com ondinhas, moldura de pedras e juncos/taboas nos cantos, libélulas (dia) e vaga-lumes (noite).
 import { computed, ref, watch } from 'vue'
+import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import { LAKE_SHORE } from './landscapes'
 import type { CityAgentState, Moments, Season } from './life'
@@ -19,6 +20,8 @@ const props = defineProps<{
   season: Season
   /** 0 a 1. */
   wind: number
+  /** Rajada de vento (SkyScene): inclina as plantas por alguns segundos. */
+  gust?: boolean
   snowy: boolean
   fog: number
   width: number
@@ -248,6 +251,8 @@ const rightReeds = [1318, 1338, 1358, 1378, 1398, 1416, 1430].map((x, i) => ({
   delay: i * 0.5,
 }))
 const reedSway = computed(() => `${(2.2 + props.wind * 8.5).toFixed(1)}deg`)
+/** Inclinação na rajada (o balanço normal continua por dentro). */
+const leanStyle = computed(() => ({ transform: `rotate(${props.gust ? gustLean(props.wind).toFixed(1) : 0}deg)` }))
 
 // Libélulas de dia (primavera/verão)
 const ALL_DRAGONFLIES = [
@@ -476,17 +481,17 @@ const fireflies = computed(() => {
       </g>
       <!-- Juncos e taboas esquerda -->
       <g v-for="(r, i) in leftReeds" :key="`lr-${i}`" :transform="`translate(${r.x} 340) scale(${sx} 1)`">
-        <g class="reed-sway" :style="{ '--a': reedSway, animationDelay: `-${r.delay}s` }">
+        <g class="lean" :style="leanStyle"><g class="reed-sway" :style="{ '--a': reedSway, animationDelay: `-${r.delay}s` }">
           <path :d="`M0 0 Q${r.lean * 0.5} ${-r.h * 0.5} ${r.lean} ${-r.h}`" fill="none" :stroke="reedColor" stroke-width="1.3" stroke-linecap="round" />
           <ellipse v-if="r.cattail" :cx="r.lean * 0.86" :cy="-r.h * 0.84" rx="1.6" ry="5" :fill="cattailColor" />
-        </g>
+        </g></g>
       </g>
       <!-- Juncos e taboas direita -->
       <g v-for="(r, i) in rightReeds" :key="`rr-${i}`" :transform="`translate(${r.x} 340) scale(${sx} 1)`">
-        <g class="reed-sway" :style="{ '--a': reedSway, animationDelay: `-${r.delay}s` }">
+        <g class="lean" :style="leanStyle"><g class="reed-sway" :style="{ '--a': reedSway, animationDelay: `-${r.delay}s` }">
           <path :d="`M0 0 Q${r.lean * 0.5} ${-r.h * 0.5} ${r.lean} ${-r.h}`" fill="none" :stroke="reedColor" stroke-width="1.3" stroke-linecap="round" />
           <ellipse v-if="r.cattail" :cx="r.lean * 0.86" :cy="-r.h * 0.84" rx="1.6" ry="5" :fill="cattailColor" />
-        </g>
+        </g></g>
       </g>
     </g>
 
@@ -522,6 +527,12 @@ const fireflies = computed(() => {
 </template>
 
 <style scoped>
+/* Rajada: inclina a planta inteira para o lado do vento e volta devagar. */
+.lean {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 2.2s ease-in-out;
+}
 .mist {
   transition: opacity 14s linear;
 }
