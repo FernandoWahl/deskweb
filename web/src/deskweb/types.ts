@@ -40,7 +40,7 @@ export interface PageSettings {
   skyClock?: boolean
   skyDate?: boolean
   skyPlace?: boolean
-  /** Paisagem do Céu ao vivo (mountains, hills, dunes, sea, city, forest, lake, field, station). */
+  /** Paisagem do Céu ao vivo (mountains, hills, dunes, sea, city, forest, lake, field, station, glacier). */
   landscape: string
   /** Pontilhado do caminho do sol. */
   sunPath: boolean

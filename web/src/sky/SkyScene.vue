@@ -23,6 +23,9 @@ import ForestLife from './ForestLife.vue'
 import LakeLife from './LakeLife.vue'
 import FieldLife from './FieldLife.vue'
 import StationLife from './StationLife.vue'
+import GlacierLife from './GlacierLife.vue'
+import AuroraSky from './AuroraSky.vue'
+import { auroraIntensity, auroraVisibility, useAurora } from './aurora'
 import DesertSky from './DesertSky.vue'
 import { desertCover, desertSky, desertWeather } from './desert'
 import { FIREFLIES_BY_SEASON, agentActivity, isNewYear, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
@@ -197,6 +200,7 @@ const landColors = computed(() => {
   const base = dim > 0 ? (colors.value.mountains.map((c) => mixHex(c, '#4b525e', dim)) as [string, string, string]) : colors.value.mountains
   if (props.landscape === 'forest') return forestLand(base)
   if (props.landscape === 'field') return fieldLand(base)
+  if (props.landscape === 'glacier') return glacierLand(base)
   return base
 })
 const FOREST_TINTS: Record<Season, readonly [string, string, string]> = {
@@ -222,6 +226,12 @@ function fieldLand(base: readonly [string, string, string]): [string, string, st
   const day = 1 - nightLevel.value * 0.74
   const tints = FIELD_TINTS[season.value]
   return base.map((c, i) => mixHex(c, tints[i]!, [0.58, 0.64, 0.56][i]! * day)) as [string, string, string]
+}
+/** Glaciar: picos quase brancos, gelo azul no meio e gelo marinho escuro na frente (onde fica o texto). */
+const GLACIER_TINTS = ['#e3edf6', '#a3c6e0', '#2d475e'] as const
+function glacierLand(base: readonly [string, string, string]): [string, string, string] {
+  const day = 1 - nightLevel.value * 0.72
+  return base.map((c, i) => mixHex(c, GLACIER_TINTS[i]!, [0.66, 0.6, 0.52][i]! * day)) as [string, string, string]
 }
 const SAND = ['#e6b46e', '#cf9655', '#7a5634']
 /** Deserto: a poeira deixa a areia ocre, a tempestade alaranjada e a umidade mais escura. */
@@ -356,6 +366,34 @@ const fieldProps = computed(() => ({
   cpu: cpu.value,
   traffic: traffic.value,
   agentState: agentState.value,
+  rareEvent: props.rareEvent,
+}))
+// Aurora boreal (só no Glaciar): rara, com a noite fechada; o menu de debug chama uma na hora.
+const aurora = useAurora({
+  active: () => props.landscape === 'glacier' && nightLevel.value > 0.7 && cloudCover.value < 0.5 && !paused.value,
+  often: () => props.meteorsOften,
+  season: () => season.value,
+  rareEvent: () => props.rareEvent,
+})
+const auroraLevel = computed(() =>
+  props.landscape === 'glacier' && aurora.value.on
+    ? auroraVisibility(nightLevel.value, cloudCover.value, aurora.value.forced) * auroraIntensity(traffic.value)
+    : 0,
+)
+const glacierProps = computed(() => ({
+  colors: landColors.value,
+  night: nightLevel.value,
+  moments: moments.value,
+  season: season.value,
+  wind: wind.value,
+  snowy: groundCover.value === 'snow',
+  width: size.value.width,
+  paused: paused.value,
+  often: props.meteorsOften,
+  cpu: cpu.value,
+  traffic: traffic.value,
+  agentState: agentState.value,
+  aurora: auroraLevel.value,
   rareEvent: props.rareEvent,
 }))
 const stationProps = computed(() => ({
@@ -494,6 +532,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       />
     </template>
 
+    <AuroraSky v-if="landscape === 'glacier'" :level="auroraLevel" :seed="aurora.seed" :paused="paused" />
+
     <SkyWeather
       v-if="skyEffects"
       part="sky"
@@ -529,9 +569,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       @call-metro="metroSignal++"
       @call-freight="freightSignal++"
     >
-      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /></template>
-      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /></template>
-      <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="front" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="front" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="front" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="front" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="front" v-bind="stationProps" /></template>
+      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="back" v-bind="glacierProps" /></template>
+      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="mid" v-bind="glacierProps" /></template>
+      <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="front" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="front" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="front" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="front" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="front" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="front" v-bind="glacierProps" /></template>
     </SkyLandscape>
 
     <SkyLife

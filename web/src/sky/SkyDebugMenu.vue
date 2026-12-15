@@ -181,6 +181,7 @@ const MAC_HINTS: Partial<Record<Landscape, { cpu?: string; traffic?: string; age
   lake: { traffic: 'barcos, patos e vaga-lumes', agents: 'lampião do deck' },
   field: { cpu: 'catavento', traffic: 'andorinhas, sementes e vaga-lumes', agents: 'lampião da árvore' },
   station: { cpu: 'trem-bala e janelas', traffic: 'metrô e carga', agents: 'estação e sinais' },
+  glacier: { cpu: 'janelas da base', traffic: 'antena e aurora', agents: 'farol da base' },
 }
 const macHints = computed(() => MAC_HINTS[activeLandscape.value] ?? null)
 

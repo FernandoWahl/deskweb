@@ -77,7 +77,8 @@ export function curveY(points: readonly Point[], x: number, smooth = true): numb
 export function groundY(landscape: Landscape, layer: 0 | 1 | 2, x: number): number | null {
   const points = LAYER_POINTS[landscape]?.[layer]
   if (!points) return null
-  return curveY(points, x, landscape !== 'mountains')
+  // Montanhas e as cristas do glaciar (fundo e meio) são linhas retas; o resto, curvas suaves.
+  return curveY(points, x, landscape !== 'mountains' && !(landscape === 'glacier' && layer < 2))
 }
 
 /** Quadros de quem anda pelo chão de `from` a `to` (unidades da caixa 1440×340). */

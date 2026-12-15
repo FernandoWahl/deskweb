@@ -5,7 +5,7 @@ import { seeded } from './geometry'
 
 export const BOX = { width: 1440, height: 340 } as const
 
-export const LANDSCAPES = ['mountains', 'hills', 'dunes', 'sea', 'city', 'forest', 'lake', 'field', 'station'] as const
+export const LANDSCAPES = ['mountains', 'hills', 'dunes', 'sea', 'city', 'forest', 'lake', 'field', 'station', 'glacier'] as const
 export type Landscape = (typeof LANDSCAPES)[number]
 export const DEFAULT_LANDSCAPE: Landscape = 'mountains'
 
@@ -19,6 +19,7 @@ export const LANDSCAPE_TITLES: Record<Landscape, string> = {
   lake: 'Lago',
   field: 'Campo',
   station: 'Estação',
+  glacier: 'Glaciar',
 }
 
 export function parseLandscape(value: unknown): Landscape | null {
@@ -46,6 +47,36 @@ export function smoothLine(points: readonly Point[]): string {
 }
 
 const smoothLayer = (points: readonly Point[]) => close(smoothLine(points))
+
+// ——— Glaciar: picos de gelo serrilhados ao fundo, a cordilheira da costa no meio (com a língua do glaciar
+// descendo pelo vale entre x ≈ 550 e 1020) e o mar na frente, com uma faixa de gelo costeiro no alto. ———
+export const GLACIER_POINTS: readonly (readonly Point[])[] = [
+  [
+    [0, 100], [28, 84], [52, 92], [84, 64], [108, 48], [128, 62], [150, 56], [176, 76], [204, 66], [230, 88],
+    [262, 94], [292, 70], [318, 52], [336, 40], [356, 26], [376, 42], [398, 50], [420, 68], [446, 58], [472, 80],
+    [506, 92], [540, 78], [572, 62], [600, 70], [628, 54], [660, 42], [690, 30], [714, 46], [740, 62], [772, 74],
+    [805, 88], [840, 96], [872, 84], [900, 66], [928, 48], [956, 24], [980, 38], [1002, 52], [1026, 46], [1052, 66],
+    [1084, 84], [1112, 72], [1140, 60], [1166, 70], [1192, 52], [1214, 40], [1238, 54], [1262, 66], [1290, 56],
+    [1318, 78], [1346, 88], [1374, 70], [1400, 60], [1424, 72], [1440, 78],
+  ],
+  [
+    [0, 140], [40, 126], [70, 112], [95, 122], [130, 104], [160, 118], [200, 128], [235, 110], [262, 96],
+    [290, 114], [330, 130], [370, 118], [400, 104], [430, 120], [470, 134], [510, 126], [545, 140], [600, 148],
+    [680, 152], [760, 150], [860, 150], [960, 148], [1020, 138], [1050, 120], [1078, 104], [1105, 118], [1140, 130],
+    [1175, 114], [1205, 100], [1232, 114], [1270, 128], [1310, 110], [1345, 96], [1372, 112], [1405, 126], [1440, 118],
+  ],
+  [
+    [0, 196], [160, 190], [340, 194], [520, 190], [700, 195], [880, 191], [1060, 196], [1240, 190], [1440, 194],
+  ],
+]
+/** Base de pesquisa no gelo costeiro (o alto da camada da frente; abaixo dele é mar). */
+export const GLACIER_BASE_X = 1150
+/** Língua do glaciar: desce do vale entre os picos e termina numa parede de gelo sobre o gelo da frente. */
+export const GLACIER_TONGUE = {
+  /** Borda esquerda e direita, da ponta no vale entre os picos (y = 84) até o gelo da frente (y = 200). */
+  left: [[836, 84], [790, 96], [740, 114], [680, 136], [612, 160], [566, 182], [548, 200]],
+  right: [[836, 84], [884, 96], [930, 116], [972, 140], [1000, 164], [1016, 184], [1024, 200]],
+} as const
 
 // ——— Montanhas: cristas irregulares, com ombros e entalhes entre os picos ———
 // Os picos (420,40) e (700,60) do fundo seguram o teleférico; a encosta 690→860 do meio leva a trilha.
@@ -116,6 +147,7 @@ export const LAYER_POINTS: Partial<Record<Landscape, readonly (readonly Point[])
     [[0, 176], [420, 154], [900, 180], [1440, 160]],
     [[0, 198], [500, 182], [1000, 198], [1440, 188]],
   ],
+  glacier: GLACIER_POINTS,
 }
 
 // ——— Mar: ondas que se repetem a cada 1440, para deslizarem sem emenda ———
@@ -537,6 +569,8 @@ export function silhouettes(landscape: Landscape): readonly [string, string, str
       return makeCity().layers
     case 'station':
       return makeStation().layers
+    case 'glacier':
+      return [close(polyline(GLACIER_POINTS[0]!)), close(polyline(GLACIER_POINTS[1]!)), smoothLayer(GLACIER_POINTS[2]!)]
     case 'forest':
       return makeForest()
     case 'sea':
