@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Clima na cena, em duas partes: `sky` fica atrás da paisagem (céu acinzentado, nuvens, arco-íris)
 // e `air` na frente (neblina, chuva, garoa, granizo, neve, raios, vento e o ar tremendo no calor).
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { seeded } from './geometry'
 import { useRecurring } from './recurring'
 import type { WeatherScene } from './weather'
@@ -38,8 +38,23 @@ const CLOUDS = (() => {
   }))
 })()
 const clouds = computed(() => CLOUDS.slice(0, Math.round(props.scene.clouds * MAX_CLOUDS)))
-/** Volta inteira na tela: mais rápida com vento. */
+/**
+ * Volta inteira na tela: mais rápida com vento. A duração da animação fica fixa (`CLOUD_BASE_LOOP`) e o vento
+ * muda só a velocidade (`playbackRate`): trocar a duração de uma animação rodando faz o navegador recalcular
+ * a posição, e as nuvens pulavam a cada atualização do clima.
+ */
+const CLOUD_BASE_LOOP = 600
 const cloudLoop = computed(() => Math.round(420 / (0.4 + props.scene.wind * 3)))
+const cloudRate = computed(() => CLOUD_BASE_LOOP / cloudLoop.value)
+const cloudEls = ref<HTMLElement[]>([])
+function applyCloudRate() {
+  for (const el of cloudEls.value) {
+    // `getAnimations` não existe em ambientes de teste antigos; aí fica a velocidade base.
+    for (const animation of el.getAnimations?.() ?? []) animation.updatePlaybackRate(cloudRate.value)
+  }
+}
+onMounted(applyCloudRate)
+watch([cloudRate, () => clouds.value.length], () => nextTick(applyCloudRate))
 
 // ——— Arco-íris: do lado oposto ao sol, mais alto com o sol mais baixo ———
 const rainbow = computed(() => {
@@ -126,8 +141,9 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
     <div
       v-for="(c, i) in clouds"
       :key="i"
+      ref="cloudEls"
       class="cloud"
-      :style="{ top: `${c.top}%`, animationDuration: `${cloudLoop}s`, animationDelay: `-${(c.offset * cloudLoop).toFixed(1)}s` }"
+      :style="{ top: `${c.top}%`, animationDuration: `${CLOUD_BASE_LOOP}s`, animationDelay: `-${(c.offset * CLOUD_BASE_LOOP).toFixed(1)}s` }"
     >
       <div :style="{ transform: `scale(${c.scale})` }">
         <span

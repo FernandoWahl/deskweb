@@ -9,7 +9,8 @@ import SkyScene from './sky/SkyScene.vue'
 import SkyDebugMenu from './sky/SkyDebugMenu.vue'
 import PanelScene from './panel/PanelScene.vue'
 import WallpaperHost from './wallpapers/WallpaperHost.vue'
-import { instantiateWallpaper, type WallpaperDefinition, type WallpaperProps } from './wallpapers/runtime'
+import type { WallpaperDefinition, WallpaperProps } from './wallpapers/runtime'
+import { createWallpaperResolver } from './wallpapers/definition'
 import { isPanel, resolvePanelOptions } from './panel/panel'
 import { parseSimulation } from './sky/clock'
 import { isDebugEnabled, parseDebugOverrides, type RareEventId, type RareEventTrigger } from './sky/debug'
@@ -92,19 +93,9 @@ const usingGalleryWallpaper = computed(() => {
   return Boolean(context.value)
 })
 
-const activeWallpaper = computed<WallpaperDefinition | null>(() => {
-  const def = context.value?.wallpaper
-  if (!def) return null
-  if (def.error || !def.code) {
-    return { id: def.id, title: def.name, component: null, css: def.css ?? '', error: def.error ?? t('sem componente') }
-  }
-  try {
-    return { id: def.id, title: def.name, component: instantiateWallpaper(def.code), css: def.css ?? '' }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return { id: def.id, title: def.name, component: null, css: def.css ?? '', error: message }
-  }
-})
+// Mesmo componente enquanto o papel de parede for o mesmo: o contexto chega inteiro a cada `deskweb:change`.
+const resolveWallpaper = createWallpaperResolver()
+const activeWallpaper = computed<WallpaperDefinition | null>(() => resolveWallpaper(context.value?.wallpaper))
 
 const wallpaperProps = computed<WallpaperProps>(() => {
   const ctx = context.value

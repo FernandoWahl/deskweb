@@ -142,6 +142,30 @@ const props = defineProps(['options', 'location'])
     app.unmount()
   })
 
+  it('não remonta a cena quando a definição chega de novo com o mesmo componente (só as props mudam)', async () => {
+    let setups = 0
+    const component = { setup: () => { setups++; return () => h('div', { class: 'cena' }) } }
+    const definition = ref<WallpaperDefinition>({ id: 'ceu', title: 'Céu', component, css: '' })
+    const props = ref(baseProps({ clock: true }))
+    const host = document.createElement('div')
+    const app = createApp({ render: () => h(WallpaperHost, { definition: definition.value, wallpaperProps: props.value }) })
+    app.mount(host)
+    await nextTick()
+    expect(setups).toBe(1)
+
+    definition.value = { ...definition.value }
+    props.value = baseProps({ clock: false })
+    await nextTick()
+    await nextTick()
+    expect(setups).toBe(1)
+
+    definition.value = { ...definition.value, component: { setup: () => { setups++; return () => h('div') } } }
+    await nextTick()
+    await nextTick()
+    expect(setups).toBe(2)
+    app.unmount()
+  })
+
   it('exibe erro amigável quando a definição vem com falha de compilação', () => {
     const definition: WallpaperDefinition = {
       id: 'quebrado',
