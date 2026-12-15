@@ -45,7 +45,9 @@ const agora = ref(Date.now())
 let timer
 let relogio
 
-const base = () => String(props.options.url || 'https://github.com').trim().replace(/\/+$/, '')
+// Sem regex: /\/+$/ pode demorar muito com textos longos (backtracking).
+const semBarraNoFim = (s) => { while (s.endsWith('/')) s = s.slice(0, -1); return s }
+const base = () => semBarraNoFim(String(props.options.url || 'https://github.com').trim())
 const noGitHubCom = () => /^https?:\/\/(www\.)?github\.com$/i.test(base())
 const api = () => (noGitHubCom() ? 'https://api.github.com' : `${base()}/api/v3`)
 const graphql = () => (noGitHubCom() ? 'https://api.github.com/graphql' : `${base()}/api/graphql`)
@@ -147,7 +149,7 @@ async function atualizar() {
 }
 
 onMounted(() => {
-  atualizar()
+  void atualizar()
   relogio = setInterval(() => { agora.value = Date.now() }, 60 * 1000)
 })
 onUnmounted(() => {
@@ -232,7 +234,7 @@ async function buscar() {
 watch(() => [props.options.url, props.options.token, props.options.conta, props.options.intervalo, props.options.repositorios, props.options.branch], () => {
   dados.value = null
   erro.value = ''
-  atualizar()
+  void atualizar()
 })
 
 // Rodando e falhas primeiro; depois o mais recente.

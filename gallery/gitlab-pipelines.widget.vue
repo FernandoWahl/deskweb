@@ -43,7 +43,9 @@ const agora = ref(Date.now())
 let timer
 let relogio
 
-const base = () => String(props.options.url || 'https://gitlab.com').trim().replace(/\/+$/, '')
+// Sem regex: /\/+$/ pode demorar muito com textos longos (backtracking).
+const semBarraNoFim = (s) => { while (s.endsWith('/')) s = s.slice(0, -1); return s }
+const base = () => semBarraNoFim(String(props.options.url || 'https://gitlab.com').trim())
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 const listaProjetos = () => String(props.options.projetos || '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean)
 
@@ -145,7 +147,7 @@ async function atualizar() {
 }
 
 onMounted(() => {
-  atualizar()
+  void atualizar()
   relogio = setInterval(() => { agora.value = Date.now() }, 60 * 1000)
 })
 onUnmounted(() => {
@@ -155,7 +157,7 @@ onUnmounted(() => {
 watch(() => [props.options.url, props.options.token, props.options.conta, props.options.intervalo, props.options.projetos], () => {
   dados.value = null
   erro.value = ''
-  atualizar()
+  void atualizar()
 })
 
 const ESTADOS = {

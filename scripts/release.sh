@@ -21,7 +21,7 @@ lipo -archs "$ROOT/build/DeskWeb.app/Contents/MacOS/DeskWeb"
 update_tap() {
   local tap="${DESKWEB_TAP:-$ROOT/../homebrew-tap}" cask sha
   cask="$tap/Casks/deskweb.rb"
-  if [ ! -f "$cask" ]; then
+  if [[ ! -f "$cask" ]]; then
     echo "AVISO: tap não encontrado em $tap; atualize o cask à mão." >&2
     return 0
   fi
@@ -33,7 +33,7 @@ update_tap() {
   echo "tap: deskweb $VERSION"
 }
 
-if [ "${1:-}" = "--publish" ]; then
+if [[ "${1:-}" = "--publish" ]]; then
   command -v gh >/dev/null || { echo "ERRO: instale o GitHub CLI (gh)." >&2; exit 1; }
   # Notas a partir dos commits feat/fix desde a tag anterior: tudo vai direto na main, sem pull requests,
   # e o --generate-notes do GitHub sairia quase vazio.

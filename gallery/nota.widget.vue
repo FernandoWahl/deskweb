@@ -28,7 +28,7 @@ const linhas = computed(() => String(props.options.texto || '').split(/[\n/]/).m
 const tinta = computed(() => {
   const m = /^#?([0-9a-f]{6})$/i.exec(props.options.cor || '')
   if (!m) return '#1c1c1e'
-  const n = parseInt(m[1], 16)
+  const n = Number.parseInt(m[1], 16)
   const luz = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
   return luz > 0.6 ? '#1c1c1e' : '#ffffff'
 })
