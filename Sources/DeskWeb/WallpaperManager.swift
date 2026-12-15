@@ -193,6 +193,7 @@ final class WallpaperManager {
             let lowBattery = now.onBattery && (now.percent ?? 100) < EnergySettings.lowBattery
             return LockScreenConditions(locked: now.away, displaysAsleep: now.away, saving: now.lowPowerMode || lowBattery)
         }
+        lockScreen.start()
     }
 
     /// Telas com a página padrão e um papel de parede que serve para a tela de bloqueio, no modo da foto:

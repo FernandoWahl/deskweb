@@ -50,7 +50,23 @@ final class LockScreenController: ObservableObject {
 
     /// Papel de parede, opções ou telas mudaram (ou o app abriu): refaz se a função estiver ligada.
     func contentChanged() {
+        reconcileOnce()
         refresh(.changed)
+    }
+
+    /// App abrindo, depois de ligar `screens`: com a função desligada, volta o papel de parede de antes nas
+    /// telas que ainda mostram uma foto nossa (desligada com o app fechado, ou o app caiu com ela ligada).
+    func start() {
+        reconcileOnce()
+    }
+
+    /// Uma vez, com as telas já conhecidas: sem elas, `disable` não saberia quais fotos ainda estão em uso
+    /// e apagaria a que o macOS mostra.
+    private var reconciled = false
+    private func reconcileOnce() {
+        guard !reconciled, !screens().isEmpty else { return }
+        reconciled = true
+        if !settings.enabled { disable() }
     }
 
     /// Botão "Atualizar agora" dos Ajustes.
@@ -121,7 +137,10 @@ final class LockScreenController: ObservableObject {
     }
 
     /// Grava e aplica, a não ser que a foto saia igual à anterior e o macOS ainda esteja com ela.
-    private func apply(_ image: CGImage, to job: LockScreenJob, force: Bool) {
+    private func apply(_ snapshot: CGImage, to job: LockScreenJob, force: Bool) {
+        // A janela da foto fica na tela principal: numa tela sem Retina a foto sairia em 2×, o dobro do arquivo.
+        let pixelWidth = Int((job.screen.frame.width * job.screen.backingScaleFactor).rounded())
+        let image = LockScreenImage.fitted(snapshot, width: pixelWidth)
         let thumbnail = LockScreenImage.thumbnail(image)
         let workspace = NSWorkspace.shared
         let showing = workspace.desktopImageURL(for: job.screen)
@@ -180,6 +199,18 @@ enum LockScreenImage {
     /// JPEG em qualidade alta: com os gradientes do céu fica bem menor que PNG sem diferença que se veja.
     static func jpeg(_ image: CGImage) -> Data? {
         NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.88])
+    }
+
+    /// Reduz para `width` pixels de largura (mantendo a proporção) quando a foto vem maior; senão devolve igual.
+    static func fitted(_ image: CGImage, width: Int) -> CGImage {
+        guard width > 0, image.width > width + 1 else { return image }
+        let height = Int((Double(image.height) * Double(width) / Double(image.width)).rounded())
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
     }
 
     static func thumbnail(_ image: CGImage) -> LockScreenThumbnail? {

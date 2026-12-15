@@ -35,8 +35,13 @@ update_tap() {
 
 if [ "${1:-}" = "--publish" ]; then
   command -v gh >/dev/null || { echo "ERRO: instale o GitHub CLI (gh)." >&2; exit 1; }
+  # Notas a partir dos commits feat/fix desde a tag anterior: tudo vai direto na main, sem pull requests,
+  # e o --generate-notes do GitHub sairia quase vazio.
+  notes="$(mktemp)"
+  "$ROOT/scripts/release-notes.sh" "v$VERSION" >"$notes"
   gh release create "v$VERSION" "$ROOT/dist/DeskWeb-$VERSION.dmg" "$ROOT/dist/DeskWeb-$VERSION.dmg.sha256" \
-    --repo "$REPO" --title "DeskWeb $VERSION" --generate-notes
+    --repo "$REPO" --title "DeskWeb $VERSION" --notes-file "$notes"
+  rm -f "$notes"
   update_tap
 else
   echo "Pronto. Para publicar: ./scripts/release.sh --publish"

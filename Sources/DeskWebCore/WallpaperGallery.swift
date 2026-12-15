@@ -123,6 +123,12 @@ public enum WallpaperGalleryPolicy {
         return .updateAvailable(edited: edited)
     }
 
+    /// O que a atualização automática pode instalar sozinha: só versão nova de arquivo que não foi editado
+    /// (editado pede escolha na Galeria) e que não foi dispensada.
+    public static func automaticUpdates(_ entries: [WallpaperGalleryEntry], status: (WallpaperGalleryEntry) -> GalleryStatus) -> [WallpaperGalleryEntry] {
+        entries.filter { status($0) == .updateAvailable(edited: false) }
+    }
+
     public static func filter(_ entries: [WallpaperGalleryEntry], category: WallpaperCategory?, installedOnly: Bool,
                               query: String, status: (WallpaperGalleryEntry) -> GalleryStatus) -> [WallpaperGalleryEntry] {
         let words = query.split(separator: " ").map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }

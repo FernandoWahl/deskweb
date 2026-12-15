@@ -22,6 +22,10 @@ final class WallpaperGalleryService: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var fetchError: String?
     @Published private(set) var busy: Set<String> = []
+    /// Instala sozinho a versão nova dos papéis de parede instalados (os editados à mão ficam para a Galeria).
+    @Published var autoUpdate: Bool {
+        didSet { defaults.set(autoUpdate, forKey: Keys.autoUpdate) }
+    }
 
     let installs: WallpaperGalleryInstalls
     private let library: WallpaperLibrary
@@ -36,6 +40,7 @@ final class WallpaperGalleryService: ObservableObject {
         static let base = "wallpaperGalleryURL"
         static let lastCheck = "wallpaperGallery.lastCheck"
         static let automatic = "updates.automatic"
+        static let autoUpdate = "wallpaperGallery.autoUpdate"
     }
 
     init(library: WallpaperLibrary, defaults: UserDefaults = .standard, session: URLSession = .shared, libraryChanged: @escaping () -> Void) {
@@ -44,6 +49,7 @@ final class WallpaperGalleryService: ObservableObject {
         self.session = session
         self.libraryChanged = libraryChanged
         installs = WallpaperGalleryInstalls(defaults: defaults)
+        autoUpdate = defaults.object(forKey: Keys.autoUpdate) as? Bool ?? true
         lastUpdated = defaults.object(forKey: Keys.lastCheck) as? Date
         if let data = try? Data(contentsOf: cacheFile), let index = try? WallpaperGalleryIndex.decode(data) {
             all = index.wallpapers
@@ -110,8 +116,21 @@ final class WallpaperGalleryService: ObservableObject {
                 try? FileManager.default.createDirectory(at: self.cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? data.write(to: self.cacheFile, options: .atomic)
                 self.recompute()
+                self.installAutomaticUpdates()
             case .failure(let error):
                 self.fetchError = GalleryService.describe(error)
+            }
+        }
+    }
+
+    /// Depois de ler a lista: instala as versões novas que podem ir sozinhas (ver `automaticUpdates`).
+    func installAutomaticUpdates() {
+        guard autoUpdate else { return }
+        for entry in WallpaperGalleryPolicy.automaticUpdates(all, status: status) {
+            install(entry) { result in
+                if case .failure(let error) = result {
+                    NSLog("DeskWeb: atualização automática de %@ falhou: %@", entry.id, GalleryService.describe(error))
+                }
             }
         }
     }
