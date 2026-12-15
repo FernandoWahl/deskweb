@@ -298,6 +298,10 @@ struct WallpaperGalleryPane: View {
             Button("Atualizar lista") { gallery.refresh() }
                 .disabled(gallery.loading)
                 .controlSize(.small)
+            Toggle("Atualizar instalados sozinho", isOn: $gallery.autoUpdate)
+                .toggleStyle(.checkbox)
+                .controlSize(.small)
+                .help(Text("Instala a versão nova dos papéis de parede da Galeria assim que ela sai. Os que você editou continuam esperando sua escolha."))
             Spacer()
             if let error = gallery.fetchError {
                 Text(error).font(.caption).foregroundStyle(.orange)

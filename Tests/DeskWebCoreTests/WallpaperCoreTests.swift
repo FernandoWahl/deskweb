@@ -119,6 +119,12 @@ final class WallpaperCoreTests: XCTestCase {
 
         let filtered = WallpaperGalleryPolicy.filter(index.wallpapers, category: .sky, installedOnly: false, query: "trem") { _ in .notInstalled }
         XCTAssertEqual(filtered.map(\.id), ["ceu-estacao"])
+
+        // Atualização automática: só a versão nova de arquivo não editado.
+        let statuses: [String: GalleryStatus] = ["ceu-estacao": .updateAvailable(edited: false), "relogio-classico": .updateAvailable(edited: true)]
+        XCTAssertEqual(WallpaperGalleryPolicy.automaticUpdates(index.wallpapers) { statuses[$0.id] ?? .notInstalled }.map(\.id), ["ceu-estacao"])
+        XCTAssertTrue(WallpaperGalleryPolicy.automaticUpdates(index.wallpapers) { _ in .installed(edited: false) }.isEmpty)
+        XCTAssertTrue(WallpaperGalleryPolicy.automaticUpdates(index.wallpapers) { _ in .notInstalled }.isEmpty)
     }
 
     func testGalleryEntryTranslated() throws {
