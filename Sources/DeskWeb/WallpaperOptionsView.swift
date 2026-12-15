@@ -178,54 +178,12 @@ struct WallpaperOptionsView: View {
 private struct WallpaperCityField: View {
     let label: String
     @Binding var value: WallpaperCityValue
-    @StateObject private var search = CitySearch()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label)
-            HStack(spacing: 8) {
-                TextField("Cidade", text: $search.query, prompt: Text("Cidade, bairro ou endereço"))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { search.search() }
-                Button("Buscar") { search.search() }
-                    .disabled(search.query.trimmingCharacters(in: .whitespaces).isEmpty)
-                if search.searching { ProgressView().controlSize(.small) }
-            }
-            if !search.results.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(search.results.enumerated()), id: \.element.id) { offset, result in
-                        if offset > 0 { Divider() }
-                        Button {
-                            value = WallpaperCityValue(city: result.city, lat: result.latitude, lon: result.longitude)
-                            search.clear()
-                            search.query = ""
-                        } label: {
-                            HStack {
-                                Text(result.label)
-                                Spacer()
-                                Text(Self.coordinates(result.latitude, result.longitude))
-                                    .font(.system(.caption, design: .monospaced))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .contentShape(Rectangle())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
-            }
-            if let message = search.message {
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 6) {
-                Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
-                Text(value.city).fontWeight(.medium)
-                Text(Self.coordinates(value.lat, value.lon))
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
+            CitySearchField(city: value.city, latitude: value.lat, longitude: value.lon, spacing: 8, coordinates: Self.coordinates) { result in
+                value = WallpaperCityValue(city: result.city, lat: result.latitude, lon: result.longitude)
             }
         }
     }

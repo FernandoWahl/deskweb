@@ -3,7 +3,6 @@ import SwiftUI
 
 private struct PagePane: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var search = CitySearch()
 
     private var meta: String {
         model.connected.first.map { "\($0.name) · \(model.meta(for: $0.id))" } ?? ""
@@ -64,53 +63,15 @@ private struct PagePane: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(text: "Localização")
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            TextField("Cidade", text: $search.query, prompt: Text("Cidade, bairro ou endereço"))
-                                .labelsHidden()
-                                .textFieldStyle(.roundedBorder)
-                                .onSubmit { search.search() }
-                            Button("Buscar") { search.search() }
-                                .disabled(search.query.trimmingCharacters(in: .whitespaces).isEmpty)
-                            if search.searching { ProgressView().controlSize(.small) }
-                        }
-                        if !search.results.isEmpty {
-                            VStack(spacing: 0) {
-                                ForEach(Array(search.results.enumerated()), id: \.element.id) { offset, result in
-                                    if offset > 0 { Divider() }
-                                    Button {
-                                        model.page.city = result.city
-                                        model.page.latitude = result.latitude
-                                        model.page.longitude = result.longitude
-                                        search.clear()
-                                        search.query = ""
-                                    } label: {
-                                        HStack {
-                                            Text(result.label)
-                                            Spacer()
-                                            Text(Self.coordinates(result.latitude, result.longitude))
-                                                .font(.system(.caption, design: .monospaced))
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        .contentShape(Rectangle())
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 7)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.separator))
-                        }
-                        if let message = search.message {
-                            Text(message).font(.caption).foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: 6) {
-                            Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
-                            Text(model.page.city).fontWeight(.medium)
-                            Text(Self.coordinates(model.page.latitude, model.page.longitude))
-                                .font(.system(.caption, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                        }
+                    CitySearchField(
+                        city: model.page.city,
+                        latitude: model.page.latitude,
+                        longitude: model.page.longitude,
+                        coordinates: Self.coordinates
+                    ) { result in
+                        model.page.city = result.city
+                        model.page.latitude = result.latitude
+                        model.page.longitude = result.longitude
                     }
                     .padding(14)
                 }
@@ -256,24 +217,7 @@ private struct PagePane: View {
 
     private var opacityCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Opacidade")
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Opacidade").fontWeight(.medium)
-                        Spacer()
-                        Text("\(Int((model.page.opacity * 100).rounded()))%")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(value: $model.page.opacity, in: PageSettings.minOpacity...1)
-                    Text("Vale para qualquer URL. Abaixo de 100%, o papel de parede do macOS aparece por trás.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-            }
+            OpacityCard(opacity: $model.page.opacity)
             Text("Esses ajustes também chegam a qualquer página como deskweb_template, deskweb_lat etc. Veja Parâmetros.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -283,6 +227,34 @@ private struct PagePane: View {
 
     static func coordinates(_ lat: Double, _ lon: Double) -> String {
         String(format: "%.4f, %.4f", locale: Locale(identifier: "en_US_POSIX"), lat, lon)
+    }
+}
+
+/// Opacidade da página (Ajustes › Página e Galeria de papéis de parede).
+struct OpacityCard: View {
+    @Binding var opacity: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Opacidade")
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Opacidade").fontWeight(.medium)
+                        Spacer()
+                        Text("\(Int((opacity * 100).rounded()))%")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $opacity, in: PageSettings.minOpacity...1)
+                    Text("Vale para qualquer URL. Abaixo de 100%, o papel de parede do macOS aparece por trás.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+            }
+        }
     }
 }
 
