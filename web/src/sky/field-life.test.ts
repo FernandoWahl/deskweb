@@ -65,6 +65,9 @@ describe('Campo (FieldLife)', () => {
     rareEvent.value = { seq: 1, kind: 'horse' }
     await nextTick()
     expect(el.querySelector('.field-horse')).not.toBeNull()
+    // Galope em 4 quadros, cada um com as pernas dos dois lados
+    expect(el.querySelectorAll('.field-horse .horse-legs')).toHaveLength(8)
+    expect(el.querySelectorAll('.field-horse .horse-legs.f0')).toHaveLength(2)
 
     unmount()
   })

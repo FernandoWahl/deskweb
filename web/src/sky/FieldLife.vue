@@ -99,6 +99,39 @@ const horse = useWalker(
   makeHorse,
 )
 
+// Desenho do cavalo, virado para a direita, com o chão em y = 0. O galope tem 4 quadros
+// (alcance, apoio da frente, recolhido, impulso de trás); cada perna é [ombro ou quadril, joelho, casco].
+// As pernas do lado de lá (`far`) saem mais escuras, para dar profundidade.
+type Pt = readonly [number, number]
+interface HorseFrame {
+  near: readonly (readonly Pt[])[]
+  far: readonly (readonly Pt[])[]
+}
+const HORSE_GAIT: readonly HorseFrame[] = [
+  {
+    near: [[[6.2, -9.6], [10.5, -5.2], [14, -2.2]], [[-7.6, -10.2], [-11.2, -5.6], [-14.6, -2.6]]],
+    far: [[[5, -9.6], [8.4, -4.6], [10.8, -0.6]], [[-6.4, -10.2], [-9, -4.6], [-11.6, -0.6]]],
+  },
+  {
+    near: [[[6.2, -9.6], [8.2, -4.6], [8.8, 0]], [[-7.6, -10.2], [-5.2, -5.6], [-6.4, -2]]],
+    far: [[[5, -9.6], [6.4, -4.6], [5.4, 0]], [[-6.4, -10.2], [-9.4, -5], [-10, -0.2]]],
+  },
+  {
+    near: [[[6.2, -9.6], [7.8, -5.4], [5.6, -3]], [[-7.6, -10.2], [-4.6, -6], [-2.6, -3.4]]],
+    far: [[[5, -9.6], [3.6, -5.2], [5.2, -2.2]], [[-6.4, -10.2], [-3.6, -5.6], [-3, -2]]],
+  },
+  {
+    near: [[[6.2, -9.6], [9.6, -6.6], [11.2, -3.6]], [[-7.6, -10.2], [-6.6, -4.6], [-4.6, 0]]],
+    far: [[[5, -9.6], [8, -5], [7.6, -1.8]], [[-6.4, -10.2], [-8, -4.6], [-9, 0]]],
+  },
+]
+// Coxa ou antebraço (grosso) e canela até o casco (fino), em traços separados.
+const segment = (a: Pt | undefined, b: Pt | undefined) => (a && b ? `M${a[0]} ${a[1]} L${b[0]} ${b[1]}` : '')
+const upperLegs = (legs: readonly (readonly Pt[])[]) => legs.map((l) => segment(l[0], l[1])).join(' ')
+const lowerLegs = (legs: readonly (readonly Pt[])[]) => legs.map((l) => segment(l[1], l[2])).join(' ')
+const horseFill = computed(() => mixHex(props.colors[1], '#3b2416', 0.65))
+const horseDark = computed(() => mixHex(horseFill.value, '#120b06', 0.45))
+
 // Andorinhas em voo rasante sobre o campo (dia/entardecer; mais frequentes com Rede alta)
 const makeSwallows = (): Omit<Walk, 'id'> => {
   const toRight = Math.random() < 0.5
@@ -275,12 +308,28 @@ const fireflies = computed(() => {
 
     <!-- Cavalo correndo livre na crista ao fundo -->
     <g v-if="horse" :key="horse.id" class="field-horse" :ref="(el) => play(el, horse!, () => (horse = null))" opacity="0">
-      <g :transform="`scale(${sx * (horse.flip ? -1 : 1)} 1)`" :fill="mixHex(colors[1], '#3b2416', 0.65)">
-        <g class="horse-gallop">
-          <ellipse cx="0" cy="-10" rx="8.5" ry="3.4" />
-          <path d="M6 -11.5 L10.5 -17.5 L14 -16.5 L13 -14.2 L9.5 -10 Z" />
-          <path d="M-8 -11 Q-13 -10 -15 -6" fill="none" :stroke="mixHex(colors[1], '#3b2416', 0.65)" stroke-width="1.3" stroke-linecap="round" />
-          <path d="M-6 -7.5 L-8.5 0 M-3 -7.5 L-1.5 0 M4 -7.5 L2.5 0 M6.5 -7.5 L9.5 0" :stroke="mixHex(colors[1], '#3b2416', 0.65)" stroke-width="1.2" stroke-linecap="round" />
+      <g :transform="`scale(${sx * (horse.flip ? -1 : 1)} 1)`">
+        <g class="horse-gallop" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <!-- Pernas do lado de lá (atrás do corpo) -->
+          <g v-for="(frame, i) in HORSE_GAIT" :key="`far-${i}`" :class="['horse-legs', `f${i}`]" :stroke="horseDark">
+            <path :d="upperLegs(frame.far)" stroke-width="2" />
+            <path :d="lowerLegs(frame.far)" stroke-width="1.1" />
+          </g>
+          <!-- Cauda ao vento -->
+          <path class="horse-tail" d="M-10.2 -12.4 C-13 -13.4 -15.6 -11.8 -18.4 -13.2 M-10.4 -11.6 C-13 -11.4 -15.2 -9.6 -17.6 -10.4" :stroke="horseDark" stroke-width="1.5" />
+          <!-- Corpo, pescoço arqueado e cabeça -->
+          <path
+            :fill="horseFill"
+            d="M-10 -12.5 C-8 -14.6 -5 -14.4 -2 -13.6 C1 -13 4 -13.2 6.5 -14.8 C8.5 -16.5 10 -19.5 11.5 -21.6 C12.3 -22.6 13.6 -22.4 14.2 -21.4 L17.8 -17.2 C18.4 -16.3 17.6 -15.2 16.6 -15.5 L14.2 -16.2 C13 -16.4 12.3 -15.6 11.8 -14.6 C11.2 -13 10.2 -11 9.4 -9.6 C8.8 -8.4 7.8 -7.6 6.6 -7.4 L4 -7.2 C1 -7.2 -2.5 -7.4 -4.5 -7.8 C-6 -7.4 -7.6 -6.6 -9 -7.2 C-10.6 -8 -11.3 -10.2 -10 -12.5 Z"
+          />
+          <!-- Orelha e crina -->
+          <path :fill="horseFill" d="M12.6 -22.2 L13 -24.6 L13.9 -22.2 Z" />
+          <path class="horse-mane" d="M6.8 -14.6 C8.5 -16.4 10 -19.3 11.5 -21.7 M12.8 -22 L13.8 -20.6" :stroke="horseDark" stroke-width="1.5" />
+          <!-- Pernas do lado de cá -->
+          <g v-for="(frame, i) in HORSE_GAIT" :key="`near-${i}`" :class="['horse-legs', `f${i}`]" :stroke="horseFill">
+            <path :d="upperLegs(frame.near)" stroke-width="2.3" />
+            <path :d="lowerLegs(frame.near)" stroke-width="1.25" />
+          </g>
         </g>
       </g>
     </g>
@@ -475,15 +524,61 @@ const fireflies = computed(() => {
     opacity: 0.28;
   }
 }
+/* Galope: os 4 quadros de pernas se revezam a cada 0,1 s; o corpo sobe no quadro recolhido. */
 .horse-gallop {
-  animation: horse-bob 0.42s ease-in-out infinite alternate;
+  animation: horse-bob 0.4s linear infinite;
 }
 @keyframes horse-bob {
-  from {
-    transform: translateY(0) rotate(-1.5deg);
+  0% {
+    transform: translateY(-0.6px) rotate(-1deg);
   }
+  25% {
+    transform: translateY(0) rotate(0.6deg);
+  }
+  50% {
+    transform: translateY(-1.6px) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-0.4px) rotate(-1.4deg);
+  }
+  100% {
+    transform: translateY(-0.6px) rotate(-1deg);
+  }
+}
+/* Sem animação (movimento reduzido) fica só o primeiro quadro. */
+.horse-legs {
+  visibility: hidden;
+  animation: horse-frame 0.4s steps(1, end) infinite;
+}
+.horse-legs.f0 {
+  visibility: visible;
+}
+.horse-legs.f1 {
+  animation-delay: -0.3s;
+}
+.horse-legs.f2 {
+  animation-delay: -0.2s;
+}
+.horse-legs.f3 {
+  animation-delay: -0.1s;
+}
+@keyframes horse-frame {
+  0% {
+    visibility: visible;
+  }
+  25%,
+  100% {
+    visibility: hidden;
+  }
+}
+.horse-tail {
+  transform-box: fill-box;
+  transform-origin: 100% 0%;
+  animation: horse-tail 0.4s ease-in-out infinite alternate;
+}
+@keyframes horse-tail {
   to {
-    transform: translateY(-2.2px) rotate(1.5deg);
+    transform: rotate(-8deg);
   }
 }
 .swallow-flap {
@@ -558,6 +653,8 @@ const fireflies = computed(() => {
   .tree-swing,
   .tree-lamp,
   .horse-gallop,
+  .horse-legs,
+  .horse-tail,
   .swallow-flap,
   .sway,
   .hare-hop,
@@ -570,6 +667,8 @@ const fireflies = computed(() => {
 :root.deskweb-reduce-motion .tree-swing,
 :root.deskweb-reduce-motion .tree-lamp,
 :root.deskweb-reduce-motion .horse-gallop,
+:root.deskweb-reduce-motion .horse-legs,
+:root.deskweb-reduce-motion .horse-tail,
 :root.deskweb-reduce-motion .swallow-flap,
 :root.deskweb-reduce-motion .sway,
 :root.deskweb-reduce-motion .hare-hop,
