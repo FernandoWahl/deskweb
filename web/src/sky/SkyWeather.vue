@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Clima na cena, em duas partes: `sky` fica atrás da paisagem (céu acinzentado, nuvens, arco-íris)
 // e `air` na frente (neblina, chuva, garoa, granizo, neve, raios, vento e o ar tremendo no calor).
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { makeClouds, puffsPath } from './clouds'
 import { seeded } from './geometry'
 import { useRecurring } from './recurring'
 import type { WeatherScene } from './weather'
@@ -17,33 +18,69 @@ const props = defineProps<{
   height: number
   paused: boolean
   often?: boolean
+  /** Folhas voando nas rajadas: só onde há árvores (não no mar, nas dunas nem no glaciar). */
+  leaves?: boolean
 }>()
 
 type RGB = [number, number, number]
 const mix = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => Math.round(v + (b[i]! - v) * t)) as RGB
 const rgba = (c: RGB, a: number) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
 
-/** Branca de dia, azul-escura à noite, cinza com o céu carregado. */
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** Cor da faixa de céu fechado: branca de dia, azul-escura à noite, cinza com o céu carregado. */
 const cloudColor = computed(() => mix(mix([255, 255, 255], [44, 52, 82], props.night), [118, 124, 138], props.scene.overcast * 0.7))
 
-// ——— Nuvens ———
-const MAX_CLOUDS = 16
-const CLOUDS = (() => {
-  const rand = seeded(2207)
-  return Array.from({ length: MAX_CLOUDS }, () => ({
-    top: 3 + rand() * 36,
-    scale: 0.6 + rand() * 1.1,
-    offset: rand(),
-    puffs: Array.from({ length: 4 + Math.floor(rand() * 3) }, (_, k) => ({ x: k * 34 + rand() * 16, y: 14 - rand() * 26, r: 26 + rand() * 26 })),
-  }))
-})()
-const clouds = computed(() => CLOUDS.slice(0, Math.round(props.scene.clouds * MAX_CLOUDS)))
+// ——— Nuvens: vetoriais, com base reta e três tons (sombra embaixo, corpo, brilho do lado do sol) ———
+const MAX_CLOUDS = 18
+const CLOUDS = makeClouds(seeded(2207), MAX_CLOUDS).map((c, i) => {
+  const { box, puffs } = c.shape
+  // Tons em degraus, de baixo para cima: o mesmo contorno deslocado para cima e recortado pela nuvem.
+  const lift = Math.max(6, box.height * 0.16)
+  return { ...c, id: i, silhouette: puffsPath(puffs), mid: puffsPath(puffs, 0, -lift * 0.5), body: puffsPath(puffs, 0, -lift), lift }
+})
+/**
+ * Quantas nuvens: a cobertura dá a base e o céu carregado soma, porque do nublado à tempestade a cobertura
+ * é quase a mesma (0,8 a 1) e só o `overcast` separa um do outro. Poucas nuvens: 3; nublado: 13; chuva: 16;
+ * tempestade: 18.
+ */
+const cloudCount = computed(() => Math.min(MAX_CLOUDS, Math.round(props.scene.clouds * 10 + props.scene.overcast * 10)))
+const clouds = computed(() => CLOUDS.slice(0, cloudCount.value).sort((a, b) => a.depth - b.depth))
+/** Céu carregado: nuvens maiores e mais pesadas. */
+const heavy = computed(() => 1 + props.scene.overcast * 0.55)
+/** Uma por instância: os ids dos recortes do SVG não podem se repetir na página. */
+const uid = `cl${Math.random().toString(36).slice(2, 8)}`
+
+/** Hora dourada: sol baixo, perto do horizonte. */
+const golden = computed(() => {
+  const altitude = props.sun?.altitude
+  if (altitude == null) return 0
+  return clamp01(1 - Math.abs(altitude - 2) / 12)
+})
+/**
+ * Tom da nuvem: dia, hora dourada, noite e céu carregado, nessa ordem de mistura. O cinza escurece com o céu
+ * mais carregado (nublado cinza-claro, tempestade quase chumbo).
+ */
+function cloudTone(day: RGB, dusk: RGB, nightTone: RGB, grey: RGB): string {
+  const overcast = props.scene.overcast
+  const storm = clamp01((overcast - 0.4) / 0.4)
+  const lead = mix(grey, mix(grey, [20, 24, 34], 0.62), storm)
+  const c = mix(mix(mix(day, dusk, golden.value), nightTone, props.night), lead, Math.min(1, overcast * 1.1))
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`
+}
+const tones = computed(() => ({
+  shade: cloudTone([184, 200, 224], [150, 96, 136], [28, 33, 56], [98, 104, 120]),
+  mid: cloudTone([222, 231, 244], [230, 136, 140], [44, 52, 82], [132, 138, 152]),
+  body: cloudTone([250, 252, 255], [255, 188, 150], [66, 77, 112], [168, 174, 186]),
+}))
+/** O sol de um lado acende esse lado das nuvens. */
+const lightSide = computed(() => (props.sun ? (props.sun.x < props.width / 2 ? -1 : 1) : 0))
 /**
  * Volta inteira na tela: mais rápida com vento. A duração da animação fica fixa (`CLOUD_BASE_LOOP`) e o vento
  * muda só a velocidade (`playbackRate`): trocar a duração de uma animação rodando faz o navegador recalcular
  * a posição, e as nuvens pulavam a cada atualização do clima.
  */
-const CLOUD_BASE_LOOP = 600
+const CLOUD_BASE_LOOP = 480
 const cloudLoop = computed(() => Math.round(420 / (0.4 + props.scene.wind * 3)))
 const cloudRate = computed(() => CLOUD_BASE_LOOP / cloudLoop.value)
 const cloudEls = ref<HTMLElement[]>([])
@@ -67,14 +104,34 @@ const rainbow = computed(() => {
 
 // ——— Partículas: sorteadas uma vez, a intensidade decide quantas aparecem ———
 const random = seeded(77)
-const DROPS = Array.from({ length: 170 }, () => ({ left: random() * 110 - 5, delay: random(), speed: random(), length: random(), alpha: random() }))
+const DROPS = Array.from({ length: 220 }, () => ({ left: random() * 110 - 5, delay: random(), speed: random(), length: random(), alpha: random() }))
 const FLAKES = Array.from({ length: 130 }, () => ({ left: random() * 100, delay: random(), speed: random(), size: random(), sway: random() }))
 
-const slant = computed(() => props.scene.wind * 26) // graus
+// ——— Vento em rajadas: entre elas a chuva cai quase reta; numa rajada ela inclina, aparecem os riscos e as
+// folhas, e depois tudo volta. Vento constante deixava a chuva sempre na mesma diagonal. ———
+const gust = ref(false)
+let gustEnd: number | undefined
+const gusty = () => props.part === 'air' && !props.paused && (props.scene.strongWind || props.scene.wind > 0.3)
+useRecurring(
+  gusty,
+  (first) => (props.often ? 3 + Math.random() * 2 : first ? 2 + Math.random() * 5 : 8 + Math.random() * (18 - props.scene.wind * 8)),
+  () => {
+    gust.value = true
+    window.clearTimeout(gustEnd)
+    gustEnd = window.setTimeout(() => (gust.value = false), (2.5 + props.scene.wind * 3 + Math.random() * 1.5) * 1000)
+  },
+)
+onBeforeUnmount(() => window.clearTimeout(gustEnd))
+/** Vento de fundo (sempre) e o que a rajada soma. */
+const baseSlant = computed(() => props.scene.wind * 10) // graus
+const slant = computed(() => baseSlant.value + (gust.value ? props.scene.wind * 20 : 0))
+const showGust = computed(() => gust.value && (props.scene.strongWind || props.scene.wind > 0.45))
+const showLeaves = computed(() => showGust.value && props.leaves !== false && props.night < 0.6 && props.scene.snow === 0)
 const drops = computed(() => {
   const s = props.scene
   if (s.rain <= 0) return []
-  const count = Math.round((s.drizzle ? 90 : 160) * s.rain) + (s.hail ? 0 : 10)
+  // A chuva ocupa 130% da largura (sobra à esquerda para a inclinação), então vai 30% a mais de gotas.
+  const count = Math.round(((s.drizzle ? 90 : 160) * s.rain + (s.hail ? 0 : 10)) * 1.3)
   const fall = s.drizzle ? [1.1, 0.6] : [0.45, 0.3]
   return DROPS.slice(0, count).map((d) => ({
     left: d.left,
@@ -94,7 +151,8 @@ const flakes = computed(() =>
     sway: 2.5 + f.sway * 3,
   })),
 )
-const travel = computed(() => Math.tan((slant.value * Math.PI) / 180) * props.height * 1.2)
+/** Deriva da neve: só o vento de fundo (a neve não acompanha a rajada, para os flocos não pularem). */
+const travel = computed(() => Math.tan((baseSlant.value * Math.PI) / 180) * props.height * 1.2)
 
 // ——— Raios ———
 interface Flash {
@@ -143,21 +201,39 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
       :key="i"
       ref="cloudEls"
       class="cloud"
-      :style="{ top: `${c.top}%`, animationDuration: `${CLOUD_BASE_LOOP}s`, animationDelay: `-${(c.offset * CLOUD_BASE_LOOP).toFixed(1)}s` }"
+      :style="{
+        top: `${c.top}%`,
+        opacity: 0.62 + c.depth * 0.38,
+        '--rest': `${(c.offset * 100).toFixed(1)}vw`,
+        animationDuration: `${(CLOUD_BASE_LOOP / c.speed).toFixed(1)}s`,
+        animationDelay: `-${(c.offset * (CLOUD_BASE_LOOP / c.speed)).toFixed(1)}s`,
+      }"
     >
-      <div :style="{ transform: `scale(${c.scale})` }">
-        <span
-          v-for="(p, k) in c.puffs"
-          :key="k"
-          :style="{
-            left: `${p.x - p.r}px`,
-            top: `${p.y - p.r}px`,
-            width: `${p.r * 2}px`,
-            height: `${p.r * 2}px`,
-            background: `radial-gradient(circle at 50% 45%, ${rgba(cloudColor, 0.92)} 0%, ${rgba(cloudColor, 0.8)} 45%, ${rgba(cloudColor, 0)} 70%)`,
-          }"
-        />
-      </div>
+      <svg
+        :style="{ transform: `scale(${heavy})` }"
+        :width="c.shape.box.width"
+        :height="c.shape.box.height"
+        :viewBox="`${c.shape.box.x} ${c.shape.box.y} ${c.shape.box.width} ${c.shape.box.height}`"
+      >
+        <defs>
+          <clipPath :id="`${uid}-${c.id}`"><path :d="c.silhouette" /></clipPath>
+          <clipPath :id="`${uid}-${c.id}-base`"><rect :x="c.shape.box.x" :y="c.shape.box.y" :width="c.shape.box.width" :height="c.shape.box.height" /></clipPath>
+          <!-- Os degraus de cima param antes da base: a sombra fica numa faixa reta embaixo, como nas nuvens de verdade. -->
+          <clipPath :id="`${uid}-${c.id}-mid`"><rect :x="c.shape.box.x" :y="c.shape.box.y" :width="c.shape.box.width" :height="c.shape.box.height - c.lift * 0.55" /></clipPath>
+          <clipPath :id="`${uid}-${c.id}-top`"><rect :x="c.shape.box.x" :y="c.shape.box.y" :width="c.shape.box.width" :height="c.shape.box.height - c.lift * 1.1" /></clipPath>
+        </defs>
+        <g :clip-path="`url(#${uid}-${c.id}-base)`">
+          <path :d="c.silhouette" :fill="tones.shade" />
+          <g :clip-path="`url(#${uid}-${c.id})`">
+            <g :clip-path="`url(#${uid}-${c.id}-mid)`">
+              <path :d="c.mid" :fill="tones.mid" :transform="`translate(${lightSide * c.lift * 0.2} 0)`" />
+            </g>
+            <g :clip-path="`url(#${uid}-${c.id}-top)`">
+              <path :d="c.body" :fill="tones.body" :transform="`translate(${lightSide * c.lift * 0.4} 0)`" />
+            </g>
+          </g>
+        </g>
+      </svg>
     </div>
   </div>
 
@@ -171,7 +247,7 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
     <div v-if="scene.heat" class="heat" />
     <div v-if="scene.frost" class="layer frost" :style="{ opacity: 0.5 - night * 0.2 }" />
 
-    <div class="rain" :style="{ '--slant': `${-slant}deg`, '--dx': `${travel}px` }">
+    <div class="rain" :style="{ transform: `skewX(${slant}deg)` }">
       <i
         v-for="(d, k) in drops"
         :key="`d${k}`"
@@ -187,10 +263,12 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
       :style="{ left: `${f.left}%`, width: `${f.size}px`, height: `${f.size}px`, animationDuration: `${f.duration}s, ${f.sway}s`, animationDelay: `-${f.delay}s, -${f.delay}s`, '--dx': `${travel * 0.4}px` }"
     />
 
-    <template v-if="scene.strongWind">
+    <div v-if="scene.strongWind || scene.wind > 0.45" class="layer gust" :class="{ on: showGust }">
       <i v-for="(s, k) in streaks" :key="`s${k}`" class="streak" :style="{ top: `${s.top}%`, width: `${s.width}px`, animationDuration: `${s.duration}s`, animationDelay: `-${s.delay}s` }" />
-      <i v-for="(l, k) in windLeaves" :key="`l${k}`" class="windleaf" :style="{ top: `${l.top}%`, background: l.color, animationDuration: `${l.duration}s`, animationDelay: `-${l.delay}s` }" />
-    </template>
+      <div class="layer gust-leaves" :class="{ on: showLeaves }">
+        <i v-for="(l, k) in windLeaves" :key="`l${k}`" class="windleaf" :style="{ top: `${l.top}%`, background: l.color, animationDuration: `${l.duration}s`, animationDelay: `-${l.delay}s` }" />
+      </div>
+    </div>
 
     <template v-if="flash">
       <div :key="`f${flash.id}`" class="layer flash" @animationend="flash = null" />
@@ -218,21 +296,23 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
 .cloud {
   position: absolute;
   left: 0;
-  width: 220px;
-  height: 90px;
+  /* A base reta fica no `top`: o desenho sobe a partir dela. */
+  transform: translateX(var(--rest, 0));
   animation: drift linear infinite;
+  will-change: transform;
 }
-.cloud > div {
-  position: relative;
-  transform-origin: left center;
-}
-.cloud span {
+.cloud > svg {
+  display: block;
+  transform-origin: left bottom;
+  transition: transform 4s ease;
   position: absolute;
-  border-radius: 50%;
+  bottom: 0;
+  left: 0;
+  overflow: visible;
 }
 @keyframes drift {
   from {
-    transform: translateX(-360px);
+    transform: translateX(-560px);
   }
   to {
     transform: translateX(calc(100vw + 60px));
@@ -308,7 +388,22 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
 }
 .rain {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 130%;
+  /* A inclinação vem do vento: entorta a camada toda, então a rajada muda o ângulo sem as gotas pularem. */
+  transform-origin: top;
+  transition: transform 2.2s ease-in-out;
+}
+.gust,
+.gust-leaves {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.gust.on,
+.gust-leaves.on {
+  opacity: 1;
 }
 .rain i {
   position: absolute;
@@ -329,10 +424,10 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
 }
 @keyframes fall {
   from {
-    transform: translate(0, -40px) rotate(var(--slant));
+    transform: translateY(-40px);
   }
   to {
-    transform: translate(var(--dx), 110vh) rotate(var(--slant));
+    transform: translateY(110vh);
   }
 }
 .flake {
