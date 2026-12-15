@@ -264,10 +264,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <!-- 2. Horário e Velocidade -->
       <section class="group">
         <div class="group-head">
-          <span>Horário</span>
+          <label for="sky-debug-time">Horário</label>
           <strong class="mono">{{ timeLabel }}</strong>
         </div>
         <input
+          id="sky-debug-time"
           type="range"
           class="slider"
           min="0"
@@ -304,7 +305,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <!-- 3. Clima e Estação -->
       <section class="group">
         <div class="group-head"><span>Clima &amp; Estação</span></div>
+        <label class="sr-only" for="sky-debug-climate">Clima</label>
         <select
+          id="sky-debug-climate"
           class="select"
           :value="activeClimate"
           @change="apply({ weather: ($event.target as HTMLSelectElement).value || null })"
@@ -312,7 +315,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <option value="">Sem clima forçado</option>
           <option v-for="c in CLIMATES" :key="c" :value="c">{{ CLIMATE_TITLES[c] }}</option>
         </select>
-        <select class="select" :value="activePlace" @change="setPlace(($event.target as HTMLSelectElement).value)">
+        <label class="sr-only" for="sky-debug-place">Lugar</label>
+        <select id="sky-debug-place" class="select" :value="activePlace" @change="setPlace(($event.target as HTMLSelectElement).value)">
           <option value="">Lugar do app</option>
           <option v-for="p in TEST_PLACES" :key="p.id" :value="p.id">{{ p.city }} ({{ p.lat > 0 ? `${p.lat}° N` : `${-p.lat}° S` }})</option>
         </select>
@@ -349,7 +353,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               :latitude="-23.5"
               shadow="rgba(13,20,48,0.85)"
             />
-            <span>Lua</span>
+            <label for="sky-debug-moon">Lua</label>
           </span>
           <span class="moon-status">
             <strong class="mono">{{ currentMoonLabel }}</strong>
@@ -365,6 +369,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </span>
         </div>
         <input
+          id="sky-debug-moon"
           type="range"
           class="slider"
           min="0"
@@ -461,11 +466,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
         <template v-if="macHints.cpu">
           <div class="slider-row">
-            <span>CPU ({{ macHints.cpu }})</span>
+            <label for="sky-debug-cpu">CPU ({{ macHints.cpu }})</label>
             <strong class="mono">{{ overrides.cpu === null ? 'Auto' : `${Math.round(overrides.cpu)}%` }}</strong>
             <button v-if="overrides.cpu !== null" type="button" class="clear-x" title="Voltar ao automático" @click="apply({ cpu: null })">×</button>
           </div>
           <input
+            id="sky-debug-cpu"
             type="range"
             class="slider"
             min="0"
@@ -478,11 +484,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
         <template v-if="macHints.traffic">
           <div class="slider-row">
-            <span>Rede ({{ macHints.traffic }})</span>
+            <label for="sky-debug-traffic">Rede ({{ macHints.traffic }})</label>
             <strong class="mono">{{ overrides.traffic === null ? 'Padrão' : `${Math.round(overrides.traffic * 100)}%` }}</strong>
             <button v-if="overrides.traffic !== null" type="button" class="clear-x" title="Voltar ao padrão" @click="apply({ traffic: null })">×</button>
           </div>
           <input
+            id="sky-debug-traffic"
             type="range"
             class="slider"
             min="0"
@@ -524,6 +531,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
+/* Rótulo só para leitores de tela. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .debug-root {
   position: fixed;
   top: 14px;

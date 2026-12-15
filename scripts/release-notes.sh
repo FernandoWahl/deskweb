@@ -23,10 +23,10 @@ section() {
 feats="$(section feat)"
 fixes="$(section fix)"
 
-if [ -n "$feats" ]; then printf '## Novidades\n\n%s\n\n' "$feats"; fi
-if [ -n "$fixes" ]; then printf '## Correções\n\n%s\n\n' "$fixes"; fi
-if [ -z "$feats$fixes" ]; then printf 'Ajustes internos.\n\n'; fi
-if [ -n "$PREV" ]; then
+if [[ -n "$feats" ]]; then printf '## Novidades\n\n%s\n\n' "$feats"; fi
+if [[ -n "$fixes" ]]; then printf '## Correções\n\n%s\n\n' "$fixes"; fi
+if [[ -z "$feats$fixes" ]]; then printf 'Ajustes internos.\n\n'; fi
+if [[ -n "$PREV" ]]; then
   REPO="$(/usr/libexec/PlistBuddy -c "Print :DeskWebRepository" "$ROOT/Resources/Info.plist")"
   printf '**Todas as mudanças**: https://github.com/%s/compare/%s...%s\n' "$REPO" "$PREV" "$TAG"
 fi

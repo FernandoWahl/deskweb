@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/DeskWeb.app"
-[ -d "$APP" ] || { echo "ERRO: $APP não existe. Rode ./scripts/build-app.sh --universal antes." >&2; exit 1; }
+[[ -d "$APP" ]] || { echo "ERRO: $APP não existe. Rode ./scripts/build-app.sh --universal antes." >&2; exit 1; }
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")"
 OUT="$ROOT/dist"
 DMG="$OUT/DeskWeb-$VERSION.dmg"
@@ -16,14 +16,14 @@ mkdir -p "$OUT"
 cp -R "$APP" "$STAGE/DeskWeb.app"
 ln -s /Applications "$STAGE/Applications"
 cp "$ROOT/LICENSE.md" "$STAGE/LICENSE.md"
-[ -f "$ROOT/Resources/AppIcon.icns" ] && cp "$ROOT/Resources/AppIcon.icns" "$STAGE/.VolumeIcon.icns"
+[[ -f "$ROOT/Resources/AppIcon.icns" ]] && cp "$ROOT/Resources/AppIcon.icns" "$STAGE/.VolumeIcon.icns"
 
 # Imagem gravável primeiro, para marcar o volume com o ícone próprio (SetFile); depois comprimida.
 RW="$(mktemp -d)/rw.dmg"
 MOUNT="$(mktemp -d)"
 hdiutil create -volname "DeskWeb $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
 hdiutil attach -nobrowse -noautoopen -mountpoint "$MOUNT" "$RW" >/dev/null
-[ -f "$MOUNT/.VolumeIcon.icns" ] && SetFile -a C "$MOUNT"
+[[ -f "$MOUNT/.VolumeIcon.icns" ]] && SetFile -a C "$MOUNT"
 hdiutil detach "$MOUNT" >/dev/null
 rm -f "$DMG"
 hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null

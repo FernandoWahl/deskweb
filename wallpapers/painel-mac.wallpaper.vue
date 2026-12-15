@@ -340,8 +340,8 @@ const volumeLabel = computed(() => {
 
           <template v-else-if="group === 'network' && network">
             <div class="rates">
-              <div><label>{{ t('↓ Download') }}</label><div class="big mid">{{ formatRate(network.download) }}</div></div>
-              <div><label>{{ t('↑ Upload') }}</label><div class="big mid">{{ formatRate(network.upload) }}</div></div>
+              <div><span class="caption">{{ t('↓ Download') }}</span><div class="big mid">{{ formatRate(network.download) }}</div></div>
+              <div><span class="caption">{{ t('↑ Upload') }}</span><div class="big mid">{{ formatRate(network.upload) }}</div></div>
             </div>
             <svg v-if="showCharts" class="spark" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
               <path v-if="sparkPaths('down', 'up').area" :d="sparkPaths('down', 'up').area" :fill="tintFor('network')" fill-opacity="0.16" />
@@ -522,7 +522,7 @@ header {
 .ring text { transform: rotate(90deg); transform-origin: 40px 40px; fill: #fff; font-size: 16px; font-weight: 500; }
 .ring-row .chip { display: inline-block; margin-top: 6px; }
 .rates { display: flex; gap: 24px; }
-.rates label { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+.rates .caption { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
 .big.name { font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
 .meta { font-size: 12px; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }

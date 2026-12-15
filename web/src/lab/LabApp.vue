@@ -42,6 +42,8 @@ const tab = ref<LabKind>(params.get('tab') === 'widget' ? 'widget' : 'wallpaper'
 const wallpaperId = ref(params.get('wallpaper') ?? wallpaperEntries[0]?.id ?? '')
 const widgetId = ref(params.get('widget') ?? widgetEntries[0]?.id ?? '')
 const query = ref('')
+/** id do campo de uma opção, para o rótulo apontar para ele (`<label for>`). */
+const fieldId = (key: string) => `lab-opt-${key}`
 /** Um lado da comparação (iframe): sem painel, recebe os efeitos pedidos pelo Lab de fora. */
 const embedded = params.get('embed') === '1'
 const panelOpen = ref(!embedded)
@@ -434,7 +436,8 @@ function toggleChoice(key: string, value: string, on: boolean) {
         <button :class="{ active: tab === 'widget' }" @click="tab = 'widget'">Widgets ({{ widgetEntries.length }})</button>
       </nav>
 
-      <input v-model="query" class="search" type="search" placeholder="Buscar…  ([ e ] navegam)" />
+      <label class="sr-only" for="lab-search">Buscar</label>
+        <input id="lab-search" v-model="query" class="search" type="search" placeholder="Buscar…  ([ e ] navegam)" />
 
       <ul class="list">
         <li
@@ -521,13 +524,13 @@ function toggleChoice(key: string, value: string, on: boolean) {
               <input v-model="currentValues[opt.key]" type="checkbox" /> {{ opt.label }}
             </label>
             <template v-else>
-              <span class="label">{{ opt.label }}<code>{{ opt.key }}</code></span>
+              <label class="label" :for="fieldId(opt.key)">{{ opt.label }}<code>{{ opt.key }}</code></label>
               <div v-if="opt.type === 'range'" class="row">
-                <input v-model.number="currentValues[opt.key]" type="range" :min="opt.min" :max="opt.max" :step="opt.step ?? 1" />
+                <input :id="fieldId(opt.key)" v-model.number="currentValues[opt.key]" type="range" :min="opt.min" :max="opt.max" :step="opt.step ?? 1" />
                 <span class="muted">{{ currentValues[opt.key] }}{{ opt.unit ?? '' }}</span>
               </div>
-              <input v-else-if="opt.type === 'number'" v-model.number="currentValues[opt.key]" type="number" :min="opt.min" :max="opt.max" :step="opt.step" />
-              <select v-else-if="opt.type === 'select'" v-model="currentValues[opt.key]">
+              <input v-else-if="opt.type === 'number'" :id="fieldId(opt.key)" v-model.number="currentValues[opt.key]" type="number" :min="opt.min" :max="opt.max" :step="opt.step" />
+              <select v-else-if="opt.type === 'select'" :id="fieldId(opt.key)" v-model="currentValues[opt.key]">
                 <option v-for="c in opt.choices" :key="c.value" :value="c.value">{{ c.label }}</option>
               </select>
               <div v-else-if="opt.type === 'multiselect'" class="choices">
@@ -541,14 +544,16 @@ function toggleChoice(key: string, value: string, on: boolean) {
                 </label>
               </div>
               <div v-else-if="opt.type === 'city'" class="city">
-                <input :value="(currentValues[opt.key] as any)?.city ?? ''" placeholder="Cidade" @change="cityField(opt.key, 'city', ($event.target as HTMLInputElement).value)" />
-                <input :value="(currentValues[opt.key] as any)?.lat ?? ''" type="number" step="0.01" placeholder="lat" @change="cityField(opt.key, 'lat', ($event.target as HTMLInputElement).value)" />
-                <input :value="(currentValues[opt.key] as any)?.lon ?? ''" type="number" step="0.01" placeholder="lon" @change="cityField(opt.key, 'lon', ($event.target as HTMLInputElement).value)" />
+                <input :id="fieldId(opt.key)" :value="(currentValues[opt.key] as any)?.city ?? ''" placeholder="Cidade" @change="cityField(opt.key, 'city', ($event.target as HTMLInputElement).value)" />
+                <label class="sr-only" :for="fieldId(opt.key) + '-lat'">Latitude</label>
+                <input :id="fieldId(opt.key) + '-lat'" :value="(currentValues[opt.key] as any)?.lat ?? ''" type="number" step="0.01" placeholder="lat" @change="cityField(opt.key, 'lat', ($event.target as HTMLInputElement).value)" />
+                <label class="sr-only" :for="fieldId(opt.key) + '-lon'">Longitude</label>
+                <input :id="fieldId(opt.key) + '-lon'" :value="(currentValues[opt.key] as any)?.lon ?? ''" type="number" step="0.01" placeholder="lon" @change="cityField(opt.key, 'lon', ($event.target as HTMLInputElement).value)" />
               </div>
-              <input v-else-if="opt.type === 'color'" v-model="currentValues[opt.key]" type="color" />
-              <input v-else-if="opt.type === 'date'" v-model="currentValues[opt.key]" type="date" />
-              <textarea v-else-if="opt.multiline" v-model="currentValues[opt.key]" rows="3" />
-              <input v-else v-model="currentValues[opt.key]" type="text" />
+              <input v-else-if="opt.type === 'color'" :id="fieldId(opt.key)" v-model="currentValues[opt.key]" type="color" />
+              <input v-else-if="opt.type === 'date'" :id="fieldId(opt.key)" v-model="currentValues[opt.key]" type="date" />
+              <textarea v-else-if="opt.multiline" :id="fieldId(opt.key)" v-model="currentValues[opt.key]" rows="3" />
+              <input v-else :id="fieldId(opt.key)" v-model="currentValues[opt.key]" type="text" />
             </template>
           </div>
         </template>
@@ -623,5 +628,7 @@ input[type='checkbox'], input[type='range'], input[type='color'] { padding: 0; }
 .label { display: flex; justify-content: space-between; gap: 8px; }
 .label code { color: rgba(255, 255, 255, 0.35); font-size: 10px; }
 .city { display: grid; grid-template-columns: 1fr 64px 64px; gap: 4px; }
+/* Rótulo só para leitores de tela (fora do fluxo, não ocupa célula da grade). */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 </style>

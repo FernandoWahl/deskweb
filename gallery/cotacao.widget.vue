@@ -66,7 +66,7 @@ async function buscar() {
 }
 onMounted(buscar)
 onUnmounted(() => clearTimeout(timer))
-watch(() => props.options.moedas, () => { cotacoes.value = []; buscar() })
+watch(() => props.options.moedas, () => { cotacoes.value = []; void buscar() })
 
 const reais = (v) => new Intl.NumberFormat(props.format.locale, { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v)
 const mostradas = computed(() => cotacoes.value.slice(0, props.size.cols >= 3 || props.size.rows > 1 ? 4 : 2))

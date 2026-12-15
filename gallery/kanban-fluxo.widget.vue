@@ -59,7 +59,9 @@ function impressao(texto) {
   for (const ch of texto) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return h.toString(36)
 }
-const base = () => config('endereco').replace(/\/+$/, '')
+// Sem regex: /\/+$/ pode demorar muito com textos longos (backtracking).
+const semBarraNoFim = (s) => { while (s.endsWith('/')) s = s.slice(0, -1); return s }
+const base = () => semBarraNoFim(config('endereco'))
 const acesso = () => (config('conta') ? `conta:${config('conta')}` : `${base()}#${impressao(config('chave'))}`)
 const board = () => config('board')
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
@@ -221,7 +223,7 @@ async function atualizar() {
 }
 
 onMounted(() => {
-  atualizar()
+  void atualizar()
   relogio = setInterval(() => { agora.value = Date.now() }, 60 * 1000)
 })
 onUnmounted(() => {
@@ -231,7 +233,7 @@ onUnmounted(() => {
 watch(() => [props.options.conta, props.options.endereco, props.options.chave, props.options.board, props.options.intervalo], () => {
   dados.value = null
   erro.value = ''
-  atualizar()
+  void atualizar()
 })
 
 const dias = (quando) => (quando ? Math.floor((agora.value - new Date(quando).getTime()) / UM_DIA) : 0)

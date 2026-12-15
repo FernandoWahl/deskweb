@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${1:?Uso: $0 icone-1024.png}"
-[ "$(sips -g pixelWidth "$SRC" | awk '/pixelWidth/{print $2}')" = 1024 ] || { echo "ERRO: o PNG precisa ter 1024×1024." >&2; exit 1; }
+[[ "$(sips -g pixelWidth "$SRC" | awk '/pixelWidth/{print $2}')" = 1024 ]] || { echo "ERRO: o PNG precisa ter 1024×1024." >&2; exit 1; }
 SET="$(mktemp -d)/AppIcon.iconset"
 mkdir -p "$SET"
 for size in 16 32 128 256 512; do

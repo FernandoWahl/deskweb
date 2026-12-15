@@ -7,13 +7,13 @@ APP="$ROOT/build/DeskWeb.app"
 
 # --universal: Apple Silicon e Intel no mesmo binário (o que vai para o release).
 ARCHS=()
-[ "${1:-}" = "--universal" ] && ARCHS=(--arch arm64 --arch x86_64)
+[[ "${1:-}" = "--universal" ]] && ARCHS=(--arch arm64 --arch x86_64)
 swift build -c release --package-path "$ROOT" ${ARCHS[@]+"${ARCHS[@]}"}
 BIN_DIR="$(swift build -c release --package-path "$ROOT" ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
 
 # Templates da página padrão (web/, Vue): cada um vira um único index.html.
 command -v npm >/dev/null || { echo "ERRO: npm não encontrado (precisa do Node para gerar os templates)." >&2; exit 1; }
-[ -d "$ROOT/web/node_modules" ] || npm --prefix "$ROOT/web" ci
+[[ -d "$ROOT/web/node_modules" ]] || npm --prefix "$ROOT/web" ci
 npm --prefix "$ROOT/web" run build
 
 rm -rf "$APP"
@@ -25,7 +25,7 @@ cp "$ROOT/LICENSE.md" "$APP/Contents/Resources/LICENSE.md"
 # Número do build: data e hora (sempre crescente).
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M)" "$APP/Contents/Info.plist"
 # Ícone do app (Resources/AppIcon.icns, gerado por scripts/make-icon.sh).
-if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
+if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
   cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
 fi
@@ -52,7 +52,7 @@ for file in "$ROOT"/locales/*.json; do
     || { echo "ERRO: $file não é um JSON de textos válido." >&2; exit 1; }
   /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations: string $code" "$APP/Contents/Info.plist"
   # Frases do pedido de permissão (Calendários, Lembretes), traduzidas; o português fica no Info.plist.
-  if [ -f "$ROOT/Resources/InfoPlist/$code.strings" ]; then
+  if [[ -f "$ROOT/Resources/InfoPlist/$code.strings" ]]; then
     plutil -convert binary1 -o "$APP/Contents/Resources/$code.lproj/InfoPlist.strings" "$ROOT/Resources/InfoPlist/$code.strings"
   fi
 done
