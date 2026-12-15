@@ -10,8 +10,10 @@ mkdir -p coverage
 
 swift test --enable-code-coverage
 PROFDATA="$(dirname "$(swift test --show-codecov-path)")/default.profdata"
-XCTEST="$(swift build --show-bin-path)/DeskWebCoreTests.xctest"
-BINARY="$XCTEST/Contents/MacOS/DeskWebCoreTests"
+# O nome do pacote de testes muda com a versão do Swift (DeskWebCoreTests ou DeskWebPackageTests).
+XCTEST="$(find "$(swift build --show-bin-path)" -maxdepth 1 -name '*.xctest' | head -1)"
+[[ -n "$XCTEST" ]] || { echo "ERRO: pacote de testes (.xctest) não encontrado" >&2; exit 1; }
+BINARY="$XCTEST/Contents/MacOS/$(basename "$XCTEST" .xctest)"
 xcrun llvm-cov export -format=lcov -instr-profile "$PROFDATA" "$BINARY" \
   -ignore-filename-regex='(\.build|Tests)/' > coverage/swift.info
 
