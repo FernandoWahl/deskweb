@@ -10,6 +10,10 @@ import { CLIMATES, CLIMATE_TITLES, parseClimate } from './weather'
 
 const props = defineProps<{
   search: string
+  /** Dentro de outro painel (Lab): sem janela própria, sem recolher e sem a escolha de paisagem. */
+  embedded?: boolean
+  /** Paisagem da cena quando ela não vem da query (no Lab, vem do papel de parede). */
+  landscape?: Landscape | null
 }>()
 
 const emit = defineEmits<{
@@ -20,7 +24,9 @@ const emit = defineEmits<{
 const collapsed = ref(false)
 
 const params = computed(() => new URLSearchParams(props.search))
-const activeLandscape = computed<Landscape>(() => parseLandscape(params.value.get('landscape')) ?? DEFAULT_LANDSCAPE)
+const activeLandscape = computed<Landscape>(
+  () => props.landscape ?? parseLandscape(params.value.get('landscape')) ?? DEFAULT_LANDSCAPE,
+)
 const rareEvents = computed(() => RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value])
 const activeClimate = computed(() => parseClimate(params.value.get('weather')) ?? '')
 const activeSeason = computed<Season | ''>(() => parseSeason(params.value.get('season')) ?? '')
@@ -179,6 +185,7 @@ const MAC_HINTS: Partial<Record<Landscape, { cpu?: string; traffic?: string; age
 const macHints = computed(() => MAC_HINTS[activeLandscape.value] ?? null)
 
 function onKeydown(e: KeyboardEvent) {
+  if (props.embedded) return
   const tag = (e.target as HTMLElement | null)?.tagName
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
   if ((e.key === 'd' || e.key === 'D') && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -191,9 +198,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <aside class="debug-root" @click.stop>
+  <aside class="debug-root" :class="{ embedded }" @click.stop>
     <button
-      v-if="collapsed"
+      v-if="collapsed && !embedded"
       type="button"
       class="debug-toggle"
       data-action="expand"
@@ -213,7 +220,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     </button>
 
     <div v-else class="debug-panel">
-      <header class="panel-head">
+      <header v-if="!embedded" class="panel-head">
         <span class="panel-title">Debug da Cena</span>
         <button
           type="button"
@@ -228,7 +235,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </header>
 
       <!-- 1. Paisagem -->
-      <section class="group">
+      <section v-if="!embedded" class="group">
         <div class="group-head"><span>Paisagem</span></div>
         <div class="grid-3">
           <button
@@ -485,7 +492,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <button
           type="button"
           class="reset-btn"
-          @click="emit('updateSearch', activeLandscape === DEFAULT_LANDSCAPE ? '' : `?landscape=${activeLandscape}`)"
+          @click="emit('updateSearch', embedded || activeLandscape === DEFAULT_LANDSCAPE ? '' : `?landscape=${activeLandscape}`)"
         >
           Resetar ajustes da cena
         </button>
@@ -503,6 +510,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
   color: #f3f6ff;
   user-select: none;
+}
+
+.debug-root.embedded {
+  position: static;
+}
+.embedded .debug-panel {
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 
 .debug-toggle {
