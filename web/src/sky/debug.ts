@@ -191,6 +191,8 @@ export interface DebugOverrides {
   agents: CityAgentState | null
   moonPhase: number | null
   meteorsOften: boolean
+  /** `?analemma=1`: desenha o 8 do sol nesta hora do relógio. */
+  analemma: boolean
 }
 
 /** Fração iluminada (0 a 1) a partir do ângulo de fase lunar em graus (0 = nova, 180 = cheia). */
@@ -224,6 +226,7 @@ export function parseDebugOverrides(search: string): DebugOverrides {
     agents: agentsRaw === 'working' || agentsRaw === 'waiting' || agentsRaw === 'idle' ? agentsRaw : null,
     moonPhase: Number.isFinite(moonRaw) ? ((moonRaw % 360) + 360) % 360 : null,
     meteorsOften: params.get('meteors') === 'often',
+    analemma: params.get('analemma') === '1',
   }
 }
 

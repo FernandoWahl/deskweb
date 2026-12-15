@@ -46,7 +46,7 @@ export function contextNote(sky: SkyState, now: Date): string {
   const at = now.getTime()
   const rise = sky.sunrise?.getTime()
   const set = sky.sunset?.getTime()
-  const sunUp = sky.sunArc !== null
+  const sunUp = sky.sunAltitude >= -0.833
 
   if (rise && rise > at && rise - at < 3 * 60 * MINUTE) return t('Sol nasce em {span}', { span: formatSpan(rise - at) })
   if (!sunUp) return quarterNote(sky, now)
@@ -54,7 +54,8 @@ export function contextNote(sky: SkyState, now: Date): string {
   if (set && set > at && set - at < 60 * MINUTE) return t('Hora dourada · pôr em {span}', { span: formatSpan(set - at) })
   if (set && set > at) {
     const noon = sky.solarNoon?.getTime()
-    const prefix = noon && Math.abs(at - noon) < 45 * MINUTE ? t('Sol a pino · ') : ''
+    // "A pino" só com o sol alto de verdade (no inverno do sul, o meio-dia fica a uns 36°).
+    const prefix = noon && Math.abs(at - noon) < 45 * MINUTE && sky.sunAltitude >= 75 ? t('Sol a pino · ') : ''
     return prefix + t('{span} até o pôr', { span: formatSpan(set - at) })
   }
   return quarterNote(sky, now)

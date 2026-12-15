@@ -45,6 +45,7 @@ const dateOn = computed(() => (params.value.get('date') ?? (textAllOff.value ? '
 const placeOn = computed(() => (params.value.get('place') ?? (textAllOff.value ? '0' : '1')) !== '0')
 const infoOn = computed(() => (params.value.get('info') ?? (textAllOff.value ? '0' : '1')) !== '0')
 const sunPathOn = computed(() => params.value.get('sunpath') !== '0')
+const analemmaOn = computed(() => params.value.get('analemma') === '1')
 const allTextsHidden = computed(() => !clockOn.value && !dateOn.value && !placeOn.value && !infoOn.value)
 
 const currentSpeed = computed(() => {
@@ -438,7 +439,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             :class="{ active: sunPathOn }"
             @click="apply({ sunpath: sunPathOn ? '0' : null })"
           >
-            Arco do sol
+            Caminho do sol
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: analemmaOn }"
+            title="O sol nesta hora do relógio, semana a semana no ano: forma o 8"
+            @click="apply({ analemma: analemmaOn ? null : '1' })"
+          >
+            Analema
           </button>
         </div>
       </section>

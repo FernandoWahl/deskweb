@@ -9,7 +9,7 @@ Novo template: crie a pasta em `src/`, acrescente o caso em `PageTemplate` (`Sou
 Paisagem com o céu do momento, feita a partir do design [Paisagem do céu](https://claude.ai/artifact/JHfoj4Cb2cw5ywB23VDb2R):
 
 - **Céu:** o degradê segue a altura real do sol e passa aos poucos por noite, aurora, dia e pôr do sol.
-- **Sol e lua:** percorrem o arco entre o nascer e o pôr. A lua mostra a fase real e só aparece com o céu escuro.
+- **Sol e lua:** seguem o caminho real do céu (altura e direção de verdade para o lugar e a data), com o nascente sempre à esquerda. A lua mostra a fase real, com a luz voltada para o sol; de dia aparece pálida quando está acima do horizonte.
 - **Hora:** no canto superior esquerdo, com a data e a cidade.
 - **Faixa inferior:** nascer e pôr do sol, fase e iluminação da lua e uma nota de contexto (hora dourada, próxima fase da lua etc.).
 

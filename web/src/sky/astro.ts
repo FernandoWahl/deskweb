@@ -22,8 +22,6 @@ export interface SkyState {
   sunAltitude: number
   /** Antes do meio-dia solar. */
   morning: boolean
-  /** Posição no arco (0 = nascente, 1 = poente); null se o astro está abaixo do horizonte. */
-  sunArc: number | null
   /** Posição real da lua e do sol no céu (altura, azimute e declinação). */
   moon: HorizonPosition
   sun: HorizonPosition
@@ -37,45 +35,19 @@ export interface SkyState {
   nextQuarter: { quarter: 0 | 1 | 2 | 3; date: Date }
 }
 
-/** Altura do horizonte usada no nascer e no pôr (refração + raio do disco). */
-const HORIZON = -0.833
-
 function position(body: Body, date: Date, observer: Observer): HorizonPosition {
   const eq = Equator(body, date, observer, true, true)
   const hor = Horizon(date, observer, eq.ra, eq.dec, 'normal')
   return { altitude: hor.altitude, azimuth: hor.azimuth, declination: eq.dec }
 }
 
-/**
- * Fração do caminho entre o nascer e o pôr; null se o astro não está no céu.
- * Perto do horizonte, a altura e os eventos de nascer/pôr podem discordar por alguns minutos
- * (refração e raio do disco): nesse caso o astro fica na ponta do arco mais próxima.
- */
-function arcPosition(body: Body, date: Date, observer: Observer, alt: number): number | null {
-  if (alt < HORIZON) return null
-  const lastRise = SearchRiseSet(body, observer, +1, date, -1.5)?.date
-  const lastSet = SearchRiseSet(body, observer, -1, date, -1.5)?.date
-  const nextSet = SearchRiseSet(body, observer, -1, date, 1.5)?.date
-  const nextRise = SearchRiseSet(body, observer, +1, date, 1.5)?.date
-  if (!lastRise || !nextSet) return 0.5 // sol da meia-noite ou lua circumpolar
-
-  const t = date.getTime()
-  const risenSinceLastSet = !lastSet || lastRise > lastSet
-  const setsBeforeNextRise = !nextRise || nextSet < nextRise
-  if (!risenSinceLastSet || !setsBeforeNextRise) {
-    const sinceSet = lastSet ? t - lastSet.getTime() : Number.POSITIVE_INFINITY
-    const untilRise = nextRise ? nextRise.getTime() - t : Number.POSITIVE_INFINITY
-    return untilRise < sinceSet ? 0 : 1
-  }
-
-  const start = lastRise.getTime()
-  const span = nextSet.getTime() - start
-  if (span <= 0) return 0.5
-  return Math.min(1, Math.max(0, (t - start) / span))
-}
-
 function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+}
+
+/** Posição do sol num instante qualquer (caminho do dia e analema). */
+export function sunPositionAt(date: Date, location: Location): HorizonPosition {
+  return position(Body.Sun, date, new Observer(location.lat, location.lon, 0))
 }
 
 export function computeSky(date: Date, location: Location): SkyState {
@@ -94,7 +66,6 @@ export function computeSky(date: Date, location: Location): SkyState {
   return {
     sunAltitude,
     morning: date < solarNoon,
-    sunArc: arcPosition(Body.Sun, date, observer, sunAltitude),
     moon,
     sun,
     sunrise,
@@ -121,4 +92,22 @@ const PHASES = [
 export function phaseName(angle: number): string {
   const normalized = ((angle % 360) + 360) % 360
   return PHASES[Math.floor((normalized + 22.5) / 45) % 8]!
+}
+
+/** Sol de 10 em 10 minutos ao longo do dia local de `date` (para o caminho pontilhado). */
+export function sunDayPath(date: Date, location: Location): HorizonPosition[] {
+  const start = startOfLocalDay(date).getTime()
+  const out: HorizonPosition[] = []
+  for (let m = 0; m <= 24 * 60; m += 10) out.push(sunPositionAt(new Date(start + m * 60_000), location))
+  return out
+}
+
+/** Sol na mesma hora do relógio de `date`, uma vez por semana no ano todo: desenha o 8 (analema). */
+export function analemmaPositions(date: Date, location: Location): HorizonPosition[] {
+  const out: HorizonPosition[] = []
+  for (let week = 0; week < 53; week++) {
+    const d = new Date(date.getFullYear(), 0, 1 + week * 7, date.getHours(), date.getMinutes())
+    out.push(sunPositionAt(d, location))
+  }
+  return out
 }

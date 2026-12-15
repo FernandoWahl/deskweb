@@ -164,7 +164,7 @@ Runtime completo do Vue 3 (`ref`, `computed`, `watch`, `onMounted`, `onBeforeUnm
 
 ### 2. `'deskweb/sky'`
 Motor de céu ao vivo e utilitários de cena:
-- `<SkyBackdrop>`: renderiza céu, arco solar/lunar, `MoonDisc` astronômico, estrelas, meteoros, OVNI, clima (`SkyWeather`), relógio/data/faixa inferior e expõe os slots `#back`, `#mid`, `#front` (dentro do SVG `1440×340`) e `#air` (acima do SVG) com `{ colors, night, moments, season, wind, snowy, fog, storm, cloudCover, puddles, sunX, width, height, paused, cpu, traffic, agentState, hour, rareEvent }`.
+- `<SkyBackdrop>`: renderiza céu, sol e lua no caminho real (`sky/skypath.ts`), `MoonDisc` astronômico, estrelas, meteoros, OVNI, clima (`SkyWeather`), relógio/data/faixa inferior e expõe os slots `#back`, `#mid`, `#front` (dentro do SVG `1440×340`) e `#air` (acima do SVG) com `{ colors, night, moments, season, wind, snowy, fog, storm, cloudCover, puddles, sunX, width, height, paused, cpu, traffic, agentState, hour, rareEvent }`.
 - `<SkyScene>` e `<MoonDisc>`.
 - Utilitários geométricos e de animação: `BOX`, `mixHex`, `blendFor`, `resolveColors`, `smoothLine`, `waveBand`, `mountainShadePath`, `walkFrames`, `litByCpu`, `networkTrafficLevel`, `agentActivity`, `momentsFor`, `seasonFor`, `useRecurring`, `useSmoothAnimation`, `reduceMotion`, `REDUCE_MOTION_CLASS`.
 

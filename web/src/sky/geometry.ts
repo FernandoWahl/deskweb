@@ -12,17 +12,6 @@ export function arcFor(width: number, height: number): Arc {
   return { cx: width / 2, baseY, radius }
 }
 
-/** Ponto no arco: 0 = nascente (esquerda), 1 = poente (direita). */
-export function pointOnArc(arc: Arc, fraction: number): { x: number; y: number } {
-  const t = Math.min(1, Math.max(0, fraction)) * Math.PI
-  return { x: arc.cx - arc.radius * Math.cos(t), y: arc.baseY - arc.radius * Math.sin(t) }
-}
-
-export function arcPath(arc: Arc): string {
-  const { cx, baseY, radius } = arc
-  return `M${cx - radius} ${baseY} A${radius} ${radius} 0 0 1 ${cx + radius} ${baseY}`
-}
-
 /**
  * Deslocamento do disco de sombra da lua (técnica do design: disco claro + disco escuro deslocado).
  * Iluminação 0 → sombra cobre tudo; 1 → sombra fora do disco. No hemisfério sul a lua crescente

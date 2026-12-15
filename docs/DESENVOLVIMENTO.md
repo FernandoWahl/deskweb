@@ -19,7 +19,7 @@ Usada pelas telas sem URL própria. Escolhida em Ajustes › Página padrão:
 
 | Template | O que mostra | Ajustes |
 |---|---|---|
-| **Céu ao vivo** (padrão) | Céu do lugar e da hora: degradê pela altura do sol, sol e lua no arco, fase da lua, nascer e pôr | Cidade (busca pelo nome, MapKit, sem permissão de localização), faixa de informações e distância da borda, tela e mesa |
+| **Céu ao vivo** (padrão) | Céu do lugar e da hora: degradê pela altura do sol, sol e lua no caminho real do céu, fase da lua, nascer e pôr | Cidade (busca pelo nome, MapKit, sem permissão de localização), faixa de informações e distância da borda, tela e mesa |
 | **Relógio clássico** | Relógio, segundos, data, tela e mesa | Os mesmos de antes |
 | **Painel do Mac** | Cartões com CPU, memória, rede, disco, energia e sistema | Grupos, ordem e layout (coleta em Monitoramento) |
 

@@ -6,15 +6,15 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { DeskContext, SystemSnapshot, WeatherSnapshot } from '../deskweb/types'
 import { fmt } from '../i18n/format'
 import { t } from '../i18n/messages'
-import { computeSky, phaseName, type Location } from '../sky/astro'
+import { computeSky, phaseName, sunDayPath, type Location } from '../sky/astro'
 import { createClock, type Simulation } from '../sky/clock'
 import type { RareEventTrigger } from '../sky/debug'
-import { arcFor, arcPath, makeStars, pointOnArc } from '../sky/geometry'
+import { arcFor, makeStars } from '../sky/geometry'
 import { BOX } from '../sky/landscapes'
 import { agentActivity, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from '../sky/life'
 import MoonDisc from '../sky/MoonDisc.vue'
 import { moonVisibility } from '../sky/moonlight'
-import { moonPlacement } from '../sky/skypath'
+import { moonPlacement, sunPlacement, tracePath } from '../sky/skypath'
 import { blendFor, mixHex, resolveColors } from '../sky/scene'
 import ShootingStars from '../sky/ShootingStars.vue'
 import SkyUfo from '../sky/SkyUfo.vue'
@@ -127,7 +127,14 @@ const stars = makeStars()
 const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
 const colors = computed(() => resolveColors(blend.value))
 const arc = computed(() => arcFor(size.value.width, size.value.height))
-const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
+const sunPlace = computed(() => sunPlacement(sky.value, props.location.lat, arc.value))
+const sunPoint = computed(() => sunPlace.value.point)
+/** Caminho pontilhado do dia de hoje (recalcula uma vez por dia, ou ao trocar de lugar ou de tamanho). */
+const dayKey = computed(() => now.value.toDateString())
+const sunTrail = computed(() => {
+  void dayKey.value
+  return tracePath(sunDayPath(now.value, props.location), props.location.lat, arc.value)
+})
 const moonPlace = computed(() => moonPlacement(sky.value, props.location.lat, arc.value))
 const moonPoint = computed(() => moonPlace.value.point)
 
@@ -234,19 +241,19 @@ function onLandClick(event: MouseEvent) {
     <SkyUfo :active="night" :width="size.width" :height="size.height" :paused="paused" :rare-event="rareEvent" />
 
     <svg v-if="showSunPath" class="arc" :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
-      <path :d="arcPath(arc)" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="3 6" />
+      <path :d="sunTrail" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="3 6" />
     </svg>
 
     <template v-if="sunPoint">
       <div
         class="body"
         aria-hidden="true"
-        :style="{ ...at(sunPoint), opacity: veil, width: '420px', height: '420px', background: `radial-gradient(circle, ${colors.glow} 0%, rgba(0,0,0,0) 65%)` }"
+        :style="{ ...at(sunPoint), opacity: veil * sunPlace.visible, width: '420px', height: '420px', background: `radial-gradient(circle, ${colors.glow} 0%, rgba(0,0,0,0) 65%)` }"
       />
       <div
         class="body"
         aria-hidden="true"
-        :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil), width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
+        :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil) * sunPlace.visible, width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
       />
     </template>
 

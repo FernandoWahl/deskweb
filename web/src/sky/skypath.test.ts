@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { computeSky } from './astro'
+import { analemmaPositions, computeSky, sunDayPath, sunPositionAt } from './astro'
 import { arcFor } from './geometry'
-import { brightLimbAngle, culminatesSouth, lowMoon, moonPlacement, skyPoint } from './skypath'
+import { brightLimbAngle, culminatesSouth, forcedMoonTime, lowMoon, moonPlacement, skyPoint, sunPlacement, tracePath } from './skypath'
 
 const arc = arcFor(1440, 900) // centro 720, horizonte em y = 700, raio 600
 const POA = { lat: -30.03, lon: -51.23, city: '' }
@@ -87,14 +87,26 @@ describe('lua no céu real', () => {
     expect(moonPlacement(night, TROMSO.lat, arc).visible).toBe(1)
   })
 
-  it('a crescente do entardecer deita perto do Equador, fica em pé em Oslo e vira "C" no Brasil', () => {
+  it('a crescente do entardecer deita perto do Equador, fica em pé em Oslo e, no Brasil (cena espelhada), acende para o sol à direita', () => {
     const tilt = (iso: string, loc: typeof POA) => moonPlacement(computeSky(new Date(iso), loc), loc.lat, arc).tilt!
     expect(Math.abs(tilt('2026-12-12T23:45Z', QUITO) - 90)).toBeLessThan(15) // luz de baixo
     expect(Math.abs(tilt('2026-12-12T15:30Z', OSLO))).toBeLessThan(35) // luz da direita ("D")
-    expect(tilt('2026-12-12T23:15Z', POA)).toBeGreaterThan(100) // luz da esquerda, por baixo ("C")
+    const poa = tilt('2026-12-12T23:15Z', POA)
+    expect(poa).toBeGreaterThan(0) // luz da direita, por baixo: o sol se pôs à direita da tela
+    expect(poa).toBeLessThan(90)
   })
 
-  it('a luz aponta para o sol', () => {
+  it('na cena, a luz da lua aponta para o sol desenhado (São Paulo, 15/12, 16h30)', () => {
+    const SP = { lat: -23.55, lon: -46.63, city: '' }
+    const sky = computeSky(new Date('2026-12-15T19:30Z'), SP)
+    const moon = moonPlacement(sky, SP.lat, arc)
+    const sun = sunPlacement(sky, SP.lat, arc).point!
+    const toSun = (Math.atan2(sun.y - moon.point!.y, sun.x - moon.point!.x) * 180) / Math.PI
+    expect(Math.abs(moon.tilt! - toSun)).toBeLessThan(1)
+    expect(sun.x).toBeGreaterThan(moon.point!.x) // o sol da tarde está à direita
+  })
+
+  it('a luz aponta para o sol (direção real, sem espelho)', () => {
     // Olhando a lua ao sul, o sol a sudeste fica à esquerda: luz da esquerda (±180°).
     expect(Math.abs(brightLimbAngle({ altitude: 30, azimuth: 180 }, { altitude: 30, azimuth: 120 }))).toBeGreaterThan(150)
     // Sol logo abaixo da lua: luz de baixo (90°).
@@ -107,11 +119,80 @@ describe('lua no céu real', () => {
     expect(lowMoon(5).warm).toBeCloseTo(0.5)
   })
 
-  it('fase forçada no debug com a lua abaixo do horizonte: ponto fixo, sem inclinação', () => {
-    const sky = computeSky(new Date('2026-12-09T12:00Z'), TROMSO)
-    expect(moonPlacement(sky, TROMSO.lat, arc).point).toBeNull()
-    const forced = moonPlacement(sky, TROMSO.lat, arc, true)
-    expect(forced.point).not.toBeNull()
-    expect(forced.tilt).toBeNull()
+  it('fase forçada no debug: a lua anda com a hora, atrasada em relação ao sol pela fase', () => {
+    const now = new Date('2026-12-14T23:00Z') // 18:00 em Quito, sol a oeste
+    // Quarto crescente (90°): ~6h12 de atraso, ou seja, onde o sol estava perto do meio-dia: alto no céu.
+    const half = forcedMoonTime(now, 90)
+    expect((now.getTime() - half.getTime()) / 3_600_000).toBeCloseTo(6.21, 1)
+    const moon = sunPositionAt(half, QUITO)
+    expect(moon.altitude).toBeGreaterThan(60)
+    // A luz da lua aponta para o sol (que está a oeste, à direita na cena espelhada... e à direita da lua real).
+    const sky = computeSky(now, QUITO)
+    const place = moonPlacement({ ...sky, moon }, QUITO.lat, arc)
+    expect(place.point).not.toBeNull()
+    expect(place.tilt).not.toBeNull()
+    // Lua nova (0°) fica junto do sol; cheia (180°) do lado oposto, abaixo do horizonte nesse horário.
+    expect(sunPositionAt(forcedMoonTime(now, 180), QUITO).altitude).toBeLessThan(0)
   })
 })
+
+describe('sol no céu real', () => {
+  const noonAlt = (iso: string) => {
+    // Maior altura do dia (meio-dia solar), de 5 em 5 minutos.
+    const day = new Date(iso).getTime()
+    let best = -90
+    for (let m = 0; m < 24 * 60; m += 5) best = Math.max(best, computeSky(new Date(day + m * 60_000), POA).sunAltitude)
+    return best
+  }
+
+  it('Porto Alegre: ~36° ao meio-dia em junho e ~83° em dezembro', () => {
+    expect(Math.abs(noonAlt('2026-06-21T00:00Z') - 36.5)).toBeLessThan(1)
+    expect(Math.abs(noonAlt('2026-12-21T00:00Z') - 83.4)).toBeLessThan(1)
+  })
+
+  it('Tromsø no sol da meia-noite: visível ao meio-dia, acima do horizonte mas escondido à meia-noite', () => {
+    const noon = computeSky(new Date('2026-06-21T11:00Z'), TROMSO)
+    const midnight = computeSky(new Date('2026-06-20T23:00Z'), TROMSO)
+    expect(sunPlacement(noon, TROMSO.lat, arc).visible).toBe(1)
+    expect(midnight.sunAltitude).toBeGreaterThan(0)
+    expect(sunPlacement(midnight, TROMSO.lat, arc).point).toBeNull()
+  })
+
+  it('Tromsø na noite polar: o sol não aparece nem ao meio-dia (e o céu fica no crepúsculo)', () => {
+    const noon = computeSky(new Date('2026-12-21T11:00Z'), TROMSO)
+    expect(noon.sunAltitude).toBeLessThan(0)
+    expect(noon.sunAltitude).toBeGreaterThan(-6)
+    expect(sunPlacement(noon, TROMSO.lat, arc).point).toBeNull()
+  })
+
+  it('Quito: o sol do meio-dia de dezembro aparece (passa ao sul, com a cena virada para ele)', () => {
+    const p = sunPlacement(computeSky(new Date('2026-12-21T17:10Z'), QUITO), QUITO.lat, arc)
+    expect(p.visible).toBe(1)
+    expect(p.point!.y).toBeLessThan(300)
+  })
+
+  it('analema: na mesma hora do relógio, o sol desenha um 8 (o vaivém horizontal troca de sentido 4 vezes)', () => {
+    const xs = analemmaPositions(new Date(2026, 0, 1, 12, 0), POA).map((pos) => skyPoint(pos, POA.lat, arc).x)
+    let turns = 0
+    for (let i = 2; i < xs.length; i++) {
+      if (Math.sign(xs[i]! - xs[i - 1]!) !== Math.sign(xs[i - 1]! - xs[i - 2]!)) turns++
+    }
+    expect(turns).toBe(4)
+  })
+
+  it('caminho do dia: um traço contínuo de dia e nada na noite polar', () => {
+    expect(tracePath(sunDayPath(new Date('2026-12-21T12:00Z'), POA), POA.lat, arc)).toMatch(/^M[^M]+$/)
+    expect(tracePath(sunDayPath(new Date('2026-12-21T12:00Z'), TROMSO), TROMSO.lat, arc)).toBe('')
+  })
+})
+
+it('sem saltos no ano todo (Porto Alegre e Tromsø, de 20 em 20 min)', () => {
+  for (const loc of [POA, TROMSO]) {
+    let before: { x: number; y: number } | null = null
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 20 * 60_000) {
+      const p = sunPlacement(computeSky(new Date(t), loc), loc.lat, arc).point
+      if (p && before) expect(Math.hypot(p.x - before.x, p.y - before.y)).toBeLessThan(80)
+      before = p
+    }
+  }
+}, 120_000)
