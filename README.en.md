@@ -29,7 +29,17 @@ With no URL set, it shows one of the pages that come with the app:
 | **Mac Panel** | CPU, memory, network, disk, power and system in cards that update on their own |
 | **Classic Clock** | Clock, date and the number of the screen and desktop |
 
+The Sky has 10 landscapes, and each one changes with the time, weather, season and moon:
+
+![Four Sky scenes: city at night, dunes at sunset, glacier at dawn and station in the rain at noon](docs/images/cenas.png)
+
 ![Mac Panel: CPU, memory, network, disk, power and system cards](docs/images/painel.png)
+
+## Widgets
+
+The gallery has 34 ready-made widgets (Settings › Widgets), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+
+![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 
 ## Features
 
@@ -41,7 +51,7 @@ With no URL set, it shows one of the pages that come with the app:
 - **Widget gallery**: 34 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
 - **Accounts**: add the address and key for GitHub, GitLab and Kanbanize once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
-- **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal).
+- **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal). They also switch on their own by Wi-Fi network and time of day, and each profile chooses what to do during calendar meetings (less motion, another profile or pause).
 - **Power**: pauses the page when the desktop is covered, on battery, in Low Power Mode or when the Mac is hot, and reduces motion off the charger. Each rule can be turned off.
 - **Lock screen**: a still picture of the sky, without the clock or the info bar, becomes the macOS wallpaper and shows on the lock and login screens. It updates every 2, 5, 10 or 15 minutes and when locking; turning it off brings back the previous wallpaper.
 - **Light**: turning it off closes every page. Everything runs on your Mac; the network is used only by the pages you open and by the weather, when on.
@@ -89,6 +99,29 @@ addEventListener('deskweb:change', (e) => {
 ```
 
 Full reference and URL parameters: [docs/API.md](docs/API.md). To write widgets, with examples and a checklist: [docs/WIDGETS.md](docs/WIDGETS.md). The docs are in Portuguese.
+
+## Lab
+
+The Lab is a development page to view and test any wallpaper or widget in the browser, without building the app. It compiles the `.wallpaper.vue` or `.widget.vue` on the fly with the app's own compiler and reloads when the file is saved.
+
+```zsh
+npm --prefix web run dev
+open http://localhost:5173/lab.html
+```
+
+For skies, the **Scene Debug** panel controls the time (with shortcuts for dawn, day, sunset, night and New Year's Eve), time speed, weather, season, place, moon and rare events. The **Simulation** section turns on Mac under load, reduced motion, meeting mode and lock screen.
+
+![Lab: the mountain Sky at sunset, with the scene debug panel beside it](docs/images/lab-ceu.png)
+
+**Compare side by side** opens the same scene twice: A follows the debug panel, and B swaps the weather or the time. The **Record 10 s** and **30 s** buttons save a video of the scene.
+
+![Lab comparing the sea Sky: clear late afternoon on the left, the same time in a storm on the right](docs/images/lab-comparar.png)
+
+In the **Widgets** tab you pick the size in tiles, change the manifest options and see the widget with fake Mac data, over a wallpaper or a plain background.
+
+![Lab showing the Mac Summary widget at 2×2, with the style options beside it](docs/images/lab-widget.png)
+
+URLs keep the state (for example `lab.html?tab=wallpaper&wallpaper=ceu-mar&cmp=1&cmpWeather=storm`), so you can share a link to an exact scene. Shortcuts: `H` hides the panel, `[` and `]` switch items. The Lab itself is in Portuguese.
 
 ## Development
 

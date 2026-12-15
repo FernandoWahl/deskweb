@@ -29,7 +29,17 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 | **Painel do Mac** | CPU, memória, rede, disco, energia e sistema em cartões que se atualizam sozinhos |
 | **Relógio clássico** | Relógio, data e o número da tela e da mesa |
 
+O Céu tem 10 paisagens, e cada uma muda com a hora, o tempo, a estação e a lua:
+
+![Quatro cenas do Céu: cidade à noite, dunas no pôr do sol, glaciar ao amanhecer e estação sob chuva ao meio-dia](docs/images/cenas.png)
+
 ![Painel do Mac: cartões de CPU, memória, rede, disco, energia e sistema](docs/images/painel.png)
+
+## Widgets
+
+São 34 widgets prontos na galeria (Ajustes › Widgets), instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
+
+![Widgets da galeria: clima agora, previsão de 5 dias, calendário, pomodoro, relógio mundial, sol do dia, rede, fase da lua, bateria e cotação](docs/images/widgets.png)
 
 ## Recursos
 
@@ -41,7 +51,7 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 - **Galeria de widgets**: 34 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
 - **Contas**: cadastre uma vez o endereço e a chave do GitHub, do GitLab e do Kanbanize em Ajustes › Contas e escolha a conta nas opções de cada widget. O app faz a chamada, então não precisa de proxy, e os widgets nunca veem a chave.
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code, do Codex, do Cursor e do Antigravity (`agy`) está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
-- **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal).
+- **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal). Também trocam sozinhos pela rede Wi-Fi e pelo horário, e cada perfil escolhe o que fazer durante reuniões da agenda (menos movimento, outro perfil ou pausa).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
 - **Tela de bloqueio**: uma foto parada do céu, sem relógio nem faixa de informações, vira o papel de parede do macOS e aparece na tela de bloqueio e na de login. Atualiza a cada 2, 5, 10 ou 15 minutos e ao bloquear; ao desligar, volta o papel de parede de antes.
 - **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
@@ -89,6 +99,29 @@ addEventListener('deskweb:change', (e) => {
 ```
 
 Referência completa e parâmetros na URL: [docs/API.md](docs/API.md). Para escrever widgets, com exemplos e checklist: [docs/WIDGETS.md](docs/WIDGETS.md).
+
+## Lab
+
+O Lab é uma página de desenvolvimento para ver e testar qualquer papel de parede ou widget no navegador, sem gerar o app. Ele compila o `.wallpaper.vue` ou o `.widget.vue` na hora com o mesmo compilador do app e recarrega quando o arquivo é salvo.
+
+```zsh
+npm --prefix web run dev
+open http://localhost:5173/lab.html
+```
+
+Nos céus, o painel **Debug da Cena** controla a hora (com atalhos para aurora, dia, pôr do sol, noite e Réveillon), a velocidade do tempo, o clima, a estação, o lugar, a lua e os eventos raros. A seção **Simulação** liga Mac sob carga, menos movimento, modo reunião e tela de bloqueio.
+
+![Lab: Céu das montanhas no pôr do sol, com o painel de debug da cena ao lado](docs/images/lab-ceu.png)
+
+**Comparar lado a lado** abre a mesma cena duas vezes: A segue o debug, e B troca o clima ou a hora. Os botões **Gravar 10 s** e **30 s** salvam um vídeo da cena.
+
+![Lab comparando o Céu do mar: à esquerda o fim de tarde limpo, à direita a mesma hora com tempestade](docs/images/lab-comparar.png)
+
+Na aba **Widgets**, você escolhe o tamanho em quadros, mexe nas opções do manifesto e vê o widget com dados falsos do Mac, por cima de um papel de parede ou de um fundo liso.
+
+![Lab mostrando o widget Resumo do Mac em 2×2, com as opções de estilo ao lado](docs/images/lab-widget.png)
+
+As URLs guardam o estado (por exemplo `lab.html?tab=wallpaper&wallpaper=ceu-mar&cmp=1&cmpWeather=storm`), então dá para mandar um link de uma cena exata. Atalhos: `H` esconde o painel, `[` e `]` trocam de item.
 
 ## Desenvolvimento
 
