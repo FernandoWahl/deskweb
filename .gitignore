@@ -10,3 +10,4 @@ dist/
 # Cobertura (Vitest e swift test), gerada para o SonarQube Cloud
 web/coverage/
 coverage/
+web/.vitest/
