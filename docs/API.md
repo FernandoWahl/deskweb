@@ -70,7 +70,7 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 ### Trocar o perfil sozinho (0.25.0)
 Em **Ajustes › Perfis**, um único interruptor liga as regras. A decisão é feita assim, de cima para baixo:
 1. **Troca manual** (menu, Ajustes, atalho ou MCP): vale até o trecho mudar, ou seja, até você trocar de rede com regra ou uma regra de horário começar ou terminar. O menu ganha **Voltar à troca automática**.
-2. **Wi-Fi**: "conectado à rede X → perfil Y". Vale acima das regras de horário. Se duas regras citam a mesma rede, vale a primeira da lista. O macOS só informa o nome da rede (`CoreWLAN`) a apps com permissão de **Localização**. O DeskWeb pede essa permissão só quando existe regra de Wi-Fi e não usa a localização em si.
+2. **Wi-Fi**: "conectado à rede X → perfil Y". Vale acima das regras de horário. Se duas regras citam a mesma rede, vale a primeira da lista. O macOS só informa o nome da rede (`CoreWLAN`) a apps com permissão de **Localização**. O DeskWeb pede essa permissão só quando existe regra de Wi-Fi; a posição em si só é usada com "Usar a localização do Mac" ligado (Ajustes › Papéis de parede).
 3. **Horário**: dias da semana e faixa de horas (pode passar da meia-noite; conta a partir do dia em que começa). Na sobreposição vale a regra mais curta e, no empate, a de cima. A regra que perde mostra um aviso. **Pular feriados** usa um calendário de feriados assinado no app Calendário.
 4. **Fora das regras**: o perfil escolhido (Padrão no início).
 

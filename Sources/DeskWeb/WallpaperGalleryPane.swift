@@ -131,7 +131,11 @@ struct WallpaperGalleryPane: View {
                 }
                 .controlSize(.small)
             }
-            WallpaperOptionsView(manifest: manifest, values: binding)
+            if !manifest.cityKeys.isEmpty {
+                FollowLocationRow(isOn: $model.followsLocation, location: model.location)
+                Divider()
+            }
+            WallpaperOptionsView(manifest: manifest, values: binding, hidesCity: model.followsLocation)
         }
         .padding(14)
         .background(Color.accentColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

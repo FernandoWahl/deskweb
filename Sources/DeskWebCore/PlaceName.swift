@@ -4,7 +4,7 @@ import Foundation
 public struct PlaceName: Equatable, Sendable {
     /// "Vila Mariana, São Paulo, SP, Brasil": o que aparece na lista de resultados.
     public let label: String
-    /// "Vila Mariana": o nome curto gravado nos Ajustes e mostrado no céu.
+    /// "Vila Mariana, São Paulo" (ou só "Curitiba", sem bairro): o nome gravado nos Ajustes e mostrado no céu.
     public let name: String
 
     /// Monta o nome a partir das partes do endereço; nil quando não há cidade nem bairro.
@@ -12,12 +12,15 @@ public struct PlaceName: Equatable, Sendable {
     public static func make(street: String? = nil, neighborhood: String? = nil, city: String?,
                             state: String? = nil, country: String? = nil) -> PlaceName? {
         let street = clean(street), neighborhood = clean(neighborhood), city = clean(city)
-        guard let name = neighborhood ?? city else { return nil }
-        let label = [street, neighborhood, city, clean(state), clean(country)]
-            .compactMap { $0 }
-            .reduce(into: [String]()) { parts, part in if !parts.contains(part) { parts.append(part) } }
-            .joined(separator: ", ")
+        guard neighborhood != nil || city != nil else { return nil }
+        let name = unique([neighborhood, city]).joined(separator: ", ")
+        let label = unique([street, neighborhood, city, clean(state), clean(country)]).joined(separator: ", ")
         return PlaceName(label: label, name: name)
+    }
+
+    /// Partes presentes, sem repetir ("Brasília, Brasília" vira "Brasília").
+    private static func unique(_ parts: [String?]) -> [String] {
+        parts.compactMap { $0 }.reduce(into: [String]()) { out, part in if !out.contains(part) { out.append(part) } }
     }
 
     private static func clean(_ text: String?) -> String? {

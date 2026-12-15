@@ -16,6 +16,8 @@ final class SettingsModel: ObservableObject {
     @Published var saved: [ScreenRow] = []
     @Published var page = PageSettings()
     @Published var metrics = SystemSettings()
+    /// "Usar a localização do Mac" (vale para todos os perfis).
+    @Published var followsLocation = false
     @Published var contexts: [String: DeskContext] = [:]
     /// Widgets gravados por tela. Ao contrário do resto, mudam na hora (como ao arrastar na página).
     @Published private(set) var widgetLayers: [String: ScreenWidgets] = [:]
@@ -81,6 +83,7 @@ final class SettingsModel: ObservableObject {
         defaultError = nil
         page = store.pageSettings(in: editingProfile)
         metrics = store.systemSettings
+        followsLocation = store.followsLocation
         contexts = manager.currentContexts()
         let records = store.records(in: editingProfile)
         let connectedIDs = Set(manager.connected.map(\.id))
@@ -99,6 +102,7 @@ final class SettingsModel: ObservableObject {
         if defaultURL.trimmed != (store.defaultURL(in: editingProfile) ?? "") { return true }
         if page != store.pageSettings(in: editingProfile) { return true }
         if metrics != store.systemSettings { return true }
+        if followsLocation != store.followsLocation { return true }
         return (connected + saved).contains { $0.url.trimmed != (store.record(for: $0.id, in: editingProfile)?.url ?? "") }
     }
 
@@ -120,6 +124,7 @@ final class SettingsModel: ObservableObject {
         store.setPageSettings(page, in: editingProfile)
         AppLanguagePreference.apply(page.formats) // troca o idioma de tudo na hora
         store.systemSettings = metrics
+        store.followsLocation = followsLocation
         manager.applySystemSettings()
         manager.refreshContexts() // opacidade e `deskweb:change` nas páginas abertas
         manager.applyURLs()
@@ -175,6 +180,7 @@ final class SettingsModel: ObservableObject {
         manager.accounts.test(account, completion: completion)
     }
     var weather: WeatherMonitor { manager.weather }
+    var location: LocationMonitor { manager.location }
     var energy: EnergyController { manager.energy }
     var lockScreen: LockScreenController { manager.lockScreen }
     var gallery: GalleryService { manager.gallery }

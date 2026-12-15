@@ -6,13 +6,15 @@ import SwiftUI
 struct WallpaperOptionsView: View {
     let manifest: WallpaperManifest
     @Binding var values: [String: WallpaperOptionValue]
+    /// "Usar a localização do Mac" ligado: as opções de cidade somem (a cidade vem do Mac).
+    var hidesCity = false
 
     private var resolved: [String: WallpaperOptionValue] {
         manifest.resolvedOptions(from: values)
     }
 
     private var groups: [(name: String?, specs: [WallpaperOptionSpec])] {
-        let visible = manifest.options.filter { $0.isVisible(with: resolved) }
+        let visible = manifest.options.filter { $0.isVisible(with: resolved) && !(hidesCity && $0.type == .city) }
         var order: [String?] = []
         var map: [String?: [WallpaperOptionSpec]] = [:]
         for spec in visible {

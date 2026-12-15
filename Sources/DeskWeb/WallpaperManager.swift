@@ -30,6 +30,8 @@ final class WallpaperManager {
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
     let weather = WeatherMonitor()
+    /// "Usar a localização do Mac": a cidade da página e dos papéis de parede segue o Mac.
+    let location = LocationMonitor()
     /// Calendários e Lembretes do Mac, só com o ajuste ligado (pede permissão do macOS).
     let agenda = AgendaMonitor()
     /// Retângulo da tela conectada (nil se não há janela nela).
@@ -85,6 +87,10 @@ final class WallpaperManager {
         weather.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
         }
+        location.onChange = { [weak self] in
+            self?.applySystemSettings() // clima e foto da tela de bloqueio na nova cidade
+            self?.refreshContexts()     // `deskweb:change` com a nova cidade, sem recarregar
+        }
         agenda.onUpdate = { [weak self] in
             self?.refreshContexts()
             self?.automation.evaluate() // reuniões e feriados vêm da agenda
@@ -126,7 +132,8 @@ final class WallpaperManager {
         monitor.apply(system, running: isEnabled)
         // A agenda também é lida para reuniões e feriados da troca automática de perfis (sem ir para a página).
         agenda.apply(calendar: system.calendar || automation.needsCalendar, reminders: system.reminders, running: isEnabled)
-        let page = store.pageSettings
+        location.apply(wanted: isEnabled && store.followsLocation)
+        let page = livePage
         energy.settings = page.energy
         if let id = page.wallpaperId, !id.isEmpty,
            let item = wallpaperLibrary.wallpaper(id: id),
@@ -214,7 +221,7 @@ final class WallpaperManager {
                 screen: .init(id: info.id, name: info.name, index: info.index),
                 space: nil,
                 interactive: false,
-                settings: store.pageSettings,
+                settings: livePage,
                 weather: weather.latest,
                 format: store.pageSettings.formats.resolved(system: .current),
                 reducedMotion: true,
@@ -228,7 +235,7 @@ final class WallpaperManager {
         guard resolvedURL(for: info.id) == nil,
               let id = store.pageSettings.wallpaperId, !id.isEmpty,
               let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
-        return WallpaperPageDefinition.lockScreen(item, chosen: store.pageSettings.wallpaperOptions)
+        return WallpaperPageDefinition.lockScreen(item, chosen: livePage.wallpaperOptions)
     }
 
     /// Papel de parede, opções, arquivo ou telas mudaram: a foto fica velha, refaz já (com a função ligada).
@@ -574,7 +581,7 @@ final class WallpaperManager {
             screen: .init(id: info.id, name: info.name, index: info.index),
             space: SpaceResolver.current(in: spaces, displayUUID: info.displayUUID),
             interactive: isInteractive,
-            settings: store.pageSettings,
+            settings: livePage,
             weather: weather.latest,
             widgets: layer,
             format: store.pageSettings.formats.resolved(system: .current),
@@ -594,7 +601,15 @@ final class WallpaperManager {
         guard resolvedURL(for: info.id) == nil,
               let id = store.pageSettings.wallpaperId, !id.isEmpty,
               let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
-        return WallpaperPageDefinition(item, chosen: store.pageSettings.wallpaperOptions)
+        return WallpaperPageDefinition(item, chosen: livePage.wallpaperOptions)
+    }
+
+    /// Página do perfil ativo; com "Usar a localização do Mac" e o lugar já conhecido, na cidade onde o Mac está.
+    private var livePage: PageSettings {
+        let page = store.pageSettings
+        guard store.followsLocation, let place = location.place else { return page }
+        let manifest = page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
+        return CurrentLocation.apply(place, to: page, cityKeys: manifest?.cityKeys ?? [])
     }
 
     /// Toda página padrão (host de papéis de parede da Galeria) tem a camada de widgets.
