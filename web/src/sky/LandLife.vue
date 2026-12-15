@@ -3,7 +3,7 @@
 // `mid` depois da do meio e `front` por cima de tudo. Objetos parados ficam no chão de cada camada;
 // quem anda (ovelhas, cervo, barco, patos) passa de vez em quando.
 // O SVG estica na largura da tela: `scale(sx 1)` desfaz isso para os bichos não ficarem largos.
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { mixHex } from './scene'
 import { CITY_STATION_X, LAYER_POINTS, makeCity, mountainShadePath, type Landscape } from './landscapes'
 import type { RareEventTrigger } from './debug'
@@ -349,6 +349,7 @@ watch(
     else if (kind === 'steamtrain' && is('hills', 'back')) steamTrain.value = { ...steamTrainWalk(22), id }
     else if (kind === 'hare' && is('hills', 'front')) hare.value = { ...route('hills', 2, 240), duration: 11, id }
     else if (kind === 'cropcircle' && is('hills', 'front')) recordUfoVisit()
+    else if (kind === 'crows' && is('hills', 'front')) startCrows(id)
     else if (kind === 'tractor' && is('hills', 'front')) tractor.value = { frames: tractorPts, duration: 40, flip: false, id }
     else if (kind === 'car' && is('hills', 'mid')) vehicles.value = [...vehicles.value, { ...makeVehicle(), id }]
     else if (kind === 'goats' && is('mountains', 'front')) goats.value = { ...route('mountains', 2, 150), duration: 40, id }
@@ -428,6 +429,36 @@ const hayBales = [520, 546, 574, 1236, 1262].map((x, i) => ({
   y: groundY('hills', 2, x)! + 12 + (i % 2) * 6,
 }))
 const scarecrow = { x: 1010, y: groundY('hills', 2, 1010)! + 20 }
+const scarecrowUp = computed(() => props.season !== 'winter' && !props.snowy)
+/**
+ * Corvos no espantalho: pousados nos braços, no chapéu e no chão, ciscando; o espantalho dá um tranco
+ * com o vento e eles se assustam e voam para longe, cada um para um lado, diminuindo até sumir no horizonte.
+ * `dx`/`dy`: onde cada um some.
+ */
+const CROWS = [
+  { x: -5, y: -12.4, dx: -46, dy: -92, delay: 0 },
+  { x: 4.6, y: -12.4, dx: 58, dy: -100, delay: 0.12 },
+  { x: 0.4, y: -21.2, dx: 14, dy: -112, delay: 0.24 },
+  { x: -10, y: 0, dx: -84, dy: -78, delay: 0.06 },
+] as const
+const CROWS_SECONDS = 14
+const crows = ref<{ id: number } | null>(null)
+let crowsId = 0
+let crowsTimer: number | undefined
+function startCrows(id = ++crowsId) {
+  if (!scarecrowUp.value) return
+  window.clearTimeout(crowsTimer)
+  crows.value = { id }
+  crowsTimer = window.setTimeout(() => (crows.value = null), CROWS_SECONDS * 1000 + 600)
+}
+useRecurring(
+  () => is('hills', 'front') && day.value && scarecrowUp.value && !props.paused,
+  (first) => (props.often ? between(6, 10) : first ? between(60, 180) : between(300, 700)),
+  () => {
+    if (!crows.value) startCrows()
+  },
+)
+onBeforeUnmount(() => window.clearTimeout(crowsTimer))
 const plough = computed(() => mixHex(props.colors[2], '#6e4e33', 0.55 * (1 - props.night * 0.85)))
 /** Pipa no alto da colina da frente quando venta de dia. */
 const kite = { x: 1080, y: groundY('hills', 2, 1080)! }
@@ -1022,17 +1053,45 @@ const cars = computed(() => {
     </g>
   </g>
   <g
-    v-if="is('hills', 'front') && season !== 'winter' && !snowy"
+    v-if="is('hills', 'front') && scarecrowUp"
     :transform="`translate(${scarecrow.x} ${scarecrow.y}) scale(${sx} 1)`"
     :stroke="mixHex(colors[2], '#4a3a2a', 0.7 * (1 - night * 0.7))"
     stroke-width="1"
     stroke-linecap="round"
     fill="none"
   >
+    <g class="scarecrow-body" :class="{ jolt: crows, paused }" :key="crows?.id ?? 0">
     <path d="M0 0 L0 -16 M-6 -12 L6 -12" />
     <circle cy="-17.6" r="1.8" :fill="mixHex(colors[2], '#d8b45e', 0.7 * (1 - night * 0.8))" stroke="none" />
     <path d="M-3 -19 L3 -19 M-1.6 -19 L-1.2 -21 L1.2 -21 L1.6 -19" />
     <path class="scarecrow-shirt" d="M-4.6 -12 L-3 -7 L3 -7 L4.6 -12 Z" :fill="mixHex(colors[2], '#a8442f', 0.6 * (1 - night * 0.8))" stroke="none" />
+    </g>
+    <!-- Corvos: ciscam, se assustam com o tranco do espantalho e saem voando -->
+    <g v-if="crows" :key="crows.id" class="crows" :class="{ paused }" stroke="none">
+      <g
+        v-for="(c, i) in CROWS"
+        :key="i"
+        :transform="`translate(${c.x} ${c.y})`"
+      >
+        <g class="crow" :style="{ '--dx': `${c.dx}px`, '--dy': `${c.dy}px`, animationDelay: `${c.delay}s` }">
+          <g :fill="mixHex('#16161c', colors[2], 0.15 + night * 0.4)">
+            <g class="crow-perched" :style="{ animationDelay: `${c.delay}s` }">
+              <g class="crow-peck" :style="{ animationDelay: `${-i * 0.4}s` }">
+                <ellipse cx="0" cy="-1.2" rx="1.7" ry="1" />
+                <circle cx="1.5" cy="-2" r="0.75" />
+                <path d="M2.1 -2.2 L3.2 -1.9 L2.1 -1.6 Z" />
+                <path d="M-1.4 -1.2 L-3 -0.6 L-1.4 -0.6 Z" />
+              </g>
+            </g>
+            <g class="crow-flying" :style="{ animationDelay: `${c.delay}s` }">
+              <ellipse cx="0" cy="-1.2" rx="1.6" ry="0.8" />
+              <circle cx="1.6" cy="-1.6" r="0.7" />
+              <path class="crow-wings" d="M-0.4 -1.4 Q-2.2 -4.6 -4.2 -3 M0.4 -1.4 Q2.2 -4.6 4.2 -3" fill="none" :stroke="mixHex('#16161c', colors[2], 0.15 + night * 0.4)" stroke-width="0.9" stroke-linecap="round" />
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
   </g>
   <g v-if="sheep" :key="sheep.id" :ref="(el) => play(el, sheep!, () => (sheep = null))" opacity="0">
     <g :transform="`scale(${sx * 0.68 * (sheep.flip ? -1 : 1)} 0.68)`">
@@ -1824,6 +1883,121 @@ const cars = computed(() => {
 :root.deskweb-reduce-motion .steam-puff,
 :root.deskweb-reduce-motion .owl,
 :root.deskweb-reduce-motion .sway {
+  animation: none;
+}
+.scarecrow-body.jolt {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: scarecrow-jolt 14s ease-in-out forwards;
+}
+@keyframes scarecrow-jolt {
+  0%,
+  29% {
+    transform: rotate(0);
+  }
+  30.5% {
+    transform: rotate(-7deg);
+  }
+  32% {
+    transform: rotate(6deg);
+  }
+  34% {
+    transform: rotate(-3deg);
+  }
+  36%,
+  100% {
+    transform: rotate(0);
+  }
+}
+/*
+ * Pousado até o tranco (~4,2 s), pulinho de susto e voo para longe: sobe em direção ao horizonte
+ * diminuindo (perspectiva) e cada vez mais devagar, e só some quando já é um pontinho.
+ */
+.crow {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: crow-flee 14s forwards;
+}
+@keyframes crow-flee {
+  0%,
+  31% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  33.5% {
+    transform: translate(calc(var(--dx) * 0.06), -5px) scale(1.05);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0.12);
+    opacity: 0;
+  }
+}
+.crow-perched {
+  animation: crow-until 14s steps(1, end) forwards;
+}
+@keyframes crow-until {
+  0% {
+    visibility: visible;
+  }
+  32%,
+  100% {
+    visibility: hidden;
+  }
+}
+.crow-flying {
+  visibility: hidden;
+  animation: crow-after 14s steps(1, end) forwards;
+}
+@keyframes crow-after {
+  0% {
+    visibility: hidden;
+  }
+  32%,
+  100% {
+    visibility: visible;
+  }
+}
+.crow-peck {
+  transform-box: fill-box;
+  transform-origin: 30% 100%;
+  animation: crow-peck 0.9s ease-in-out infinite alternate;
+}
+@keyframes crow-peck {
+  0%,
+  60% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(22deg);
+  }
+}
+.crow-wings {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: crow-flap 0.16s ease-in-out infinite alternate;
+}
+@keyframes crow-flap {
+  to {
+    transform: scaleY(-0.6);
+  }
+}
+.crows.paused *,
+.scarecrow-body.paused {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crow-peck,
+  .crow-wings {
+    animation: none;
+  }
+}
+:root.deskweb-reduce-motion .crow-peck,
+:root.deskweb-reduce-motion .crow-wings {
   animation: none;
 }
 </style>

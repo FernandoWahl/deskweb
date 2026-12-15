@@ -580,6 +580,22 @@ describe('Colinas: eventos raros e ligação com o Mac', () => {
     front.app.unmount()
   })
 
+  it('corvos no espantalho: quatro pousados, o espantalho dá o tranco e eles voam; no inverno não vêm', async () => {
+    const front = mountHills('front')
+    expect(front.el.querySelector('.crows')).toBeNull()
+    front.rare.value = { seq: 3, kind: 'crows' }
+    await nextTick()
+    expect(front.el.querySelectorAll('.crows .crow')).toHaveLength(4)
+    expect(front.el.querySelector('.scarecrow-body.jolt')).not.toBeNull()
+    front.app.unmount()
+
+    const winter = mountHills('front', { season: 'winter' })
+    winter.rare.value = { seq: 4, kind: 'crows' }
+    await nextTick()
+    expect(winter.el.querySelector('.crows')).toBeNull()
+    winter.app.unmount()
+  })
+
   it('lanterna do celeiro pisca em âmbar com agente esperando', () => {
     const waiting = mountHills('mid', { agentState: 'waiting' })
     expect(waiting.el.querySelector('.barn-wait')).not.toBeNull()
