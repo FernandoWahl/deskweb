@@ -8,6 +8,8 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 export default defineConfig({
   plugins: [vue(), viteSingleFile()],
   base: './',
+  // O Lab (lab.html, só em dev) lê os arquivos de ../wallpapers e ../gallery.
+  server: { fs: { allow: ['..'] } },
   test: {
     environment: 'happy-dom',
   },

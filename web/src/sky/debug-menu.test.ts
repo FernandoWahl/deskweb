@@ -115,4 +115,38 @@ describe('modo debug e menu colapsável', () => {
 
     app.unmount()
   })
+
+  it('SkyDebugMenu embutido (Lab): sem paisagens nem recolher, eventos raros da paisagem recebida e reset limpa tudo', async () => {
+    const search = ref('?at=2026-12-13T21:30&speed=60')
+    const el = document.createElement('div')
+    const app = createApp({
+      render: () =>
+        h(SkyDebugMenu, {
+          search: search.value,
+          embedded: true,
+          landscape: 'sea',
+          onUpdateSearch: (next: string) => {
+            search.value = next
+          },
+        }),
+    })
+    app.mount(el)
+
+    expect(el.querySelector('.debug-root.embedded')).not.toBeNull()
+    expect(el.querySelectorAll('[data-landscape]')).toHaveLength(0)
+    expect(el.querySelector('[data-action="collapse"]')).toBeNull()
+    expect(el.querySelector('[data-rare="whale"]')).not.toBeNull()
+    expect(el.querySelector('[data-rare="helicopter"]')).toBeNull()
+
+    // A tecla D não recolhe o menu embutido
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }))
+    await nextTick()
+    expect(el.querySelector('.debug-panel')).not.toBeNull()
+
+    ;(el.querySelector('.panel-foot button') as HTMLButtonElement).click()
+    await nextTick()
+    expect(search.value).toBe('')
+
+    app.unmount()
+  })
 })

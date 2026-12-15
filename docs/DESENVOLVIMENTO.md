@@ -24,6 +24,7 @@ Usada pelas telas sem URL própria. Escolhida em Ajustes › Página padrão:
 | **Painel do Mac** | Cartões com CPU, memória, rede, disco, energia e sistema | Grupos, ordem e layout (coleta em Monitoramento) |
 
 A opacidade vale para os dois. O Céu é um app Vue em `web/`; o `build-app.sh` gera um único `index.html` e o coloca em `DeskWeb.app/Contents/Resources/templates/sky/`. Os cálculos de sol e lua são locais (astronomy-engine), sem rede. Para desenvolver: `npm --prefix web run dev` e abrir `http://localhost:5173/?at=2026-12-17T20:30&speed=600` (veja `web/README.md`).
+- **Lab** (só em dev): `npm --prefix web run dev` e abrir `http://localhost:5173/lab.html`. Abre qualquer `.wallpaper.vue` (de `wallpapers/`) ou `.widget.vue` (de `gallery/`), compilado na hora com o compilador do app, com as opções do manifesto num painel, tamanho do widget em quadros e dados falsos do Mac (com modo "sob carga"). Nos papéis de parede de céu, o próprio painel ganha a seção "Debug da Cena" (hora, velocidade, clima, estação, lua, eventos raros, CPU e agentes). Salvar o arquivo recarrega no mesmo item. Atalhos: `H` esconde o painel, `[` e `]` trocam de item.
 - `open build/DeskWeb.app --args --settings[=screens|page|widgets|metrics|params|language|about]` abre já nos ajustes.
 
 ## Build

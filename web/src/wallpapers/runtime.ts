@@ -72,8 +72,11 @@ export interface WallpaperProps {
   screen: { width: number; height: number }
 }
 
-/** Instancia o componente Vue a partir do JS compilado por `compileWallpaper`. */
-export function instantiateWallpaper(code: string): Component {
+/**
+ * Instancia o componente Vue a partir do JS compilado por `compileWallpaper`.
+ * `modules` só muda no Lab (dev), que troca o SkyScene por um com o Debug da Cena.
+ */
+export function instantiateWallpaper(code: string, modules: typeof deskwebModules = deskwebModules): Component {
   const factory = new Function('Vue', '__deskweb__', code) as (v: typeof Vue, d: typeof deskwebModules) => Component
-  return factory(Vue, deskwebModules)
+  return factory(Vue, modules)
 }
