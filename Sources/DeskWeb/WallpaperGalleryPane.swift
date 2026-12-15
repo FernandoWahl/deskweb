@@ -213,6 +213,12 @@ struct WallpaperGalleryPane: View {
                     Text(entry.category.title).font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
+                if entry.lockScreen {
+                    Image(systemName: "lock.display")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Serve para a tela de bloqueio")
+                }
                 if isActive {
                     Text("Ativo")
                         .font(.caption2.weight(.semibold))
@@ -387,8 +393,13 @@ private struct WallpaperDetailSheet: View {
                 Text(verbatim: changes).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                if entry.interactive {
-                    Label("Responde a cliques no modo interação", systemImage: "hand.tap").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    if entry.interactive {
+                        Label("Responde a cliques no modo interação", systemImage: "hand.tap").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if entry.lockScreen {
+                        Label("Serve para a tela de bloqueio", systemImage: "lock.display").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button("Cancelar", role: .cancel) { dismiss() }

@@ -26,6 +26,7 @@ struct WallpaperGuidePane: View {
                         Text("1. Crie um arquivo meu-tema.wallpaper.vue na pasta de papéis de parede.")
                         Text("2. Declare o bloco <wallpaper> com name, category, version e options.")
                         Text("3. Ao salvar, o DeskWeb recompila automaticamente e atualiza a tela ao vivo.")
+                        Text("4. Para servir na tela de bloqueio, acrescente lockScreen com as opções que mudam na foto (ex.: \"lockScreen\": { \"options\": { \"clock\": false } }).")
                     }
                     .font(.callout)
                     .foregroundStyle(.secondary)

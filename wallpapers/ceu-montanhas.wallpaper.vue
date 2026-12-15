@@ -3,10 +3,11 @@
   "name": "Céu · Montanhas",
   "description": "Cordilheira ao vivo com neve sazonal, teleférico, cabana reagindo à CPU e águia.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "mountain.2",
   "capabilities": ["location", "weather", "system"],
   "interactive": false,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

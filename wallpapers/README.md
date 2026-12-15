@@ -16,6 +16,7 @@ Papéis de parede animados que o DeskWeb exibe em **Ajustes › Galeria de papé
 | `author` | Quem criou (opcional). |
 | `github` | Usuário do GitHub (opcional, vira link para o perfil). |
 | `preview` | `previews/<id>.png` (preenchido sozinho ao gerar a prévia). |
+| `lockScreen` | `true` quando o bloco `<wallpaper>` tem `lockScreen` (serve para a tela de bloqueio; os testes conferem). |
 | `localized` | `name`, `description` e `changes` por idioma do app: `{"en": {...}, "es": {...}}`. O que faltar aparece em português; os testes exigem todos os idiomas de `locales/`. |
 
    A prévia (captura em 960×600) sai no `git commit` quando o hook está ativo (`git config core.hooksPath .githooks`; precisa do Google Chrome). Para gerar na mão: `npm --prefix web run build && node scripts/make-wallpaper-previews.mjs [id ...]`.

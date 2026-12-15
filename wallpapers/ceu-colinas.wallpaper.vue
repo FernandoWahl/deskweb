@@ -3,10 +3,11 @@
   "name": "Céu · Colinas",
   "description": "Colinas com lavouras sazonais, moinho movido pela CPU, estrada pela rede, trem a vapor e balões.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "wind",
   "capabilities": ["location", "weather", "system", "network"],
   "interactive": false,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

@@ -43,6 +43,7 @@ With no URL set, it shows one of the pages that come with the app:
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal).
 - **Power**: pauses the page when the desktop is covered, on battery, in Low Power Mode or when the Mac is hot, and reduces motion off the charger. Each rule can be turned off.
+- **Lock screen**: a still picture of the sky, without the clock or the info bar, becomes the macOS wallpaper and shows on the lock and login screens. It updates every 2, 5, 10 or 15 minutes and when locking; turning it off brings back the previous wallpaper.
 - **Light**: turning it off closes every page. Everything runs on your Mac; the network is used only by the pages you open and by the weather, when on.
 
 ## Install

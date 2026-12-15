@@ -3,10 +3,11 @@
   "name": "Céu · Mar",
   "description": "Oceano com ondas ao vento, farol reagindo à CPU, píer com agentes, baleia, golfinhos e navios.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "water.waves",
   "capabilities": ["location", "weather", "system", "agents"],
   "interactive": false,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

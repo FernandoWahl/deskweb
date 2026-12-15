@@ -45,6 +45,30 @@ export interface WallpaperManifest {
   capabilities: WallpaperCapability[]
   options: Record<string, WallpaperOptionDef>
   defaults: Record<string, unknown>
+  /** Serve para a tela de bloqueio (foto parada); `options` troca opções nela (ex.: sem relógio). */
+  lockScreen?: WallpaperLockScreen
+}
+
+export interface WallpaperLockScreen {
+  options: Record<string, string | number | boolean>
+}
+
+function parseLockScreen(raw: unknown, options: Record<string, WallpaperOptionDef>): WallpaperLockScreen | undefined {
+  if (raw === undefined || raw === false) return undefined
+  if (raw === true) return { options: {} }
+  if (!isRecord(raw)) throw new ManifestError('"lockScreen" precisa ser um objeto')
+  const out: Record<string, string | number | boolean> = {}
+  if (raw.options !== undefined) {
+    if (!isRecord(raw.options)) throw new ManifestError('"lockScreen.options" precisa ser um objeto')
+    for (const [k, v] of Object.entries(raw.options)) {
+      if (!options[k]) throw new ManifestError(`lockScreen.options.${k}: opção não declarada em "options"`)
+      if (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') {
+        throw new ManifestError(`lockScreen.options.${k} precisa ser texto, número ou booleano`)
+      }
+      out[k] = v
+    }
+  }
+  return { options: out }
 }
 
 const OPTION_KEY = /^[a-zA-Z0-9_-]{1,40}$/
@@ -203,6 +227,8 @@ export function parseWallpaperManifest(rawText: string): WallpaperManifest {
     }
   }
 
+  const lockScreen = parseLockScreen(data.lockScreen, options)
+
   return {
     name,
     description,
@@ -216,5 +242,6 @@ export function parseWallpaperManifest(rawText: string): WallpaperManifest {
     capabilities,
     options,
     defaults,
+    ...(lockScreen ? { lockScreen } : {}),
   }
 }

@@ -3,7 +3,7 @@ import EventKit
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case wallpapers, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
+    case wallpapers, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return String(localized: "Telas e URLs", bundle: .ui)
         case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
+        case .lockScreen: return String(localized: "Tela de bloqueio", bundle: .ui)
         case .wallpaperGuide: return String(localized: "Guia de papéis de parede", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
         case .gallery: return String(localized: "Galeria de widgets", bundle: .ui)
@@ -30,6 +31,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return "display.2"
         case .wallpapers: return "photo.on.rectangle.angled"
+        case .lockScreen: return "lock.display"
         case .wallpaperGuide: return "book.closed"
         case .widgets: return "square.grid.2x2"
         case .gallery: return "square.grid.3x2"
@@ -61,7 +63,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.wallpapers, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
+            case .page: return [.wallpapers, .lockScreen, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
             case .data: return [.metrics, .params]
             case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
@@ -82,7 +84,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// Seções que mostram e gravam um perfil (com o aviso de qual).
     var perProfile: Bool { self == .wallpapers || self == .widgets || self == .screens }
 
-    var editable: Bool { self == .screens || self == .wallpapers || self == .metrics || self == .energy || self == .language }
+    var editable: Bool {
+        self == .screens || self == .wallpapers || self == .lockScreen || self == .metrics || self == .energy || self == .language
+    }
 }
 
 struct SettingsView: View {
@@ -123,6 +127,7 @@ struct SettingsView: View {
                         switch current {
                         case .screens: ScreensPane(model: model)
                         case .wallpapers: WallpaperGalleryPane(model: model, gallery: model.wallpaperGallery)
+                        case .lockScreen: LockScreenPane(model: model, lockScreen: model.lockScreen)
                         case .wallpaperGuide: WallpaperGuidePane(model: model)
                         case .widgets: WidgetsPane(model: model, gallery: model.gallery)
                         case .gallery: GalleryPane(model: model, gallery: model.gallery)

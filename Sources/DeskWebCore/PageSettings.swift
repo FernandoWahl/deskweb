@@ -145,6 +145,8 @@ public struct PageSettings: Codable, Equatable {
     public var formats: FormatSettings
     /// Ajustes › Energia (valem para o app todo).
     public var energy: EnergySettings
+    /// Ajustes › Tela de bloqueio (foto do papel de parede no macOS).
+    public var lockScreen: LockScreenSettings
     /// Papel de parede da Galeria selecionado (ex.: "ceu-estacao", "relogio-classico", "painel-mac").
     public var wallpaperId: String?
     /// Valores salvos para as opções declaradas pelo papel de parede ativo.
@@ -162,6 +164,7 @@ public struct PageSettings: Codable, Equatable {
                 panelClock: Bool = true, panelCharts: Bool = true, panelAlerts: Bool = true,
                 skyClock: Bool = true, skyDate: Bool = true, skyPlace: Bool = true,
                 formats: FormatSettings = FormatSettings(), energy: EnergySettings = EnergySettings(),
+                lockScreen: LockScreenSettings = LockScreenSettings(),
                 wallpaperId: String? = nil, wallpaperOptions: [String: WallpaperOptionValue]? = nil) {
         self.opacity = Self.clamp(opacity)
         self.clock = clock
@@ -190,6 +193,7 @@ public struct PageSettings: Codable, Equatable {
         self.skyPlace = skyPlace
         self.formats = formats
         self.energy = energy
+        self.lockScreen = lockScreen
         self.wallpaperId = wallpaperId
         self.wallpaperOptions = wallpaperOptions
     }
@@ -230,6 +234,7 @@ public struct PageSettings: Codable, Equatable {
             skyPlace: try c.decodeIfPresent(Bool.self, forKey: .skyPlace) ?? base.skyPlace,
             formats: (try? c.decodeIfPresent(FormatSettings.self, forKey: .formats)) ?? base.formats,
             energy: (try? c.decodeIfPresent(EnergySettings.self, forKey: .energy)) ?? base.energy,
+            lockScreen: (try? c.decodeIfPresent(LockScreenSettings.self, forKey: .lockScreen)) ?? base.lockScreen,
             wallpaperId: try? c.decodeIfPresent(String.self, forKey: .wallpaperId),
             wallpaperOptions: try? c.decodeIfPresent([String: WallpaperOptionValue].self, forKey: .wallpaperOptions)
         )

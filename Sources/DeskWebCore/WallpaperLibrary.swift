@@ -151,6 +151,8 @@ public struct WallpaperManifest: Equatable {
     public var interactive: Bool
     public var capabilities: [WallpaperCapability]
     public var options: [WallpaperOptionSpec]
+    /// Serve para a tela de bloqueio (foto parada como papel de parede do macOS); nil = não serve.
+    public var lockScreen: WallpaperLockScreen?
 
     public var authorURL: URL? { GitHubProfile.url(from: github) }
 
@@ -169,7 +171,7 @@ public struct WallpaperManifest: Equatable {
 
 extension WallpaperManifest: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case name, description, category, version, icon, author, github, network, interactive, capabilities, options
+        case name, description, category, version, icon, author, github, network, interactive, capabilities, options, lockScreen
     }
 
     private struct RawOption: Decodable {
@@ -199,6 +201,7 @@ extension WallpaperManifest: Decodable {
         network = try c.decodeIfPresent(Bool.self, forKey: .network) ?? false
         interactive = try c.decodeIfPresent(Bool.self, forKey: .interactive) ?? false
         capabilities = try c.decodeIfPresent([WallpaperCapability].self, forKey: .capabilities) ?? []
+        lockScreen = try? c.decodeIfPresent(WallpaperLockScreen.self, forKey: .lockScreen)
 
         let rawMap = try c.decodeIfPresent([String: RawOption].self, forKey: .options) ?? [:]
         options = rawMap.keys.sorted().compactMap { key in
@@ -229,6 +232,31 @@ extension WallpaperManifest: Decodable {
             result[spec.key] = chosen?[spec.key] ?? spec.default
         }
         return result
+    }
+
+    /// Opções da foto da tela de bloqueio: as do usuário com as de `lockScreen.options` por cima
+    /// (ex.: sem relógio). Só chaves declaradas em `options` valem.
+    public func resolveForLockScreen(_ chosen: [String: WallpaperOptionValue]?) -> [String: WallpaperOptionValue] {
+        var result = resolve(chosen)
+        for (key, value) in lockScreen?.options ?? [:] where result[key] != nil {
+            result[key] = value
+        }
+        return result
+    }
+}
+
+/// `"lockScreen"` no manifesto: o papel de parede serve para a tela de bloqueio e, nela, troca estas opções
+/// (tirar o relógio, a data e o que muda a todo instante, que numa foto parada ficaria errado).
+public struct WallpaperLockScreen: Codable, Equatable {
+    public var options: [String: WallpaperOptionValue]
+
+    public init(options: [String: WallpaperOptionValue] = [:]) {
+        self.options = options
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        options = (try? c.decodeIfPresent([String: WallpaperOptionValue].self, forKey: .options)) ?? [:]
     }
 }
 

@@ -92,6 +92,24 @@ const cpu = computed(() => Math.round(props.system?.cpu?.usage ?? 0))
 | `author` | Não | `string` | Nome do autor. |
 | `github` | Não | `string` | Usuário do GitHub (ex.: `"FernandoWahl"`), exibido como link na Galeria. |
 | `options` | Não | `Record<string, Option>` | Esquema declarativo que gera automaticamente os controles nos Ajustes. |
+| `lockScreen` | Não | `{ "options": {...} }` ou `true` | Serve para a tela de bloqueio (veja abaixo). Sem o campo, não serve. |
+
+### Tela de bloqueio (`lockScreen`)
+
+Com **Ajustes › Tela de bloqueio** ligado, o app abre o papel de parede numa janela escondida, tira uma foto
+parada e a põe como papel de parede do macOS (é o que a tela de bloqueio e a de login mostram). Só papéis de
+parede com `lockScreen` entram; numa foto que fica minutos parada, relógio, segundos, CPU ou contagens erram,
+por isso relógios e painéis não declaram o campo.
+
+```json
+"lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } }
+```
+
+- `options` troca opções só na foto (as chaves precisam existir em `options`; valores: texto, número ou booleano).
+  `"lockScreen": true` serve sem trocar nada.
+- Na foto não há widgets nem agenda, e o movimento é reduzido (sem bichos e eventos raros no meio da cena).
+- Para ver como a foto sai: Lab (`web/lab.html`) › **Tela de bloqueio (como a foto sai)**.
+- Na Galeria, marque `"lockScreen": true` na entrada do `index.json` (os testes conferem com o manifesto).
 
 ---
 
