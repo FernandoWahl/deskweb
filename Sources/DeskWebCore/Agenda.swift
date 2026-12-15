@@ -18,9 +18,11 @@ public struct AgendaEvent: Codable, Equatable {
     public var calendar: String
     public var color: String?
     public var location: String?
+    /// Marca você como ocupado (no Calendário, "Mostrar como: Ocupado"). Eventos "livres" não contam como reunião.
+    public var busy: Bool
 
     public init(id: String, title: String, start: Double, end: Double, allDay: Bool,
-                calendar: String, color: String? = nil, location: String? = nil) {
+                calendar: String, color: String? = nil, location: String? = nil, busy: Bool = true) {
         self.id = id
         self.title = title
         self.start = start
@@ -29,6 +31,23 @@ public struct AgendaEvent: Codable, Equatable {
         self.calendar = calendar
         self.color = color
         self.location = location
+        self.busy = busy
+    }
+
+    /// Chaves ausentes (contexto gravado antes) ficam com o padrão.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try c.decode(String.self, forKey: .id),
+            title: try c.decode(String.self, forKey: .title),
+            start: try c.decode(Double.self, forKey: .start),
+            end: try c.decode(Double.self, forKey: .end),
+            allDay: (try? c.decodeIfPresent(Bool.self, forKey: .allDay)) ?? false,
+            calendar: (try? c.decodeIfPresent(String.self, forKey: .calendar)) ?? "",
+            color: try? c.decodeIfPresent(String.self, forKey: .color),
+            location: try? c.decodeIfPresent(String.self, forKey: .location),
+            busy: (try? c.decodeIfPresent(Bool.self, forKey: .busy)) ?? true
+        )
     }
 }
 

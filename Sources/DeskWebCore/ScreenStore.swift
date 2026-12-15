@@ -31,6 +31,7 @@ public final class ScreenStore {
         static let energy = "energy"
         static let agents = "agents"
         static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
+        static let schedule = "profileSchedule"      // Ajustes › Perfis › Agendar
     }
 
     private let defaults: UserDefaults
@@ -89,6 +90,12 @@ public final class ScreenStore {
         change(&list[index])
         list[index].id = target // o id não muda
         profiles = list
+    }
+
+    /// Regras de horário que trocam o perfil (Ajustes › Perfis › Agendar).
+    public var schedule: ProfileSchedule {
+        get { read(ProfileSchedule.self, forKey: Key.schedule, what: "agenda de perfis") ?? ProfileSchedule() }
+        set { write(newValue, forKey: Key.schedule, what: "agenda de perfis") }
     }
 
     /// Contas de serviços (GitHub, GitLab, Kanbanize), com a chave. Nunca vão para a página, o MCP nem exportação.
@@ -163,7 +170,23 @@ public final class ScreenStore {
     public func deleteProfile(_ id: String) -> Bool {
         guard id != Profile.defaultID, profiles.contains(where: { $0.id == id }) else { return false }
         let wasActive = activeProfileID == id
-        profiles = profiles.filter { $0.id != id }
+        // Quem apontava para ele (reunião "trocar para") volta para "Nada".
+        profiles = profiles.filter { $0.id != id }.map { profile in
+            var profile = profile
+            if profile.meeting.action == .switchProfile, profile.meeting.targetProfile == id {
+                profile.meeting = MeetingSettings(calendars: profile.meeting.calendars)
+            }
+            return profile
+        }
+        // Regras dele saem; se era o perfil de fora das regras, volta o Padrão.
+        var plan = schedule
+        if plan.rules.contains(where: { $0.profileID == id }) || plan.wifiRules.contains(where: { $0.profileID == id })
+            || plan.fallbackProfile == id {
+            plan.rules.removeAll { $0.profileID == id }
+            plan.wifiRules.removeAll { $0.profileID == id }
+            if plan.fallbackProfile == id { plan.fallbackProfile = Profile.defaultID }
+            schedule = plan
+        }
         if wasActive { activeProfileID = Profile.defaultID }
         return true
     }

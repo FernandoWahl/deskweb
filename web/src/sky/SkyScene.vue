@@ -148,6 +148,8 @@ onBeforeUnmount(() => {
 
 const { context, system } = useDeskweb()
 const paused = computed(() => system.value.power?.lowPowerMode === true)
+/** Em reunião com "Menos movimento": sem raios, rajadas, estrelas cadentes e OVNI, e o vento vira brisa. */
+const calm = computed(() => context.value?.calm === true)
 const trainSignal = ref(0)
 const bulletSignal = ref(0)
 const metroSignal = ref(0)
@@ -207,7 +209,11 @@ const weatherScene = computed(() =>
     : null,
 )
 /** Efeitos na cena: só com o clima e a opção ligados. */
-const effects = computed(() => (props.weatherEffects ? weatherScene.value : null))
+const effects = computed(() => {
+  const scene = props.weatherEffects ? weatherScene.value : null
+  if (!scene || !calm.value) return scene
+  return { ...scene, wind: Math.min(scene.wind, 0.2), strongWind: false, lightning: false }
+})
 // No deserto não chove nem fica nublado: o clima vira poeira, virga, tempestade de areia, miragem...
 const dunes = computed(() => props.landscape === 'dunes')
 /** Paisagens sem árvores: nelas o vento não traz folhas. */
@@ -578,7 +584,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
 
     <ShootingStars
       :active="night"
-      :paused="paused"
+      :paused="paused || calm"
       :width="size.width"
       :height="size.height"
       :often="meteorsOften"
@@ -684,6 +690,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
     </SkyLandscape>
 
     <SkyLife
+      :calm="calm"
       :landscape="landscape"
       :moments="moments"
       :night="nightLevel"

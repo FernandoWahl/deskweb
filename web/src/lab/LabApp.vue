@@ -46,6 +46,14 @@ const query = ref('')
 const embedded = params.get('embed') === '1'
 const panelOpen = ref(!embedded)
 const reducedMotion = ref(false)
+/** Simula "Durante reuniões › Menos movimento" (o app manda `calm` no contexto). */
+const meetingCalm = ref(false)
+watch(meetingCalm, (on) => {
+  const api = window.deskweb
+  if (!api) return
+  api.calm = on
+  window.dispatchEvent(new CustomEvent('deskweb:change', { detail: api }))
+})
 const plainBackground = ref(params.get('bg') === 'plain')
 // Como a foto da tela de bloqueio sai: opções de `lockScreen` do manifesto, movimento reduzido e sem widgets.
 const lockScreen = ref(params.get('lock') === '1')
@@ -452,6 +460,7 @@ function toggleChoice(key: string, value: string, on: boolean) {
         <h4>Simulação</h4>
         <label class="row"><input v-model="alert" type="checkbox" /> Mac sob carga (CPU alta, bateria fraca)</label>
         <label class="row"><input v-model="reducedMotion" type="checkbox" /> Reduzir movimento</label>
+        <label class="row"><input v-model="meetingCalm" type="checkbox" /> Em reunião (menos movimento)</label>
         <label v-if="tab === 'wallpaper'" class="row" :title="lockScreenReady ? '' : 'Este papel de parede não tem lockScreen no manifesto'">
           <input v-model="lockScreen" type="checkbox" :disabled="!lockScreenReady" /> Tela de bloqueio (como a foto sai)
         </label>

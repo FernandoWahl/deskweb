@@ -8,6 +8,8 @@ import os
 final class AgendaMonitor: ObservableObject {
     @Published private(set) var calendar = CalendarFeed()
     @Published private(set) var reminders = RemindersFeed()
+    /// Nomes dos calendários do Mac (para escolher quais contam como reunião e o de feriados).
+    @Published private(set) var calendarNames: [String] = []
     var onUpdate: (() -> Void)?
 
     private static let log = Logger(subsystem: "me.fwahl.deskweb", category: "agenda")
@@ -109,8 +111,10 @@ final class AgendaMonitor: ObservableObject {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let predicate = store.predicateForEvents(withStart: window.start, end: window.end, calendars: nil)
             let events = Agenda.sortedEvents(store.events(matching: predicate).compactMap(Self.event))
+            let names = Array(Set(store.calendars(for: .event).map(\.title))).sorted { $0.localizedCompare($1) == .orderedAscending }
             DispatchQueue.main.async {
                 guard let self, self.wantsCalendar else { return }
+                if names != self.calendarNames { self.calendarNames = names }
                 self.calendar = CalendarFeed(access: .granted, events: events)
                 self.onUpdate?()
             }
@@ -158,7 +162,8 @@ final class AgendaMonitor: ObservableObject {
             allDay: e.isAllDay,
             calendar: e.calendar?.title ?? "",
             color: hex(e.calendar?.color),
-            location: location?.isEmpty == false ? location : nil
+            location: location?.isEmpty == false ? location : nil,
+            busy: e.availability != .free
         )
     }
 

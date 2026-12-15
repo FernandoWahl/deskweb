@@ -44,6 +44,10 @@ final class EnergyController: ObservableObject {
     var settings = EnergySettings() {
         didSet { if settings != oldValue { evaluate() } }
     }
+    /// Reunião com um perfil que pede "Pausar" (vem da troca automática de perfis).
+    var meeting = false {
+        didSet { if meeting != oldValue { refresh() } }
+    }
     /// Algo mudou: reaplicar a pausa nas telas e o movimento nas páginas.
     var onChange: (() -> Void)?
 
@@ -105,7 +109,8 @@ final class EnergyController: ObservableObject {
             percent: power.percent,
             lowPowerMode: power.lowPowerMode,
             thermal: ThermalLevel(rawValue: ProcessInfo.processInfo.thermalState.rawValue) ?? .nominal,
-            away: locked || screensaver || displaysAsleep
+            away: locked || screensaver || displaysAsleep,
+            meeting: meeting
         )
         evaluate()
     }
@@ -174,6 +179,7 @@ extension PauseReason {
         case .battery(nil): return String(localized: "Pausado: na bateria", bundle: .ui)
         case .away: return String(localized: "Pausado: tela bloqueada", bundle: .ui)
         case .covered: return String(localized: "Pausado: mesa coberta", bundle: .ui)
+        case .meeting: return String(localized: "Pausado: em reunião", bundle: .ui)
         }
     }
 
@@ -186,6 +192,7 @@ extension PauseReason {
         case .battery: return String(localized: "Volta sozinho ao ligar na tomada", bundle: .ui)
         case .away: return String(localized: "Volta ao desbloquear a tela", bundle: .ui)
         case .covered: return String(localized: "Volta quando a mesa aparecer", bundle: .ui)
+        case .meeting: return String(localized: "Volta sozinho quando a reunião acabar", bundle: .ui)
         }
     }
 }

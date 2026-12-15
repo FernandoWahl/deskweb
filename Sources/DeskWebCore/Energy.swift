@@ -72,15 +72,18 @@ public struct EnergyConditions: Equatable {
     public var thermal: ThermalLevel
     /// Tela bloqueada, protetor de tela ou monitores apagados.
     public var away: Bool
+    /// Em reunião, com um perfil que pede "Pausar" (Ajustes › Perfis › Durante reuniões).
+    public var meeting: Bool
 
     public init(hasBattery: Bool = false, onBattery: Bool = false, percent: Int? = nil, lowPowerMode: Bool = false,
-                thermal: ThermalLevel = .nominal, away: Bool = false) {
+                thermal: ThermalLevel = .nominal, away: Bool = false, meeting: Bool = false) {
         self.hasBattery = hasBattery
         self.onBattery = onBattery
         self.percent = percent
         self.lowPowerMode = lowPowerMode
         self.thermal = thermal
         self.away = away
+        self.meeting = meeting
     }
 }
 
@@ -93,6 +96,8 @@ public enum PauseReason: Equatable {
     case battery(percent: Int?)
     /// Só por tela: a mesa dela está coberta.
     case covered
+    /// Reunião na agenda, com o perfil pedindo "Pausar".
+    case meeting
 
     /// Mesmo motivo, sem olhar o percentual da bateria (que muda sozinho).
     public func sameKind(as other: PauseReason) -> Bool {
@@ -107,6 +112,7 @@ public enum EnergyPolicy {
     /// Motivo que vale para todas as telas, na ordem de prioridade (nil = pode animar).
     public static func automaticReason(_ settings: EnergySettings, _ now: EnergyConditions) -> PauseReason? {
         if now.away { return .away }
+        if now.meeting { return .meeting }
         if settings.pauseOnLowPower && now.lowPowerMode { return .lowPower }
         if settings.pauseWhenHot && now.thermal.isHot { return .hot }
         if now.hasBattery && now.onBattery {

@@ -65,7 +65,21 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 - Página padrão, Widgets e Telas e URLs mostram qual perfil estão editando e permitem editar outro sem ativá-lo.
 - Na atualização, a configuração anterior vira o perfil **Padrão** (não pode ser apagado). As chaves antigas (`defaultURL`, `pageSettings`, `widgets`, `screens`) ficam intactas, como cópia para voltar a uma versão sem perfis.
 - Gravação: `profiles` (lista), `activeProfile`, e os globais `formats` e `energy`, no `UserDefaults` do app.
-- Fase 2 (planejada): ativação automática por tela, mesa, horário, Modo Foco, monitor conectado e rede Wi-Fi.
+- Gravação da troca automática: `profileSchedule` (`enabled`, `wifiRules`, `rules`, `fallbackProfile`, `holidayCalendar`) e, em cada perfil, `meeting` (`action`, `targetProfile`, `calendars`).
+
+### Trocar o perfil sozinho (0.25.0)
+Em **Ajustes › Perfis**, um único interruptor liga as regras. A decisão é feita assim, de cima para baixo:
+1. **Troca manual** (menu, Ajustes, atalho ou MCP): vale até o trecho mudar, ou seja, até você trocar de rede com regra ou uma regra de horário começar ou terminar. O menu ganha **Voltar à troca automática**.
+2. **Wi-Fi**: "conectado à rede X → perfil Y". Vale acima das regras de horário. Se duas regras citam a mesma rede, vale a primeira da lista. O macOS só informa o nome da rede (`CoreWLAN`) a apps com permissão de **Localização**. O DeskWeb pede essa permissão só quando existe regra de Wi-Fi e não usa a localização em si.
+3. **Horário**: dias da semana e faixa de horas (pode passar da meia-noite; conta a partir do dia em que começa). Na sobreposição vale a regra mais curta e, no empate, a de cima. A regra que perde mostra um aviso. **Pular feriados** usa um calendário de feriados assinado no app Calendário.
+4. **Fora das regras**: o perfil escolhido (Padrão no início).
+
+Depois, vale o **Durante reuniões** do perfil escolhido. Conta como reunião um evento com hora marcada, não "livre" (`availability`) e de um dos calendários escolhidos (vazio = todos). Reuniões com até 1 min de intervalo contam como uma só.
+- **Menos movimento**: as páginas recebem `calm: true` no contexto. Os Céus acalmam o vento e tiram raios, rajadas, estrelas cadentes e o OVNI.
+- **Trocar de perfil**: vai para o perfil escolhido e volta sozinho no fim. O "Durante reuniões" do destino não vale. Se o destino for apagado, a ação volta para "Nada muda". Uma troca manual no meio da reunião vale até o trecho mudar, e o app não volta para o perfil de antes.
+- **Pausar o papel de parede**: a Energia pausa com o motivo "Pausado: em reunião".
+
+O relógio confere a cada 30 s, além de reagir quando a agenda ou a rede mudam. A agenda é lida para reuniões e feriados mesmo com **Monitoramento › Calendários** desligado, mas só vai para a página quando ele está ligado. O menu mostra o motivo: "Perfil: Foco · por regra até 15:00", "· no Wi-Fi …" ou "· reunião até 10:30".
 
 ## Energia (0.13.0)
 **Ajustes › Energia** (no pé da barra lateral) decide quando pausar as páginas e quanto movimento elas têm. Cada regra pode ser desligada:
@@ -131,9 +145,10 @@ window.deskweb
 //   settings: { opacity, clock, seconds, date, context },
 //   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },
 //   reducedMotion: false,
+//   calm: false,           // em reunião, com o perfil pedindo "Menos movimento"
 //   agents: [{ id, source, project, state, detail, since, updated }],
 //   inbox: [{ id, title, text, level, source, created, updated, expires }],
-//   calendar: { access, events: [{ id, title, start, end, allDay, calendar, color, location }] },
+//   calendar: { access, events: [{ id, title, start, end, allDay, busy, calendar, color, location }] },
 //   reminders: { access, items: [{ id, title, due, dueTime, priority, list, color }] },
 //   system: { cpu, memory, network, disk, power, gpu, system, activity } }
 

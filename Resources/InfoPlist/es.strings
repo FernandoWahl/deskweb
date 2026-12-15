@@ -1,5 +1,7 @@
 /* Frases do pedido de permissão do macOS. Copiadas para <código>.lproj/InfoPlist.strings no build. */
-"NSCalendarsUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda, en el fondo de pantalla. Nada sale de tu Mac.";
-"NSCalendarsFullAccessUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda, en el fondo de pantalla. Nada sale de tu Mac.";
+"NSCalendarsUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda y, si lo pides, cambia el perfil durante las reuniones. Nada sale de tu Mac.";
+"NSCalendarsFullAccessUsageDescription" = "DeskWeb muestra tus próximos eventos en el widget Agenda y, si lo pides, cambia el perfil durante las reuniones. Nada sale de tu Mac.";
 "NSRemindersUsageDescription" = "DeskWeb muestra tus recordatorios pendientes en el widget Recordatorios, en el fondo de pantalla. Nada sale de tu Mac.";
 "NSRemindersFullAccessUsageDescription" = "DeskWeb muestra tus recordatorios pendientes en el widget Recordatorios, en el fondo de pantalla. Nada sale de tu Mac.";
+"NSLocationUsageDescription" = "macOS solo informa el nombre de la red Wi-Fi a las apps con acceso a Ubicación. DeskWeb usa el nombre de la red para cambiar de perfil solo (Ajustes › Perfiles). Tu ubicación no se usa y nada sale de tu Mac.";
+"NSLocationWhenInUseUsageDescription" = "macOS solo informa el nombre de la red Wi-Fi a las apps con acceso a Ubicación. DeskWeb usa el nombre de la red para cambiar de perfil solo (Ajustes › Perfiles). Tu ubicación no se usa y nada sale de tu Mac.";

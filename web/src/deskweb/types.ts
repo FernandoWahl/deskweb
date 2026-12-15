@@ -321,6 +321,8 @@ export interface DeskContext {
   format?: DeskFormat
   /** Movimento reduzido pedido em Ajustes › Energia (sempre ou só na bateria). Versões antigas não mandam. */
   reducedMotion?: boolean
+  /** Em reunião, com o perfil pedindo "Menos movimento" (Ajustes › Perfis › Durante reuniões). Versões antigas não mandam. */
+  calm?: boolean
   /** Sessões dos agentes de IA, quem espera você primeiro. Vazio com a conexão local desligada; versões antigas não mandam. */
   agents?: AgentSession[]
   /** Cards da caixa de entrada (webhook e MCP), mais recentes primeiro. Versões antigas não mandam. */

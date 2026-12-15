@@ -25,6 +25,8 @@ const props = defineProps<{
   height: number
   paused: boolean
   often?: boolean
+  /** Em reunião com "Menos movimento": o OVNI não aparece sozinho. */
+  calm?: boolean
   traffic?: number
   rareEvent?: RareEventTrigger | null
 }>()
@@ -371,7 +373,7 @@ const leaves = computed(() =>
       :style="{ left: `${l.left}%`, background: l.color, animationDuration: `${l.duration}s, ${l.sway}s`, animationDelay: `-${l.delay}s, -${l.delay}s` }"
     />
 
-    <SkyUfo :active="night >= 0.9 && !wet" :paused="paused" :width="width" :height="height" :often="often" :rare-event="rareEvent" />
+    <SkyUfo :active="night >= 0.9 && !wet && !calm" :paused="paused" :width="width" :height="height" :often="often" :rare-event="rareEvent" />
   </div>
 </template>
 
