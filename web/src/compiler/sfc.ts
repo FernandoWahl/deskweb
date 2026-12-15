@@ -98,11 +98,9 @@ function checkImports<M>(descriptor: SFCDescriptor, profile: SfcProfile<M>) {
     }
     for (const node of program.body) {
       if (node.type !== 'ImportDeclaration') continue
+      // `import type` nem chega aqui: sem o plugin de TypeScript, o Babel já recusa como erro de sintaxe.
       if (!(node.source.value in profile.modules)) {
         throw new SfcError(profile.forbiddenImport(node.source.value), lineOf(node, blockOffset(block)))
-      }
-      if (node.importKind === 'type') {
-        throw new SfcError('import type é TypeScript, que não é aceito nesta versão', lineOf(node, blockOffset(block)))
       }
     }
   }
