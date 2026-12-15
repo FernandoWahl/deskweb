@@ -1,0 +1,137 @@
+import DeskWebCore
+import SwiftUI
+
+struct AboutPane: View {
+    @ObservedObject var updates: UpdateChecker
+    @State private var opensAtLogin = LoginItem.isEnabled
+    @State private var loginError: String?
+
+    private let shortcuts: [(String, String)] = [
+        (String(localized: "Modo interação", bundle: .ui), Shortcut.interactive.display),
+        (String(localized: "Abrir ajustes", bundle: .ui), Shortcut.settings.display),
+        (String(localized: "Recarregar todas (com o menu aberto)", bundle: .ui), "⌘R"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 20) {
+            VStack(spacing: 10) {
+                AppIcon(size: 72)
+                Text("DeskWeb").font(.title2.bold())
+                Text("Versão \(AppInfo.version) · \(AppInfo.bundleID)").foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Feito por")
+                    Link("Fernando Wahl", destination: URL(string: "https://github.com/FernandoWahl")!)
+                        .fontWeight(.medium)
+                }
+                Text("Qualquer página web como papel de parede do macOS, com uma URL por monitor e acesso à tela e à mesa atual.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: 440)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Geral")
+                Card {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Abrir ao iniciar sessão")
+                            if LoginItem.needsApproval {
+                                Button("Aprovar em Itens de Início…") { LoginItem.openSystemSettings() }
+                                    .buttonStyle(.link).font(.caption)
+                            } else if let loginError {
+                                Text(loginError).font(.caption).foregroundStyle(.red)
+                            }
+                        }
+                        Spacer()
+                        Toggle("Abrir ao iniciar sessão", isOn: Binding(get: { opensAtLogin }, set: { setLogin($0) }))
+                            .labelsHidden().toggleStyle(.switch)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    Divider()
+                    updatesRow
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                }
+            }
+            .frame(maxWidth: 520)
+
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle(text: "Atalhos")
+                Card {
+                    ForEach(Array(shortcuts.enumerated()), id: \.offset) { offset, item in
+                        if offset > 0 { Divider() }
+                        HStack {
+                            Text(item.0)
+                            Spacer()
+                            Text(item.1)
+                                .font(.system(.callout, design: .monospaced))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                    }
+                }
+            }
+            .frame(maxWidth: 520)
+
+            Link(destination: URL(string: "https://github.com/\(UpdateChecker.repository)")!) {
+                Label("github.com/\(UpdateChecker.repository)", systemImage: "arrow.up.right.square")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var updatesRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Procurar atualizações automaticamente")
+                    Text("Uma vez por dia, nos releases do GitHub. Só avisa: você baixa pela página do release.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("Procurar atualizações automaticamente", isOn: $updates.automatic)
+                    .labelsHidden().toggleStyle(.switch)
+            }
+            HStack(spacing: 10) {
+                switch updates.state {
+                case .idle:
+                    EmptyView()
+                case .checking:
+                    ProgressView().controlSize(.small)
+                    Text("Procurando…").foregroundStyle(.secondary)
+                case .upToDate(let date):
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Você tem a versão mais recente (consultado \(date.formatted(date: .omitted, time: .shortened))).")
+                        .foregroundStyle(.secondary)
+                case .available(let release):
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                    Text("Versão \(release.version?.description ?? release.tagName) disponível.")
+                    Button("Abrir página do release") { updates.openRelease() }
+                case .failed(let message):
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text("Não consegui consultar: \(message)").foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer()
+                Button("Procurar agora") { updates.check() }
+                    .disabled(updates.state == .checking)
+            }
+            .font(.callout)
+        }
+    }
+
+    private func setLogin(_ on: Bool) {
+        do {
+            try LoginItem.set(on)
+            loginError = nil
+        } catch {
+            loginError = String(localized: "Não deu certo: \(error.localizedDescription)", bundle: .ui)
+        }
+        opensAtLogin = LoginItem.isEnabled
+    }
+}
