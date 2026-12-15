@@ -271,26 +271,7 @@ struct WallpaperGalleryPane: View {
     }
 
     private var opacityCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Opacidade")
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Opacidade").fontWeight(.medium)
-                        Spacer()
-                        Text("\(Int((model.page.opacity * 100).rounded()))%")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(value: $model.page.opacity, in: PageSettings.minOpacity...1)
-                    Text("Vale para qualquer URL. Abaixo de 100%, o papel de parede do macOS aparece por trás.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(14)
-            }
-        }
+        OpacityCard(opacity: $model.page.opacity)
     }
 
     private var footer: some View {
