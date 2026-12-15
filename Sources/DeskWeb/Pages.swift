@@ -7,7 +7,7 @@ enum Pages {
     static func bridge(contextJSON: String, systemJSON: String) -> String {
         """
         (function () {
-          var api = { version: '0.24.0' };
+          var api = { version: '0.25.0' };
           var assign = function (data) { Object.keys(data).forEach(function (k) { api[k] = data[k]; }); };
           assign(\(contextJSON));
           api.system = \(systemJSON);
