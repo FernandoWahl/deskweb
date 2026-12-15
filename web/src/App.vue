@@ -86,8 +86,10 @@ const usingGalleryWallpaper = computed(() => {
   // No app nativo (quando `window.deskweb` existe), a página padrão sempre usa o WallpaperHost:
   // se nenhum papel de parede estiver instalado, o host exibe a tela de boas-vindas com acesso à Galeria.
   // Fora do app (navegador em desenvolvimento), URLs com ?landscape=, ?template=, ?at=, etc. continuam funcionando.
-  if (context.value) return true
-  return false
+  // A ponte falsa (mock, versão 'mock') não traz papel de parede: aí vale a página antiga com ?landscape=.
+  // Para ver os arquivos da Galeria em dev, use o Lab (lab.html).
+  if (version.value === 'mock' && !context.value?.wallpaper) return false
+  return Boolean(context.value)
 })
 
 const activeWallpaper = computed<WallpaperDefinition | null>(() => {
