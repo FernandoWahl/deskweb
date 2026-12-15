@@ -56,6 +56,11 @@ export type RareEventId =
   | 'scarab'
   | 'vultures'
   | 'ufo'
+  | 'aurora'
+  | 'polarbear'
+  | 'arcticfox'
+  | 'calving'
+  | 'snowowl'
 
 export interface RareEventTrigger {
   seq: number
@@ -153,6 +158,15 @@ export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEven
     { id: 'steamloco', label: 'Maria-Fumaça' },
     { id: 'christmastrain', label: 'Trem Natal' },
     { id: 'mainttrain', label: 'Manutenção' },
+    { id: 'meteor', label: 'Meteoro' },
+    UFO,
+  ],
+  glacier: [
+    { id: 'aurora', label: 'Aurora boreal' },
+    { id: 'polarbear', label: 'Urso-polar' },
+    { id: 'arcticfox', label: 'Raposa-do-ártico' },
+    { id: 'snowowl', label: 'Coruja-das-neves' },
+    { id: 'calving', label: 'Gelo caindo' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],

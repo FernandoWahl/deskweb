@@ -319,6 +319,36 @@
           "description": "Estación de 3 niveles con tren bala, metro, tren de carga, locomotora de vapor y paso a nivel."
         }
       }
+    },
+    {
+      "id": "ceu-glaciar",
+      "name": "Céu · Glaciar",
+      "description": "Picos de gelo, glaciar com fendas e seracs, base de pesquisa, urso-polar, raposa-do-ártico e aurora boreal nas noites limpas.",
+      "category": "sky",
+      "version": "1.0",
+      "file": "ceu-glaciar.wallpaper.vue",
+      "icon": "snowflake",
+      "network": false,
+      "interactive": false,
+      "capabilities": [
+        "location",
+        "weather",
+        "system",
+        "agents"
+      ],
+      "author": "DeskWeb",
+      "github": "FernandoWahl",
+      "preview": "previews/ceu-glaciar.png",
+      "localized": {
+        "en": {
+          "name": "Sky · Glacier",
+          "description": "Ice peaks, a glacier with crevasses and seracs, a research station, a polar bear, an arctic fox and the northern lights on clear nights."
+        },
+        "es": {
+          "name": "Cielo · Glaciar",
+          "description": "Picos de hielo, un glaciar con grietas y seracs, una base de investigación, un oso polar, un zorro ártico y la aurora boreal en las noches despejadas."
+        }
+      }
     }
   ]
 }
