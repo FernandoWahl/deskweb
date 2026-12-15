@@ -76,8 +76,9 @@ function mountWallpaper() {
 }
 
 onMounted(mountWallpaper)
+// Fontes separadas (não uma lista nova a cada leitura): só remonta quando algo mudou de verdade.
 watch(
-  () => [props.definition?.id, props.definition?.component, props.definition?.css, props.definition?.error],
+  [() => props.definition?.id, () => props.definition?.component, () => props.definition?.css, () => props.definition?.error],
   mountWallpaper,
   { flush: 'post' },
 )

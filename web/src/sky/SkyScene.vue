@@ -111,8 +111,10 @@ function startTimer() {
 startTimer()
 
 // Simulação trocada no menu de debug ou cidade trocada nos Ajustes: recalcula na hora, sem recarregar.
+// Fontes separadas: os papéis de parede mandam `{ start: null, speed: 1 }` novo a cada render, e uma lista nova
+// a cada leitura contaria como mudança (refazia o relógio a cada métrica do Mac).
 watch(
-  () => [props.simulation.start?.getTime() ?? null, props.simulation.speed],
+  [() => props.simulation.start?.getTime() ?? null, () => props.simulation.speed],
   () => {
     clock = createClock(props.simulation)
     now.value = clock()
@@ -122,7 +124,7 @@ watch(
   },
 )
 watch(
-  () => [props.location.lat, props.location.lon],
+  [() => props.location.lat, () => props.location.lon],
   () => {
     sky.value = computeSky(now.value, props.location)
     lastSky = Date.now()
