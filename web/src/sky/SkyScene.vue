@@ -8,6 +8,7 @@ import { arcFor, arcPath, makeStars, pointOnArc } from './geometry'
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
+import { moonVisibility } from './moonlight'
 import ShootingStars from './ShootingStars.vue'
 import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
 import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
@@ -17,6 +18,9 @@ import { mixHex } from './scene'
 import LandLife from './LandLife.vue'
 import SkyLife from './SkyLife.vue'
 import SkyWeather from './SkyWeather.vue'
+import ValleyMist from './ValleyMist.vue'
+import { valleyMist } from './mist'
+import { gustyWind, useGust } from './gust'
 import DunesLife from './DunesLife.vue'
 import SeaLife from './SeaLife.vue'
 import ForestLife from './ForestLife.vue'
@@ -146,6 +150,14 @@ const metroSignal = ref(0)
 const freightSignal = ref(0)
 
 const stars = makeStars()
+/**
+ * Cor da estrela com o brilho dela no alfa. As animações de piscar usam opacidade com valores fixos
+ * (sem var()): assim rodam na GPU; com var() nos keyframes o navegador recalculava as 110 a cada quadro.
+ */
+function starColor(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha.toFixed(2)})`
+}
 const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
 const colors = computed(() => resolveColors(blend.value))
 const arc = computed(() => arcFor(size.value.width, size.value.height))
@@ -159,9 +171,11 @@ const effectiveMoonArc = computed(() =>
   sky.value.moonArc !== null ? sky.value.moonArc : props.moonPhaseOverride != null ? 0.56 : null,
 )
 const moonPoint = computed(() => (effectiveMoonArc.value === null ? null : pointOnArc(arc.value, effectiveMoonArc.value)))
-/** A lua só aparece com o céu escuro, como no design; some aos poucos no crepúsculo. */
 /** Estrelas cadentes só com a noite fechada (estrelas no brilho máximo). */
-const moonOpacity = computed(() => Math.min(1, Math.max(0, -sky.value.sunAltitude / 6)) * veil.value)
+// Lua: com o brilho todo à noite (halo, reflexo); de dia, se estiver no céu, pálida e sem o lado escuro.
+const moonSeen = computed(() => moonVisibility(sky.value.sunAltitude, moonIllumination.value))
+const moonOpacity = computed(() => moonSeen.value.night * veil.value)
+const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value)
 
 // ——— Clima ———
 const weatherScene = computed(() =>
@@ -193,6 +207,32 @@ const veil = computed(() => 1 - cloudCover.value * 0.85)
 const night = computed(() => colors.value.stars > 0.9 && cloudCover.value < 0.5)
 const nightLevel = computed(() => colors.value.stars)
 const wet = computed(() => !dunes.value && !!effects.value && (effects.value.rain > 0 || effects.value.snow > 0))
+/** Choveu há pouco (o tempo diz) e não está chovendo nem nevando agora. */
+const afterRain = computed(() => !dunes.value && !!effects.value && !!props.weather?.snapshot.rainRecently && effects.value.rain === 0 && effects.value.snow === 0)
+/** Paisagens com vale onde a neblina da manhã deita. */
+const MISTY: readonly Landscape[] = ['mountains', 'hills', 'forest', 'lake', 'field']
+const mist = computed(() =>
+  MISTY.includes(props.landscape)
+    ? mistForced.value
+      ? 0.85
+      : valleyMist(
+        effects.value,
+        {
+          sunAltitude: sky.value.sunAltitude,
+          morning: sky.value.morning,
+          date: now.value,
+          season: season.value,
+          rainRecently: !!props.weather?.snapshot.rainRecently,
+        },
+        props.meteorsOften,
+      )
+    : 0,
+)
+/** Chão molhado: brilho e poças chovendo e um tempo depois da chuva. Neve e geada cobrem o chão. */
+const wetness = computed(() => {
+  if (dunes.value || !effects.value || groundCover.value) return 0
+  return effects.value.rain > 0 ? 1 : afterRain.value ? 0.6 : 0
+})
 const groundCover = computed(() => {
   if (desert.value) return desert.value.frost ? 'frost' : null
   return effects.value?.snow ? 'snow' : effects.value?.frost ? 'frost' : null
@@ -257,6 +297,31 @@ const moments = computed(() => momentsFor(sky.value.sunAltitude, sky.value.morni
 const newYear = computed(() => isNewYear(now.value))
 /** Sem clima, uma brisa leve balança o capim e gira o moinho. */
 const wind = computed(() => effects.value?.wind ?? 0.15)
+/** Rajada: uma para a cena toda (chuva, folhas, capim, árvores e moinho juntos). */
+// Efeitos pedidos pelo Debug da Cena (rajada, raio, neblina), em qualquer paisagem e tempo.
+const gustSignal = ref(0)
+const flashSignal = ref(0)
+const mistForced = ref(false)
+let mistTimer: number | undefined
+watch(
+  () => props.rareEvent,
+  (event) => {
+    if (event?.kind === 'gust') gustSignal.value++
+    else if (event?.kind === 'lightning') flashSignal.value++
+    else if (event?.kind === 'mist') {
+      mistForced.value = true
+      window.clearTimeout(mistTimer)
+      mistTimer = window.setTimeout(() => (mistForced.value = false), 90_000)
+    }
+  },
+)
+onBeforeUnmount(() => window.clearTimeout(mistTimer))
+const gust = useGust(
+  () => !paused.value && !!effects.value && gustyWind(effects.value.wind, effects.value.strongWind),
+  () => wind.value,
+  () => props.meteorsOften,
+  () => gustSignal.value,
+)
 const cpu = computed(() => props.cpuOverride ?? system.value.cpu?.usage ?? null)
 const traffic = computed(() => {
   if (props.trafficOverride !== null && props.trafficOverride !== undefined) return props.trafficOverride
@@ -267,7 +332,7 @@ const agentState = computed<CityAgentState>(() => props.agentsOverride ?? agentA
 /** Sol na caixa da paisagem (0 a 1440), para a sombra nas faces das dunas. */
 const sunX = computed(() => (sunPoint.value && sky.value.sunAltitude > -2 ? (sunPoint.value.x / Math.max(1, size.value.width)) * 1440 : null))
 const layers = computed(() => silhouettes(props.landscape))
-const sunForWeather = computed(() => (sunPoint.value ? { x: sunPoint.value.x, altitude: sky.value.sunAltitude } : null))
+const sunForWeather = computed(() => (sunPoint.value ? { x: sunPoint.value.x, y: sunPoint.value.y, altitude: sky.value.sunAltitude } : null))
 const lifeProps = computed(() => ({
   landscape: props.landscape,
   layers: layers.value,
@@ -276,6 +341,7 @@ const lifeProps = computed(() => ({
   moments: moments.value,
   season: season.value,
   wind: wind.value,
+  gust: gust.value,
   snowy: groundCover.value === 'snow',
   width: size.value.width,
   paused: paused.value,
@@ -287,7 +353,7 @@ const lifeProps = computed(() => ({
   hour: now.value.getHours(),
   cloudCover: cloudCover.value,
   cpu: cpu.value,
-  puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow),
+  puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow || afterRain.value),
 }))
 const dunesProps = computed(() => ({
   layers: layers.value,
@@ -295,6 +361,7 @@ const dunesProps = computed(() => ({
   night: nightLevel.value,
   moments: moments.value,
   wind: wind.value,
+  gust: gust.value,
   width: size.value.width,
   paused: paused.value,
   often: props.meteorsOften,
@@ -328,10 +395,11 @@ const forestProps = computed(() => ({
   moments: moments.value,
   season: season.value,
   wind: wind.value,
+  gust: gust.value,
   snowy: groundCover.value === 'snow',
   fog: effects.value?.fog ?? 0,
   cloudCover: cloudCover.value,
-  puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow),
+  puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow || afterRain.value),
   sunX: sunX.value,
   width: size.value.width,
   paused: paused.value,
@@ -347,6 +415,7 @@ const lakeProps = computed(() => ({
   moments: moments.value,
   season: season.value,
   wind: wind.value,
+  gust: gust.value,
   snowy: groundCover.value === 'snow',
   fog: effects.value?.fog ?? 0,
   width: size.value.width,
@@ -363,6 +432,7 @@ const fieldProps = computed(() => ({
   moments: moments.value,
   season: season.value,
   wind: wind.value,
+  gust: gust.value,
   snowy: groundCover.value === 'snow',
   width: size.value.width,
   paused: paused.value,
@@ -457,7 +527,14 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
     <div class="layer" :style="{ background: blend.base.sky }" />
     <div class="layer" :style="{ background: blend.top.sky, opacity: blend.weight }" />
 
-    <div class="layer" :class="{ desert: landscape === 'dunes' }" aria-hidden="true" :style="{ opacity: colors.stars * (1 - cloudCover) }">
+    <!-- De dia (ou com o céu fechado) as estrelas nem são montadas: eram ~110 animações rodando invisíveis. -->
+    <div
+      v-if="colors.stars * (1 - cloudCover) > 0.005"
+      class="layer"
+      :class="{ desert: landscape === 'dunes' }"
+      aria-hidden="true"
+      :style="{ opacity: colors.stars * (1 - cloudCover) }"
+    >
       <span
         v-for="(star, i) in stars"
         :key="i"
@@ -468,10 +545,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
           top: `${star.y}%`,
           width: `${star.size}px`,
           height: `${star.size}px`,
-          '--o': star.opacity,
-          opacity: star.opacity,
-          background: star.color,
-          boxShadow: star.size > 2 ? `0 0 4px ${star.color}` : 'none',
+          background: starColor(star.color, star.opacity),
+          boxShadow: star.size > 2 ? `0 0 4px ${starColor(star.color, star.opacity)}` : 'none',
           animationDelay: star.flicker ? `${star.flickerDelay}s` : `${star.delay}s`,
           animationDuration: star.flicker ? `${star.flickerDuration}s` : undefined,
         }"
@@ -512,8 +587,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       />
     </template>
 
-    <template v-if="moonPoint && moonOpacity > 0">
+    <template v-if="moonPoint && moonDiscOpacity > 0">
       <div
+        v-if="moonOpacity > 0"
         class="body"
         aria-hidden="true"
         :style="{
@@ -526,13 +602,14 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       />
       <MoonDisc
         class="body"
-        :style="{ ...at(moonPoint), opacity: moonOpacity }"
+        :style="{ ...at(moonPoint), opacity: moonDiscOpacity }"
         :size="64"
         :illumination="moonIllumination"
         :phase-angle="moonPhaseAngle"
         :latitude="location.lat"
         shadow="#0d1430"
-        glow
+        :dark-side="moonSeen.night"
+        :glow="moonSeen.night > 0.5"
       />
     </template>
 
@@ -548,6 +625,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :height="size.height"
       :paused="paused"
       :often="meteorsOften"
+      :gust="gust"
     />
 
     <DesertSky v-if="desert" part="sky" :desert="desert" :night="nightLevel" :paused="paused" />
@@ -573,8 +651,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       @call-metro="metroSignal++"
       @call-freight="freightSignal++"
     >
-      <template #back><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="back" v-bind="glacierProps" /></template>
-      <template #mid><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="mid" v-bind="glacierProps" /></template>
+      <template #back><ValleyMist part="back" :level="mist" :night="nightLevel" :sun-altitude="sky.sunAltitude" /><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="back" v-bind="glacierProps" /></template>
+      <template #mid><ValleyMist part="mid" :level="mist" :night="nightLevel" :sun-altitude="sky.sunAltitude" /><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="mid" v-bind="glacierProps" /></template>
       <template #front><LandLife part="front" v-bind="lifeProps" /><DunesLife v-if="desert" part="front" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="front" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="front" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="front" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="front" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="front" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="front" v-bind="glacierProps" /></template>
     </SkyLandscape>
 
@@ -585,6 +663,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :season="season"
       :new-year="newYear"
       :wet="wet"
+      :gust="gust"
       :hour="now.getHours()"
       :width="size.width"
       :height="size.height"
@@ -607,6 +686,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :paused="paused"
       :often="meteorsOften"
       :leaves="!LEAFLESS.includes(landscape)"
+      :gust="gust"
+      :wetness="wetness"
+      :flash-signal="flashSignal"
     />
 
     <header v-if="showClock || showDate || showPlace || contextLabel" class="head">
@@ -686,28 +768,28 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
 @keyframes twinkle {
   0%,
   100% {
-    opacity: var(--o);
+    opacity: 1;
   }
   50% {
-    opacity: calc(var(--o) * 0.35);
+    opacity: 0.35;
   }
 }
 @keyframes flicker {
   0%,
   88%,
   100% {
-    opacity: var(--o);
+    opacity: 1;
     transform: scale(1);
   }
   90% {
-    opacity: calc(var(--o) * 0.15);
+    opacity: 0.15;
   }
   92% {
     opacity: 1;
     transform: scale(1.6);
   }
   94% {
-    opacity: calc(var(--o) * 0.3);
+    opacity: 0.3;
     transform: scale(1);
   }
   96% {

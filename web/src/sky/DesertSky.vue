@@ -151,15 +151,22 @@ const streaks = computed(() => {
     opacity: 0;
   }
 }
+/*
+ * Poeira da tempestade: a camada tem 50vw a mais e desliza com `transform` (o padrão se repete a cada
+ * 50vw). Animar `background-position` com `blur` redesenhava e borrava a tela inteira a cada quadro.
+ */
 .storm-dust {
+  right: auto;
+  width: calc(100% + 50vw);
   background:
     radial-gradient(ellipse 18% 30% at 20% 60%, var(--c), transparent 70%),
     radial-gradient(ellipse 25% 35% at 70% 40%, var(--c), transparent 70%),
     radial-gradient(ellipse 15% 25% at 45% 80%, var(--c), transparent 70%);
-  background-size: 50% 100%;
+  background-size: 50vw 100%;
   background-repeat: repeat-x;
   animation: storm-blow 9s linear infinite;
   filter: blur(6px);
+  will-change: transform;
 }
 .storm-dust.d2 {
   top: 20%;
@@ -173,10 +180,10 @@ const streaks = computed(() => {
 }
 @keyframes storm-blow {
   from {
-    background-position: 0 0;
+    transform: translateX(-50vw);
   }
   to {
-    background-position: 50vw 0;
+    transform: translateX(0);
   }
 }
 .sand-streak {

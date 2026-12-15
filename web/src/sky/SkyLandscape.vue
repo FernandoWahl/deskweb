@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
 import { litByCpu } from './life'
+import { reduceMotion } from './recurring'
 import { mixHex } from './scene'
 import {
   BOX,
@@ -234,6 +235,27 @@ const glints = computed(() => {
 })
 
 const windowsOpacity = computed(() => Math.min(1, props.night * 1.6))
+/**
+ * Janelas que acendem e apagam (a cada 40 s a 2 min): um relógio de 1 s decide quem está apagada. Uma
+ * animação CSS em cada janela fazia o navegador recalcular o SVG da cidade a cada quadro.
+ */
+const blinkClock = ref(Math.floor(Date.now() / 1000))
+let blinkTimer: number | undefined
+watch(
+  () => !!city.value && windowsOpacity.value > 0 && !props.paused,
+  (on) => {
+    window.clearInterval(blinkTimer)
+    if (on) blinkTimer = window.setInterval(() => (blinkClock.value = Math.floor(Date.now() / 1000)), 1000)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => window.clearInterval(blinkTimer))
+/** Apagada na segunda metade de cada ciclo, como a antiga animação `lights`. */
+function windowStyle(w: { period: number; delay: number }) {
+  if (!w.period || reduceMotion()) return undefined
+  const phase = ((blinkClock.value + w.delay) % w.period) / w.period
+  return phase >= 0.5 ? { fillOpacity: 0 } : undefined
+}
 const beaconsOpacity = computed(() => Math.min(1, Math.max(0, (props.night - 0.18) * 1.8)))
 const skyglowOpacity = computed(() => Math.min(1, Math.max(0, (props.night - 0.12) * 1.35)))
 const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/recorte
@@ -288,17 +310,17 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
       />
       <path :d="layers[0]" :fill="colors[0]" />
       <path v-if="cover" :d="layers[0]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
-      <g v-if="city" class="city-windows back" :opacity="windowsOpacity * 0.5">
+      <g v-if="city && windowsOpacity > 0" class="city-windows back" :opacity="windowsOpacity * 0.5">
         <rect
           v-for="(w, i) in cityWindows[0]"
           :key="i"
           class="window"
-          :class="[w.tone, { blink: w.period > 0 }]"
+          :class="w.tone"
           :x="w.x"
           :y="w.y"
           :width="w.width"
           :height="w.height"
-          :style="w.period ? { animationDuration: `${w.period}s`, animationDelay: `-${w.delay}s` } : undefined"
+          :style="windowStyle(w)"
         />
       </g>
       <g v-if="city && beaconsOpacity > 0" :opacity="beaconsOpacity * 0.72">
@@ -316,17 +338,17 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
       <slot name="back" />
       <path :d="layers[1]" :fill="colors[1]" />
       <path v-if="cover" :d="layers[1]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
-      <g v-if="city" class="city-windows mid" :opacity="windowsOpacity">
+      <g v-if="city && windowsOpacity > 0" class="city-windows mid" :opacity="windowsOpacity">
         <rect
           v-for="(w, i) in cityWindows[1]"
           :key="i"
           class="window"
-          :class="[w.tone, { blink: w.period > 0 }]"
+          :class="w.tone"
           :x="w.x"
           :y="w.y"
           :width="w.width"
           :height="w.height"
-          :style="w.period ? { animationDuration: `${w.period}s`, animationDelay: `-${w.delay}s` } : undefined"
+          :style="windowStyle(w)"
         />
       </g>
       <g v-if="city && beaconsOpacity > 0" :opacity="beaconsOpacity">
@@ -344,17 +366,17 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
       <slot name="mid" />
       <path :d="layers[2]" :fill="colors[2]" />
       <path v-if="cover" :d="layers[2]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
-      <g v-if="city" class="city-windows front" :opacity="windowsOpacity * 0.76">
+      <g v-if="city && windowsOpacity > 0" class="city-windows front" :opacity="windowsOpacity * 0.76">
         <rect
           v-for="(w, i) in cityWindows[2]"
           :key="i"
           class="window"
-          :class="[w.tone, { blink: w.period > 0 }]"
+          :class="w.tone"
           :x="w.x"
           :y="w.y"
           :width="w.width"
           :height="w.height"
-          :style="w.period ? { animationDuration: `${w.period}s`, animationDelay: `-${w.delay}s` } : undefined"
+          :style="windowStyle(w)"
         />
       </g>
       <slot name="front" />
@@ -521,14 +543,6 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
   fill: #b9dcff;
   fill-opacity: 0.74;
 }
-.window.blink {
-  animation: lights steps(1) infinite;
-}
-@keyframes lights {
-  50% {
-    fill-opacity: 0;
-  }
-}
 .city-beacon {
   animation: beacon-pulse ease-in-out infinite;
 }
@@ -665,7 +679,6 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
 @media (prefers-reduced-motion: reduce) {
   .waves,
   .glint,
-  .window.blink,
   .city-beacon,
   .shimmer,
   .firefly {
@@ -675,7 +688,6 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
 /* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
 :root.deskweb-reduce-motion .waves,
 :root.deskweb-reduce-motion .glint,
-:root.deskweb-reduce-motion .window.blink,
 :root.deskweb-reduce-motion .city-beacon,
 :root.deskweb-reduce-motion .shimmer,
 :root.deskweb-reduce-motion .firefly {

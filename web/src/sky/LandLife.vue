@@ -3,7 +3,8 @@
 // `mid` depois da do meio e `front` por cima de tudo. Objetos parados ficam no chão de cada camada;
 // quem anda (ovelhas, cervo, barco, patos) passa de vez em quando.
 // O SVG estica na largura da tela: `scale(sx 1)` desfaz isso para os bichos não ficarem largos.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { gustLean } from './gust'
 import { mixHex } from './scene'
 import { CITY_STATION_X, LAYER_POINTS, makeCity, mountainShadePath, type Landscape } from './landscapes'
 import type { RareEventTrigger } from './debug'
@@ -39,6 +40,8 @@ const props = defineProps<{
   season: Season
   /** 0 a 1. */
   wind: number
+  /** Rajada de vento (SkyScene): moinho mais rápido, pipa puxada. */
+  gust?: boolean
   /** Neve no chão (clima) ou picos nevados (inverno). */
   snowy: boolean
   /** Largura da tela: desfaz o esticado do SVG. */
@@ -410,7 +413,7 @@ const cpuLoad = computed(() => Math.min(1, Math.max(0, (props.cpu ?? 0) / 100)))
 /** Pás do moinho: vento real, mais rápido com a CPU do Mac alta (usa playbackRate contínuo, sem travar ou resetar). */
 const millStill = computed(() => props.wind < 0.04 && cpuLoad.value < 0.5)
 const millEl = ref<SVGGElement | null>(null)
-const millRate = computed(() => (props.paused || millStill.value ? 0 : (0.3 + props.wind * 4) * (1 + cpuLoad.value * 1.6)))
+const millRate = computed(() => (props.paused || millStill.value ? 0 : (0.3 + props.wind * 4) * (1 + cpuLoad.value * 1.6) * (props.gust ? 1.7 : 1)))
 useSmoothAnimation(millEl, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 12_000, () => millRate.value)
 /** Fumaça da casa: mais forte no inverno e com a CPU alta. */
 const farmSmoke = computed(() => Math.min(0.9, (props.season === 'winter' || props.snowy ? 0.65 : props.night > 0.5 ? 0.55 : 0.4) + cpuLoad.value * 0.3))
@@ -463,6 +466,8 @@ const plough = computed(() => mixHex(props.colors[2], '#6e4e33', 0.55 * (1 - pro
 /** Pipa no alto da colina da frente quando venta de dia. */
 const kite = { x: 1080, y: groundY('hills', 2, 1080)! }
 const kiteUp = computed(() => day.value && props.wind > 0.3 && !props.snowy)
+/** A rajada puxa a pipa (o balanço normal continua por dentro). */
+const kiteLean = computed(() => ({ transform: `rotate(${props.gust ? gustLean(props.wind).toFixed(1) : 0}deg)` }))
 /** Sombras de nuvem atravessando as encostas em dia parcialmente nublado. */
 const cloudShadows = computed(() =>
   day.value && (props.cloudCover ?? 0) > 0.15 && (props.cloudCover ?? 0) < 0.75
@@ -473,7 +478,17 @@ const cloudShadows = computed(() =>
       ]
     : [],
 )
-const cloudSeconds = computed(() => Math.round(160 / (0.5 + props.wind)))
+/**
+ * Sombras de nuvem: a duração fica fixa (`CLOUD_SHADOW_SECONDS`) e o vento muda só a velocidade
+ * (`playbackRate`). Trocar a duração de uma animação rodando faz as sombras pularem de lugar.
+ */
+const CLOUD_SHADOW_SECONDS = 200
+const cloudShadowRate = computed(() => CLOUD_SHADOW_SECONDS / (160 / (0.5 + props.wind)))
+const cloudShadowEls = ref<SVGElement[]>([])
+function applyCloudShadowRate() {
+  for (const el of cloudShadowEls.value) for (const a of el.getAnimations?.() ?? []) a.updatePlaybackRate(cloudShadowRate.value)
+}
+watch([cloudShadowRate, () => cloudShadows.value.length], () => nextTick(applyCloudShadowRate), { immediate: true })
 /** Janelas distantes nas colinas: cada casa apaga numa hora (22h a 2h); duas ficam acesas a noite toda. */
 const farLights = [
   { layer: 0, x: 150, off: 10, until: 22 },
@@ -958,6 +973,7 @@ const cars = computed(() => {
   <g v-if="is('hills', 'front') && kiteUp" :transform="`translate(${kite.x} ${kite.y}) scale(${sx} 1)`">
     <path d="M0 0 L0 -4.6" :stroke="mixHex(colors[2], '#2b2f3a', 0.6)" stroke-width="1.1" />
     <circle cy="-5.6" r="1" :fill="mixHex(colors[2], '#2b2f3a', 0.6)" />
+    <g class="lean" :style="kiteLean">
     <g
       class="kite"
       :style="{
@@ -972,6 +988,7 @@ const cars = computed(() => {
         <path class="kite-tail" d="M0 7 Q2 10 0 13 Q-2 16 0 19 Q2 22 0 25" fill="none" stroke="#f4f6fa" stroke-width="0.4" />
       </g>
     </g>
+    </g>
   </g>
 
   <!-- Sombras de nuvem passando nas encostas -->
@@ -985,6 +1002,7 @@ const cars = computed(() => {
     <ellipse
       v-for="(c, i) in cloudShadows"
       :key="i"
+      ref="cloudShadowEls"
       class="cloud-shadow"
       cx="0"
       :cy="c.y"
@@ -992,8 +1010,8 @@ const cars = computed(() => {
       :ry="c.ry"
       :fill="`url(#cshadow-${uid})`"
       :style="{
-        animationDuration: `${cloudSeconds}s`,
-        animationDelay: `-${(c.delay * cloudSeconds).toFixed(0)}s`,
+        animationDuration: `${CLOUD_SHADOW_SECONDS}s`,
+        animationDelay: `-${(c.delay * CLOUD_SHADOW_SECONDS).toFixed(0)}s`,
       }"
     />
   </g>
@@ -1358,6 +1376,12 @@ const cars = computed(() => {
 </template>
 
 <style scoped>
+/* Rajada: inclina a planta inteira para o lado do vento e volta devagar. */
+.lean {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 2.2s ease-in-out;
+}
 .mist {
   transition: opacity 20s linear;
 }
