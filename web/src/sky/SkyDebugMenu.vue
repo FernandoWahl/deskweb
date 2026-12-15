@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MoonPhase } from 'astronomy-engine'
 import { phaseName } from './astro'
-import { RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
+import { RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, TEST_PLACES, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
 import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
 import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
 import MoonDisc from './MoonDisc.vue'
@@ -30,6 +30,12 @@ const activeLandscape = computed<Landscape>(
 /** Efeitos da cena (qualquer paisagem) e depois os eventos raros da paisagem. */
 const rareEvents = computed(() => [...SCENE_EFFECTS, ...RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value]])
 const activeClimate = computed(() => parseClimate(params.value.get('weather')) ?? '')
+/** Lugar de teste escolhido (pela latitude na URL); vazio = o lugar do app. */
+const activePlace = computed(() => TEST_PLACES.find((p) => String(p.lat) === params.value.get('lat'))?.id ?? '')
+function setPlace(id: string) {
+  const place = TEST_PLACES.find((p) => p.id === id)
+  apply(place ? { lat: String(place.lat), lon: String(place.lon), city: place.city } : { lat: null, lon: null, city: null })
+}
 const activeSeason = computed<Season | ''>(() => parseSeason(params.value.get('season')) ?? '')
 const overrides = computed(() => parseDebugOverrides(props.search))
 
@@ -304,6 +310,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         >
           <option value="">Sem clima forçado</option>
           <option v-for="c in CLIMATES" :key="c" :value="c">{{ CLIMATE_TITLES[c] }}</option>
+        </select>
+        <select class="select" :value="activePlace" @change="setPlace(($event.target as HTMLSelectElement).value)">
+          <option value="">Lugar do app</option>
+          <option v-for="p in TEST_PLACES" :key="p.id" :value="p.id">{{ p.city }} ({{ p.lat > 0 ? `${p.lat}° N` : `${-p.lat}° S` }})</option>
         </select>
         <div class="grid-5">
           <button

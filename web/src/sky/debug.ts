@@ -237,3 +237,11 @@ export function patchSearch(currentSearch: string, patch: Record<string, string 
   const str = params.toString()
   return str ? `?${str}` : ''
 }
+
+/** Lugares de teste do Debug da Cena (`?lat=&lon=&city=`): latitudes que mostram o céu bem diferente. */
+export const TEST_PLACES = [
+  { id: 'poa', city: 'Porto Alegre', lat: -30.03, lon: -51.23 },
+  { id: 'quito', city: 'Quito', lat: -0.18, lon: -78.47 },
+  { id: 'oslo', city: 'Oslo', lat: 59.91, lon: 10.75 },
+  { id: 'tromso', city: 'Tromsø', lat: 69.65, lon: 18.96 },
+] as const

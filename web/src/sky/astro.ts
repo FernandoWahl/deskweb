@@ -9,6 +9,7 @@ import {
   SearchMoonQuarter,
   SearchRiseSet,
 } from 'astronomy-engine'
+import type { HorizonPosition } from './skypath'
 
 export interface Location {
   lat: number
@@ -23,7 +24,9 @@ export interface SkyState {
   morning: boolean
   /** Posição no arco (0 = nascente, 1 = poente); null se o astro está abaixo do horizonte. */
   sunArc: number | null
-  moonArc: number | null
+  /** Posição real da lua e do sol no céu (altura, azimute e declinação). */
+  moon: HorizonPosition
+  sun: HorizonPosition
   sunrise: Date | null
   sunset: Date | null
   solarNoon: Date | null
@@ -37,9 +40,10 @@ export interface SkyState {
 /** Altura do horizonte usada no nascer e no pôr (refração + raio do disco). */
 const HORIZON = -0.833
 
-function altitude(body: Body, date: Date, observer: Observer): number {
+function position(body: Body, date: Date, observer: Observer): HorizonPosition {
   const eq = Equator(body, date, observer, true, true)
-  return Horizon(date, observer, eq.ra, eq.dec, 'normal').altitude
+  const hor = Horizon(date, observer, eq.ra, eq.dec, 'normal')
+  return { altitude: hor.altitude, azimuth: hor.azimuth, declination: eq.dec }
 }
 
 /**
@@ -76,8 +80,9 @@ function startOfLocalDay(date: Date): Date {
 
 export function computeSky(date: Date, location: Location): SkyState {
   const observer = new Observer(location.lat, location.lon, 0)
-  const sunAltitude = altitude(Body.Sun, date, observer)
-  const moonAltitude = altitude(Body.Moon, date, observer)
+  const sun = position(Body.Sun, date, observer)
+  const moon = position(Body.Moon, date, observer)
+  const sunAltitude = sun.altitude
 
   const dayStart = startOfLocalDay(date)
   const sunrise = SearchRiseSet(Body.Sun, observer, +1, dayStart, 1)?.date ?? null
@@ -90,7 +95,8 @@ export function computeSky(date: Date, location: Location): SkyState {
     sunAltitude,
     morning: date < solarNoon,
     sunArc: arcPosition(Body.Sun, date, observer, sunAltitude),
-    moonArc: arcPosition(Body.Moon, date, observer, moonAltitude),
+    moon,
+    sun,
     sunrise,
     sunset,
     solarNoon,

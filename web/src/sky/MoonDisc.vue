@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { mixHex } from './scene'
 
 const props = defineProps<{
   size: number
@@ -10,18 +11,41 @@ const props = defineProps<{
   glow?: boolean
   /** 0–1: quanto aparece o lado escuro (de dia ele some no azul do céu, como na lua de verdade). Padrão 1. */
   darkSide?: number
+  /**
+   * Direção do sol vista da lua, em graus na tela (0 = luz da direita, 90 = de baixo), como em
+   * `brightLimbAngle`. Sem ela, a luz vem da direita ou da esquerda pela fase e pela latitude.
+   */
+  tilt?: number | null
+  /** 0–1: lua baixa no horizonte, mais alaranjada. */
+  warm?: number
 }>()
 
 const uid = Math.random().toString(36).slice(2, 8)
 const R = 47
 
 const angle = computed(() => ((props.phaseAngle % 360) + 360) % 360)
+const tilted = computed(() => props.tilt != null)
 const litRight = computed(() => {
+  // Com `tilt`, a face é desenhada iluminada à direita e a máscara gira até o sol.
+  if (tilted.value) return true
   const waxing = angle.value < 180
   return props.latitude < 0 ? !waxing : waxing
 })
 /** Direção da luz solar no disco (+1 = luz vem da direita, -1 = luz vem da esquerda). */
 const lightDir = computed(() => (litRight.value ? 1 : -1))
+/** Vetor da luz no disco (para o relevo das crateras e o gradiente das bacias). */
+const light = computed(() => {
+  if (!tilted.value) return { x: lightDir.value, y: 0 }
+  const r = ((props.tilt as number) * Math.PI) / 180
+  return { x: Math.cos(r), y: Math.sin(r) }
+})
+const maskTurn = computed(() => (tilted.value ? `rotate(${(props.tilt as number).toFixed(1)} 50 50)` : undefined))
+const pct = (v: number) => `${(50 + 50 * v).toFixed(1)}%`
+/** Cores da face: alaranjam perto do horizonte. */
+const WARM_TO = ['#f7cf9c', '#ebb27c', '#c78b5a']
+const faceColors = computed(() =>
+  ['#fbf9f2', '#ece6d6', '#c9c0ab'].map((c, i) => (props.warm ? mixHex(c, WARM_TO[i] ?? c, props.warm * 0.75) : c)),
+)
 
 /** Caminho SVG exato da região iluminada da lua (terminador elíptico astronômico). */
 const litPath = computed(() => {
@@ -53,7 +77,9 @@ const glowFilter = computed(() => {
   const strength = Math.max(0.08, props.illumination)
   const blur = Math.round(10 + strength * 16)
   const alpha = (0.12 + strength * 0.34).toFixed(2)
-  return `drop-shadow(0 0 ${blur}px rgba(241, 236, 220, ${alpha}))`
+  const w = props.warm ?? 0
+  const rgb = `${Math.round(241 + 4 * w)}, ${Math.round(236 - 46 * w)}, ${Math.round(220 - 90 * w)}`
+  return `drop-shadow(0 0 ${blur}px rgba(${rgb}, ${alpha}))`
 })
 
 /** Mares lunares orgânicos (Oceanus Procellarum, Imbrium, Serenitatis, Tranquillitatis, Crisium). */
@@ -105,18 +131,18 @@ const CRATERS = [
 
       <!-- Gradiente esférico suave da face iluminada -->
       <radialGradient :id="`mlit-${uid}`" cx="44%" cy="40%" r="62%">
-        <stop offset="0%" stop-color="#fbf9f2" />
-        <stop offset="68%" stop-color="#ece6d6" />
-        <stop offset="100%" stop-color="#c9c0ab" />
+        <stop offset="0%" :stop-color="faceColors[0]" />
+        <stop offset="68%" :stop-color="faceColors[1]" />
+        <stop offset="100%" :stop-color="faceColors[2]" />
       </radialGradient>
 
       <!-- Gradiente interno de bacia de cratera (sombra no lado da luz, brilho na parede oposta) -->
       <linearGradient
         :id="`mcrater-${uid}`"
-        :x1="lightDir > 0 ? '100%' : '0%'"
-        y1="25%"
-        :x2="lightDir > 0 ? '0%' : '100%'"
-        y2="75%"
+        :x1="pct(light.x)"
+        :y1="pct(light.y - 0.5)"
+        :x2="pct(-light.x)"
+        :y2="pct(0.5 - light.y)"
       >
         <stop offset="0%" stop-color="#7c7361" stop-opacity="0.72" />
         <stop offset="52%" stop-color="#b5ac98" stop-opacity="0.32" />
@@ -143,6 +169,7 @@ const CRATERS = [
         <path
           v-if="litPath"
           :d="litPath"
+          :transform="maskTurn"
           fill="#fff"
           :filter="isLarge ? `url(#msoft-${uid})` : undefined"
         />
@@ -205,8 +232,8 @@ const CRATERS = [
           <g v-for="(c, i) in CRATERS" :key="`cr-${i}`" :opacity="c.depth + 0.35">
             <!-- Aro iluminado sutil -->
             <circle
-              :cx="c.cx + lightDir * 0.45"
-              :cy="c.cy - 0.3"
+              :cx="c.cx + light.x * 0.45"
+              :cy="c.cy - 0.3 + light.y * 0.45"
               :r="c.r + 0.45"
               fill="none"
               stroke="#fffdf7"
@@ -215,8 +242,8 @@ const CRATERS = [
             />
             <!-- Sombra externa do aro no lado oposto à luz -->
             <circle
-              :cx="c.cx - lightDir * 0.45"
-              :cy="c.cy + 0.35"
+              :cx="c.cx - light.x * 0.45"
+              :cy="c.cy + 0.35 - light.y * 0.45"
               :r="c.r + 0.3"
               fill="none"
               stroke="#766e5e"
@@ -226,7 +253,7 @@ const CRATERS = [
             <!-- Bacia côncava com gradiente direcional -->
             <circle :cx="c.cx" :cy="c.cy" :r="c.r" :fill="`url(#mcrater-${uid})`" />
             <!-- Pequeno pico central nas crateras maiores (Tycho / Copernicus) -->
-            <circle v-if="c.r >= 3.5" :cx="c.cx + lightDir * 0.3" :cy="c.cy" r="0.65" fill="#fffdf5" opacity="0.45" />
+            <circle v-if="c.r >= 3.5" :cx="c.cx + light.x * 0.3" :cy="c.cy + light.y * 0.3" r="0.65" fill="#fffdf5" opacity="0.45" />
           </g>
         </template>
       </g>

@@ -13,6 +13,8 @@ import { arcFor, arcPath, makeStars, pointOnArc } from '../sky/geometry'
 import { BOX } from '../sky/landscapes'
 import { agentActivity, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from '../sky/life'
 import MoonDisc from '../sky/MoonDisc.vue'
+import { moonVisibility } from '../sky/moonlight'
+import { moonPlacement } from '../sky/skypath'
 import { blendFor, mixHex, resolveColors } from '../sky/scene'
 import ShootingStars from '../sky/ShootingStars.vue'
 import SkyUfo from '../sky/SkyUfo.vue'
@@ -126,7 +128,8 @@ const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
 const colors = computed(() => resolveColors(blend.value))
 const arc = computed(() => arcFor(size.value.width, size.value.height))
 const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
-const moonPoint = computed(() => (sky.value.moonArc === null ? null : pointOnArc(arc.value, sky.value.moonArc)))
+const moonPlace = computed(() => moonPlacement(sky.value, props.location.lat, arc.value))
+const moonPoint = computed(() => moonPlace.value.point)
 
 const weatherScene = computed(() =>
   props.weather
@@ -136,7 +139,10 @@ const weatherScene = computed(() =>
 const effects = computed(() => (weatherEffectsOn.value ? weatherScene.value : null))
 const cloudCover = computed(() => effects.value?.clouds ?? 0)
 const veil = computed(() => 1 - cloudCover.value * 0.85)
-const moonOpacity = computed(() => Math.min(1, Math.max(0, -sky.value.sunAltitude / 6)) * veil.value)
+// Lua: com o brilho todo à noite (halo); de dia, se estiver no céu, pálida e sem o lado escuro.
+const moonSeen = computed(() => moonVisibility(sky.value.sunAltitude, sky.value.moonIllumination))
+const moonOpacity = computed(() => moonSeen.value.night * veil.value * moonPlace.value.visible)
+const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value * moonPlace.value.visible)
 const nightLevel = computed(() => colors.value.stars)
 const night = computed(() => nightLevel.value > 0.9 && cloudCover.value < 0.5)
 const season = computed<Season>(() => seasonFor(now.value, props.location.lat))
@@ -244,21 +250,25 @@ function onLandClick(event: MouseEvent) {
       />
     </template>
 
-    <template v-if="moonPoint && moonOpacity > 0">
+    <template v-if="moonPoint && moonDiscOpacity > 0">
       <div
+        v-if="moonOpacity > 0"
         class="body"
         aria-hidden="true"
         :style="{ ...at(moonPoint), opacity: moonOpacity, width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(220,228,255,0.16) 0%, rgba(220,228,255,0) 65%)' }"
       />
       <MoonDisc
         class="body"
-        :style="{ ...at(moonPoint), opacity: moonOpacity }"
+        :style="{ ...at(moonPoint), opacity: moonDiscOpacity, transform: `translate(-50%, -50%) scale(${moonPlace.scale})` }"
         :size="64"
         :illumination="sky.moonIllumination"
         :phase-angle="sky.moonPhaseAngle"
         :latitude="location.lat"
+        :tilt="moonPlace.tilt"
+        :warm="moonPlace.warm"
         shadow="#0d1430"
-        glow
+        :dark-side="moonSeen.night"
+        :glow="moonSeen.night > 0.5"
       />
     </template>
 
