@@ -17,6 +17,8 @@ import SkyDebugMenu from '../sky/SkyDebugMenu.vue'
 import type { RareEventId } from '../sky/debug'
 import { labModules, skyLandscape, skyRareEvent, skySearch } from './skyOverride'
 import { REDUCE_MOTION_CLASS } from '../sky/recurring'
+import { CLIMATES, CLIMATE_TITLES } from '../sky/weather'
+import { compareSearch, frameSrc } from './compare'
 
 const DEFAULT_LOCATION = { lat: -23.55, lon: -46.63, city: 'São Paulo' }
 
@@ -40,7 +42,9 @@ const tab = ref<LabKind>(params.get('tab') === 'widget' ? 'widget' : 'wallpaper'
 const wallpaperId = ref(params.get('wallpaper') ?? wallpaperEntries[0]?.id ?? '')
 const widgetId = ref(params.get('widget') ?? widgetEntries[0]?.id ?? '')
 const query = ref('')
-const panelOpen = ref(true)
+/** Um lado da comparação (iframe): sem painel, recebe os efeitos pedidos pelo Lab de fora. */
+const embedded = params.get('embed') === '1'
+const panelOpen = ref(!embedded)
 const reducedMotion = ref(false)
 const plainBackground = ref(params.get('bg') === 'plain')
 // Como a foto da tela de bloqueio sai: opções de `lockScreen` do manifesto, movimento reduzido e sem widgets.
@@ -49,10 +53,80 @@ const lockScreen = ref(params.get('lock') === '1')
 skySearch.value = params.get('sky') ?? ''
 let rareSeq = 0
 function triggerRare(kind: RareEventId) {
+  // Comparando, o evento vai para os dois lados (cada um é um Lab num iframe).
+  if (comparing.value) {
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.compare iframe')) {
+      frame.contentWindow?.postMessage({ type: 'lab-rare', kind }, location.origin)
+    }
+    return
+  }
   skyRareEvent.value = { seq: ++rareSeq, kind }
 }
+function onMessage(event: MessageEvent) {
+  if (event.origin !== location.origin || event.data?.type !== 'lab-rare') return
+  skyRareEvent.value = { seq: ++rareSeq, kind: event.data.kind as RareEventId }
+}
+onMounted(() => window.addEventListener('message', onMessage))
+onBeforeUnmount(() => window.removeEventListener('message', onMessage))
 
-watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch, lockScreen], () => {
+// ---- Comparar: o papel de parede em duas metades, o lado B com outro clima e/ou outra hora ----
+const comparing = ref(params.get('cmp') === '1' && !embedded)
+const compareClimate = ref(params.get('cmpWeather') ?? 'storm')
+const compareTime = ref(params.get('cmpAt') ?? '')
+const climateChoices = CLIMATES.map((id) => ({ id, label: CLIMATE_TITLES[id] }))
+const frames = computed(() => {
+  const base = `?tab=wallpaper&wallpaper=${encodeURIComponent(wallpaperId.value)}${alert.value ? '&demo=alert' : ''}`
+  return {
+    a: frameSrc(base, skySearch.value),
+    b: frameSrc(base, compareSearch(skySearch.value, { climate: compareClimate.value, time: compareTime.value })),
+  }
+})
+
+// ---- Gravar: um vídeo curto da aba (o Chrome pergunta o que compartilhar; escolha esta aba) ----
+const recording = ref(0)
+const recordError = ref('')
+async function record(seconds = 10) {
+  recordError.value = ''
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30 },
+      audio: false,
+      preferCurrentTab: true,
+      selfBrowserSurface: 'include',
+    } as DisplayMediaStreamOptions)
+  } catch (error) {
+    recordError.value = error instanceof Error ? error.message : String(error)
+    return
+  }
+  const type = ['video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+  const recorder = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8_000_000 } : undefined)
+  const chunks: Blob[] = []
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+  recorder.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop())
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }))
+    link.download = `deskweb-lab-${selectedId.value}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.webm`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+    panelOpen.value = true
+    recording.value = 0
+  }
+  panelOpen.value = false // o vídeo sai sem o painel
+  recording.value = seconds
+  recorder.start()
+  const tick = window.setInterval(() => {
+    recording.value--
+    if (recording.value <= 0) {
+      window.clearInterval(tick)
+      if (recorder.state !== 'inactive') recorder.stop()
+    }
+  }, 1000)
+}
+
+watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch, lockScreen, comparing, compareClimate, compareTime], () => {
+  if (embedded) return
   const next = new URLSearchParams()
   next.set('tab', tab.value)
   if (wallpaperId.value) next.set('wallpaper', wallpaperId.value)
@@ -61,6 +135,11 @@ watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch, lockScreen
   if (plainBackground.value) next.set('bg', 'plain')
   if (skySearch.value) next.set('sky', skySearch.value)
   if (lockScreen.value) next.set('lock', '1')
+  if (comparing.value) {
+    next.set('cmp', '1')
+    if (compareClimate.value) next.set('cmpWeather', compareClimate.value)
+    if (compareTime.value) next.set('cmpAt', compareTime.value)
+  }
   history.replaceState(null, '', `${location.pathname}?${next}`)
 })
 
@@ -106,6 +185,7 @@ onMounted(async () => {
     const entry = entryOf(kind, id)
     if (entry) await compile(entry)
   }
+  if (embedded) return // um lado da comparação só precisa do papel de parede dele
   for (const entry of [...wallpaperEntries, ...widgetEntries]) await compile(entry)
 })
 
@@ -296,8 +376,18 @@ function toggleChoice(key: string, value: string, on: boolean) {
 
 <template>
   <div class="lab">
+    <div v-if="comparing && tab === 'wallpaper'" class="compare" :style="{ right: panelOpen ? '340px' : '0' }">
+      <figure>
+        <iframe :src="frames.a" title="Lado A" />
+        <figcaption>A</figcaption>
+      </figure>
+      <figure>
+        <iframe :src="frames.b" title="Lado B" />
+        <figcaption>B · {{ compareClimate ? CLIMATE_TITLES[compareClimate as keyof typeof CLIMATE_TITLES] : 'mesmo clima' }}{{ compareTime ? ` · ${compareTime}` : '' }}</figcaption>
+      </figure>
+    </div>
     <WallpaperHost
-      v-if="showWallpaper && wallpaperDefinition"
+      v-else-if="showWallpaper && wallpaperDefinition"
       :key="wallpaperDefinition.id"
       :definition="wallpaperDefinition"
       :wallpaper-props="wallpaperProps"
@@ -311,7 +401,8 @@ function toggleChoice(key: string, value: string, on: boolean) {
       <span class="widget-size">{{ cols }}×{{ rows }} · {{ Math.round(widgetBox.width) }}×{{ Math.round(widgetBox.height) }} px</span>
     </div>
 
-    <button v-if="!panelOpen" class="reopen" title="Mostrar painel (H)" @click="panelOpen = true">Lab</button>
+    <div v-if="recording" class="rec">● Gravando · {{ recording }} s</div>
+    <button v-if="!panelOpen && !embedded && !recording" class="reopen" title="Mostrar painel (H)" @click="panelOpen = true">Lab</button>
 
     <aside v-if="panelOpen" class="panel">
       <header>
@@ -355,6 +446,28 @@ function toggleChoice(key: string, value: string, on: boolean) {
           <input v-model="lockScreen" type="checkbox" :disabled="!lockScreenReady" /> Tela de bloqueio (como a foto sai)
         </label>
         <label v-if="tab === 'widget'" class="row"><input v-model="plainBackground" type="checkbox" /> Fundo liso (sem papel de parede)</label>
+      </section>
+
+      <section class="block">
+        <h4>Gravar e comparar</h4>
+        <div class="row">
+          <button :disabled="!!recording" title="O Chrome pergunta o que gravar: escolha esta aba" @click="record(10)">Gravar 10 s</button>
+          <button :disabled="!!recording" @click="record(30)">30 s</button>
+        </div>
+        <small v-if="recordError" class="muted">Não gravou: {{ recordError }}</small>
+        <template v-if="tab === 'wallpaper'">
+          <label class="row"><input v-model="comparing" type="checkbox" /> Comparar lado a lado (A | B)</label>
+          <template v-if="comparing">
+            <label class="row">Clima do B
+              <select v-model="compareClimate">
+                <option value="">o mesmo do A</option>
+                <option v-for="c in climateChoices" :key="c.id" :value="c.id">{{ c.label }}</option>
+              </select>
+            </label>
+            <label class="row">Hora do B <input v-model="compareTime" type="time" /></label>
+            <small class="muted">O A segue o Debug da Cena; o B é o mesmo com clima e hora trocados. Os efeitos vão para os dois.</small>
+          </template>
+        </template>
       </section>
 
       <details v-if="showSkyDebug" class="block sky-debug" open>
@@ -442,6 +555,17 @@ html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; }
 .widget-size { color: rgba(255, 255, 255, 0.55); font-variant-numeric: tabular-nums; }
 .sky-debug summary { cursor: pointer; margin: 4px 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.55); }
 .reopen { position: fixed; bottom: 12px; right: 12px; z-index: 1000; }
+.compare { position: fixed; inset: 0; display: flex; gap: 2px; background: #000; }
+.compare figure { position: relative; flex: 1; margin: 0; }
+.compare iframe { width: 100%; height: 100%; border: 0; display: block; }
+.compare figcaption {
+  position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); pointer-events: none;
+}
+.rec {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1001; padding: 3px 10px;
+  border-radius: 6px; font-size: 11px; color: #fff; background: rgba(200, 30, 30, 0.8); pointer-events: none;
+}
 .panel {
   position: fixed; z-index: 1000; top: 0; right: 0; bottom: 0; width: 340px; box-sizing: border-box; overflow-y: auto;
   padding: 12px; display: flex; flex-direction: column; gap: 10px;
