@@ -65,6 +65,10 @@ final class WallpaperManager {
     private(set) lazy var wallpaperGallery = WallpaperGalleryService(library: wallpaperLibrary) { [weak self] in self?.reloadWallpaperLibrary() }
     /// Ajustes › Agentes: servidor local, sessões dos agentes, cards e MCP.
     private(set) lazy var agents = AgentsController(store: store, manager: self)
+    /// Ajustes › Tela de bloqueio: foto parada do papel de parede como papel de parede do macOS.
+    let lockScreen = LockScreenController()
+    /// O que a última foto usou por tela; mudou, refaz.
+    private var lockScreenContent: [String: WallpaperPageDefinition] = [:]
 
     init(store: ScreenStore) {
         self.store = store
@@ -81,6 +85,7 @@ final class WallpaperManager {
         energy.settings = store.pageSettings.energy
         lastReducedMotion = energy.reducedMotion
         energy.onChange = { [weak self] in self?.applyEnergy() }
+        startLockScreen()
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -126,6 +131,8 @@ final class WallpaperManager {
         } else {
             weather.apply(enabled: false, latitude: page.latitude, longitude: page.longitude)
         }
+        lockScreen.settings = page.lockScreen
+        lockScreenContentMaybeChanged()
     }
 
     /// Registra as telas conectadas e, se ativado, cria janelas para as novas,
@@ -168,6 +175,71 @@ final class WallpaperManager {
         }
         connected = seen
         applyEnergy()
+        lockScreenContentMaybeChanged()
+    }
+
+    // MARK: - Tela de bloqueio
+
+    private func startLockScreen() {
+        lockScreen.settings = store.pageSettings.lockScreen
+        lockScreen.jobs = { [weak self] in self?.lockScreenJobs() ?? [] }
+        lockScreen.screens = { [weak self] in
+            guard let self else { return [:] }
+            return Dictionary(uniqueKeysWithValues: self.connected.compactMap { info in self.nsScreen(for: info).map { (info.id, $0) } })
+        }
+        lockScreen.system = { [weak self] in self?.monitor.latest }
+        lockScreen.conditions = { [weak self] in
+            guard let now = self?.energy.conditions else { return LockScreenConditions() }
+            let lowBattery = now.onBattery && (now.percent ?? 100) < EnergySettings.lowBattery
+            return LockScreenConditions(locked: now.away, displaysAsleep: now.away, saving: now.lowPowerMode || lowBattery)
+        }
+    }
+
+    /// Telas com a página padrão e um papel de parede que serve para a tela de bloqueio, no modo da foto:
+    /// sem widgets nem agenda, movimento reduzido e as opções de `lockScreen` (sem relógio, sem faixa...).
+    private func lockScreenJobs() -> [LockScreenJob] {
+        connected.compactMap { info in
+            guard let screen = nsScreen(for: info), let wallpaper = lockScreenDefinition(for: info) else { return nil }
+            let context = DeskContext(
+                screen: .init(id: info.id, name: info.name, index: info.index),
+                space: nil,
+                interactive: false,
+                settings: store.pageSettings,
+                weather: weather.latest,
+                format: store.pageSettings.formats.resolved(system: .current),
+                reducedMotion: true,
+                wallpaper: wallpaper
+            )
+            return LockScreenJob(screenID: info.id, screen: screen, context: context)
+        }
+    }
+
+    private func lockScreenDefinition(for info: ConnectedScreen) -> WallpaperPageDefinition? {
+        guard resolvedURL(for: info.id) == nil,
+              let id = store.pageSettings.wallpaperId, !id.isEmpty,
+              let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
+        return WallpaperPageDefinition.lockScreen(item, chosen: store.pageSettings.wallpaperOptions)
+    }
+
+    /// Papel de parede, opções, arquivo ou telas mudaram: a foto fica velha, refaz já (com a função ligada).
+    private func lockScreenContentMaybeChanged() {
+        var content: [String: WallpaperPageDefinition] = [:]
+        for info in connected {
+            if let definition = lockScreenDefinition(for: info) { content[info.id] = definition }
+        }
+        guard content != lockScreenContent else { return }
+        lockScreenContent = content
+        lockScreen.contentChanged()
+    }
+
+    /// `ConnectedScreen.index` é a posição em `NSScreen.screens` (1 = principal) da última sincronização;
+    /// confere o UUID (dois monitores iguais podem ter o mesmo, por isso a posição vem antes).
+    private func nsScreen(for info: ConnectedScreen) -> NSScreen? {
+        let screens = NSScreen.screens
+        if screens.indices.contains(info.index - 1), screens[info.index - 1].stableID == info.displayUUID {
+            return screens[info.index - 1]
+        }
+        return screens.first { $0.stableID == info.displayUUID }
     }
 
     /// Pausa ou retoma cada tela conforme Ajustes › Energia; no modo interação, nunca pausa.
@@ -346,6 +418,7 @@ final class WallpaperManager {
     func reloadWallpaperLibrary() {
         wallpaperLibrary.reload()
         refreshContexts()
+        lockScreenContentMaybeChanged()
         NotificationCenter.default.post(name: .deskwebWallpaperLibraryChanged, object: nil)
     }
 

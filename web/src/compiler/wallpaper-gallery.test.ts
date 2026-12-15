@@ -15,6 +15,7 @@ interface IndexEntry {
   category: string
   version: string
   file: string
+  lockScreen?: boolean
 }
 
 const index = JSON.parse(readFileSync(resolve(WALLPAPERS_DIR, 'index.json'), 'utf8')) as {
@@ -63,6 +64,8 @@ describe('wallpapers/index.json', () => {
       expect(compiled.manifest.name).toBe(entry.name)
       expect(compiled.manifest.category).toBe(entry.category)
       expect(compiled.manifest.version).toBe(entry.version)
+      // A marca da Galeria (tela de bloqueio) bate com o manifesto.
+      expect(Boolean(compiled.manifest.lockScreen)).toBe(Boolean(entry.lockScreen))
 
       const defaults: Record<string, unknown> = {}
       for (const [key, spec] of Object.entries(compiled.manifest.options)) {

@@ -27,6 +27,13 @@ public struct WallpaperPageDefinition: Codable, Equatable {
         self.options = wallpaper.compiled?.manifest.resolve(chosen) ?? (chosen ?? [:])
         self.error = wallpaper.error?.localizedDescription
     }
+
+    /// Versão para a foto da tela de bloqueio; nil quando o papel de parede não serve para ela.
+    public static func lockScreen(_ wallpaper: LibraryWallpaper, chosen: [String: WallpaperOptionValue]? = nil) -> WallpaperPageDefinition? {
+        guard let compiled = wallpaper.compiled, compiled.manifest.lockScreen != nil else { return nil }
+        return WallpaperPageDefinition(id: wallpaper.id, name: wallpaper.title, code: compiled.code, css: compiled.css,
+                                       options: compiled.manifest.resolveForLockScreen(chosen))
+    }
 }
 
 /// O que a página recebe sobre onde está: tela, workspace (Space) e modo interação.

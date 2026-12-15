@@ -202,6 +202,11 @@ final class WallpaperCoreTests: XCTestCase {
                 XCTAssertEqual(compiled.manifest.name, entry.name)
                 XCTAssertEqual(compiled.manifest.category, entry.category)
                 XCTAssertFalse(compiled.code.isEmpty)
+                // A marca da Galeria bate com o manifesto; nos que servem, o relógio sai da foto.
+                XCTAssertEqual(compiled.manifest.lockScreen != nil, entry.lockScreen, entry.id)
+                if entry.lockScreen {
+                    XCTAssertEqual(compiled.manifest.resolveForLockScreen(nil)["clock"], .bool(false), entry.id)
+                }
             case .failure(let error):
                 XCTFail("Falha ao compilar \(entry.file): \(error)")
             }

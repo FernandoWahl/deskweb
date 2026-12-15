@@ -2,7 +2,7 @@
 // Lab: abre qualquer papel de parede ou widget da Galeria no navegador, compilado na hora com o
 // compilador do app, com as opções do manifesto num painel e dados falsos do Mac (mock).
 // Atalhos: H esconde/mostra o painel, [ e ] vão para o item anterior/seguinte.
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { createDeskweb } from '../deskweb/useDeskweb'
 import { installMock } from '../deskweb/mock'
 import type { WidgetOptionValue } from '../deskweb/types'
@@ -16,6 +16,7 @@ import { wallpaperEntries, widgetEntries } from './sources'
 import SkyDebugMenu from '../sky/SkyDebugMenu.vue'
 import type { RareEventId } from '../sky/debug'
 import { labModules, skyLandscape, skyRareEvent, skySearch } from './skyOverride'
+import { REDUCE_MOTION_CLASS } from '../sky/recurring'
 
 const DEFAULT_LOCATION = { lat: -23.55, lon: -46.63, city: 'São Paulo' }
 
@@ -42,6 +43,8 @@ const query = ref('')
 const panelOpen = ref(true)
 const reducedMotion = ref(false)
 const plainBackground = ref(params.get('bg') === 'plain')
+// Como a foto da tela de bloqueio sai: opções de `lockScreen` do manifesto, movimento reduzido e sem widgets.
+const lockScreen = ref(params.get('lock') === '1')
 // Query do menu "Debug da Cena" (hora, velocidade, clima, lua...), guardada em ?sky= na URL do Lab.
 skySearch.value = params.get('sky') ?? ''
 let rareSeq = 0
@@ -49,7 +52,7 @@ function triggerRare(kind: RareEventId) {
   skyRareEvent.value = { seq: ++rareSeq, kind }
 }
 
-watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch], () => {
+watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch, lockScreen], () => {
   const next = new URLSearchParams()
   next.set('tab', tab.value)
   if (wallpaperId.value) next.set('wallpaper', wallpaperId.value)
@@ -57,6 +60,7 @@ watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch], () => {
   if (alert.value) next.set('demo', 'alert')
   if (plainBackground.value) next.set('bg', 'plain')
   if (skySearch.value) next.set('sky', skySearch.value)
+  if (lockScreen.value) next.set('lock', '1')
   history.replaceState(null, '', `${location.pathname}?${next}`)
 })
 
@@ -179,10 +183,20 @@ const onResize = () => (screenSize.value = { width: window.innerWidth, height: w
 onMounted(() => window.addEventListener('resize', onResize))
 onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
+const lockScreenOptions = computed(() => {
+  const result = wallpaperResult.value
+  return result?.ok && result.kind === 'wallpaper' ? result.manifest.lockScreen?.options ?? null : null
+})
+/** O papel de parede escolhido serve para a tela de bloqueio (tem `lockScreen` no manifesto). */
+const lockScreenReady = computed(() => lockScreenOptions.value !== null)
+const lockScreenOn = computed(() => lockScreen.value && lockScreenReady.value && tab.value === 'wallpaper')
+const motionReduced = computed(() => reducedMotion.value || lockScreenOn.value)
+watchEffect(() => document.documentElement.classList.toggle(REDUCE_MOTION_CLASS, motionReduced.value))
+
 const wallpaperProps = computed<WallpaperProps>(() => {
   const city = wallpaperValues.value.city as { city?: string; lat?: number; lon?: number } | undefined
   return {
-    options: wallpaperValues.value,
+    options: lockScreenOn.value ? { ...wallpaperValues.value, ...lockScreenOptions.value } : wallpaperValues.value,
     system: desk.system.value,
     context: desk.context.value,
     weather: desk.context.value?.weather ?? null,
@@ -190,7 +204,7 @@ const wallpaperProps = computed<WallpaperProps>(() => {
       ? { lat: city.lat, lon: city.lon, city: city.city || DEFAULT_LOCATION.city }
       : DEFAULT_LOCATION,
     format: fmt(),
-    reducedMotion: reducedMotion.value,
+    reducedMotion: motionReduced.value,
     screen: screenSize.value,
   }
 })
@@ -337,6 +351,9 @@ function toggleChoice(key: string, value: string, on: boolean) {
         <h4>Simulação</h4>
         <label class="row"><input v-model="alert" type="checkbox" /> Mac sob carga (CPU alta, bateria fraca)</label>
         <label class="row"><input v-model="reducedMotion" type="checkbox" /> Reduzir movimento</label>
+        <label v-if="tab === 'wallpaper'" class="row" :title="lockScreenReady ? '' : 'Este papel de parede não tem lockScreen no manifesto'">
+          <input v-model="lockScreen" type="checkbox" :disabled="!lockScreenReady" /> Tela de bloqueio (como a foto sai)
+        </label>
         <label v-if="tab === 'widget'" class="row"><input v-model="plainBackground" type="checkbox" /> Fundo liso (sem papel de parede)</label>
       </section>
 

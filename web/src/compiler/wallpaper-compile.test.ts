@@ -85,6 +85,28 @@ describe('compileWallpaper (.wallpaper.vue)', () => {
     expect(badRange.ok).toBe(false)
   })
 
+  it('lockScreen: troca só opções declaradas; true vale sem trocas; ausente não serve', () => {
+    const opts = `"options": { "clock": { "type": "toggle", "label": "Relógio", "default": true } }`
+    const ok = compileWallpaper(
+      `<wallpaper>{ "name": "X", ${opts}, "lockScreen": { "options": { "clock": false } } }</wallpaper><template><div /></template>`,
+      'a.wallpaper.vue',
+    )
+    expect(ok.ok && ok.manifest.lockScreen).toEqual({ options: { clock: false } })
+
+    const plain = compileWallpaper(`<wallpaper>{ "name": "X", "lockScreen": true }</wallpaper><template><div /></template>`, 'b.wallpaper.vue')
+    expect(plain.ok && plain.manifest.lockScreen).toEqual({ options: {} })
+
+    const none = compileWallpaper(`<wallpaper>{ "name": "X" }</wallpaper><template><div /></template>`, 'c.wallpaper.vue')
+    expect(none.ok && none.manifest.lockScreen).toBeUndefined()
+
+    const unknown = compileWallpaper(
+      `<wallpaper>{ "name": "X", ${opts}, "lockScreen": { "options": { "seconds": false } } }</wallpaper><template><div /></template>`,
+      'd.wallpaper.vue',
+    )
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) expect(unknown.message).toContain('lockScreen.options.seconds')
+  })
+
   it('bloqueia imports fora da lista permitida informando a linha', () => {
     const badImport = compileWallpaper(
       `<wallpaper>{ "name": "X" }</wallpaper>

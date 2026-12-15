@@ -3,10 +3,11 @@
   "name": "Céu · Cidade",
   "description": "Horizonte urbano com janelas pela CPU, avenida pela rede, metrô aéreo, helicóptero e cliques.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "building.2",
   "capabilities": ["location", "weather", "system", "network", "agents"],
   "interactive": true,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

@@ -176,6 +176,7 @@ final class SettingsModel: ObservableObject {
     }
     var weather: WeatherMonitor { manager.weather }
     var energy: EnergyController { manager.energy }
+    var lockScreen: LockScreenController { manager.lockScreen }
     var gallery: GalleryService { manager.gallery }
     var wallpaperGallery: WallpaperGalleryService { manager.wallpaperGallery }
     var agents: AgentsController { manager.agents }

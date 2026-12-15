@@ -14,6 +14,8 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
     public var network: Bool
     public var interactive: Bool
     public var capabilities: [WallpaperCapability]
+    /// Serve para a tela de bloqueio (o manifesto tem `lockScreen`).
+    public var lockScreen: Bool
     public var changes: String?
     public var author: String?
     public var github: String?
@@ -22,7 +24,7 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
 
     public init(id: String, name: String, description: String, category: WallpaperCategory, version: String,
                 file: String, icon: String = "photo", network: Bool = false, interactive: Bool = false,
-                capabilities: [WallpaperCapability] = [], changes: String? = nil, author: String? = nil,
+                capabilities: [WallpaperCapability] = [], lockScreen: Bool = false, changes: String? = nil, author: String? = nil,
                 github: String? = nil, preview: String? = nil, localized: [String: GalleryText]? = nil) {
         self.id = id
         self.name = name
@@ -34,6 +36,7 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
         self.network = network
         self.interactive = interactive
         self.capabilities = capabilities
+        self.lockScreen = lockScreen
         self.changes = changes
         self.author = author
         self.github = github
@@ -53,6 +56,7 @@ public struct WallpaperGalleryEntry: Codable, Equatable, Identifiable {
         network = try c.decodeIfPresent(Bool.self, forKey: .network) ?? false
         interactive = try c.decodeIfPresent(Bool.self, forKey: .interactive) ?? false
         capabilities = try c.decodeIfPresent([WallpaperCapability].self, forKey: .capabilities) ?? []
+        lockScreen = try c.decodeIfPresent(Bool.self, forKey: .lockScreen) ?? false
         changes = try c.decodeIfPresent(String.self, forKey: .changes)
         author = try c.decodeIfPresent(String.self, forKey: .author)
         github = try c.decodeIfPresent(String.self, forKey: .github)

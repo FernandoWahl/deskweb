@@ -3,10 +3,11 @@
   "name": "Céu · Campo",
   "description": "Pradaria com árvore solitária e balanço, cerca de madeira, catavento pela CPU, cavalo e vaga-lumes.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "leaf",
   "capabilities": ["location", "weather", "system"],
   "interactive": false,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

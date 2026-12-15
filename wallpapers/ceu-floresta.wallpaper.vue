@@ -3,10 +3,11 @@
   "name": "Céu · Floresta",
   "description": "Floresta com raios de sol, torre de rádio, cabana com fogueira ligada à CPU e fauna silvestre.",
   "category": "sky",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "tree",
   "capabilities": ["location", "weather", "system"],
   "interactive": false,
+  "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
       "type": "city",

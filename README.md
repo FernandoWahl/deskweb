@@ -43,6 +43,7 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code, do Codex, do Cursor e do Antigravity (`agy`) está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
+- **Tela de bloqueio**: uma foto parada do céu, sem relógio nem faixa de informações, vira o papel de parede do macOS e aparece na tela de bloqueio e na de login. Atualiza a cada 2, 5, 10 ou 15 minutos e ao bloquear; ao desligar, volta o papel de parede de antes.
 - **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
 
 ## Instalar
