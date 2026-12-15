@@ -1,0 +1,46 @@
+# SonarQube Cloud: análise do código (Swift, TypeScript e Vue) com cobertura dos testes.
+# Roda em push na main e em pull request. Precisa do segredo SONAR_TOKEN no repositório e da
+# análise automática desligada no projeto do SonarQube Cloud (as duas não podem rodar juntas).
+# Configuração da análise: sonar-project.properties. Cobertura: scripts/coverage-sonar.sh.
+name: Sonar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  sonar:
+    # macOS: o pacote Swift usa AppKit e só compila no Mac.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # histórico completo: o Sonar usa o blame para saber o que é código novo
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Dependências da web e compilador de widgets
+        # Os testes Swift da biblioteca de widgets rodam o widget-compiler.js gerado aqui.
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build:compiler
+
+      - name: Testes com cobertura
+        run: ./scripts/coverage-sonar.sh
+
+      - name: SonarQube Cloud
+        # Pull requests de forks não recebem o segredo; a análise roda só no repositório.
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

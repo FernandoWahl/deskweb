@@ -38,6 +38,14 @@ open build/DeskWeb.app
 ```
 Sair: menu do ícone → "Sair do DeskWeb" (ou `pkill -x DeskWeb`).
 
+### Qualidade (SonarQube Cloud)
+A cada push na `main` e em pull request, o workflow `.github/workflows/sonar.yml` roda os testes com cobertura e manda a análise para o [SonarQube Cloud](https://sonarcloud.io) (organização e projeto em `sonar-project.properties`). Para ver a cobertura localmente:
+```zsh
+./scripts/coverage-sonar.sh   # coverage/swift.xml (núcleo Swift) e coverage/web.info (páginas)
+open web/coverage/lcov-report/index.html
+```
+A cobertura conta o núcleo (`DeskWebCore`) e as páginas; as telas do app (`Sources/DeskWeb`), o Lab e os scripts ficam de fora. O token fica só no segredo `SONAR_TOKEN` do repositório.
+
 ### Lançar uma versão
 1. Suba `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data).
 2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64) e `dist/DeskWeb-<versão>.dmg` com o `.sha256`.

@@ -6,3 +6,7 @@ dist/
 
 # Índice local do CKB (análise de código)
 .ckb/
+
+# Cobertura (Vitest e swift test), gerada para o SonarQube Cloud
+web/coverage/
+coverage/
