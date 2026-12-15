@@ -12,5 +12,12 @@ export default defineConfig({
   server: { fs: { allow: ['..'] } },
   test: {
     environment: 'happy-dom',
+    // `npm run coverage` gera coverage/lcov.info, que o SonarQube Cloud lê na CI.
+    coverage: {
+      provider: 'v8',
+      reporter: ['lcov', 'text-summary'],
+      include: ['src/**/*.{ts,vue}'],
+      exclude: ['src/**/*.test.ts'],
+    },
   },
 })
