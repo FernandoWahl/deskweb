@@ -173,6 +173,8 @@ const weatherScene = computed(() =>
 const effects = computed(() => (props.weatherEffects ? weatherScene.value : null))
 // No deserto não chove nem fica nublado: o clima vira poeira, virga, tempestade de areia, miragem...
 const dunes = computed(() => props.landscape === 'dunes')
+/** Paisagens sem árvores: nelas o vento não traz folhas. */
+const LEAFLESS: readonly Landscape[] = ['sea', 'dunes', 'glacier']
 const desert = computed(() =>
   dunes.value
     ? desertWeather(effects.value, {
@@ -604,6 +606,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :height="size.height"
       :paused="paused"
       :often="meteorsOften"
+      :leaves="!LEAFLESS.includes(landscape)"
     />
 
     <header v-if="showClock || showDate || showPlace || contextLabel" class="head">
