@@ -87,7 +87,8 @@ describe('cena', () => {
 
 describe('textos', () => {
   const base: SkyState = {
-    sunAltitude: 20, morning: false, sunArc: 0.8, moonArc: null,
+    sunAltitude: 20, morning: false, sunArc: 0.8,
+    moon: { altitude: -10, azimuth: 100, declination: 5 }, sun: { altitude: 20, azimuth: 250, declination: -23 },
     sunrise: new Date('2026-12-10T08:15:00Z'), sunset: new Date('2026-12-10T21:46:00Z'),
     solarNoon: new Date('2026-12-10T15:00:00Z'), moonPhaseAngle: 100, moonIllumination: 0.6,
     nextQuarter: { quarter: 2, date: new Date('2026-12-14T12:00:00Z') },

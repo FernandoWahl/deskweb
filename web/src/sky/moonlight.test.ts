@@ -14,6 +14,12 @@ describe('moonVisibility', () => {
     expect(moonVisibility(40, 0.05).disc).toBe(0)
   })
 
+  it('lua nova: nada à noite; lua bem fina, só um pouco', () => {
+    expect(moonVisibility(-20, 0)).toEqual({ night: 0, disc: 0 })
+    expect(moonVisibility(-20, 0.03).night).toBeCloseTo(0.5)
+    expect(moonVisibility(-20, 0.1).night).toBe(1)
+  })
+
   it('no crepúsculo passa da lua de dia para a da noite sem pular', () => {
     const v = moonVisibility(-3, 0.6)
     expect(v.night).toBeCloseTo(0.5)

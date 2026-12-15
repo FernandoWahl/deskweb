@@ -273,10 +273,20 @@ const lockScreenOn = computed(() => lockScreen.value && lockScreenReady.value &&
 const motionReduced = computed(() => reducedMotion.value || lockScreenOn.value)
 watchEffect(() => document.documentElement.classList.toggle(REDUCE_MOTION_CLASS, motionReduced.value))
 
+/** Lugar escolhido no Debug da Cena (`lat`, `lon` e `city` no ?sky=): vence a opção de cidade do papel de parede. */
+const debugPlace = computed(() => {
+  const q = new URLSearchParams(skySearch.value)
+  const lat = Number.parseFloat(q.get('lat') ?? '')
+  const lon = Number.parseFloat(q.get('lon') ?? '')
+  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, city: q.get('city') || '' } : null
+})
+
 const wallpaperProps = computed<WallpaperProps>(() => {
-  const city = wallpaperValues.value.city as { city?: string; lat?: number; lon?: number } | undefined
+  const city = (debugPlace.value ?? wallpaperValues.value.city) as { city?: string; lat?: number; lon?: number } | undefined
+  // O papel de parede prefere a opção `city` ao `location`: o lugar do Debug substitui as duas.
+  const values = debugPlace.value ? { ...wallpaperValues.value, city: debugPlace.value } : wallpaperValues.value
   return {
-    options: lockScreenOn.value ? { ...wallpaperValues.value, ...lockScreenOptions.value } : wallpaperValues.value,
+    options: lockScreenOn.value ? { ...values, ...lockScreenOptions.value } : values,
     system: desk.system.value,
     context: desk.context.value,
     weather: desk.context.value?.weather ?? null,

@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDeskweb } from '../deskweb/useDeskweb'
 import { computeSky, phaseName, type Location } from './astro'
 import { arcFor, arcPath, makeStars, pointOnArc } from './geometry'
+import { moonPlacement } from './skypath'
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
@@ -166,16 +167,15 @@ const moonIllumination = computed(() =>
   props.moonPhaseOverride != null ? moonIlluminationForAngle(props.moonPhaseOverride) : sky.value.moonIllumination,
 )
 const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
-// Quando a fase da lua é forçada no debug à noite, garante que ela fique visível no céu mesmo se estivesse abaixo do horizonte.
-const effectiveMoonArc = computed(() =>
-  sky.value.moonArc !== null ? sky.value.moonArc : props.moonPhaseOverride != null ? 0.56 : null,
-)
-const moonPoint = computed(() => (effectiveMoonArc.value === null ? null : pointOnArc(arc.value, effectiveMoonArc.value)))
+// Lua no caminho real (altura e direção de verdade). Com a fase forçada no debug e a lua abaixo do
+// horizonte, ela fica num ponto fixo (40° de altura, um pouco à direita) para continuar visível.
+const moonPlace = computed(() => moonPlacement(sky.value, props.location.lat, arc.value, props.moonPhaseOverride != null))
+const moonPoint = computed(() => moonPlace.value.point)
 /** Estrelas cadentes só com a noite fechada (estrelas no brilho máximo). */
 // Lua: com o brilho todo à noite (halo, reflexo); de dia, se estiver no céu, pálida e sem o lado escuro.
 const moonSeen = computed(() => moonVisibility(sky.value.sunAltitude, moonIllumination.value))
-const moonOpacity = computed(() => moonSeen.value.night * veil.value)
-const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value)
+const moonOpacity = computed(() => moonSeen.value.night * veil.value * moonPlace.value.visible)
+const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value * moonPlace.value.visible)
 
 // ——— Clima ———
 const weatherScene = computed(() =>
@@ -602,11 +602,13 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       />
       <MoonDisc
         class="body"
-        :style="{ ...at(moonPoint), opacity: moonDiscOpacity }"
+        :style="{ ...at(moonPoint), opacity: moonDiscOpacity, transform: `translate(-50%, -50%) scale(${moonPlace.scale})` }"
         :size="64"
         :illumination="moonIllumination"
         :phase-angle="moonPhaseAngle"
         :latitude="location.lat"
+        :tilt="moonPlace.tilt"
+        :warm="moonPlace.warm"
         shadow="#0d1430"
         :dark-side="moonSeen.night"
         :glow="moonSeen.night > 0.5"
