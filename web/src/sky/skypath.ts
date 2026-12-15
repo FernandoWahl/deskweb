@@ -33,6 +33,8 @@ export interface SkyPoint {
   y: number
   /** 0–1: 0 abaixo do horizonte ou atrás de quem olha; esmaece na transição. */
   visible: number
+  /** Negativo quando o astro está atrás de quem olha (aí `x` dobra de volta e não serve de direção). */
+  depth: number
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
@@ -53,7 +55,7 @@ export function skyPoint(pos: HorizonPosition, latitude: number, arc: Arc): SkyP
   const xn = (side * Math.sin(phi) * Math.cos(alt)) / EDGE
   const depth = Math.cos(phi) * Math.cos(alt)
   const visible = pos.altitude < HORIZON ? 0 : clamp01((depth + FADE) / FADE)
-  return { x: arc.cx + arc.radius * xn, y: arc.baseY - arc.radius * Math.sin(alt), visible }
+  return { x: arc.cx + arc.radius * xn, y: arc.baseY - arc.radius * Math.sin(alt), visible, depth }
 }
 
 function unit(altitude: number, azimuth: number): Vec {
@@ -67,7 +69,8 @@ const cross = ([ax, ay, az]: Vec, [bx, by, bz]: Vec): Vec => [ay * bz - az * by,
 const dot = ([ax, ay, az]: Vec, [bx, by, bz]: Vec) => ax * bx + ay * by + az * bz
 
 /**
- * Para que lado da lua fica o sol, como quem olha para a lua de verdade vê (sem o espelhamento da cena):
+ * Para que lado da lua fica o sol, como quem olha para a lua de verdade vê (sem o espelhamento da cena;
+ * a cena usa `sceneLimbAngle`):
  * ângulo na tela em graus, 0 = luz da direita, 90 = luz de baixo (y cresce para baixo).
  * É isso que deixa a crescente "deitada" perto do Equador e "em pé" em latitudes altas.
  */
@@ -95,30 +98,64 @@ export interface MoonPlacement {
   warm: number
 }
 
-/** Posição fixa da lua quando a fase é forçada no debug e ela está abaixo do horizonte. */
-const FORCED_MOON = { altitude: 40, scale: 1, warm: 0 }
-
 /** Tudo o que a cena precisa para desenhar a lua grande: ponto, visibilidade, inclinação da luz e lua baixa. */
-export function moonPlacement(
-  sky: Pick<SkyState, 'moon' | 'sun'>,
-  latitude: number,
-  arc: Arc,
-  forced = false,
-): MoonPlacement {
+export function moonPlacement(sky: Pick<SkyState, 'moon' | 'sun'>, latitude: number, arc: Arc): MoonPlacement {
   const p = skyPoint(sky.moon, latitude, arc)
-  if (p.visible > 0) {
-    const low = lowMoon(sky.moon.altitude)
-    // Com a fase forçada, a luz não segue o sol de verdade (seria de outra fase): volta ao lado pela fase.
-    const tilt = forced ? null : brightLimbAngle(sky.moon, sky.sun)
-    return { point: { x: p.x, y: p.y }, visible: p.visible, tilt, ...low }
+  if (p.visible <= 0) return { point: null, visible: 0, tilt: null, scale: 1, warm: 0 }
+  return { point: { x: p.x, y: p.y }, visible: p.visible, tilt: sceneLimbAngle(sky, latitude, arc, p), ...lowMoon(sky.moon.altitude) }
+}
+
+/**
+ * Para que lado da lua fica o sol na cena. Como a cena pode estar espelhada (nascente sempre à
+ * esquerda), a luz aponta para o sol desenhado na tela, mesmo abaixo do horizonte. Com o sol atrás de
+ * quem olha (fora da tela), vale a direção real, espelhada junto com a lua.
+ */
+function sceneLimbAngle(sky: Pick<SkyState, 'moon' | 'sun'>, latitude: number, arc: Arc, moon: SkyPoint): number {
+  const sun = skyPoint(sky.sun, latitude, arc)
+  if (sun.depth > -0.05) return Math.atan2(sun.y - moon.y, sun.x - moon.x) / DEG
+  const real = brightLimbAngle(sky.moon, sky.sun)
+  return culminatesSouth(sky.moon.declination, latitude) ? real : 180 - real
+}
+
+/** Dia lunar (de uma passagem da lua pelo meridiano à seguinte), em ms. */
+const LUNAR_DAY = 24.84 * 3_600_000
+
+/**
+ * Lua com a fase forçada no debug: uma lua de fase θ fica θ graus a leste do sol, então passa pelo céu
+ * com θ/360 de dia lunar de atraso. Dá o instante em que o sol estava onde essa lua está agora.
+ */
+export function forcedMoonTime(now: Date, phaseAngle: number): Date {
+  const angle = ((phaseAngle % 360) + 360) % 360
+  return new Date(now.getTime() - (angle / 360) * LUNAR_DAY)
+}
+
+/** O sol na tela: ponto (null se não aparece) e quanto aparece (esmaece atrás de quem olha). */
+export function sunPlacement(sky: Pick<SkyState, 'sun'>, latitude: number, arc: Arc): { point: { x: number; y: number } | null; visible: number } {
+  const p = skyPoint(sky.sun, latitude, arc)
+  return p.visible > 0 ? { point: { x: p.x, y: p.y }, visible: p.visible } : { point: null, visible: 0 }
+}
+
+/**
+ * Traço SVG pelos pontos visíveis (um segmento por trecho contínuo). Serve para o caminho do sol no dia
+ * e para o analema; um salto grande na tela (astro passando por trás) também corta o traço.
+ */
+export function tracePath(positions: HorizonPosition[], latitude: number, arc: Arc, join = true): string {
+  let d = ''
+  let last: SkyPoint | null = null
+  for (const pos of positions) {
+    const p = skyPoint(pos, latitude, arc)
+    if (p.visible < 0.5) {
+      last = null
+      continue
+    }
+    const jump = last && Math.hypot(p.x - last.x, p.y - last.y) > arc.radius * 0.5
+    d += `${join && last && !jump ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)} `
+    last = p
   }
-  if (!forced) return { point: null, visible: 0, tilt: null, scale: 1, warm: 0 }
-  const a = FORCED_MOON.altitude * DEG
-  return {
-    point: { x: arc.cx + arc.radius * 0.3, y: arc.baseY - arc.radius * Math.sin(a) },
-    visible: 1,
-    tilt: null,
-    scale: FORCED_MOON.scale,
-    warm: FORCED_MOON.warm,
-  }
+  return d.trim()
+}
+
+/** Pontos visíveis (para o analema, desenhado como contas). */
+export function tracePoints(positions: HorizonPosition[], latitude: number, arc: Arc): { x: number; y: number }[] {
+  return positions.map((pos) => skyPoint(pos, latitude, arc)).filter((p) => p.visible >= 0.5).map(({ x, y }) => ({ x, y }))
 }

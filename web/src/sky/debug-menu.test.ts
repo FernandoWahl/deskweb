@@ -29,6 +29,7 @@ describe('modo debug e menu colapsável', () => {
       agents: 'working',
       moonPhase: 180,
       meteorsOften: true,
+      analemma: false,
     })
   })
 

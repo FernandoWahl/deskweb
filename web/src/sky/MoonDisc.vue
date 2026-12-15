@@ -6,14 +6,15 @@ const props = defineProps<{
   size: number
   illumination: number
   phaseAngle: number
-  latitude: number
+  /** Não muda mais o desenho (a cena segue a convenção do nascente à esquerda); fica por compatibilidade. */
+  latitude?: number
   shadow: string
   glow?: boolean
   /** 0–1: quanto aparece o lado escuro (de dia ele some no azul do céu, como na lua de verdade). Padrão 1. */
   darkSide?: number
   /**
    * Direção do sol vista da lua, em graus na tela (0 = luz da direita, 90 = de baixo), como em
-   * `brightLimbAngle`. Sem ela, a luz vem da direita ou da esquerda pela fase e pela latitude.
+   * `sceneLimbAngle` (no skypath). Sem ela, a luz vem da direita (crescente) ou da esquerda (minguante).
    */
   tilt?: number | null
   /** 0–1: lua baixa no horizonte, mais alaranjada. */
@@ -28,8 +29,9 @@ const tilted = computed(() => props.tilt != null)
 const litRight = computed(() => {
   // Com `tilt`, a face é desenhada iluminada à direita e a máscara gira até o sol.
   if (tilted.value) return true
-  const waxing = angle.value < 180
-  return props.latitude < 0 ? !waxing : waxing
+  // Convenção da cena (nascente à esquerda, espelhada no hemisfério sul): o sol da tarde fica à
+  // direita, então a crescente acende à direita em qualquer latitude.
+  return angle.value < 180
 })
 /** Direção da luz solar no disco (+1 = luz vem da direita, -1 = luz vem da esquerda). */
 const lightDir = computed(() => (litRight.value ? 1 : -1))

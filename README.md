@@ -25,7 +25,7 @@ Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 
 | Página | O que mostra |
 |---|---|
-| **Céu ao vivo** | O céu do seu lugar na hora certa: cor pela altura do sol, sol e lua no arco, fase da lua, nascer e pôr, tempo agora e paisagens (montanhas, dunas, mar, cidade…) |
+| **Céu ao vivo** | O céu do seu lugar na hora certa: cor pela altura do sol, sol e lua no caminho real do céu (altura e direção de verdade para o lugar e a data), fase da lua, nascer e pôr, tempo agora e paisagens (montanhas, dunas, mar, cidade…) |
 | **Painel do Mac** | CPU, memória, rede, disco, energia e sistema em cartões que se atualizam sozinhos |
 | **Relógio clássico** | Relógio, data e o número da tela e da mesa |
 

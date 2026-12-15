@@ -35,6 +35,7 @@ export function skyOverrides(search: string): Record<string, unknown> {
   if (has('place', 'text')) out.showPlace = options.place
   if (has('info', 'text')) out.info = options.info
   if (has('sunpath')) out.sunPath = options.sunPath
+  if (has('analemma')) out.analemma = debug.analemma
   return out
 }
 

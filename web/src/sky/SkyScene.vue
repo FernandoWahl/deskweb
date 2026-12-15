@@ -3,9 +3,9 @@ import { fmt } from '../i18n/format'
 import { t } from '../i18n/messages'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDeskweb } from '../deskweb/useDeskweb'
-import { computeSky, phaseName, type Location } from './astro'
-import { arcFor, arcPath, makeStars, pointOnArc } from './geometry'
-import { moonPlacement } from './skypath'
+import { analemmaPositions, computeSky, phaseName, sunDayPath, sunPositionAt, type Location } from './astro'
+import { arcFor, makeStars } from './geometry'
+import { forcedMoonTime, moonPlacement, sunPlacement, tracePath, tracePoints } from './skypath'
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
@@ -57,6 +57,8 @@ const props = withDefaults(
     landscape?: Landscape
     /** Pontilhado do caminho do sol. */
     sunPath?: boolean
+    /** Debug: o 8 do sol nesta hora do relógio ao longo do ano. */
+    analemma?: boolean
     /** Tempo atual; `forced` quando veio de `?weather=`. */
     weather?: { snapshot: WeatherSnapshot; forced: boolean } | null
     weatherEffects?: boolean
@@ -80,6 +82,7 @@ const props = withDefaults(
     meteorsOften: false,
     landscape: DEFAULT_LANDSCAPE,
     sunPath: true,
+    analemma: false,
     weather: null,
     weatherEffects: true,
     weatherInfo: true,
@@ -166,10 +169,30 @@ const moonPhaseAngle = computed(() => props.moonPhaseOverride ?? sky.value.moonP
 const moonIllumination = computed(() =>
   props.moonPhaseOverride != null ? moonIlluminationForAngle(props.moonPhaseOverride) : sky.value.moonIllumination,
 )
-const sunPoint = computed(() => (sky.value.sunArc === null ? null : pointOnArc(arc.value, sky.value.sunArc)))
+// Sol no caminho real (altura e direção de verdade); esmaece se passa baixo atrás de quem olha (sol da meia-noite).
+const sunPlace = computed(() => sunPlacement(sky.value, props.location.lat, arc.value))
+const sunPoint = computed(() => sunPlace.value.point)
+/** Caminho pontilhado: o do dia de hoje, calculado uma vez por dia (ou ao trocar de lugar ou de tamanho). */
+const dayKey = computed(() => now.value.toDateString())
+const sunTrail = computed(() => {
+  void dayKey.value
+  return tracePath(sunDayPath(now.value, props.location), props.location.lat, arc.value)
+})
+/** Analema (debug): o sol nesta hora do relógio, semana a semana no ano; recalcula a cada minuto. */
+const analemmaKey = computed(() => (props.analemma ? `${now.value.getFullYear()} ${now.value.getHours()}:${now.value.getMinutes()}` : ''))
+const analemmaDots = computed(() => {
+  if (!analemmaKey.value) return []
+  return tracePoints(analemmaPositions(now.value, props.location), props.location.lat, arc.value)
+})
 // Lua no caminho real (altura e direção de verdade). Com a fase forçada no debug e a lua abaixo do
 // horizonte, ela fica num ponto fixo (40° de altura, um pouco à direita) para continuar visível.
-const moonPlace = computed(() => moonPlacement(sky.value, props.location.lat, arc.value, props.moonPhaseOverride != null))
+// Com a fase forçada no debug, a lua anda como uma lua daquela fase andaria (atrasada em relação ao sol).
+const moonSky = computed(() =>
+  props.moonPhaseOverride == null
+    ? sky.value
+    : { ...sky.value, moon: sunPositionAt(forcedMoonTime(now.value, props.moonPhaseOverride), props.location) },
+)
+const moonPlace = computed(() => moonPlacement(moonSky.value, props.location.lat, arc.value))
 const moonPoint = computed(() => moonPlace.value.point)
 /** Estrelas cadentes só com a noite fechada (estrelas no brilho máximo). */
 // Lua: com o brilho todo à noite (halo, reflexo); de dia, se estiver no céu, pálida e sem o lado escuro.
@@ -562,9 +585,11 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :rare-event="rareEvent"
     />
 
-    <svg v-if="sunPath" class="layer" aria-hidden="true" :width="size.width" :height="size.height" :viewBox="`0 0 ${size.width} ${size.height}`">
+    <svg v-if="sunPath || analemma" class="layer" aria-hidden="true" :width="size.width" :height="size.height" :viewBox="`0 0 ${size.width} ${size.height}`">
+      <circle v-for="(p, i) in analemmaDots" :key="i" :cx="p.x" :cy="p.y" r="3" fill="#ffd27a" fill-opacity="0.7" />
       <path
-        :d="arcPath(arc)"
+        v-if="sunPath"
+        :d="sunTrail"
         fill="none"
         stroke="#ffffff"
         stroke-opacity="0.18"
@@ -578,12 +603,12 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       <div
         class="body"
         aria-hidden="true"
-        :style="{ ...at(sunPoint), opacity: veil, width: effects?.heat ? '560px' : '420px', height: effects?.heat ? '560px' : '420px', background: `radial-gradient(circle, ${colors.glow} 0%, rgba(0,0,0,0) 65%)` }"
+        :style="{ ...at(sunPoint), opacity: veil * sunPlace.visible, width: effects?.heat ? '560px' : '420px', height: effects?.heat ? '560px' : '420px', background: `radial-gradient(circle, ${colors.glow} 0%, rgba(0,0,0,0) 65%)` }"
       />
       <div
         class="body"
         aria-hidden="true"
-        :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil), width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
+        :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil) * sunPlace.visible, width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
       />
     </template>
 
