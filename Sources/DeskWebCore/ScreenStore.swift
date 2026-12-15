@@ -32,6 +32,7 @@ public final class ScreenStore {
         static let agents = "agents"
         static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
         static let schedule = "profileSchedule"      // Ajustes › Perfis › Agendar
+        static let followsLocation = "followsLocation" // Página padrão › Localização › Usar a localização do Mac
     }
 
     private let defaults: UserDefaults
@@ -45,6 +46,12 @@ public final class ScreenStore {
     public var isEnabled: Bool {
         get { defaults.object(forKey: Key.enabled) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.enabled) }
+    }
+
+    /// Cidade da página e dos papéis de parede segue a Localização do Mac (vale para todos os perfis). Padrão: não.
+    public var followsLocation: Bool {
+        get { defaults.object(forKey: Key.followsLocation) as? Bool ?? false }
+        set { defaults.set(newValue, forKey: Key.followsLocation) }
     }
 
     // MARK: - Perfis

@@ -10,7 +10,7 @@ final class CitySearch: ObservableObject {
         let id: String
         /// "Vila Mariana, São Paulo, SP, Brasil"
         let label: String
-        /// "Vila Mariana" (ou "Curitiba"), gravado como nome do lugar
+        /// "Vila Mariana, São Paulo" (ou "Curitiba"), gravado como nome do lugar
         let city: String
         let latitude: Double
         let longitude: Double

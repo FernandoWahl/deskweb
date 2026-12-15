@@ -61,3 +61,43 @@ struct CitySearchField: View {
         }
     }
 }
+
+/// "Usar a localização do Mac" acima das opções: ligado, a cidade segue o Mac (clima, céu, sol e lua) e a busca
+/// de cidade some; desligado, volta a cidade escolhida. Vale para todos os perfis e só grava ao Salvar.
+struct FollowLocationRow: View {
+    @Binding var isOn: Bool
+    @ObservedObject var location: LocationMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Usar a localização do Mac", isOn: $isOn)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            Text(status)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if isOn, location.access == .denied {
+                Button("Abrir Ajustes do Sistema") { WifiMonitor.openLocationSettings() }
+                    .controlSize(.small)
+            }
+        }
+    }
+
+    private var status: String {
+        guard isOn else {
+            return String(localized: "Desligado, vale a cidade escolhida na busca.", bundle: .ui)
+        }
+        switch location.access {
+        case .denied:
+            return String(localized: "O macOS negou a Localização ao DeskWeb. Libere em Privacidade › Serviços de Localização.", bundle: .ui)
+        case .notAsked:
+            return String(localized: "Ao salvar, o macOS pede a permissão de Localização.", bundle: .ui)
+        case .granted:
+            if let place = location.place {
+                return String(localized: "Agora em \(place.city). Muda sozinha quando o Mac muda de lugar.", bundle: .ui)
+            }
+            return String(localized: "Procurando onde o Mac está...", bundle: .ui)
+        }
+    }
+}
