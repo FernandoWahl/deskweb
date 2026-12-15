@@ -43,10 +43,12 @@ public struct Profile: Codable, Equatable, Identifiable {
     /// Ajustes da página padrão. `formats` e `energy` daqui são ignorados (os globais valem).
     public var page: PageSettings
     public var widgets: [String: ScreenWidgets]
+    /// Ajustes › Perfis › Durante reuniões.
+    public var meeting: MeetingSettings
 
     public init(id: String = UUID().uuidString, name: String, symbol: ProfileSymbol = .star, color: ProfileColor = .blue,
                 defaultURL: String? = nil, urls: [String: String] = [:], page: PageSettings = PageSettings(),
-                widgets: [String: ScreenWidgets] = [:]) {
+                widgets: [String: ScreenWidgets] = [:], meeting: MeetingSettings = MeetingSettings()) {
         self.id = id
         self.name = name
         self.symbol = symbol
@@ -55,6 +57,7 @@ public struct Profile: Codable, Equatable, Identifiable {
         self.urls = urls
         self.page = page
         self.widgets = widgets
+        self.meeting = meeting
     }
 
     public var isDefault: Bool { id == Self.defaultID }
@@ -70,7 +73,8 @@ public struct Profile: Codable, Equatable, Identifiable {
             defaultURL: try? c.decodeIfPresent(String.self, forKey: .defaultURL),
             urls: (try? c.decodeIfPresent([String: String].self, forKey: .urls)) ?? [:],
             page: (try? c.decodeIfPresent(PageSettings.self, forKey: .page)) ?? PageSettings(),
-            widgets: (try? c.decodeIfPresent([String: ScreenWidgets].self, forKey: .widgets)) ?? [:]
+            widgets: (try? c.decodeIfPresent([String: ScreenWidgets].self, forKey: .widgets)) ?? [:],
+            meeting: (try? c.decodeIfPresent(MeetingSettings.self, forKey: .meeting)) ?? MeetingSettings()
         )
     }
 

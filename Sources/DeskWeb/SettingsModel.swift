@@ -210,6 +210,32 @@ final class SettingsModel: ObservableObject {
         manager.activateProfile(id) // avisa por notificação; profilesChanged atualiza o resto
     }
 
+    // MARK: - Troca automática de perfil e reuniões (gravam na hora, como nome e ícone)
+
+    var automation: ProfileAutomationController { manager.automation }
+    var agendaMonitor: AgendaMonitor { manager.agenda }
+    /// Regras de Wi-Fi e de horário (Ajustes › Perfis › Trocar o perfil sozinho).
+    var schedule: ProfileSchedule { store.schedule }
+
+    func updateSchedule(_ plan: ProfileSchedule) {
+        guard plan != store.schedule else { return }
+        store.schedule = plan
+        automationChanged()
+    }
+
+    func updateMeeting(_ id: String, _ meeting: MeetingSettings) {
+        store.updateProfile(id) { $0.meeting = meeting }
+        profiles = store.profiles
+        automationChanged()
+    }
+
+    /// A agenda pode passar a ser lida (reuniões, feriados) e a decisão é refeita na hora.
+    private func automationChanged() {
+        objectWillChange.send()
+        manager.applySystemSettings()
+        manager.automation.configure()
+    }
+
     @discardableResult
     func createProfile(name: String, symbol: ProfileSymbol, color: ProfileColor, copying source: String?, activate: Bool) -> Profile {
         let created = store.createProfile(name: Self.profileName(name), symbol: symbol, color: color, copying: source)

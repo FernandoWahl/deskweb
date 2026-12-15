@@ -123,6 +123,15 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let profiles = manager.profiles
         guard let active = profiles.first(where: { $0.id == manager.activeProfileID }) else { return }
         let submenu = NSMenu()
+        let automation = manager.automation
+        let detail = automation.reason.detail { $0.formatted(date: .omitted, time: .shortened) }
+        if automation.hasManualChoice {
+            // Escolha sua por cima das regras: dá para voltar a segui-las já.
+            submenu.addItem(ActionItem(String(localized: "Voltar à troca automática", bundle: .ui)) { [weak self] in
+                self?.manager.automation.resumeAutomatic()
+            })
+            submenu.addItem(.separator())
+        }
         for profile in profiles {
             let item = ActionItem(profile.name) { [weak self] in self?.manager.activateProfile(profile.id) }
             item.state = profile.id == active.id ? .on : .off
@@ -132,7 +141,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         submenu.addItem(.separator())
         submenu.addItem(ActionItem(String(localized: "Novo perfil…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
         submenu.addItem(ActionItem(String(localized: "Editar perfis…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
-        let root = NSMenuItem(title: String(localized: "Perfil: \(active.name)", bundle: .ui), action: nil, keyEquivalent: "")
+        let title = detail.map { String(localized: "Perfil: \(active.name) · \($0)", bundle: .ui) }
+            ?? String(localized: "Perfil: \(active.name)", bundle: .ui)
+        let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         root.image = Self.profileImage(active)
         root.submenu = submenu
         menu.addItem(root)

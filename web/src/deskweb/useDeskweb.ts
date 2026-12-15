@@ -13,7 +13,7 @@ export interface DeskwebState {
 }
 
 function contextOf(api: DeskwebAPI): DeskContext {
-  const { screen, space, interactive, settings, weather, widgets, format, reducedMotion, agents, inbox, wallpaper } = api
+  const { screen, space, interactive, settings, weather, widgets, format, reducedMotion, calm, agents, inbox, wallpaper } = api
   return {
     screen,
     space,
@@ -23,6 +23,7 @@ function contextOf(api: DeskwebAPI): DeskContext {
     widgets: widgets ?? null,
     format,
     reducedMotion,
+    calm: calm === true,
     agents: agents ?? [],
     inbox: inbox ?? [],
     wallpaper: wallpaper ?? null,

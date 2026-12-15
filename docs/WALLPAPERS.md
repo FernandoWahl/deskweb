@@ -146,7 +146,7 @@ Declare as props que precisar com `defineProps`:
 | --- | --- |
 | `options` | Opções resolvidas (valores escolhidos pelo usuário + padrões do manifesto). |
 | `system` | Métricas do Mac ao vivo (`cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`, `updatedAt`). Veja [`docs/API.md`](API.md). |
-| `context` | Contexto da janela (`screen`, `space`, `interactive`, `settings`, `weather`, `agents`, `inbox`, `format`, `reducedMotion`). |
+| `context` | Contexto da janela (`screen`, `space`, `interactive`, `settings`, `weather`, `agents`, `inbox`, `format`, `reducedMotion`, `calm`). |
 | `weather` | Última leitura do clima (`WeatherSnapshot`) ou `null`. |
 | `location` | `{ lat, lon, city }` já resolvido a partir da opção `city` ou do padrão do app. |
 | `format` | Formatador localizado (`time`, `timeParts`, `date`, `number`, `temperature`, `wind`). |
@@ -181,5 +181,6 @@ Motor de céu ao vivo e utilitários de cena:
 - **Sem TypeScript ou pré-processadores**: use JavaScript puro em `<script setup>` e CSS padrão em `<style scoped>`.
 - **Sem `<script src>` ou imports externos**: o papel de parede deve ser autocontido num único arquivo `.wallpaper.vue`.
 - **Respeite `reducedMotion`**: quando `reducedMotion` for `true`, reduza ou pause animações contínuas.
+- **`context.calm`**: `true` durante uma reunião, quando o perfil pede "Menos movimento". Tire o que chama a atenção (clarões, eventos raros) e deixe o resto calmo.
 - **Limpe timers**: sempre limpe `setInterval` / `requestAnimationFrame` em `onBeforeUnmount`.
 - **Teste antes de publicar**: valide com `npm --prefix web test` (veja [`wallpapers/README.md`](../wallpapers/README.md)).

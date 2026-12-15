@@ -18,8 +18,10 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Fernando Wahl</string>
     <key>DeskWebRepository</key><string>FernandoWahl/deskweb</string>
-    <key>NSCalendarsUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda, no papel de parede. Nada sai do seu Mac.</string>
-    <key>NSCalendarsFullAccessUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda, no papel de parede. Nada sai do seu Mac.</string>
+    <key>NSCalendarsUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
+    <key>NSLocationUsageDescription</key><string>O macOS só informa o nome da rede Wi-Fi a apps com Localização. O DeskWeb usa o nome da rede para trocar de perfil sozinho (Ajustes › Perfis). Sua localização não é usada e nada sai do seu Mac.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>O macOS só informa o nome da rede Wi-Fi a apps com Localização. O DeskWeb usa o nome da rede para trocar de perfil sozinho (Ajustes › Perfis). Sua localização não é usada e nada sai do seu Mac.</string>
     <key>NSRemindersUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
     <key>NSRemindersFullAccessUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
     <key>NSAppTransportSecurity</key>

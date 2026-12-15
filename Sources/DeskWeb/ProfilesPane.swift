@@ -112,6 +112,9 @@ struct ProfilesPane: View {
             if let profile = current {
                 detail(profile)
             }
+
+            ProfileAutomationSection(model: model, automation: model.automation, wifi: model.automation.wifi,
+                                     agenda: model.agendaMonitor)
         }
         .onAppear { nameDraft = current?.name ?? "" }
         .onChange(of: current?.id) { _ in nameDraft = current?.name ?? "" }
@@ -187,6 +190,8 @@ struct ProfilesPane: View {
                     contents("Widgets", widgetsText(profile), pane: .widgets, profile: profile)
                     Divider()
                     contents("Telas e URLs", urlsText(profile), pane: .screens, profile: profile)
+                    Divider()
+                    MeetingSettingsLine(model: model, agenda: model.agendaMonitor, profile: profile)
                 }
             }
             Text("“Editar” abre a seção já neste perfil, sem ativá-lo. O Padrão não pode ser apagado; apagar o perfil ativo volta para o Padrão.")

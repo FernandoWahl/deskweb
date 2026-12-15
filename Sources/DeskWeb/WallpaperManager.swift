@@ -69,6 +69,10 @@ final class WallpaperManager {
     let lockScreen = LockScreenController()
     /// O que a última foto usou por tela; mudou, refaz.
     private var lockScreenContent: [String: WallpaperPageDefinition] = [:]
+    /// Ajustes › Perfis: troca de perfil sozinha (Wi-Fi e horário) e o que fazer durante reuniões.
+    private(set) lazy var automation = ProfileAutomationController(store: store, manager: self) { [weak self] in
+        self?.agenda.calendar.events ?? []
+    }
 
     init(store: ScreenStore) {
         self.store = store
@@ -81,11 +85,15 @@ final class WallpaperManager {
         weather.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
         }
-        agenda.onUpdate = { [weak self] in self?.refreshContexts() }
+        agenda.onUpdate = { [weak self] in
+            self?.refreshContexts()
+            self?.automation.evaluate() // reuniões e feriados vêm da agenda
+        }
         energy.settings = store.pageSettings.energy
         lastReducedMotion = energy.reducedMotion
         energy.onChange = { [weak self] in self?.applyEnergy() }
         startLockScreen()
+        DispatchQueue.main.async { [weak self] in self?.automation.start() }
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -116,7 +124,8 @@ final class WallpaperManager {
     func applySystemSettings() {
         let system = store.systemSettings
         monitor.apply(system, running: isEnabled)
-        agenda.apply(calendar: system.calendar, reminders: system.reminders, running: isEnabled)
+        // A agenda também é lida para reuniões e feriados da troca automática de perfis (sem ir para a página).
+        agenda.apply(calendar: system.calendar || automation.needsCalendar, reminders: system.reminders, running: isEnabled)
         let page = store.pageSettings
         energy.settings = page.energy
         if let id = page.wallpaperId, !id.isEmpty,
@@ -320,9 +329,21 @@ final class WallpaperManager {
     var profiles: [Profile] { store.profiles }
     var activeProfileID: String { store.activeProfileID }
 
-    /// Ativa um perfil: as telas trocam de página, widgets e URL na hora.
+    /// Ativa um perfil escolhido por você: vale por cima das regras até o trecho mudar.
     func activateProfile(_ id: String) {
         guard id != store.activeProfileID, store.profile(id) != nil else { return }
+        applyProfile(id)
+        automation.noteManual(id)
+    }
+
+    /// Troca pedida pelas regras (Wi-Fi, horário ou reunião).
+    func switchProfileAutomatically(_ id: String) {
+        guard id != store.activeProfileID, store.profile(id) != nil else { return }
+        applyProfile(id)
+    }
+
+    /// As telas trocam de página, widgets e URL na hora.
+    private func applyProfile(_ id: String) {
         store.activeProfileID = id
         applySystemSettings() // o clima depende da página do perfil
         refreshContexts()
@@ -558,10 +579,12 @@ final class WallpaperManager {
             widgets: layer,
             format: store.pageSettings.formats.resolved(system: .current),
             reducedMotion: energy.reducedMotion,
+            calm: automation.calm,
             agents: agents.contextAgents,
             inbox: agents.contextInbox,
-            // Agenda é dado pessoal: só a página padrão (a dos widgets) recebe; páginas por URL, não.
-            calendar: layer == nil ? nil : agenda.calendar,
+            // Agenda é dado pessoal: só a página padrão (a dos widgets) recebe; páginas por URL, não. Lida só
+            // para a troca de perfis (Monitoramento › Calendários desligado), também não vai para a página.
+            calendar: layer == nil || !store.systemSettings.calendar ? nil : agenda.calendar,
             reminders: layer == nil ? nil : agenda.reminders,
             wallpaper: activeWallpaper
         )
