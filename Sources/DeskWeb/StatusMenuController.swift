@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import DeskWebCore
 
-/// Ícone na barra de menu: Ajustes, modo interação, recarregar e sair.
+/// Ícone na barra de menu: estado (pausar, desativar), perfil, modo interação, widgets, recarregar, Ajustes e sair.
 final class StatusMenuController: NSObject, NSMenuDelegate {
     private let manager: WallpaperManager
     private let updates: UpdateChecker
@@ -90,32 +90,67 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        // Ordem: estado (o que está acontecendo e como mudar), perfil, ações do dia a dia e, no fim, Ajustes e Sair.
         let enabled = manager.isEnabled
+        addStateItems(to: menu, enabled: enabled)
         addProfileItems(to: menu) // vale também desativado: escolhe o que aparece ao ativar
-        if enabled { addEnergyItems(to: menu) }
-        menu.addItem(ActionItem(enabled ? String(localized: "Desativar", bundle: .ui) : String(localized: "Ativar", bundle: .ui)) { [weak self] in
-            guard let self else { return }
-            self.manager.setEnabled(!self.manager.isEnabled)
-            self.refreshIcon()
-        })
+
+        if enabled {
+            let interactive = ActionItem(String(localized: "Modo interação", bundle: .ui), shortcut: .interactive) { [weak self] in self?.manager.toggleInteractive() }
+            interactive.state = manager.isInteractive && !manager.isEditingWidgets ? .on : .off
+            menu.addItem(interactive)
+            let widgets = ActionItem(String(localized: "Editar widgets", bundle: .ui)) { [weak self] in self?.manager.toggleEditingWidgets() }
+            widgets.state = manager.isEditingWidgets ? .on : .off
+            menu.addItem(widgets)
+            menu.addItem(ActionItem(String(localized: "Recarregar páginas", bundle: .ui), key: "r") { [weak self] in self?.manager.reloadAll() })
+            menu.addItem(.separator())
+        }
+
         menu.addItem(ActionItem(String(localized: "Ajustes…", bundle: .ui), shortcut: .settings) { [weak self] in self?.openSettings(nil) })
-        menu.addItem(.separator())
-
-        let interactive = ActionItem(String(localized: "Modo interação", bundle: .ui), shortcut: .interactive) { [weak self] in self?.manager.toggleInteractive() }
-        interactive.state = manager.isInteractive && !manager.isEditingWidgets ? .on : .off
-        interactive.isEnabled = enabled
-        menu.addItem(interactive)
-        let widgets = ActionItem(String(localized: "Editar widgets", bundle: .ui)) { [weak self] in self?.manager.toggleEditingWidgets() }
-        widgets.state = manager.isEditingWidgets ? .on : .off
-        widgets.isEnabled = enabled
-        menu.addItem(widgets)
-        let reload = ActionItem(String(localized: "Recarregar todas", bundle: .ui), key: "r") { [weak self] in self?.manager.reloadAll() }
-        reload.isEnabled = enabled
-        menu.addItem(reload)
-
-        menu.addItem(.separator())
         menu.addItem(ActionItem(String(localized: "O que há de novo…", bundle: .ui)) { [weak self] in self?.whatsNew() })
         menu.addItem(ActionItem(String(localized: "Sair do DeskWeb", bundle: .ui), key: "q") { NSApp.terminate(nil) })
+    }
+
+    /// Cabeçalho com o estado (animando, pausado e por quê, desativado) e, logo abaixo, como mudá-lo:
+    /// Pausar ou Retomar e Desativar, ou só Ativar.
+    private func addStateItems(to menu: NSMenu, enabled: Bool) {
+        guard enabled else {
+            menu.addItem(Self.header(String(localized: "DeskWeb desativado", bundle: .ui), symbol: "circle", color: .secondaryLabelColor))
+            menu.addItem(ActionItem(String(localized: "Ativar", bundle: .ui)) { [weak self] in self?.toggleEnabled() })
+            menu.addItem(.separator())
+            return
+        }
+        let energy = manager.energy
+        if let reason = energy.reason {
+            let header = Self.header(reason.title, symbol: "pause.circle.fill", color: .systemOrange)
+            header.toolTip = reason.detail
+            if #available(macOS 14.4, *) { header.subtitle = reason.detail }
+            menu.addItem(header)
+        } else {
+            menu.addItem(Self.header(String(localized: "Animando", bundle: .ui), symbol: "circle.fill", color: .systemGreen))
+        }
+        // Mesa coberta e tela bloqueada pausam sozinhas e voltam sozinhas: aí só dá para pausar de vez.
+        if let reason = energy.reason, Self.showsPause(reason) {
+            menu.addItem(ActionItem(String(localized: "Retomar agora", bundle: .ui)) { energy.resumeNow() })
+        } else {
+            menu.addItem(ActionItem(String(localized: "Pausar agora", bundle: .ui)) { energy.pauseNow() })
+        }
+        menu.addItem(ActionItem(String(localized: "Desativar", bundle: .ui)) { [weak self] in self?.toggleEnabled() })
+        menu.addItem(.separator())
+    }
+
+    private func toggleEnabled() {
+        manager.setEnabled(!manager.isEnabled)
+        refreshIcon()
+    }
+
+    /// Linha cinza, sem ação, com um símbolo colorido.
+    private static func header(_ title: String, symbol: String, color: NSColor) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .regular).applying(.init(paletteColors: [color])))
+        item.isEnabled = false
+        return item
     }
 
     /// Submenu "Perfil: <ativo>" com todos os perfis (✓ no ativo), Novo perfil e Editar perfis.
@@ -139,8 +174,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             submenu.addItem(item)
         }
         submenu.addItem(.separator())
-        submenu.addItem(ActionItem(String(localized: "Novo perfil…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
-        submenu.addItem(ActionItem(String(localized: "Editar perfis…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
+        submenu.addItem(ActionItem(String(localized: "Gerenciar perfis…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
         let title = detail.map { String(localized: "Perfil: \(active.name) · \($0)", bundle: .ui) }
             ?? String(localized: "Perfil: \(active.name)", bundle: .ui)
         let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
@@ -163,24 +197,6 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
             return true
         }
-    }
-
-    /// Pausado: motivo, quando volta e "Retomar agora". Animando: "Pausar agora".
-    private func addEnergyItems(to menu: NSMenu) {
-        let energy = manager.energy
-        if let reason = energy.reason, Self.showsPause(reason) {
-            let header = NSMenuItem(title: reason.title, action: nil, keyEquivalent: "")
-            header.image = NSImage(systemSymbolName: "pause.circle.fill", accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(paletteColors: [.white, .systemOrange]))
-            header.isEnabled = false
-            header.toolTip = reason.detail
-            if #available(macOS 14.4, *) { header.subtitle = reason.detail }
-            menu.addItem(header)
-            menu.addItem(ActionItem(String(localized: "Retomar agora", bundle: .ui)) { energy.resumeNow() })
-        } else {
-            menu.addItem(ActionItem(String(localized: "Pausar agora", bundle: .ui)) { energy.pauseNow() })
-        }
-        menu.addItem(.separator())
     }
 }
 
