@@ -46,6 +46,7 @@ final class GalleryService: ObservableObject {
         if let data = try? Data(contentsOf: cacheFile), let index = try? GalleryIndex.decode(data) {
             all = index.widgets
         }
+        translate() // no init o didSet de `all` não roda
         recompute()
         // Arquivo editado ou apagado na pasta: os selos mudam.
         observer = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
