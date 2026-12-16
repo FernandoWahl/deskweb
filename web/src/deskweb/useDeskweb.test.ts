@@ -36,4 +36,20 @@ describe('createDeskweb', () => {
     expect(state.system.value.gpu?.usage).toBe(99)
     stopMock()
   })
+
+  it('repassa agenda e lembretes aos widgets', () => {
+    const stopMock = installMock(window, 60_000)
+    const calendar = { access: 'granted' as const, events: [{ id: 'e1', title: 'Daily', start: 1, end: 2, allDay: false, busy: true, calendar: 'Trabalho' }] }
+    const reminders = { access: 'denied' as const }
+    window.deskweb = { ...window.deskweb!, calendar, reminders }
+    const state = createDeskweb(window)
+    expect(state.context.value?.calendar).toEqual(calendar)
+    expect(state.context.value?.reminders).toEqual(reminders)
+
+    window.dispatchEvent(new CustomEvent('deskweb:change', { detail: { ...window.deskweb!, calendar: null, reminders: null } }))
+    expect(state.context.value?.calendar).toBeNull()
+    expect(state.context.value?.reminders).toBeNull()
+    state.stop()
+    stopMock()
+  })
 })

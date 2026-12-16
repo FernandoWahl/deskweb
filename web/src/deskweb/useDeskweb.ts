@@ -13,7 +13,7 @@ export interface DeskwebState {
 }
 
 function contextOf(api: DeskwebAPI): DeskContext {
-  const { screen, space, interactive, settings, weather, widgets, format, reducedMotion, calm, agents, inbox, wallpaper } = api
+  const { screen, space, interactive, settings, weather, widgets, format, reducedMotion, calm, agents, inbox, calendar, reminders, wallpaper } = api
   return {
     screen,
     space,
@@ -26,6 +26,9 @@ function contextOf(api: DeskwebAPI): DeskContext {
     calm: calm === true,
     agents: agents ?? [],
     inbox: inbox ?? [],
+    // Agenda e lembretes: undefined (versão antiga do app) é diferente de null (fora da página padrão) para os widgets.
+    calendar,
+    reminders,
     wallpaper: wallpaper ?? null,
   }
 }

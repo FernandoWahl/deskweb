@@ -308,6 +308,48 @@ export interface WallpaperPageDefinition {
   error?: string
 }
 
+/** "off", "pending" (esperando a permissão do macOS), "denied" ou "granted". */
+export type AgendaAccess = 'off' | 'pending' | 'denied' | 'granted'
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  /** ms desde 1970 */
+  start: number
+  end: number
+  allDay: boolean
+  /** false nos eventos marcados como "livre" */
+  busy: boolean
+  calendar: string
+  color?: string
+  location?: string
+}
+
+/** `context.calendar`: as listas só vêm com `granted`. */
+export interface CalendarFeed {
+  access: AgendaAccess
+  events?: CalendarEvent[]
+}
+
+export interface ReminderItem {
+  id: string
+  title: string
+  /** Prazo em ms, ou null */
+  due: number | null
+  /** O prazo tem hora */
+  dueTime: boolean
+  /** Como no macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa */
+  priority: number
+  list: string
+  color?: string
+}
+
+/** `context.reminders`: as listas só vêm com `granted`. */
+export interface RemindersFeed {
+  access: AgendaAccess
+  items?: ReminderItem[]
+}
+
 export interface DeskContext {
   screen: DeskScreen
   space?: DeskSpace
@@ -327,6 +369,10 @@ export interface DeskContext {
   agents?: AgentSession[]
   /** Cards da caixa de entrada (webhook e MCP), mais recentes primeiro. Versões antigas não mandam. */
   inbox?: InboxCard[]
+  /** Eventos dos calendários do Mac (Ajustes › Monitoramento › Calendários). null fora da página padrão; versões antigas não mandam. */
+  calendar?: CalendarFeed | null
+  /** Lembretes por fazer (Ajustes › Monitoramento › Lembretes). null fora da página padrão; versões antigas não mandam. */
+  reminders?: RemindersFeed | null
   /** Papel de parede da Galeria compilado para a página padrão; null quando nenhum está ativo/instalado. */
   wallpaper?: WallpaperPageDefinition | null
 }
