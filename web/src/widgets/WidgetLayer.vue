@@ -108,7 +108,7 @@ function done() {
   emit('done')
 }
 
-// Opções e remover em cada widget; Adicionar na barra. Quem abre a tela de Opções e o menu é o app.
+// Opções e remover em cada widget; Adicionar na barra. Quem abre a tela de Opções e o painel de adicionar é o app.
 const confirming = ref<string | null>(null)
 
 function hasOptions(item: WidgetPlacement): boolean {

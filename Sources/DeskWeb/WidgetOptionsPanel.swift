@@ -55,19 +55,3 @@ final class WidgetOptionsPanel {
         instance = nil
     }
 }
-
-/// Item de menu que chama uma função (o NSMenu do AppKit pede alvo e seletor).
-final class ClosureMenuItem: NSMenuItem {
-    private let handler: () -> Void
-
-    init(title: String, handler: @escaping () -> Void) {
-        self.handler = handler
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
-        target = self
-    }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("init(coder:) não é usado") }
-
-    @objc private func run() { handler() }
-}

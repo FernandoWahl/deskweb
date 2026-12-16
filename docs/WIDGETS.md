@@ -65,7 +65,7 @@ Contém um JSON com a configuração. O app lê este bloco para listar o widget,
 
 | Campo | Descrição |
 |---|---|
-| `name` | Obrigatório. Nome na Biblioteca e no menu Adicionar widget (até 40 caracteres). |
+| `name` | Obrigatório. Nome na Galeria de widgets e no painel Adicionar widgets (até 40 caracteres). |
 | `description` | Uma linha sobre o widget. |
 | `icon` | Nome de um SF Symbol, como `"calendar"` ou `"cloud.sun"`. Padrão: `"square.dashed"`. |
 | `size.default` | `[colunas, linhas]` ao adicionar. Padrão `[2, 2]`. |

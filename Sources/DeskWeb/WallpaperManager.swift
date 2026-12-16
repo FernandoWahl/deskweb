@@ -41,6 +41,7 @@ final class WallpaperManager {
     var accountList: [Account] { store.accounts }
     /// Tela de Opções aberta pelo modo de edição, por cima da mesa.
     private(set) lazy var widgetOptions = WidgetOptionsPanel(manager: self)
+    private lazy var widgetPicker = WidgetPickerPanel(manager: self)
     /// Abre uma seção dos Ajustes (o AppDelegate liga ao controlador da janela).
     var openSettings: ((SettingsPane) -> Void)?
     /// Chamadas dos widgets com a chave de uma conta (Ajustes › Contas) e o botão Testar.
@@ -303,7 +304,7 @@ final class WallpaperManager {
 
     func setInteractive(_ interactive: Bool) {
         isInteractive = interactive
-        if !interactive { isEditingWidgets = false; widgetOptions.close() }
+        if !interactive { isEditingWidgets = false; widgetOptions.close(); widgetPicker.close() }
         wallpapers.values.forEach { $0.setInteractive(interactive) }
         applyEnergy()
         refreshContexts()
@@ -528,43 +529,9 @@ final class WallpaperManager {
             removeWidget(instance, from: id)
         case .addWidget:
             guard isEditingWidgets else { return }
-            showAddMenu(for: id)
+            widgetPicker.show(screen: id)
         case .openWallpaperGallery:
             openSettings?(.wallpapers)
-        }
-    }
-
-    /// Menu com os widgets da biblioteca, onde o mouse está. O escolhido entra na primeira posição livre e,
-    /// se tiver opções, a tela de Opções abre na hora.
-    private func showAddMenu(for id: String) {
-        let menu = NSMenu()
-        let files = library.widgets.filter { $0.compiled != nil }
-        if files.isEmpty {
-            menu.addItem(ClosureMenuItem(title: String(localized: "Abrir a Galeria de widgets", bundle: .ui)) { [weak self] in
-                self?.setEditingWidgets(false)
-                self?.openSettings?(.gallery)
-            })
-        }
-        for widget in files {
-            let item = ClosureMenuItem(title: widget.title) { [weak self] in self?.addFromEditMode(widget, to: id) }
-            item.image = NSImage(systemSymbolName: widget.symbol, accessibilityDescription: nil)
-            menu.addItem(item)
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-
-    private func addFromEditMode(_ widget: LibraryWidget, to id: String) {
-        guard let instance = addWidget(widget.id, to: id) else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Não há espaço livre para \(widget.title) nessa tela.", bundle: .ui)
-            alert.informativeText = String(localized: "Diminua ou tire outro widget e tente de novo.", bundle: .ui)
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
-            return
-        }
-        if widget.compiled?.manifest.options.isEmpty == false {
-            widgetOptions.show(instance: instance, screen: id)
         }
     }
 

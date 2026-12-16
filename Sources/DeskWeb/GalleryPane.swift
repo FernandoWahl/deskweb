@@ -445,7 +445,7 @@ private struct CatalogNetworkBadge: View {
 }
 
 /// Prévia do widget (PNG transparente da Galeria) sobre um fundo de mesa; sem imagem (os seus), "Sem prévia".
-private struct WidgetPreviewImage: View {
+struct WidgetPreviewImage: View {
     let url: URL?
     var height: CGFloat
     var padding: CGFloat
