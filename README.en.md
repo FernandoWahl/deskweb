@@ -37,7 +37,7 @@ The Sky has 10 landscapes, and each one changes with the time, weather, season a
 
 ## Widgets
 
-The gallery has 34 ready-made widgets (Settings › Widgets), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+The gallery has 34 ready-made widgets (Settings › Widget Gallery), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
 
 ![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 

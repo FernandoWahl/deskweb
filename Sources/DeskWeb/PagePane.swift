@@ -230,7 +230,7 @@ private struct PagePane: View {
     }
 }
 
-/// Opacidade da página (Ajustes › Página e Galeria de papéis de parede).
+/// Opacidade da página (Ajustes › Página e Papéis de parede).
 struct OpacityCard: View {
     @Binding var opacity: Double
 

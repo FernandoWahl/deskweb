@@ -115,7 +115,7 @@ por isso relógios e painéis não declaram o campo.
 
 ## Opções (`options`)
 
-Cada chave em `options` vira um controle nativo em **Ajustes › Galeria de papéis de parede**. O valor escolhido chega reativamente em `props.options.<chave>`.
+Cada chave em `options` vira um controle nativo em **Ajustes › Papéis de parede** (no detalhe do papel de parede em uso). O valor escolhido chega reativamente em `props.options.<chave>`.
 
 ### Tipos suportados
 

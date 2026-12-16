@@ -46,10 +46,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Grupos do menu lateral. Monitoramento e Parâmetros são os dados do Mac, usados pela página padrão
-    /// (Painel do Mac), pelos widgets e pelas páginas abertas por URL; por isso têm grupo próprio.
+    /// Grupos do menu lateral. Monitoramento escolhe os dados do Mac usados pela página padrão (Painel do Mac),
+    /// pelos widgets e pelas páginas por URL. Os dois guias e Parâmetros (a referência desses dados) são leitura:
+    /// ficam juntos em Documentação, no fim.
     enum Group: CaseIterable {
-        case page, data, urls, integrations
+        case page, data, urls, integrations, docs
 
         var title: String? {
             switch self {
@@ -57,15 +58,17 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             case .data: return String(localized: "Dados do Mac", bundle: .ui)
             case .urls: return String(localized: "Páginas por URL", bundle: .ui)
             case .integrations: return String(localized: "Integrações", bundle: .ui)
+            case .docs: return String(localized: "Documentação", bundle: .ui)
             }
         }
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.wallpapers, .lockScreen, .wallpaperGuide, .widgets, .gallery, .widgetGuide]
-            case .data: return [.metrics, .params]
+            case .page: return [.wallpapers, .lockScreen, .widgets, .gallery]
+            case .data: return [.metrics]
             case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
+            case .docs: return [.wallpaperGuide, .widgetGuide, .params]
             }
         }
     }
@@ -118,17 +121,19 @@ struct SettingsView: View {
         } detail: {
             let current = model.pane ?? .wallpapers
             VStack(spacing: 0) {
+                ScrollViewReader { proxy in
                 ScrollView {
+                    Color.clear.frame(height: 0).id(ScrollToTopAction.anchor)
                     if current.perProfile {
                         ProfileBanner(model: model).padding([.horizontal, .top], 24).padding(.bottom, -8)
                     }
                     Group {
                         switch current {
                         case .screens: ScreensPane(model: model)
-                        case .wallpapers: WallpaperGalleryPane(model: model, gallery: model.wallpaperGallery)
+                        case .wallpapers: WallpapersPane(model: model, gallery: model.wallpaperGallery)
                         case .lockScreen: LockScreenPane(model: model, lockScreen: model.lockScreen)
                         case .wallpaperGuide: WallpaperGuidePane(model: model)
-                        case .widgets: WidgetsPane(model: model, gallery: model.gallery)
+                        case .widgets: WidgetsPane(model: model)
                         case .gallery: GalleryPane(model: model, gallery: model.gallery)
                         case .widgetGuide: WidgetGuidePane(model: model)
                         case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda)
@@ -144,6 +149,8 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
                 }
+                .environment(\.scrollToTop, ScrollToTopAction { proxy.scrollTo(ScrollToTopAction.anchor, anchor: .top) })
+                }
                 if current.editable {
                     Divider()
                     SaveBar(model: model)
@@ -155,6 +162,24 @@ struct SettingsView: View {
 }
 
 // MARK: - Peças comuns
+
+/// Rola o painel de Ajustes para o topo (ao abrir ou fechar o detalhe de uma galeria).
+struct ScrollToTopAction {
+    static let anchor = "settings-top"
+    var action: () -> Void = {}
+    func callAsFunction() { action() }
+}
+
+private struct ScrollToTopKey: EnvironmentKey {
+    static let defaultValue = ScrollToTopAction()
+}
+
+extension EnvironmentValues {
+    var scrollToTop: ScrollToTopAction {
+        get { self[ScrollToTopKey.self] }
+        set { self[ScrollToTopKey.self] = newValue }
+    }
+}
 
 private struct FooterButtons: View {
     @Binding var selection: SettingsPane?

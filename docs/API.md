@@ -40,7 +40,7 @@ Um widget é um arquivo só: componente Vue 3 (`<script setup>` em JavaScript, `
 ```
 - Props: `size` (`cols`, `rows`, `width`, `height`), `options` (o escolhido em "Opções…"), `system` (Monitoramento) e `context` (tela, ajustes, clima). Tipos de opção: `text`, `number` (`min`, `max`, `step`), `toggle`, `choice` (`choices`), `date` (`AAAA-MM-DD`), `color` (`#rrggbb`).
 - Só imports de `'vue'`; TypeScript, `src` e `lang` não são aceitos. O CSS fica no Shadow DOM do widget; a classe `.card` (fundo de vidro) já vem pronta.
-- Ficam em `~/Library/Application Support/DeskWeb/widgets`. Ajustes › Widgets › Biblioteca: Novo widget (modelos em `web/widget-templates`), Importar (ou arrastar o arquivo), Abrir pasta, Recarregar; por widget: Editar no app padrão, Mostrar no Finder, Exportar, Apagar (vai para o Lixo e sai das telas). O "Contador de dias" continua como modelo em Novo widget. Salvar o arquivo atualiza as telas sozinho (FSEvents).
+- Ficam em `~/Library/Application Support/DeskWeb/widgets`. Ajustes › Galeria de widgets: Novo widget (modelos em `web/widget-templates`), Importar (ou arrastar o arquivo), Abrir pasta, Recarregar; por widget: Editar no app padrão, Mostrar no Finder, Exportar, Apagar (vai para o Lixo e sai das telas). O "Contador de dias" continua como modelo em Novo widget. Salvar o arquivo atualiza as telas sozinho (FSEvents).
 - Guia completo dentro do app: **Ajustes › Guia de widgets** (formato, opções, todos os campos de `system` e `context`, estilo, regras e erros comuns, com exemplos para copiar).
 - O app compila com `widget-compiler.js` (gerado de `web/src/compiler`, roda no JavaScriptCore) e manda à página o código pronto em `widgets.definitions`; erros aparecem nos Ajustes e no lugar do widget, com a linha.
 
