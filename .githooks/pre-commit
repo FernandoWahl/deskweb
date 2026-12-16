@@ -1,10 +1,12 @@
 #!/bin/sh
-# Gera as prévias da Galeria (wallpapers/previews) dos wallpapers alterados e põe no mesmo commit.
+# Gera as prévias da Galeria dos papéis de parede (wallpapers/previews) e dos widgets (gallery/previews)
+# alterados e põe no mesmo commit.
 # Ativar: git config core.hooksPath .githooks · Pular uma vez: SKIP_PREVIEWS=1 git commit ...
 set -e
 
 [ -n "$SKIP_PREVIEWS" ] && exit 0
-git diff --cached --name-only | grep -q '^wallpapers/' || exit 0
+staged=$(git diff --cached --name-only)
+echo "$staged" | grep -q '^\(wallpapers\|gallery\)/' || exit 0
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -15,17 +17,30 @@ if [ ! -f web/dist/index.html ] || [ ! -f web/dist-compiler/widget-compiler.js ]
   npm --prefix web run build >/dev/null || { echo "pre-commit: falha no build do web/ (SKIP_PREVIEWS=1 para pular)"; exit 1; }
 fi
 
-out=$(node scripts/make-wallpaper-previews.mjs --staged) || {
-  echo "pre-commit: falha ao gerar as prévias (SKIP_PREVIEWS=1 para pular)"
-  exit 1
+add_previews() {
+  echo "$1" | while IFS= read -r line; do
+    case "$line" in
+      "ok: "*|"index: "*)
+        file=${line#*: }
+        git add -- "$file"
+        echo "pre-commit: prévia atualizada → ${file#"$root"/}"
+        ;;
+    esac
+  done
 }
 
-echo "$out" | while IFS= read -r line; do
-  case "$line" in
-    "ok: "*|"index: "*)
-      file=${line#*: }
-      git add -- "$file"
-      echo "pre-commit: prévia atualizada → ${file#"$root"/}"
-      ;;
-  esac
-done
+if echo "$staged" | grep -q '^wallpapers/'; then
+  out=$(node scripts/make-wallpaper-previews.mjs --staged) || {
+    echo "pre-commit: falha ao gerar as prévias dos papéis de parede (SKIP_PREVIEWS=1 para pular)"
+    exit 1
+  }
+  add_previews "$out"
+fi
+
+if echo "$staged" | grep -q '^gallery/'; then
+  out=$(node scripts/make-widget-previews.mjs --staged) || {
+    echo "pre-commit: falha ao gerar as prévias dos widgets (SKIP_PREVIEWS=1 para pular)"
+    exit 1
+  }
+  add_previews "$out"
+fi

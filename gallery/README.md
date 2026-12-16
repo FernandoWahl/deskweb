@@ -17,8 +17,10 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 | `changes` | O que mudou nesta versão (opcional, aparece no detalhe) |
 | `author` | Quem fez (opcional). Ponha também no bloco `<widget>`, para aparecer na Biblioteca depois de instalado |
 | `github` | Usuário do GitHub de quem fez, como `FernandoWahl` (opcional): a galeria mostra o link do perfil |
-| `preview` | `previews/<id>.png` (opcional) |
+| `preview` | `previews/<id>.png` (preenchido sozinho ao gerar a prévia) |
 | `localized` | `name`, `description` e `changes` por idioma do app: `{"en": {...}, "es": {...}}`. O que faltar aparece em português; os testes exigem todos os idiomas de `locales/`. |
+
+   A prévia (só o widget, no tamanho de `size`, com fundo transparente e dados de exemplo de `scripts/widget-preview-fixtures.js`) sai no `git commit` quando o hook está ativo (`git config core.hooksPath .githooks`; precisa do Google Chrome). Para gerar na mão: `npm --prefix web run build && node scripts/make-widget-previews.mjs [id ... | --missing]`. Widget de conta novo: ponha as respostas de exemplo no `widget-preview-fixtures.js`, só com dados inventados.
 
 3. Rode `npm --prefix web test`: `web/src/compiler/gallery.test.ts` compila e renderiza cada widget e confere o índice.
 
