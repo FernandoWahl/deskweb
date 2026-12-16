@@ -54,6 +54,7 @@ final class WallpaperGalleryService: ObservableObject {
         if let data = try? Data(contentsOf: cacheFile), let index = try? WallpaperGalleryIndex.decode(data) {
             all = index.wallpapers
         }
+        translate() // no init o didSet de `all` não roda
         recompute()
         observer = NotificationCenter.default.addObserver(forName: .deskwebWallpaperLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.recompute()
