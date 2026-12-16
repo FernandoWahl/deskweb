@@ -21,7 +21,7 @@ struct WidgetGuidePane: View {
 
             GuideSection(title: "Começo rápido") {
                 Steps([
-                    "Em Widgets › Biblioteca, clique em Novo widget…, escolha um modelo (Em branco é o mais simples) e dê um nome.",
+                    "Em Galeria de widgets, clique em Novo widget…, escolha um modelo (Em branco é o mais simples) e dê um nome.",
                     "O arquivo abre no seu editor. Ele fica na pasta dos widgets: \(abbreviated(model.widgetFolder.path)).",
                     "Edite e salve. O DeskWeb recompila sozinho: o widget nas telas muda na hora, e um erro aparece na Biblioteca com a linha.",
                     "Em Widgets, numa tela, use Adicionar widget. Depois Editar posições para arrastar e mudar o tamanho na própria tela.",

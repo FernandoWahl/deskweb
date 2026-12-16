@@ -22,42 +22,55 @@ extension GalleryCategory {
     }
 }
 
-/// Ajustes › Galeria de widgets: instalar e atualizar os widgets da pasta `gallery/` do repositório.
+typealias WidgetItem = CatalogItem<GalleryEntry, LibraryWidget>
+
+/// Ajustes › Galeria de widgets: os widgets da Galeria e os seus (criados ou importados) numa grade só, com o
+/// estado de cada um. Clicar abre o detalhe (com Voltar): instalar, atualizar, exportar, apagar. Pôr nas telas fica em Widgets.
 struct GalleryPane: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var gallery: GalleryService
 
     @State private var query = ""
     @State private var category: GalleryCategory?
-    @State private var installedOnly = false
-    @State private var detail: GalleryEntry?
+    @State var filter: CatalogFilter = .all
+    @State var detailID: String?
     @State private var conflict: GalleryEntry?
     @State private var message: String?
+    @Environment(\.scrollToTop) private var scrollToTop
+    // Criar, importar e apagar (GalleryLibrary.swift)
+    @State var creating = false
+    @State var importPreview: SettingsModel.ImportPreview?
+    @State var pendingDelete: LibraryWidget?
+    @State var dropTargeted = false
+
+    private var items: [WidgetItem] {
+        Catalog.merge(entries: gallery.entries, locals: model.library, key: \.id,
+                      origin: { gallery.origin(ofFile: $0.fileName)?.install.id }, status: gallery.status)
+    }
+
+    private var shownItems: [WidgetItem] {
+        Catalog.filter(items, by: filter).filter { item in
+            if let category, item.entry?.category != category { return false }
+            return Catalog.matches(query: query, text: "\(name(item)) \(summary(item))")
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Widgets prontos para instalar. Instalar copia o arquivo para a sua biblioteca, onde ele aparece em Widgets para pôr nas telas. Valem para todos os perfis.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !gallery.updates.isEmpty { updatesBanner }
-            if let message {
-                Label(message, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+        Group {
+            if let id = detailID, let item = items.first(where: { $0.id == id }) {
+                detail(item)
+            } else {
+                grid
             }
-            filters
-            content
-            footer
         }
+        .modifier(LibraryActions(pane: self))
+        .onChange(of: detailID) { _ in scrollToTop() }
         .onAppear {
             if gallery.entries.isEmpty || gallery.lastUpdated.map({ Date().timeIntervalSince($0) > 10 * 60 }) ?? true { gallery.refresh() }
             openFocus()
         }
         .onChange(of: model.galleryFocus) { _ in openFocus() }
         .onChange(of: gallery.entries) { _ in openFocus() }
-        .sheet(item: $detail) { entry in
-            GalleryDetail(gallery: gallery, entry: entry, update: { update(entry) }, install: { install(entry) },
-                          placeOnScreens: { detail = nil; model.pane = .widgets })
-        }
         .confirmationDialog(conflictTitle, isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } }),
                             titleVisibility: .visible, presenting: conflict) { entry in
             Button("Guardar a minha como cópia e atualizar") { run(entry) { gallery.updateKeepingCopy(entry, completion: $0) } }
@@ -73,7 +86,48 @@ struct GalleryPane: View {
         conflict.map { String(localized: "Você mudou o arquivo do widget \($0.name)", bundle: .ui) } ?? ""
     }
 
-    // MARK: Partes
+    // MARK: Grade
+
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                Text("Instale widgets prontos ou crie e importe os seus. Para pôr nas telas, use Widgets. Valem para todos os perfis.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button { creating = true } label: { Label("Novo widget…", systemImage: "plus") }
+                    .buttonStyle(.borderedProminent)
+                Button {
+                    if let url = model.chooseImportFile() { importPreview = model.previewImport(url) }
+                } label: { Label("Importar…", systemImage: "square.and.arrow.down") }
+                Button { model.openFolder() } label: { Label("Abrir pasta", systemImage: "folder") }
+                Button { model.pane = .widgetGuide } label: { Image(systemName: "book") }
+                    .help("Guia: como escrever um widget")
+                Button { model.reloadLibrary(); gallery.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Recarregar a galeria e os seus arquivos")
+                    .disabled(gallery.loading)
+            }
+            .controlSize(.small)
+            if !gallery.updates.isEmpty { updatesBanner }
+            if let message {
+                Label(message, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+            }
+            if let message = model.widgetMessage {
+                Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            }
+            CatalogFilterBar(filter: $filter, query: $query, counts: Catalog.counts(items), searchPrompt: "Buscar widget") {
+                Picker("Categoria", selection: $category) {
+                    Text("Todas").tag(GalleryCategory?.none)
+                    ForEach(GalleryCategory.allCases, id: \.self) { Text($0.title).tag(GalleryCategory?.some($0)) }
+                }
+                .fixedSize()
+                .controlSize(.small)
+            }
+            gridContent
+            footer
+        }
+    }
 
     private var updatesBanner: some View {
         let names = gallery.updates.map(\.name).formatted(.list(type: .and))
@@ -94,61 +148,74 @@ struct GalleryPane: View {
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.3)))
     }
 
-    private var filters: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Buscar widgets", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 260)
-            HStack(spacing: 6) {
-                chip(String(localized: "Todos (\(gallery.entries.count))", bundle: .ui), selected: category == nil && !installedOnly) {
-                    category = nil; installedOnly = false
-                }
-                ForEach(GalleryCategory.allCases, id: \.self) { item in
-                    chip(item.title, selected: category == item) { category = item; installedOnly = false }
-                }
-                chip(String(localized: "Instalados", bundle: .ui), selected: installedOnly) { installedOnly = true; category = nil }
-            }
-        }
-    }
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: title)
-                .font(.caption)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(selected ? Color.accentColor : Color.secondary.opacity(0.15), in: Capsule())
-                .foregroundStyle(selected ? Color.white : Color.primary)
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var content: some View {
-        let list = GalleryPolicy.filter(gallery.entries, category: category, installedOnly: installedOnly, query: query, status: gallery.status)
-        if gallery.entries.isEmpty {
+    @ViewBuilder private var gridContent: some View {
+        if items.isEmpty {
             HStack(spacing: 8) {
                 if gallery.loading { ProgressView().controlSize(.small) }
                 Text(gallery.loading ? "Buscando a galeria…" : "A galeria não carregou. Veja a conexão e tente de novo.")
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 160)
-        } else if list.isEmpty {
+        } else if shownItems.isEmpty {
             Text("Nenhum widget com esse filtro.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3), spacing: 10) {
-                ForEach(list) { entry in
-                    GalleryCard(entry: entry, status: gallery.status(entry), busy: gallery.busy.contains(entry.id),
-                                open: { detail = entry }, install: { install(entry) }, update: { update(entry) })
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12, alignment: .top)], spacing: 12) {
+                ForEach(shownItems) { card($0) }
+            }
+        }
+    }
+
+    private func card(_ item: WidgetItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { detailID = item.id } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    WidgetPreviewImage(url: previewURL(item), height: 120, padding: 10, iconSize: 26)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: name(item)).font(.callout.weight(.semibold)).lineLimit(1)
+                        Text(verbatim: summary(item))
+                            .font(.caption)
+                            .foregroundStyle(item.local?.error != nil ? Color.red : Color.secondary)
+                            .lineLimit(2, reservesSpace: true)
+                    }
+                    .padding(.horizontal, 12)
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Ver detalhes")
+            HStack(spacing: 6) {
+                CatalogBadge(kind: badge(item))
+                if network(item) {
+                    Image(systemName: "wifi").font(.caption).foregroundStyle(.cyan)
+                        .help("Usa a internet").accessibilityLabel("Usa a internet")
+                }
+                Spacer(minLength: 4)
+                cardAction(item)
+            }
+            .padding(12)
+        }
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+    }
+
+    @ViewBuilder private func cardAction(_ item: WidgetItem) -> some View {
+        if let entry = item.entry {
+            if gallery.busy.contains(entry.id) {
+                ProgressView().controlSize(.small)
+            } else if item.hasUpdate {
+                Button("Atualizar") { update(entry) }.buttonStyle(.borderedProminent).controlSize(.small)
+            } else if !item.isInstalled {
+                Button("Instalar") { install(entry) }.controlSize(.small)
             }
         }
     }
 
     private var footer: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "shippingbox").foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Seus widgets ficam em \(abbreviated(model.widgetFolder.path)). Arraste um .widget.vue para esta janela para importar. Ao salvar um arquivo, os widgets nas telas se atualizam sozinhos.")
             Group {
                 if let error = gallery.fetchError {
                     Text("Não foi possível atualizar a lista: \(error)").foregroundStyle(.red)
@@ -158,23 +225,181 @@ struct GalleryPane: View {
                     Text("Da pasta gallery do repositório \(UpdateChecker.repository)")
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
-            Spacer()
-            if gallery.loading { ProgressView().controlSize(.small) }
-            Button { gallery.refresh() } label: { Label("Recarregar", systemImage: "arrow.clockwise") }
-                .controlSize(.small)
-                .disabled(gallery.loading)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Detalhe
+
+    private func detail(_ item: WidgetItem) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            CatalogBackButton(title: String(localized: "Galeria de widgets", bundle: .ui)) { detailID = nil }
+            if let message {
+                Label(message, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(alignment: .top, spacing: 22) {
+                WidgetPreviewImage(url: previewURL(item), height: 260, padding: 18, iconSize: 44, caption: item.isMine)
+                    .frame(width: 300)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        CatalogBadge(kind: badge(item))
+                        if network(item) { CatalogNetworkBadge() }
+                    }
+                    Text(verbatim: name(item)).font(.title2.weight(.semibold))
+                    byline(item).font(.caption).foregroundStyle(.secondary)
+                    if let error = item.local?.error {
+                        Text(verbatim: error.text).font(.caption.monospaced()).foregroundStyle(.red).textSelection(.enabled)
+                    } else {
+                        Text(verbatim: summary(item)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    facts(item)
+                    if item.hasUpdate, let changes = item.entry?.changes, !changes.isEmpty, let version = item.entry?.version {
+                        Text(String(localized: "Novo na \(version): \(changes)", bundle: .ui))
+                            .font(.caption)
+                            .padding(10)
+                            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    detailActions(item).padding(.top, 2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func facts(_ item: WidgetItem) -> some View {
+        VStack(spacing: 0) {
+            if let version = versionText(item) { fact("Versão", version) }
+            if let size = sizeText(item) { fact("Tamanho", size) }
+            fact("Internet", network(item)
+                 ? String(localized: "Usa: busca dados na internet direto da página", bundle: .ui)
+                 : String(localized: "Não usa", bundle: .ui))
+            if let local = item.local {
+                fact("Nas telas", screensText(model.screensUsing(local.id)))
+                fact("Arquivo", item.status.isEdited
+                     ? String(localized: "\(local.fileName) · você mudou depois de instalar", bundle: .ui)
+                     : local.fileName)
+            }
+            fact("Opções", String(localized: "Ajustadas em cada tela, em Widgets", bundle: .ui))
+        }
+        .padding(.horizontal, 12)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+    }
+
+    private func fact(_ label: LocalizedStringKey, _ value: String) -> some View {
+        HStack(alignment: .top) {
+            Text(label).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+            Text(verbatim: value).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        .padding(.vertical, 6)
+    }
+
+    @ViewBuilder private func detailActions(_ item: WidgetItem) -> some View {
+        HStack(spacing: 8) {
+            if let entry = item.entry, gallery.busy.contains(entry.id) {
+                ProgressView().controlSize(.small)
+            } else if let entry = item.entry, !item.isInstalled {
+                Button("Instalar") { install(entry) }.buttonStyle(.borderedProminent)
+            } else if let entry = item.entry, item.hasUpdate {
+                Button(String(localized: "Atualizar para \(entry.version)", bundle: .ui)) { update(entry) }.buttonStyle(.borderedProminent)
+            }
+            if let local = item.local, local.compiled != nil {
+                if item.hasUpdate {
+                    Button("Pôr nas telas…") { model.pane = .widgets }
+                } else {
+                    Button("Pôr nas telas…") { model.pane = .widgets }.buttonStyle(.borderedProminent)
+                }
+            }
+            if let local = item.local {
+                Menu {
+                    Button("Editar no app padrão") { model.openInEditor(local.file) }
+                    Button("Mostrar no Finder") { model.reveal(local.file) }
+                    Button("Exportar…") { model.export(local) }
+                    if let entry = item.entry {
+                        Button("Ver código na galeria") { NSWorkspace.shared.open(gallery.sourceURL(entry)) }
+                    }
+                } label: {
+                    Text("Mais")
+                }
+                .fixedSize()
+                Button("Apagar…", role: .destructive) { pendingDelete = local }
+            } else if let entry = item.entry {
+                Button("Ver código") { NSWorkspace.shared.open(gallery.sourceURL(entry)) }
+            }
+        }
+        .controlSize(.small)
+    }
+
+    // MARK: Dados do item
+
+    private func name(_ item: WidgetItem) -> String { item.entry?.name ?? item.local?.title ?? item.id }
+
+    private func summary(_ item: WidgetItem) -> String {
+        if let error = item.local?.error { return error.text }
+        if let description = item.entry?.description ?? item.local?.compiled?.manifest.description, !description.isEmpty { return description }
+        return item.local?.fileName ?? ""
+    }
+
+    private func previewURL(_ item: WidgetItem) -> URL? { item.entry.flatMap(gallery.previewURL) }
+
+    private func network(_ item: WidgetItem) -> Bool { item.entry?.network ?? (item.local?.compiled?.manifest.network == true) }
+
+    private func badge(_ item: WidgetItem) -> CatalogBadge.Kind {
+        if item.local?.error != nil { return .error }
+        if item.hasUpdate { return .update }
+        if item.isMine { return .mine }
+        return item.isInstalled ? .installed : .available
+    }
+
+    @ViewBuilder private func byline(_ item: WidgetItem) -> some View {
+        let author = item.entry?.author ?? item.local?.compiled?.manifest.author
+        let github = item.entry?.github ?? item.local?.compiled?.manifest.github
+        HStack(spacing: 4) {
+            if let entry = item.entry {
+                Text(verbatim: entry.category.title)
+            } else {
+                Text("Criado ou importado por você")
+            }
+            if author != nil || github != nil {
+                Text(verbatim: "·")
+                AuthorLabel(author: author, github: github)
+            }
+        }
+    }
+
+    private func versionText(_ item: WidgetItem) -> String? {
+        guard let entry = item.entry else { return nil }
+        guard let install = gallery.installs.install(for: entry.id), item.isInstalled, install.version != entry.version else { return entry.version }
+        return String(localized: "\(entry.version) · você tem a \(install.version)", bundle: .ui)
+    }
+
+    private func sizeText(_ item: WidgetItem) -> String? {
+        if let manifest = item.local?.compiled?.manifest {
+            let spec = WidgetSpec(manifest: manifest)
+            return String(localized: "\(spec.defaultSize.w)×\(spec.defaultSize.h) · \(spec.minSize.w)×\(spec.minSize.h) a \(spec.maxSize.w)×\(spec.maxSize.h)", bundle: .ui)
+        }
+        return item.entry.map { String(localized: "\($0.columns) × \($0.rows) quadros", bundle: .ui) }
+    }
+
+    private func screensText(_ count: Int) -> String {
+        switch count {
+        case 0: return String(localized: "Em nenhuma tela", bundle: .ui)
+        case 1: return String(localized: "Em 1 tela", bundle: .ui)
+        default: return String(localized: "Em \(count) telas", bundle: .ui)
         }
     }
 
     // MARK: Ações
 
     private func openFocus() {
-        guard let id = model.galleryFocus, let entry = gallery.entry(id: id) else { return }
+        guard let id = model.galleryFocus, gallery.entry(id: id) != nil else { return }
         model.galleryFocus = nil
-        detail = entry
+        detailID = id
     }
 
     private func install(_ entry: GalleryEntry) {
@@ -184,7 +409,6 @@ struct GalleryPane: View {
     /// Arquivo editado pela pessoa: pergunta antes de sobrescrever.
     private func update(_ entry: GalleryEntry) {
         if gallery.status(entry).isEdited {
-            detail = nil
             conflict = entry
         } else {
             install(entry)
@@ -193,6 +417,7 @@ struct GalleryPane: View {
 
     private func run(_ entry: GalleryEntry, _ action: (@escaping (Result<URL, Error>) -> Void) -> Void) {
         let wasInstalled = gallery.status(entry).isInstalled
+        message = nil
         action { result in
             switch result {
             case .success:
@@ -206,205 +431,54 @@ struct GalleryPane: View {
     }
 }
 
-/// Selos dos widgets da galeria.
-struct GalleryBadge: View {
-    let text: String
-    let symbol: String
-    let color: Color
-
+/// Selo "Usa a internet" do detalhe.
+private struct CatalogNetworkBadge: View {
     var body: some View {
-        Label { Text(verbatim: text) } icon: { Image(systemName: symbol) }
-            .labelStyle(.titleAndIcon)
-            .font(.system(size: 10, weight: .semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .foregroundStyle(color)
-            .background(color.opacity(0.15), in: Capsule())
+        Label("Usa a internet", systemImage: "wifi")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .foregroundStyle(.cyan)
+            .background(Color.cyan.opacity(0.15), in: Capsule())
             .fixedSize()
     }
-
-    static func installed() -> GalleryBadge { GalleryBadge(text: String(localized: "Instalado", bundle: .ui), symbol: "checkmark", color: .green) }
-    static func update() -> GalleryBadge { GalleryBadge(text: String(localized: "Versão nova", bundle: .ui), symbol: "arrow.triangle.2.circlepath", color: .orange) }
-    static func network() -> GalleryBadge { GalleryBadge(text: String(localized: "Usa a internet", bundle: .ui), symbol: "wifi", color: .cyan) }
 }
 
-private struct GalleryIcon: View {
-    let entry: GalleryEntry
-    var size: CGFloat = 34
+/// Prévia do widget (PNG transparente da Galeria) sobre um fundo de mesa; sem imagem (os seus), "Sem prévia".
+private struct WidgetPreviewImage: View {
+    let url: URL?
+    var height: CGFloat
+    var padding: CGFloat
+    var iconSize: CGFloat
+    /// No detalhe, explica por que não há prévia.
+    var caption = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size / 4, style: .continuous)
-            .fill(entry.category.color.gradient)
-            .frame(width: size, height: size)
-            .overlay(Image(systemName: entry.icon).font(.system(size: size * 0.48, weight: .medium)).foregroundStyle(.white))
-    }
-}
-
-private struct GalleryCard: View {
-    let entry: GalleryEntry
-    let status: GalleryStatus
-    let busy: Bool
-    let open: () -> Void
-    let install: () -> Void
-    let update: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .top, spacing: 10) {
-                        GalleryIcon(entry: entry)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: entry.name).font(.callout.weight(.semibold)).lineLimit(1)
-                            Text("\(entry.columns) × \(entry.rows) quadros")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    Text(verbatim: entry.description)
-                        .font(.caption)
-                        .foregroundStyle(.primary.opacity(0.8))
-                        .lineLimit(2, reservesSpace: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Ver detalhes")
-            HStack(spacing: 4) {
-                if status.hasUpdate { GalleryBadge.update() } else if status.isInstalled { GalleryBadge.installed() }
-                if entry.network {
-                    Image(systemName: "wifi")
-                        .font(.caption)
-                        .foregroundStyle(.cyan)
-                        .help("Usa a internet")
-                        .accessibilityLabel("Usa a internet")
-                }
-                Spacer(minLength: 4)
-                action.fixedSize()
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
-    }
-
-    @ViewBuilder private var action: some View {
-        if busy {
-            ProgressView().controlSize(.small)
-        } else if status.hasUpdate {
-            Button("Atualizar", action: update).buttonStyle(.borderedProminent).controlSize(.small)
-        } else if !status.isInstalled {
-            Button(action: install) { Label("Instalar", systemImage: "arrow.down.circle") }.controlSize(.small)
-        }
-    }
-}
-
-/// Folha com prévia, versão, o que mudou e as ações.
-private struct GalleryDetail: View {
-    @ObservedObject var gallery: GalleryService
-    let entry: GalleryEntry
-    let update: () -> Void
-    let install: () -> Void
-    let placeOnScreens: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    private var status: GalleryStatus { gallery.status(entry) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                GalleryIcon(entry: entry, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: entry.name).font(.title3.weight(.semibold))
-                    HStack(spacing: 4) {
-                        Text(verbatim: entry.category.title)
-                        if entry.author != nil || entry.github != nil {
-                            Text(verbatim: "·")
-                            AuthorLabel(author: entry.author, github: entry.github)
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if status.hasUpdate {
-                    GalleryBadge(text: String(localized: "Versão nova: \(entry.version)", bundle: .ui), symbol: "arrow.triangle.2.circlepath", color: .orange)
-                } else if status.isInstalled {
-                    GalleryBadge.installed()
-                }
-            }
-            preview
-            Text(verbatim: entry.description).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 0) {
-                row("Versão", versionText)
-                if let changes = entry.changes, !changes.isEmpty { row("Novidades", changes) }
-                row("Tamanho", String(localized: "\(entry.columns) × \(entry.rows) quadros", bundle: .ui))
-                row("Internet", entry.network
-                    ? String(localized: "Usa: busca dados na internet direto da página", bundle: .ui)
-                    : String(localized: "Não usa", bundle: .ui))
-                if status.isEdited { row("Arquivo", String(localized: "Você mudou o arquivo depois de instalar", bundle: .ui)) }
-            }
-            HStack {
-                Button { NSWorkspace.shared.open(gallery.sourceURL(entry)) } label: { Label("Ver código", systemImage: "chevron.left.forwardslash.chevron.right") }
-                    .buttonStyle(.link)
-                Spacer()
-                Button("Fechar") { dismiss() }.keyboardShortcut(.cancelAction)
-                if status.isInstalled && !status.hasUpdate {
-                    Button("Pôr nas telas…", action: placeOnScreens).keyboardShortcut(.defaultAction)
-                } else if gallery.busy.contains(entry.id) {
-                    ProgressView().controlSize(.small)
-                } else if status.hasUpdate {
-                    Button("Atualizar", action: update).keyboardShortcut(.defaultAction)
-                } else {
-                    Button("Instalar", action: install).keyboardShortcut(.defaultAction)
-                }
-            }
-        }
-        .padding(20)
-        .frame(width: 520)
-    }
-
-    private var versionText: String {
-        guard let install = gallery.installs.install(for: entry.id), status.isInstalled, install.version != entry.version else { return entry.version }
-        return String(localized: "\(entry.version) · você tem a \(install.version)", bundle: .ui)
-    }
-
-    @ViewBuilder private var preview: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.14, green: 0.27, blue: 0.44), Color(red: 0.43, green: 0.58, blue: 0.76)], startPoint: .top, endPoint: .bottom)
-            if let url = gallery.previewURL(entry) {
+            Color(red: 0.18, green: 0.23, blue: 0.32)
+            if let url {
                 AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit().padding(12)
-                    } else {
-                        placeholder
+                    switch phase {
+                    case .success(let image): image.resizable().scaledToFit().padding(padding)
+                    case .empty: ProgressView().controlSize(.small)
+                    default: NoPreview(iconSize: iconSize)
                     }
                 }
             } else {
-                placeholder
+                VStack(spacing: 10) {
+                    NoPreview(iconSize: iconSize)
+                    if caption {
+                        Text("A Galeria traz a imagem dos widgets dela. Os seus aparecem direto nas telas.")
+                            .font(.caption)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.white.opacity(0.7))
+                            .padding(.horizontal, 24)
+                    }
+                }
             }
         }
-        .frame(height: 200)
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private var placeholder: some View {
-        Image(systemName: entry.icon).font(.system(size: 56, weight: .light)).foregroundStyle(.white.opacity(0.85))
-    }
-
-    private func row(_ label: LocalizedStringKey, _ value: String) -> some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(alignment: .top) {
-                Text(label).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text(verbatim: value).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .font(.callout)
-            .padding(.vertical, 6)
-        }
     }
 }

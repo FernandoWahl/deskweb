@@ -37,7 +37,7 @@ O Céu tem 10 paisagens, e cada uma muda com a hora, o tempo, a estação e a lu
 
 ## Widgets
 
-São 34 widgets prontos na galeria (Ajustes › Widgets), instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
+São 34 widgets prontos na galeria (Ajustes › Galeria de widgets), instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
 
 ![Widgets da galeria: clima agora, previsão de 5 dias, calendário, pomodoro, relógio mundial, sol do dia, rede, fase da lua, bateria e cotação](docs/images/widgets.png)
 

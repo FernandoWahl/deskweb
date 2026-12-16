@@ -1,6 +1,6 @@
 # Galeria de papéis de parede
 
-Papéis de parede animados que o DeskWeb exibe em **Ajustes › Galeria de papéis de parede**. O app lê o `index.json` desta pasta via `raw.githubusercontent.com` (branch `main`): publicar ou atualizar um papel de parede é só um commit, sem precisar lançar nova versão do app.
+Papéis de parede animados que o DeskWeb exibe em **Ajustes › Papéis de parede**. O app lê o `index.json` desta pasta via `raw.githubusercontent.com` (branch `main`): publicar ou atualizar um papel de parede é só um commit, sem precisar lançar nova versão do app.
 
 ## Como publicar um papel de parede
 

@@ -12,7 +12,7 @@ A tela é dividida numa grade de quadros quadrados (uns 120 pt cada). O tamanho 
 
 ## Começo rápido
 
-1. Em **Ajustes › Widgets › Biblioteca**, clique em **Novo widget…**, escolha um modelo (Em branco é o mais simples) e dê um nome. Ou salve o arquivo direto na pasta dos widgets: `~/Library/Application Support/DeskWeb/widgets`. Também dá para usar **Importar** ou arrastar o arquivo para a Biblioteca.
+1. Em **Ajustes › Galeria de widgets**, clique em **Novo widget…**, escolha um modelo (Em branco é o mais simples) e dê um nome. Ou salve o arquivo direto na pasta dos widgets: `~/Library/Application Support/DeskWeb/widgets`. Também dá para usar **Importar** ou arrastar o arquivo para a Biblioteca.
 2. Edite e salve. O DeskWeb recompila sozinho: o widget nas telas muda na hora, e um erro aparece na Biblioteca com a linha.
 3. Em **Widgets**, numa tela, use **Adicionar widget**: se o widget tiver opções, a tela de Opções abre na hora. Em **Editar posições** dá para arrastar e mudar o tamanho na própria tela e também abrir as opções (engrenagem), remover (×) e adicionar outro widget.
 4. Se o widget tiver opções, o botão **Opções…** aparece ao lado dele, em cada tela.
