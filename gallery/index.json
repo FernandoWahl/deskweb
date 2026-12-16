@@ -25,7 +25,8 @@
           "name": "CPU",
           "description": "Uso de CPU actual y el gráfico del último minuto"
         }
-      }
+      },
+      "preview": "previews/cpu.png"
     },
     {
       "id": "memoria",
@@ -159,7 +160,8 @@
           "name": "Resumen del Mac",
           "description": "CPU, memoria, batería y almacenamiento en gráficos circulares"
         }
-      }
+      },
+      "preview": "previews/resumo-do-mac.png"
     },
     {
       "id": "clima-agora",
@@ -296,7 +298,8 @@
           "name": "Reloj",
           "description": "Hora y fecha, en el formato elegido en Ajustes › Idioma"
         }
-      }
+      },
+      "preview": "previews/relogio.png"
     },
     {
       "id": "relogio-mundial",
@@ -403,7 +406,8 @@
           "name": "Agenda",
           "description": "Tus próximos eventos de los calendarios del Mac (iCloud, Google, Exchange…)"
         }
-      }
+      },
+      "preview": "previews/agenda.png"
     },
     {
       "id": "frase-do-dia",
@@ -537,7 +541,8 @@
           "name": "Recordatorios",
           "description": "Recordatorios pendientes de la app Recordatorios, primero los atrasados"
         }
-      }
+      },
+      "preview": "previews/lembretes.png"
     },
     {
       "id": "cotacao",
@@ -596,7 +601,8 @@
           "description": "MRs con revisión pedida a ti y los tuyos, con pipeline y aprobaciones",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/gitlab-mrs.png"
     },
     {
       "id": "gitlab-pipelines",
@@ -625,7 +631,8 @@
           "description": "La última pipeline de cada proyecto, con rama, etapa y duración",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/gitlab-pipelines.png"
     },
     {
       "id": "gitlab-andamento",
@@ -654,7 +661,8 @@
           "description": "Las etapas de tu pipeline más reciente mientras se ejecuta",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/gitlab-andamento.png"
     },
     {
       "id": "gitlab-resumo",
@@ -683,7 +691,8 @@
           "description": "Cuántos MRs te esperan y cuántas pipelines fallaron o se están ejecutando",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/gitlab-resumo.png"
     },
     {
       "id": "github-prs",
@@ -712,7 +721,8 @@
           "description": "PRs con revisión pedida a ti y los tuyos, con checks y aprobación",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/github-prs.png"
     },
     {
       "id": "github-actions",
@@ -741,7 +751,8 @@
           "description": "La última ejecución de Actions en cada repositorio, con quién la ejecutó y la rama",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget."
         }
-      }
+      },
+      "preview": "previews/github-actions.png"
     },
     {
       "id": "kanban-meus",
@@ -770,7 +781,8 @@
           "description": "Las tarjetas de las que eres responsable, por columna, con bloqueo, plazo y tiempo detenido",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
         }
-      }
+      },
+      "preview": "previews/kanban-meus.png"
     },
     {
       "id": "kanban-fluxo",
@@ -799,7 +811,8 @@
           "description": "Cuántas tarjetas hay en cada columna del tablero, frente al límite de WIP",
           "changes": "Columnas alineadas cuando alguna tiene tarjetas bloqueadas."
         }
-      }
+      },
+      "preview": "previews/kanban-fluxo.png"
     },
     {
       "id": "kanban-atencao",
@@ -828,7 +841,8 @@
           "description": "Tarjetas bloqueadas, atrasadas y detenidas hace mucho en el tablero",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
         }
-      }
+      },
+      "preview": "previews/kanban-atencao.png"
     },
     {
       "id": "kanban-resumo",
@@ -857,7 +871,8 @@
           "description": "Tus tarjetas en curso, bloqueadas y atrasadas",
           "changes": "Elige una cuenta en Ajustes › Cuentas (DeskWeb 0.17) en lugar de pegar la clave en cada widget. Directo a Kanbanize, sin proxy."
         }
-      }
+      },
+      "preview": "previews/kanban-resumo.png"
     },
     {
       "id": "agentes",
@@ -883,7 +898,8 @@
           "name": "Agentes",
           "description": "Qué está haciendo ahora cada sesión de Claude Code, Codex, Cursor, Antigravity y otros agentes"
         }
-      }
+      },
+      "preview": "previews/agentes.png"
     },
     {
       "id": "agentes-resumo",
@@ -909,7 +925,8 @@
           "name": "Agentes: resumen",
           "description": "Cuántos agentes de IA te esperan, trabajan o se detuvieron con error"
         }
-      }
+      },
+      "preview": "previews/agentes-resumo.png"
     },
     {
       "id": "caixa-de-entrada",
@@ -938,7 +955,8 @@
           "description": "Avisos que tus scripts, n8n y agentes de IA envían a DeskWeb (no lee correo)",
           "changes": "Nuevo nombre: Avisos en el escritorio, para no confundirlo con el correo."
         }
-      }
+      },
+      "preview": "previews/caixa-de-entrada.png"
     }
   ]
 }
