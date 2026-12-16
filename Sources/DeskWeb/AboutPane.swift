@@ -9,7 +9,7 @@ struct AboutPane: View {
     private let shortcuts: [(String, String)] = [
         (String(localized: "Modo interação", bundle: .ui), Shortcut.interactive.display),
         (String(localized: "Abrir ajustes", bundle: .ui), Shortcut.settings.display),
-        (String(localized: "Recarregar todas (com o menu aberto)", bundle: .ui), "⌘R"),
+        (String(localized: "Recarregar páginas (com o menu aberto)", bundle: .ui), "⌘R"),
     ]
 
     var body: some View {
