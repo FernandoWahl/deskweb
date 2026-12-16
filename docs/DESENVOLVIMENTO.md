@@ -51,6 +51,8 @@ A cobertura conta o núcleo (`DeskWebCore`) e as páginas; as telas do app (`Sou
 2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64) e `dist/DeskWeb-<versão>.dmg` com o `.sha256`.
 3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG anexado. O repositório vem de `DeskWebRepository` no `Info.plist`.
 
+Assinatura: o build assina com o certificado autoassinado "DeskWeb Self-Signed" do Keychain (outro nome em `DESKWEB_SIGN_IDENTITY`; `-` força ad-hoc). Com o mesmo certificado, o macOS mantém as permissões (Localização, Calendários, Lembretes) entre versões; sem ele, o build sai ad-hoc e cada versão pede tudo de novo. O certificado vale até 2036. Guarde o backup (`.p12`): perder ou trocar o certificado faz todo mundo conceder as permissões mais uma vez.
+
 Ícone: `./scripts/make-icon.sh icone-1024.png` gera `Resources/AppIcon.icns`; o build o inclui sozinho.
 
 ## Estrutura

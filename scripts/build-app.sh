@@ -56,7 +56,16 @@ for file in "$ROOT"/locales/*.json; do
     plutil -convert binary1 -o "$APP/Contents/Resources/$code.lproj/InfoPlist.strings" "$ROOT/Resources/InfoPlist/$code.strings"
   fi
 done
-# Assinatura ad-hoc (sem conta paga da Apple): quem baixar libera o app uma vez em Privacidade e Segurança.
-codesign --force --deep --sign - "$APP"
+# Assinatura com certificado fixo (DESKWEB_SIGN_IDENTITY, padrão "DeskWeb Self-Signed", autoassinado no Keychain):
+# o macOS reconhece o app pelo bundle id + certificado e as permissões (Localização, Calendários...) continuam
+# valendo de uma versão para a outra. Sem o certificado, cai na ad-hoc, em que cada build é um "app novo".
+# Quem baixar ainda libera o app uma vez em Privacidade e Segurança (não há notarização).
+IDENTITY="${DESKWEB_SIGN_IDENTITY:-DeskWeb Self-Signed}"
+if [[ "$IDENTITY" != "-" ]] && security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
+  codesign --force --deep --sign "$IDENTITY" "$APP"
+else
+  [[ "$IDENTITY" == "-" ]] || echo "AVISO: certificado \"$IDENTITY\" não está no Keychain; assinatura ad-hoc (o macOS vai pedir as permissões de novo)." >&2
+  codesign --force --deep --sign - "$APP"
+fi
 
 echo "OK: $APP"
