@@ -169,6 +169,7 @@ São os mesmos dados dos parâmetros de URL `deskweb_<grupo>_<campo>`: por exemp
 | `gpu` | `usage` (%) |
 | `system` | `hostname`, `osVersion`, `model`, `chip`, `uptime` (s), `bootTime`, `appearance` (`dark` \| `light`) |
 | `activity` | `frontApp`, `frontAppId`, `idle` (segundos sem teclado e mouse), `volume` (0–100), `muted` |
+| `docker` | `available` (falso com o Docker parado), `version`, `engine`, `total`, `running`, `paused`, `stopped`, `unhealthy`, `images`, `volumes`, `cpus`, `memoryTotal`, `cpu` (% somado dos containers; 100 = um núcleo), `memory` (bytes), `storage { images, containers, volumes, buildCache, total, reclaimable }` (bytes), `containers [{ id, name, image, state, status, health, project, created, ports, cpu, memory, memoryLimit, networkRx, networkTx, blockRead, blockWrite, pids }]` |
 
 ```js
 const cpu = computed(() => props.system?.cpu)   // undefined se a CPU estiver desligada

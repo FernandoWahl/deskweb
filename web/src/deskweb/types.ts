@@ -179,6 +179,69 @@ export interface ActivityMetrics {
   muted?: boolean
 }
 
+/** Espaço do Docker em disco (bytes), como no `docker system df`. */
+export interface DockerStorage {
+  images: number
+  containers: number
+  volumes: number
+  buildCache: number
+  total: number
+  /** O que um prune poderia liberar */
+  reclaimable: number
+}
+
+export interface DockerContainer {
+  /** 12 primeiros caracteres */
+  id: string
+  name: string
+  image: string
+  state: 'running' | 'paused' | 'exited' | 'created' | 'restarting' | 'removing' | 'dead' | string
+  /** Texto do Docker, ex.: "Up 2 hours (healthy)" */
+  status: string
+  health?: 'healthy' | 'unhealthy' | 'starting' | string
+  /** Projeto do Docker Compose */
+  project?: string
+  /** Unix, segundos */
+  created: number
+  /** Publicadas, ex.: "8080:80/tcp" */
+  ports: string[]
+  /** Só nos rodando. % (100 = um núcleo) */
+  cpu?: number
+  memory?: number
+  memoryLimit?: number
+  networkRx?: number
+  networkTx?: number
+  blockRead?: number
+  blockWrite?: number
+  pids?: number
+}
+
+/** Docker Engine local. Com o Docker parado, `available` é false e os números ficam zerados. */
+export interface DockerMetrics {
+  available: boolean
+  version?: string
+  /** Docker Desktop, OrbStack… */
+  engine?: string
+  total: number
+  running: number
+  paused: number
+  stopped: number
+  unhealthy: number
+  images: number
+  /** Vem com a leitura de espaço (a cada 5 min) */
+  volumes?: number
+  /** Núcleos e memória da VM do Docker */
+  cpus?: number
+  memoryTotal?: number
+  /** CPU somada dos containers rodando, % (100 = um núcleo) */
+  cpu: number
+  /** Memória somada dos containers rodando (bytes) */
+  memory: number
+  storage?: DockerStorage
+  /** Rodando primeiro */
+  containers: DockerContainer[]
+}
+
 /** Grupos desligados nos Ajustes não vêm. */
 export interface SystemSnapshot {
   cpu?: CPUMetrics
@@ -189,6 +252,7 @@ export interface SystemSnapshot {
   gpu?: GPUMetrics
   system?: SystemInfoMetrics
   activity?: ActivityMetrics
+  docker?: DockerMetrics
   updatedAt?: string
 }
 

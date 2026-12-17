@@ -83,6 +83,22 @@ describe('alertas', () => {
     expect(alertsFor({ power: { ...power, hasBattery: false } }, null, 0)).toEqual({})
   })
 
+  it('Docker: containers com healthcheck falhando, só com o Docker respondendo', () => {
+    const docker = {
+      available: true, total: 3, running: 2, paused: 0, stopped: 1, unhealthy: 2, images: 4,
+      cpu: 12, memory: 1, containers: [],
+    }
+    expect(alertsFor({ docker }, null, 0)).toEqual({ docker: '2 com falha' })
+    expect(alertsFor({ docker: { ...docker, unhealthy: 0 } }, null, 0)).toEqual({})
+    expect(alertsFor({ docker: { ...docker, available: false } }, null, 0)).toEqual({})
+  })
+
+  it('amostra do Docker só com ele respondendo', () => {
+    const docker = { available: true, total: 1, running: 1, paused: 0, stopped: 0, unhealthy: 0, images: 1, cpu: 42, memory: 1, containers: [] }
+    expect(sampleOf({ docker }, 1).docker).toBe(42)
+    expect(sampleOf({ docker: { ...docker, available: false } }, 1).docker).toBeUndefined()
+  })
+
   it('barras do Wi-Fi', () => {
     expect([-50, -60, -70, -80, -90, undefined].map(wifiBars)).toEqual([4, 3, 2, 1, 0, 0])
   })

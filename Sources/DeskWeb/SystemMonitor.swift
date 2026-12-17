@@ -13,6 +13,14 @@ final class SystemMonitor: ObservableObject {
 
     var isRunning: Bool { timer != nil }
 
+    init() {
+        // O Docker é lido em segundo plano: a 1ª leitura (e quando ele liga ou desliga) sai na hora, sem esperar o intervalo.
+        collector.docker.onChange = { [weak self] in
+            guard let self, isRunning, settings.groups.contains(.docker) else { return }
+            tick()
+        }
+    }
+
     func apply(_ settings: SystemSettings, running: Bool) {
         self.settings = settings
         timer?.invalidate()

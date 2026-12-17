@@ -27,6 +27,7 @@ const power = computed(() => props.snapshot.power)
 const gpu = computed(() => props.snapshot.gpu)
 const system = computed(() => props.snapshot.system)
 const activity = computed(() => props.snapshot.activity)
+const docker = computed(() => props.snapshot.docker)
 const present = computed(() => props.snapshot[props.group] != null)
 
 const PRESSURE: Record<string, string> = { normal: 'Pressão normal', warning: 'Sob pressão', critical: 'Pressão crítica' }
@@ -65,6 +66,18 @@ const idle = computed(() => {
   const a = activity.value
   if (!a) return ''
   return a.idle < 60 ? t('Em uso agora') : t('Sem uso há {time}', { time: formatDuration(a.idle) })
+})
+/** Até 3 containers que mais gastam CPU. */
+const dockerTop = computed(() =>
+  (docker.value?.containers ?? [])
+    .filter((c) => c.state === 'running' && c.cpu != null)
+    .sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))
+    .slice(0, 3),
+)
+const dockerMemory = computed(() => {
+  const d = docker.value
+  if (!d) return ''
+  return d.memoryTotal ? t('{used} de {total}', { used: formatBytes(d.memory), total: formatBytes(d.memoryTotal, 0) }) : formatBytes(d.memory)
 })
 const volume = computed(() => {
   const a = activity.value
@@ -161,6 +174,22 @@ const volume = computed(() => {
       <div class="sub">{{ idle }}</div>
       <div v-if="volume" class="meta">{{ volume }}</div>
     </template>
+
+    <template v-else-if="group === 'docker' && docker">
+      <template v-if="docker.available">
+        <div class="big">{{ docker.running }} <small>{{ t('de {total} rodando', { total: docker.total }) }}</small></div>
+        <PanelSpark v-if="charts" :values="series(history, 'docker')" :color="tint" />
+        <div class="kv"><span>{{ t('CPU · memória') }}</span><b>{{ formatPercent(docker.cpu) }} · {{ dockerMemory }}</b></div>
+        <div v-if="!compact && docker.storage" class="kv">
+          <span>{{ t('{n} imagens · disco', { n: docker.images }) }}</span>
+          <b>{{ formatBytes(docker.storage.total, 0) }}</b>
+        </div>
+        <div v-for="c in compact ? [] : dockerTop" :key="c.id" class="kv">
+          <span class="ellipsis">{{ c.name }}</span><b>{{ formatPercent(c.cpu) }} · {{ formatBytes(c.memory ?? 0) }}</b>
+        </div>
+      </template>
+      <p v-else class="empty">{{ t('Docker parado ou não encontrado') }}</p>
+    </template>
   </article>
 </template>
 
@@ -225,6 +254,7 @@ header {
 .rates { display: flex; gap: 24px; }
 .rates .caption { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
 .big.name { font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
 .meta { font-size: 12px; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
 .empty { margin: auto 0; font-size: 13px; color: rgba(255, 255, 255, 0.45); }

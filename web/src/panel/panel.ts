@@ -2,13 +2,13 @@ import type { PageSettings, SystemSnapshot } from '../deskweb/types'
 import { t } from '../i18n/messages'
 
 /** Grupos do Monitoramento, na ordem dos cartões. */
-export const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity'] as const
+export const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity', 'docker'] as const
 export type PanelGroup = (typeof PANEL_GROUPS)[number]
 export const DEFAULT_PANEL_GROUPS: PanelGroup[] = ['cpu', 'memory', 'network', 'disk', 'power', 'system']
 
 export const GROUP_TITLES: Record<PanelGroup, string> = {
   cpu: 'CPU', memory: 'Memória', network: 'Rede', disk: 'Disco',
-  power: 'Energia', gpu: 'GPU', system: 'Sistema', activity: 'Uso',
+  power: 'Energia', gpu: 'GPU', system: 'Sistema', activity: 'Uso', docker: 'Docker',
 }
 
 /** Título do cartão no idioma da página. */
@@ -19,7 +19,7 @@ export function groupTitle(group: PanelGroup): string {
 /** As mesmas cores do app (MetricGroup.tint). */
 export const GROUP_TINTS: Record<PanelGroup, string> = {
   cpu: '#0a84ff', memory: '#bf5af2', network: '#30d1bf', disk: '#ff9f0a',
-  power: '#34d64a', gpu: '#ff375f', system: '#99999e', activity: '#ffd60a',
+  power: '#34d64a', gpu: '#ff375f', system: '#99999e', activity: '#ffd60a', docker: '#5e5ce6',
 }
 
 export type PanelLayout = 'grid' | 'column'
@@ -76,10 +76,12 @@ export interface Sample {
   read?: number
   write?: number
   gpu?: number
+  /** CPU somada dos containers (%; 100 = um núcleo) */
+  docker?: number
 }
 
 export function sampleOf(snapshot: SystemSnapshot, t: number): Sample {
-  const { cpu, memory, network, disk, gpu } = snapshot
+  const { cpu, memory, network, disk, gpu, docker } = snapshot
   return {
     t,
     cpu: cpu?.usage,
@@ -89,6 +91,7 @@ export function sampleOf(snapshot: SystemSnapshot, t: number): Sample {
     read: disk?.read,
     write: disk?.write,
     gpu: gpu?.usage,
+    docker: docker?.available ? docker.cpu : undefined,
   }
 }
 
@@ -140,6 +143,10 @@ export function alertsFor(snapshot: SystemSnapshot, cpuSince: number | null, now
   const power = snapshot.power
   if (power?.hasBattery && power.percent != null && power.percent < BATTERY_ALERT && !power.pluggedIn) {
     alerts.power = t('Bateria fraca')
+  }
+  const docker = snapshot.docker
+  if (docker?.available && docker.unhealthy > 0) {
+    alerts.docker = t('{n} com falha', { n: docker.unhealthy })
   }
   return alerts
 }

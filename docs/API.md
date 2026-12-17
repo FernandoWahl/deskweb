@@ -130,11 +130,12 @@ Cada mudança feita por um agente gera um card de aviso que dura 10 minutos.
 `window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo** e **Avisos na mesa** (não lê e-mail: mostra os cards).
 
 ## Monitoramento do Mac (por grupo)
-Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`.
+Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`, `docker`.
 - URL: `deskweb_<grupo>_<campo>` com o valor do carregamento (ex.: `deskweb_cpu_usage`, `deskweb_network_wifi_rssi`); listas viram `a,b,c`, booleanos `1/0`; listas de objetos (volumes) só no JS.
 - JS: `window.deskweb.system.<grupo>` e o evento `deskweb:system` a cada intervalo.
 - A lista completa de campos está em **Ajustes › Parâmetros**, gerada de `ParamCatalog` (um teste garante que bate com a URL real).
 - Só APIs públicas e sem permissões. Ainda não: Bluetooth e nome da rede Wi-Fi (exigem permissão). Agenda e Lembretes ficam à parte, em `calendar` e `reminders` (abaixo).
+- `docker`: lido pelo socket da API do Docker Engine (Docker Desktop, OrbStack, Colima, Rancher Desktop, Podman ou `DOCKER_HOST=unix://…`), só leitura e fora da thread principal. Containers e uso a cada 5 s, no mínimo; espaço em disco (`storage`, `volumes`) a cada 5 min. Com o Docker parado vem `available: false` e os números zerados. `cpu` segue o `docker stats` (100 = um núcleo). A lista `containers` só existe no JS.
 - `build/DeskWeb.app/Contents/MacOS/DeskWeb --dump-metrics` imprime uma leitura em JSON.
 
 ## JavaScript (ao vivo)
@@ -150,7 +151,7 @@ window.deskweb
 //   inbox: [{ id, title, text, level, source, created, updated, expires }],
 //   calendar: { access, events: [{ id, title, start, end, allDay, busy, calendar, color, location }] },
 //   reminders: { access, items: [{ id, title, due, dueTime, priority, list, color }] },
-//   system: { cpu, memory, network, disk, power, gpu, system, activity } }
+//   system: { cpu, memory, network, disk, power, gpu, system, activity, docker } }
 
 addEventListener('deskweb:change', (e) => {
   console.log(e.detail.space.index, e.detail.settings) // troca de mesa, modo interação ou ajuste salvo
