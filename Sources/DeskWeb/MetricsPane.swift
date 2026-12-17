@@ -190,6 +190,12 @@ enum MetricSummary {
             return snapshot.system.map { String(localized: "agora: \($0.chip) · macOS \($0.osVersion) · \($0.appearance)", bundle: .ui) }
         case .activity:
             return snapshot.activity.map { String(localized: "agora: \($0.frontApp ?? "—") · \($0.idle) s sem uso", bundle: .ui) + ($0.volume.map { String(localized: " · volume \($0)%", bundle: .ui) } ?? "") }
+        case .docker:
+            return snapshot.docker.map { d in
+                guard d.available else { return String(localized: "agora: Docker parado ou não encontrado", bundle: .ui) }
+                return String(localized: "agora: \(d.running) de \(d.total) containers rodando · \(d.images) imagens · \(bytes(d.memory))", bundle: .ui)
+                    + (d.storage.map { String(localized: " · \(bytes($0.total)) em disco", bundle: .ui) } ?? "")
+            }
         }
     }
 }

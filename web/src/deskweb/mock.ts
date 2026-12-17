@@ -1,9 +1,47 @@
-import type { DeskwebAPI, SystemSnapshot } from './types'
+import type { DeskwebAPI, DockerContainer, DockerMetrics, SystemSnapshot } from './types'
 
 const GB = 1024 ** 3
+const MB = 1024 ** 2
 
 function wave(base: number, spread: number): number {
   return Math.max(0, Math.min(100, base + (Math.random() - 0.5) * spread))
+}
+
+function container(name: string, image: string, project: string, extra: Partial<DockerContainer> = {}): DockerContainer {
+  return {
+    id: name.padEnd(12, '0').slice(0, 12), name, image, project,
+    state: 'running', status: 'Up 3 hours (healthy)', health: 'healthy',
+    created: Math.floor(Date.now() / 1000) - 10_800, ports: [],
+    ...extra,
+  }
+}
+
+/** `alert` simula um container com healthcheck falhando. */
+function mockDocker(alert: boolean): DockerMetrics {
+  const containers = [
+    container('web', 'nginx:1.27', 'loja', { ports: ['8080:80/tcp'], cpu: wave(4, 6), memory: 24 * MB, memoryLimit: 8 * GB }),
+    container('api', 'node:22-alpine', 'loja', {
+      ports: ['3000:3000/tcp'], cpu: wave(18, 20), memory: 310 * MB, memoryLimit: 8 * GB,
+      ...(alert ? { status: 'Up 3 hours (unhealthy)', health: 'unhealthy' } : {}),
+    }),
+    container('db', 'postgres:18', 'loja', { ports: ['5432:5432/tcp'], cpu: wave(3, 4), memory: 180 * MB, memoryLimit: 8 * GB }),
+    container('cache', 'redis:7', 'loja', { cpu: wave(1, 2), memory: 12 * MB, memoryLimit: 8 * GB }),
+    container('job-antigo', 'python:3.13', '', { state: 'exited', status: 'Exited (0) 2 days ago', health: undefined }),
+  ].map((c) => (c.project ? c : { ...c, project: undefined }))
+  const running = containers.filter((c) => c.state === 'running')
+  return {
+    available: true, version: '29.1.3', engine: 'Docker Desktop',
+    total: containers.length, running: running.length, paused: 0, stopped: containers.length - running.length,
+    unhealthy: containers.filter((c) => c.health === 'unhealthy').length,
+    images: 12, volumes: 5, cpus: 10, memoryTotal: 8 * GB,
+    cpu: running.reduce((sum, c) => sum + (c.cpu ?? 0), 0),
+    memory: running.reduce((sum, c) => sum + (c.memory ?? 0), 0),
+    storage: {
+      images: 9 * GB, containers: 120 * MB, volumes: 2 * GB, buildCache: 4 * GB,
+      total: 9 * GB + 120 * MB + 2 * GB + 4 * GB, reclaimable: 6 * GB,
+    },
+    containers,
+  }
 }
 
 /** `alert` simula CPU alta, memória sob pressão e bateria fraca fora da tomada. */
@@ -45,6 +83,7 @@ export function mockSnapshot(alert = false): SystemSnapshot {
       uptime: 86_400, bootTime: new Date(Date.now() - 86_400_000).toISOString(), appearance: 'dark',
     },
     activity: { frontApp: 'Safari', frontAppId: 'com.apple.Safari', idle: 3, volume: 50, muted: false },
+    docker: mockDocker(alert),
     updatedAt: new Date().toISOString(),
   }
 }

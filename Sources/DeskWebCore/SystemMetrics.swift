@@ -2,7 +2,7 @@ import Foundation
 
 /// Grupos de métricas que podem ser ligados e desligados nos ajustes.
 public enum MetricGroup: String, Codable, CaseIterable, Identifiable {
-    case cpu, memory, network, disk, power, gpu, system, activity
+    case cpu, memory, network, disk, power, gpu, system, activity, docker
 
     public var id: String { rawValue }
 
@@ -16,6 +16,7 @@ public enum MetricGroup: String, Codable, CaseIterable, Identifiable {
         case .gpu: return String(localized: "GPU", bundle: .ui)
         case .system: return String(localized: "Sistema", bundle: .ui)
         case .activity: return String(localized: "Uso", bundle: .ui)
+        case .docker: return "Docker"
         }
     }
 
@@ -29,6 +30,7 @@ public enum MetricGroup: String, Codable, CaseIterable, Identifiable {
         case .gpu: return String(localized: "Uso da GPU", bundle: .ui)
         case .system: return String(localized: "Nome do Mac, macOS, modelo, chip, tempo ligado e aparência", bundle: .ui)
         case .activity: return String(localized: "App em primeiro plano, tempo sem uso, volume e mudo", bundle: .ui)
+        case .docker: return String(localized: "Containers, imagens, CPU e memória dos containers, saúde e espaço em disco, pelo socket do Docker", bundle: .ui)
         }
     }
 
@@ -42,6 +44,7 @@ public enum MetricGroup: String, Codable, CaseIterable, Identifiable {
         case .gpu: return "cube.transparent"
         case .system: return "desktopcomputer"
         case .activity: return "hand.point.up.left"
+        case .docker: return "shippingbox"
         }
     }
 }
@@ -183,6 +186,7 @@ public struct SystemSnapshot: Codable, Equatable {
     public var gpu: GPUMetrics?
     public var system: SystemInfoMetrics?
     public var activity: ActivityMetrics?
+    public var docker: DockerMetrics?
     public var updatedAt: String?
 
     public init() {}

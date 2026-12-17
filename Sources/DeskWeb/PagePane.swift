@@ -437,6 +437,7 @@ extension MetricGroup {
         case .gpu: return Color(red: 1, green: 0.22, blue: 0.37)
         case .system: return Color(red: 0.6, green: 0.6, blue: 0.62)
         case .activity: return Color(red: 1, green: 0.84, blue: 0.04)
+        case .docker: return Color(red: 0.37, green: 0.36, blue: 0.9)
         }
     }
 }

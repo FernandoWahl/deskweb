@@ -17,6 +17,11 @@ final class SystemMetricsTests: XCTestCase {
         s.system = SystemInfoMetrics(hostname: "Mac", osVersion: "26.7.3", model: "Mac15,7", chip: "Apple M3 Pro",
                                      uptime: 86400, bootTime: "2026-12-09T21:00:00Z", appearance: "dark")
         s.activity = ActivityMetrics(frontApp: "Code", frontAppId: "com.microsoft.VSCode", idle: 42, volume: 60, muted: false)
+        s.docker = DockerMetrics(available: true, version: "29.1.3", engine: "Docker Desktop", total: 3, running: 2, paused: 0,
+                                 stopped: 1, unhealthy: 1, images: 5, volumes: 4, cpus: 10, memoryTotal: 8_000_000_000,
+                                 cpu: 37.5, memory: 1_000_000,
+                                 storage: DockerStorage(images: 10, containers: 1, volumes: 2, buildCache: 3, reclaimable: 4),
+                                 containers: [DockerContainer(id: "746f578e9cb5", name: "db", image: "postgres:18", state: "running", status: "Up 2 hours")])
         s.updatedAt = "2026-12-10T22:00:00Z"
         return s
     }
@@ -38,6 +43,10 @@ final class SystemMetricsTests: XCTestCase {
         XCTAssertEqual(q["deskweb_power_low_power_mode"], "0")
         XCTAssertEqual(q["deskweb_system_os_version"], "26.7.3")
         XCTAssertNil(q["deskweb_disk_volumes"])                     // lista de objetos: só no JS
+        XCTAssertEqual(q["deskweb_docker_running"], "2")
+        XCTAssertEqual(q["deskweb_docker_storage_build_cache"], "3")
+        XCTAssertEqual(q["deskweb_docker_storage_total"], "16")
+        XCTAssertNil(q["deskweb_docker_containers"])
         XCTAssertNil(q["deskweb_updated_at"])
     }
 

@@ -17,6 +17,8 @@ final class SystemCollector {
     private let pathMonitor = NWPathMonitor()
     private var path: NWPath?
     private lazy var staticInfo = StaticInfo.read()
+    /// Fora da thread principal; aqui só entra a última leitura.
+    let docker = DockerCollector()
 
     init() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -40,6 +42,7 @@ final class SystemCollector {
         if groups.contains(.gpu) { snapshot.gpu = GPUMetrics(usage: gpuUsage()) }
         if groups.contains(.system) { snapshot.system = systemInfo() }
         if groups.contains(.activity) { snapshot.activity = activity() }
+        if groups.contains(.docker) { snapshot.docker = docker.latest() }
         snapshot.updatedAt = ISO8601DateFormatter().string(from: Date())
         return snapshot
     }

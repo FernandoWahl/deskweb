@@ -91,6 +91,7 @@ struct WidgetGuidePane: View {
                     ("gpu", "usage (%)"),
                     ("system", "hostname, osVersion, model, chip, uptime (s), bootTime, appearance (dark | light)"),
                     ("activity", "frontApp, frontAppId, idle (s sem teclado e mouse), volume (0–100), muted"),
+                    ("docker", "available, version, engine, total, running, paused, stopped, unhealthy, images, volumes, cpus, memoryTotal, cpu (% somado; 100 = um núcleo), memory (bytes), storage { images, containers, volumes, buildCache, total, reclaimable }, containers [{ id, name, image, state, status, health, project, ports, cpu, memory, … }]"),
                 ])
                 CodeBlock(Self.systemExample)
             }
