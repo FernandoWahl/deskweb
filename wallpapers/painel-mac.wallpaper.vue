@@ -1,9 +1,9 @@
 <wallpaper>
 {
   "name": "Painel do Mac",
-  "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema e atividade com gráficos e alertas.",
+  "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.",
   "category": "system",
-  "version": "1.0",
+  "version": "1.1",
   "icon": "gauge.with.dots.needle.67percent",
   "capabilities": ["system", "network"],
   "interactive": false,
@@ -21,8 +21,23 @@
         { "value": "power", "label": "Energia" },
         { "value": "gpu", "label": "GPU" },
         { "value": "system", "label": "Sistema" },
-        { "value": "activity", "label": "Uso" }
+        { "value": "activity", "label": "Uso" },
+        { "value": "docker", "label": "Docker" }
       ]
+    },
+    "header": {
+      "type": "toggle",
+      "label": "Mostrar dados do Mac",
+      "default": true,
+      "group": "Conteúdo",
+      "help": "Nome, chip, macOS, modelo e tempo ligado, junto do relógio. Precisa do grupo Sistema no Monitoramento."
+    },
+    "status": {
+      "type": "toggle",
+      "label": "Mostrar faixa de status",
+      "default": true,
+      "group": "Conteúdo",
+      "help": "Wi-Fi com sinal, IP local, VPN, Modo de Pouca Energia e volume."
     },
     "layout": {
       "type": "select",
@@ -31,7 +46,9 @@
       "group": "Layout",
       "choices": [
         { "value": "grid", "label": "Grade centralizada" },
-        { "value": "column", "label": "Coluna à direita" }
+        { "value": "compact", "label": "Compacto" },
+        { "value": "column", "label": "Coluna à direita" },
+        { "value": "dock", "label": "Faixa inferior" }
       ]
     },
     "clock": {
@@ -39,6 +56,18 @@
       "label": "Mostrar relógio",
       "default": true,
       "group": "Layout"
+    },
+    "theme": {
+      "type": "select",
+      "label": "Tema",
+      "default": "dark",
+      "group": "Visual",
+      "choices": [
+        { "value": "dark", "label": "Escuro" },
+        { "value": "light", "label": "Claro" },
+        { "value": "auto", "label": "Seguir o macOS" }
+      ],
+      "help": "Seguir o macOS usa a aparência do sistema (grupo Sistema no Monitoramento)."
     },
     "charts": {
       "type": "toggle",
@@ -51,7 +80,7 @@
       "label": "Destacar alertas",
       "default": true,
       "group": "Visual",
-      "help": "Realça CPU alta, pressão de memória e bateria baixa."
+      "help": "Realça CPU alta, Mac quente, pressão de memória, bateria baixa e containers com healthcheck falhando."
     }
   }
 }
@@ -68,7 +97,7 @@ const props = defineProps({
   format: { type: Object, default: null },
 })
 
-const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity']
+const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity', 'docker']
 const GROUP_TITLES = {
   cpu: 'CPU',
   memory: 'Memória',
@@ -78,6 +107,7 @@ const GROUP_TITLES = {
   gpu: 'GPU',
   system: 'Sistema',
   activity: 'Uso',
+  docker: 'Docker',
 }
 const GROUP_TINTS = {
   cpu: '#0a84ff',
@@ -88,10 +118,13 @@ const GROUP_TINTS = {
   gpu: '#ff375f',
   system: '#99999e',
   activity: '#ffd60a',
+  docker: '#5e5ce6',
 }
 const PRESSURE = { normal: 'Pressão normal', warning: 'Sob pressão', critical: 'Pressão crítica' }
-const THERMAL = { fair: 'Morno', serious: 'Quente', critical: 'Muito quente' }
+const THERMAL = { nominal: 'Normal', fair: 'Morno', serious: 'Quente', critical: 'Muito quente' }
+const THERMAL_CHIP = { fair: 'fair', serious: 'warning', critical: 'critical' }
 const CONNECTION = { wifi: 'Wi-Fi', ethernet: 'Cabo', cellular: 'Celular', other: 'Conectado', none: 'Sem rede' }
+const LAYOUTS = ['grid', 'compact', 'column', 'dock']
 
 const now = ref(new Date())
 const timer = window.setInterval(() => {
@@ -115,14 +148,29 @@ const groups = computed(() => {
   const wanted = new Set(raw)
   return PANEL_GROUPS.filter((g) => wanted.has(g))
 })
-const layout = computed(() => (props.options?.layout === 'column' ? 'column' : 'grid'))
+const layout = computed(() => (LAYOUTS.includes(props.options?.layout) ? props.options.layout : 'grid'))
 const showClock = computed(() => props.options?.clock !== false)
+const showHeader = computed(() => props.options?.header !== false)
+const showStatus = computed(() => props.options?.status !== false)
 const showCharts = computed(() => props.options?.charts !== false)
 const showAlerts = computed(() => props.options?.alerts !== false)
-const column = computed(() => layout.value === 'column')
+/** Relógio e cabeçalho no canto superior esquerdo, cartões numa coluna ou numa faixa. */
+const corner = computed(() => layout.value === 'column' || layout.value === 'dock')
+const compactCards = computed(
+  () => layout.value === 'compact' || layout.value === 'dock' || (layout.value === 'column' && groups.value.length > 3),
+)
 const columns = computed(() => {
   const n = Math.max(1, groups.value.length)
+  if (layout.value === 'column') return 1
+  if (layout.value === 'dock') return n
+  if (layout.value === 'compact') return n <= 5 ? n : n <= 8 ? 4 : 5
   return n <= 4 ? n : n <= 6 ? 3 : 4
+})
+const theme = computed(() => {
+  const chosen = props.options?.theme
+  if (chosen === 'light') return 'light'
+  if (chosen === 'auto') return props.system?.system?.appearance === 'light' ? 'light' : 'dark'
+  return 'dark'
 })
 
 const history = ref([])
@@ -133,6 +181,7 @@ watch(
   () => props.system,
   (snap) => {
     if (!snap || Object.keys(snap).length === 0) return
+
     const ts = Date.now()
     received.value = true
     const sample = {
@@ -144,6 +193,7 @@ watch(
       read: snap.disk?.read,
       write: snap.disk?.write,
       gpu: snap.gpu?.usage,
+      docker: snap.docker?.available ? snap.docker.cpu : undefined,
     }
     history.value = [...history.value, sample].filter((s) => ts - s.t <= 60_000)
     const usage = snap.cpu?.usage
@@ -157,9 +207,13 @@ const alerts = computed(() => {
   if (!showAlerts.value) return {}
   const snap = props.system || {}
   const out = {}
+  const cpuParts = []
   if (cpuSince.value != null && Date.now() - cpuSince.value >= 60_000) {
-    out.cpu = t('Alta há {n} min', { n: Math.max(1, Math.floor((Date.now() - cpuSince.value) / 60_000)) })
+    cpuParts.push(t('Alta há {n} min', { n: Math.max(1, Math.floor((Date.now() - cpuSince.value) / 60_000)) }))
   }
+  const thermal = snap.cpu?.thermal
+  if (thermal === 'serious' || thermal === 'critical') cpuParts.push(t(THERMAL[thermal]))
+  if (cpuParts.length) out.cpu = cpuParts.join(' · ')
   const pressure = snap.memory?.pressure
   if (pressure === 'warning') out.memory = t('Sob pressão')
   if (pressure === 'critical') out.memory = t('Pressão crítica')
@@ -167,6 +221,8 @@ const alerts = computed(() => {
   if (power?.hasBattery && power.percent != null && power.percent < 20 && !power.pluggedIn) {
     out.power = t('Bateria fraca')
   }
+  const docker = snap.docker
+  if (docker?.available && docker.unhealthy > 0) out.docker = t('{n} com falha', { n: docker.unhealthy })
   return out
 })
 
@@ -226,6 +282,37 @@ const power = computed(() => props.system?.power)
 const gpu = computed(() => props.system?.gpu)
 const sys = computed(() => props.system?.system)
 const activity = computed(() => props.system?.activity)
+const docker = computed(() => props.system?.docker)
+
+// ——— Cabeçalho e faixa de status ———
+
+const macLine = computed(() => {
+  const s = sys.value
+  if (!s) return ''
+  return [s.hostname, s.chip, `macOS ${s.osVersion}`, s.model].filter(Boolean).join(' · ')
+})
+const uptimeLabel = computed(() => (sys.value ? t('Ligado há {time}', { time: formatDuration(sys.value.uptime) }) : ''))
+const headerVisible = computed(() => showHeader.value && !!sys.value)
+
+const statusItems = computed(() => {
+  const items = []
+  const n = network.value
+  if (n) {
+    if (!n.online) items.push({ key: 'net', text: t('Sem conexão'), tone: 'warning' })
+    else if (n.type === 'wifi') {
+      items.push({ key: 'net', text: n.wifi ? `Wi-Fi · ${n.wifi.rssi} dBm` : 'Wi-Fi', bars: wifiBars(n.wifi?.rssi) })
+    } else items.push({ key: 'net', text: CONNECTION[n.type] ? t(CONNECTION[n.type]) : n.type })
+    if (n.online && n.localIP) items.push({ key: 'ip', text: n.localIP })
+    if (n.vpn) items.push({ key: 'vpn', text: 'VPN', tone: 'on' })
+  }
+  if (power.value?.lowPowerMode) items.push({ key: 'low', text: t('Pouca Energia'), tone: 'warning' })
+  const a = activity.value
+  if (a?.volume != null) items.push({ key: 'vol', text: a.muted ? t('Mudo') : t('Volume {n}%', { n: a.volume }) })
+  return items
+})
+const statusVisible = computed(() => showStatus.value && statusItems.value.length > 0)
+
+// ——— Cartões ———
 
 const memoryPercent = computed(() => (memory.value && memory.value.total > 0 ? (memory.value.used / memory.value.total) * 100 : 0))
 const diskPercent = computed(() => (disk.value && disk.value.total > 0 ? (disk.value.used / disk.value.total) * 100 : 0))
@@ -234,6 +321,20 @@ const coresLabel = computed(() => {
   if (!c) return ''
   const split = c.performanceCores && c.efficiencyCores ? ` (${c.performanceCores}P + ${c.efficiencyCores}E)` : ''
   return t('{count} núcleos{split}', { count: c.count, split })
+})
+/** No Apple Silicon o macOS lista primeiro os núcleos de eficiência, depois os de desempenho. */
+const coreGroups = computed(() => {
+  const c = cpu.value
+  if (!c?.cores?.length) return []
+  const e = c.efficiencyCores ?? 0
+  const p = c.performanceCores ?? 0
+  if (e > 0 && p > 0 && e + p === c.cores.length) {
+    return [
+      { key: 'p', label: 'P', cores: c.cores.slice(e), weight: p },
+      { key: 'e', label: 'E', cores: c.cores.slice(0, e), weight: e },
+    ]
+  }
+  return [{ key: 'all', label: '', cores: c.cores, weight: c.cores.length }]
 })
 const loadLabel = computed(() => {
   const value = cpu.value?.load?.[0]
@@ -244,6 +345,15 @@ const netLine = computed(() => {
   if (!n) return ''
   if (!n.online) return t('Sem conexão')
   return [CONNECTION[n.type] ? t(CONNECTION[n.type]) : n.type, n.localIP, n.vpn ? 'VPN' : ''].filter(Boolean).join(' · ')
+})
+/** Só quando há mais de um volume: o principal já está no número grande. */
+const volumes = computed(() => {
+  const list = disk.value?.volumes ?? []
+  if (list.length < 2) return []
+  return list.slice(0, 4).map((v) => ({
+    ...v,
+    percent: v.total > 0 ? ((v.total - v.free) / v.total) * 100 : 0,
+  }))
 })
 const powerLine = computed(() => {
   const p = power.value
@@ -259,6 +369,17 @@ const idleLabel = computed(() => {
   if (!a) return ''
   return a.idle < 60 ? t('Em uso agora') : t('Sem uso há {time}', { time: formatDuration(a.idle) })
 })
+const dockerTop = computed(() =>
+  (docker.value?.containers ?? [])
+    .filter((c) => c.state === 'running' && c.cpu != null)
+    .sort((a, b) => (b.cpu ?? 0) - (a.cpu ?? 0))
+    .slice(0, 3),
+)
+const dockerMemory = computed(() => {
+  const d = docker.value
+  if (!d) return ''
+  return d.memoryTotal ? t('{used} de {total}', { used: formatBytes(d.memory), total: formatBytes(d.memoryTotal, 0) }) : formatBytes(d.memory)
+})
 const volumeLabel = computed(() => {
   const a = activity.value
   if (a?.volume == null) return ''
@@ -267,29 +388,57 @@ const volumeLabel = computed(() => {
 </script>
 
 <template>
-  <main class="panel" :class="layout">
-    <div v-if="showClock && column" class="clock corner">
-      <div class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></div>
-      <div class="date">{{ date }}</div>
+  <main class="panel" :class="[layout, theme]">
+    <div v-if="corner && (showClock || headerVisible || statusVisible)" class="clock corner">
+      <template v-if="showClock">
+        <div class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></div>
+        <div class="date">{{ date }}</div>
+      </template>
+      <div v-if="headerVisible" class="mac">
+        <span>{{ macLine }}</span>
+        <span class="uptime">{{ uptimeLabel }}</span>
+      </div>
       <div v-if="place" class="place">{{ place }}</div>
+      <div v-if="statusVisible" class="status">
+        <span v-for="item in statusItems" :key="item.key" class="pill" :class="item.tone">
+          <span v-if="item.bars != null" class="wifi">
+            <i v-for="n in 4" :key="n" :class="{ on: n <= item.bars }" :style="{ height: `${n * 25}%` }" />
+          </span>
+          {{ item.text }}
+        </span>
+      </div>
     </div>
 
     <section class="wrap">
-      <div v-if="showClock && !column" class="clock">
-        <div class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></div>
-        <div class="date">{{ date }}</div>
+      <div v-if="!corner && (showClock || headerVisible || statusVisible)" class="clock">
+        <template v-if="showClock">
+          <div class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></div>
+          <div class="date">{{ date }}</div>
+        </template>
+        <div v-if="headerVisible" class="mac">
+          <span>{{ macLine }}</span>
+          <span class="uptime">{{ uptimeLabel }}</span>
+        </div>
+        <div v-if="statusVisible" class="status">
+          <span v-for="item in statusItems" :key="item.key" class="pill" :class="item.tone">
+            <span v-if="item.bars != null" class="wifi">
+              <i v-for="n in 4" :key="n" :class="{ on: n <= item.bars }" :style="{ height: `${n * 25}%` }" />
+            </span>
+            {{ item.text }}
+          </span>
+        </div>
       </div>
 
       <p v-if="groups.length === 0" class="none">
         {{ t('Nenhum cartão ligado. Escolha as informações nos Ajustes do DeskWeb.') }}
       </p>
 
-      <div v-else class="cards" :style="{ '--columns': column ? 1 : columns }">
+      <div v-else class="cards" :style="{ '--columns': columns }">
         <article
           v-for="group in groups"
           :key="group"
           class="card"
-          :class="{ alert: !!alerts[group], compact: column && groups.length > 3 }"
+          :class="{ alert: !!alerts[group], compact: compactCards }"
           :style="{ '--tint': tintFor(group) }"
         >
           <header>
@@ -308,13 +457,22 @@ const volumeLabel = computed(() => {
               <path v-if="sparkPaths('cpu', null, 100).area" :d="sparkPaths('cpu', null, 100).area" :fill="tintFor('cpu')" fill-opacity="0.16" />
               <path v-if="sparkPaths('cpu', null, 100).line" :d="sparkPaths('cpu', null, 100).line" :stroke="tintFor('cpu')" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
             </svg>
-            <div v-if="!(column && groups.length > 3)" class="cores">
-              <span v-for="(core, i) in cpu.cores" :key="i" :style="{ height: `${Math.max(8, core)}%` }" />
+            <div v-if="!compactCards" class="core-groups">
+              <div v-for="g in coreGroups" :key="g.key" class="core-group" :class="g.key" :style="{ flexGrow: g.weight }">
+                <div class="cores">
+                  <span v-for="(core, i) in g.cores" :key="i" :style="{ height: `${Math.max(8, core)}%` }" />
+                </div>
+                <small v-if="g.label">{{ g.label }}</small>
+              </div>
             </div>
             <div class="kv"><span>{{ t('Apps · sistema') }}</span><b>{{ formatPercent(cpu.user) }} · {{ formatPercent(cpu.system) }}</b></div>
-            <div v-if="!(column && groups.length > 3)" class="kv">
+            <div v-if="!compactCards" class="kv">
               <span>{{ coresLabel }}</span>
-              <b>{{ t('carga {load}', { load: loadLabel }) }}<template v-if="THERMAL[cpu.thermal]"> · {{ t(THERMAL[cpu.thermal]) }}</template></b>
+              <b>{{ t('carga {load}', { load: loadLabel }) }}</b>
+            </div>
+            <div v-if="THERMAL[cpu.thermal] && !(alerts.cpu && cpu.thermal !== 'nominal' && cpu.thermal !== 'fair')" class="kv">
+              <span>{{ t('Estado térmico') }}</span>
+              <span class="chip" :class="THERMAL_CHIP[cpu.thermal]">● {{ t(THERMAL[cpu.thermal]) }}</span>
             </div>
           </template>
 
@@ -332,7 +490,7 @@ const volumeLabel = computed(() => {
             </div>
             <div class="kv"><span>{{ t('Apps') }}</span><b>{{ formatBytes(memory.app) }}</b></div>
             <div class="kv"><span>{{ t('Fixa · comprimida') }}</span><b>{{ formatBytes(memory.wired) }} · {{ formatBytes(memory.compressed) }}</b></div>
-            <div v-if="!(column && groups.length > 3)" class="kv">
+            <div v-if="!compactCards" class="kv">
               <span>{{ t('Swap') }}</span>
               <b>{{ t('{used} de {total}', { used: formatBytes(memory.swapUsed), total: formatBytes(memory.swapTotal, 0) }) }}</b>
             </div>
@@ -365,6 +523,15 @@ const volumeLabel = computed(() => {
               <path v-if="sparkPaths('read', 'write').second" :d="sparkPaths('read', 'write').second" :stroke="tintFor('disk')" stroke-opacity="0.45" stroke-dasharray="3 3" fill="none" stroke-width="1.3" />
               <path v-if="sparkPaths('read', 'write').line" :d="sparkPaths('read', 'write').line" :stroke="tintFor('disk')" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
             </svg>
+            <ul v-if="!compactCards && volumes.length" class="volumes">
+              <li v-for="v in volumes" :key="v.path">
+                <div class="kv">
+                  <span class="ellipsis">{{ v.name }}</span>
+                  <b>{{ t('{free} livres', { free: formatBytes(v.free, 0) }) }}</b>
+                </div>
+                <div class="bar thin"><span :style="{ width: `${v.percent}%` }" /></div>
+              </li>
+            </ul>
           </template>
 
           <template v-else-if="group === 'power' && power">
@@ -398,6 +565,25 @@ const volumeLabel = computed(() => {
             <div class="sub">{{ idleLabel }}</div>
             <div v-if="volumeLabel" class="meta">{{ volumeLabel }}</div>
           </template>
+
+          <template v-else-if="group === 'docker' && docker">
+            <template v-if="docker.available">
+              <div class="big">{{ docker.running }} <small>{{ t('de {total} rodando', { total: docker.total }) }}</small></div>
+              <svg v-if="showCharts" class="spark" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">
+                <path v-if="sparkPaths('docker', null).area" :d="sparkPaths('docker', null).area" :fill="tintFor('docker')" fill-opacity="0.16" />
+                <path v-if="sparkPaths('docker', null).line" :d="sparkPaths('docker', null).line" :stroke="tintFor('docker')" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+              <div class="kv"><span>{{ t('CPU · memória') }}</span><b>{{ formatPercent(docker.cpu) }} · {{ dockerMemory }}</b></div>
+              <div v-if="!compactCards && docker.storage" class="kv">
+                <span>{{ t('{n} imagens · disco', { n: docker.images }) }}</span>
+                <b>{{ formatBytes(docker.storage.total, 0) }}</b>
+              </div>
+              <div v-for="c in compactCards ? [] : dockerTop" :key="c.id" class="kv">
+                <span class="ellipsis">{{ c.name }}</span><b>{{ formatPercent(c.cpu) }} · {{ formatBytes(c.memory ?? 0) }}</b>
+              </div>
+            </template>
+            <p v-else class="empty">{{ t('Docker parado ou não encontrado') }}</p>
+          </template>
         </article>
       </div>
 
@@ -407,18 +593,47 @@ const volumeLabel = computed(() => {
 </template>
 
 <style scoped>
+/* --ink é a cor do texto em R, G, B: os tons saem de rgba(var(--ink), opacidade). */
 .panel {
+  --ink: 255, 255, 255;
+  --fg: #f4f4f5;
+  --card-bg: rgba(255, 255, 255, 0.055);
+  --ok-bg: rgba(52, 214, 74, 0.16);
+  --ok-fg: #6ee787;
+  --warn-bg: rgba(255, 159, 10, 0.18);
+  --warn-fg: #ffbf5c;
+  --bad-bg: rgba(255, 69, 58, 0.2);
+  --bad-fg: #ff8a80;
+  --fair-bg: rgba(255, 214, 10, 0.16);
+  --fair-fg: #ffe066;
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  color: #f4f4f5;
+  color: var(--fg);
   background:
     radial-gradient(1200px 700px at 20% -10%, rgba(10, 132, 255, 0.14), transparent 60%),
     radial-gradient(900px 600px at 110% 110%, rgba(191, 90, 242, 0.1), transparent 60%),
     linear-gradient(180deg, #0b0d12, #05060a);
   font-family: Inter, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+.panel.light {
+  --ink: 0, 0, 0;
+  --fg: #1d1d1f;
+  --card-bg: rgba(255, 255, 255, 0.62);
+  --ok-bg: rgba(40, 167, 69, 0.14);
+  --ok-fg: #1e7a34;
+  --warn-bg: rgba(255, 149, 0, 0.16);
+  --warn-fg: #a15c00;
+  --bad-bg: rgba(255, 59, 48, 0.14);
+  --bad-fg: #c42b21;
+  --fair-bg: rgba(204, 160, 0, 0.16);
+  --fair-fg: #806300;
+  background:
+    radial-gradient(1200px 700px at 20% -10%, rgba(10, 132, 255, 0.12), transparent 60%),
+    radial-gradient(900px 600px at 110% 110%, rgba(191, 90, 242, 0.1), transparent 60%),
+    linear-gradient(180deg, #f5f6f8, #e6e8ec);
 }
 .wrap {
   position: absolute;
@@ -430,6 +645,7 @@ const volumeLabel = computed(() => {
   gap: clamp(24px, 4vh, 48px);
   padding: 96px 64px 72px;
 }
+.compact .wrap { gap: clamp(16px, 3vh, 32px); }
 .column .wrap {
   left: auto;
   width: clamp(320px, 26vw, 400px);
@@ -439,10 +655,17 @@ const volumeLabel = computed(() => {
   padding: 120px 64px 32px 0;
   overflow: hidden;
 }
-.clock.corner { position: absolute; left: 64px; top: 56px; text-align: left; }
+.dock .wrap {
+  top: auto;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 48px 40px;
+}
+.clock.corner { position: absolute; left: 64px; top: 56px; text-align: left; max-width: 52vw; }
 .corner .time { font-size: clamp(80px, 8vw, 120px); }
-.corner .date { font-size: 20px; color: rgba(255, 255, 255, 0.85); }
-.place { margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, 0.6); }
+.corner .date { font-size: 20px; color: rgba(var(--ink), 0.85); }
+.place { margin-top: 6px; font-size: 14px; color: rgba(var(--ink), 0.6); }
 .clock { text-align: center; }
 .time {
   font-size: clamp(64px, 9vw, 132px);
@@ -451,27 +674,65 @@ const volumeLabel = computed(() => {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.date { margin-top: 8px; font-size: 17px; color: rgba(255, 255, 255, 0.6); }
+.compact .clock:not(.corner) .time { font-size: clamp(48px, 6vw, 96px); }
+.date { margin-top: 8px; font-size: 17px; color: rgba(var(--ink), 0.6); }
 .period { font-size: 0.32em; margin-left: 0.18em; letter-spacing: 0.02em; font-weight: 400; opacity: 0.8; }
+.mac {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: rgba(var(--ink), 0.72);
+}
+.corner .mac { justify-content: flex-start; }
+.mac .uptime { color: rgba(var(--ink), 0.5); }
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.corner .status { justify-content: flex-start; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--ink), 0.8);
+  background: rgba(var(--ink), 0.07);
+  border: 1px solid rgba(var(--ink), 0.08);
+}
+.pill.on { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+.pill.warning { background: var(--warn-bg); color: var(--warn-fg); border-color: transparent; }
+.pill .wifi i.on { background: #30d1bf; }
 .cards {
   display: grid;
   grid-template-columns: repeat(var(--columns), clamp(220px, 19vw, 320px));
   gap: 16px;
 }
+.compact .cards { grid-template-columns: repeat(var(--columns), clamp(190px, 15vw, 260px)); gap: 12px; }
 .column .cards { grid-template-columns: 1fr; gap: 16px; }
-.none { color: rgba(255, 255, 255, 0.55); font-size: 15px; }
-footer { font-size: 12px; color: rgba(255, 255, 255, 0.35); }
-.column footer { text-align: right; }
+.dock .cards { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px; }
+.none { color: rgba(var(--ink), 0.55); font-size: 15px; }
+footer { font-size: 12px; color: rgba(var(--ink), 0.35); }
+.column footer, .dock footer { text-align: right; }
 
 .card {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   min-height: 176px;
   padding: 16px 18px 14px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--card-bg);
+  border: 1px solid rgba(var(--ink), 0.08);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   overflow: hidden;
@@ -479,7 +740,13 @@ footer { font-size: 12px; color: rgba(255, 255, 255, 0.35); }
 }
 .card.compact { min-height: 0; padding: 12px 16px 10px; gap: 4px; }
 .card.compact .big { font-size: 24px; }
+.card.compact .big.mid, .card.compact .big.name { font-size: 18px; }
 .card.compact .spark { height: 28px; }
+/* Cartão estreito: o complemento do número vai para a linha de baixo e as taxas quebram quando não cabem. */
+.card.compact .big small:not(.unit) { display: block; margin-top: 2px; font-size: 12px; }
+.card.compact .rates { flex-wrap: wrap; gap: 2px 14px; }
+.card.compact .ring-row { gap: 10px; }
+.card.compact .ring { width: 56px; height: 56px; }
 .card.alert {
   background: rgba(255, 159, 10, 0.12);
   border-color: rgba(255, 159, 10, 0.55);
@@ -490,7 +757,7 @@ header {
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(var(--ink), 0.72);
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tint); }
 .badge {
@@ -501,6 +768,7 @@ header {
   color: #1c1300;
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
 }
 .big {
   font-size: 30px;
@@ -509,39 +777,48 @@ header {
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
-.big small { font-size: 14px; color: rgba(255, 255, 255, 0.5); font-weight: 400; }
+.big small { font-size: 14px; color: rgba(var(--ink), 0.5); font-weight: 400; }
 .big.mid { font-size: 22px; white-space: nowrap; }
-.big .unit { margin-left: 2px; font-size: 18px; color: rgba(255, 255, 255, 0.75); }
+.big .unit { margin-left: 2px; font-size: 18px; color: rgba(var(--ink), 0.75); }
 .spark { width: 100%; height: 36px; display: block; margin: 2px 0; }
-.kv { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: rgba(255, 255, 255, 0.55); }
-.kv b { font-weight: 500; color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: rgba(var(--ink), 0.55); }
+.kv b { font-weight: 500; color: rgba(var(--ink), 0.85); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ring-row { display: flex; align-items: center; gap: 16px; margin: 2px 0 6px; }
 .ring { width: 72px; height: 72px; flex: none; transform: rotate(-90deg); }
-.ring .track { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 7; }
+.ring .track { fill: none; stroke: rgba(var(--ink), 0.1); stroke-width: 7; }
 .ring .fill { fill: none; stroke: var(--tint); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 0.6s; }
-.ring text { transform: rotate(90deg); transform-origin: 40px 40px; fill: #fff; font-size: 16px; font-weight: 500; }
+.ring text { transform: rotate(90deg); transform-origin: 40px 40px; fill: var(--fg); font-size: 16px; font-weight: 500; }
 .ring-row .chip { display: inline-block; margin-top: 6px; }
 .rates { display: flex; gap: 24px; }
-.rates .caption { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+.rates .caption { font-size: 11px; color: rgba(var(--ink), 0.55); }
 .big.name { font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
-.meta { font-size: 12px; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
-.empty { margin: auto 0; font-size: 13px; color: rgba(255, 255, 255, 0.45); }
-.bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(var(--ink), 0.75); }
+.meta { font-size: 12px; color: rgba(var(--ink), 0.5); font-variant-numeric: tabular-nums; }
+.empty { margin: auto 0; font-size: 13px; color: rgba(var(--ink), 0.45); }
+.bar { height: 5px; border-radius: 3px; background: rgba(var(--ink), 0.1); overflow: hidden; }
+.bar.thin { height: 3px; margin-top: 3px; }
 .bar span { display: block; height: 100%; background: var(--tint); border-radius: 3px; transition: width 0.6s; }
-.cores { display: flex; align-items: flex-end; gap: 4px; height: 28px; }
+.volumes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.core-groups { display: flex; gap: 8px; }
+.core-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-basis: 0; }
+.core-group small { font-size: 10px; color: rgba(var(--ink), 0.45); text-align: center; letter-spacing: 0.04em; }
+.cores { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
 .cores span { flex: 1; border-radius: 2px; background: var(--tint); opacity: 0.75; transition: height 0.6s; }
+.core-group.e .cores span { opacity: 0.45; }
 .chip {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
-  background: rgba(52, 214, 74, 0.16);
-  color: #6ee787;
+  white-space: nowrap;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
 }
-.chip.warning { background: rgba(255, 159, 10, 0.18); color: #ffbf5c; }
-.chip.critical { background: rgba(255, 69, 58, 0.2); color: #ff8a80; }
+.chip.fair { background: var(--fair-bg); color: var(--fair-fg); }
+.chip.warning { background: var(--warn-bg); color: var(--warn-fg); }
+.chip.critical { background: var(--bad-bg); color: var(--bad-fg); }
 .wifi { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-.wifi i { width: 3px; border-radius: 1px; background: rgba(255, 255, 255, 0.2); }
+.wifi i { width: 3px; border-radius: 1px; background: rgba(var(--ink), 0.2); }
 .wifi i.on { background: var(--tint); }
 .battery-row { display: flex; align-items: center; gap: 12px; }
 .battery {
@@ -549,7 +826,7 @@ header {
   width: 44px;
   height: 20px;
   padding: 2px;
-  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border: 1.5px solid rgba(var(--ink), 0.5);
   border-radius: 6px;
   box-sizing: border-box;
 }
@@ -561,7 +838,7 @@ header {
   width: 3px;
   height: 6px;
   border-radius: 0 2px 2px 0;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(var(--ink), 0.5);
 }
 .battery span { display: block; height: 100%; border-radius: 3px; background: var(--tint); }
 .battery.low span { background: #ff453a; }

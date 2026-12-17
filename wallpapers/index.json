@@ -28,9 +28,10 @@
     {
       "id": "painel-mac",
       "name": "Painel do Mac",
-      "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema e atividade com gráficos e alertas.",
+      "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.",
       "category": "system",
-      "version": "1.0",
+      "version": "1.1",
+      "changes": "Cartão do Docker, cabeçalho com os dados do Mac, faixa de status (Wi-Fi, IP, VPN, Pouca Energia, volume), núcleos P e E, estado térmico com alerta, lista de volumes, disposições Compacto e Faixa inferior e tema claro ou seguindo o macOS.",
       "file": "painel-mac.wallpaper.vue",
       "icon": "gauge.with.dots.needle.67percent",
       "network": false,
@@ -45,11 +46,13 @@
       "localized": {
         "en": {
           "name": "Mac Dashboard",
-          "description": "Live dashboard of CPU, memory, network, disk, battery, GPU, system and activity, with charts and alerts."
+          "description": "Live dashboard of CPU, memory, network, disk, battery, GPU, system, activity and Docker, with charts and alerts.",
+          "changes": "Docker card, header with the Mac details, status strip (Wi-Fi, IP, VPN, Low Power, volume), P and E cores, thermal state with alert, volume list, Compact and Bottom strip layouts, and a light theme or one that follows macOS."
         },
         "es": {
           "name": "Panel del Mac",
-          "description": "Panel en vivo de CPU, memoria, red, disco, batería, GPU, sistema y actividad, con gráficos y alertas."
+          "description": "Panel en vivo de CPU, memoria, red, disco, batería, GPU, sistema, actividad y Docker, con gráficos y alertas.",
+          "changes": "Tarjeta de Docker, cabecera con los datos del Mac, franja de estado (Wi-Fi, IP, VPN, Bajo consumo, volumen), núcleos P y E, estado térmico con alerta, lista de volúmenes, disposiciones Compacta y Franja inferior, y tema claro o que sigue a macOS."
         }
       }
     },
