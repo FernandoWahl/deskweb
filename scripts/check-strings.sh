@@ -19,13 +19,14 @@ keys = set()
 for path in glob.glob(f"{out}/*.stringsdata"):
     for items in json.load(open(path)).get("tables", {}).values():
         keys.update(item["key"] for item in items)
-for path in glob.glob(f"{root}/web/src/**/*.*", recursive=True):
-    if re.search(r"\.(ts|vue)$", path) and ".test." not in path:
-        keys.update(m.group(1).replace("\\'", "'") for m in re.finditer(r"\bt\('((?:[^'\\]|\\.)+)'", open(path).read()))
+# Papéis de parede da galeria usam o mesmo t() (de 'deskweb/format').
+page_files = [p for p in glob.glob(f"{root}/web/src/**/*.*", recursive=True) if re.search(r"\.(ts|vue)$", p) and ".test." not in p]
+page_files += glob.glob(f"{root}/wallpapers/*.wallpaper.vue")
+for path in page_files:
+    keys.update(m.group(1).replace("\\'", "'") for m in re.finditer(r"\bt\('((?:[^'\\]|\\.)+)'", open(path).read()))
 keys.discard("")
 # Textos das páginas guardados em variáveis (t(rotulo)): contam como usados se aparecem entre aspas no código web.
-web_source = "\n".join(open(p).read() for p in glob.glob(f"{root}/web/src/**/*.*", recursive=True)
-                       if re.search(r"\.(ts|vue)$", p) and ".test." not in p)
+web_source = "\n".join(open(p).read() for p in page_files)
 in_web = lambda key: f"'{key}'" in web_source or f'"{key}"' in web_source
 marks = lambda text: sorted(re.findall(r"%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)|\{\w+\}", text))
 failed = False

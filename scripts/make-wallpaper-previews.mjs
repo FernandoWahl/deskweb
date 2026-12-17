@@ -52,14 +52,24 @@ mkdirSync(join(root, 'wallpapers/previews'), { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'deskweb-preview-'))
 
 const system = {
-  cpu: { usage: 38, user: 24, system: 14, cores: [30, 55, 22, 41, 36, 28, 47, 33], load: [1.6, 1.4, 1.2], count: 8, thermal: 'nominal' },
-  memory: { total: 16e9, used: 9.4e9, app: 5e9, wired: 2e9, compressed: 1.2e9, free: 6.6e9, pressure: 'normal', swapTotal: 2e9, swapUsed: 2e8 },
+  cpu: { usage: 38, user: 24, system: 14, cores: [18, 12, 22, 9, 64, 81, 47, 58, 35, 72, 41, 26], load: [3.6, 3.1, 2.8], count: 12, performanceCores: 8, efficiencyCores: 4, thermal: 'nominal' },
+  memory: { total: 16e9, used: 9.4e9, app: 5e9, wired: 2e9, compressed: 1.2e9, free: 6.6e9, pressure: 'normal', swapTotal: 2e9, swapUsed: 6e8 },
   network: { online: true, type: 'wifi', expensive: false, constrained: false, vpn: false, localIP: '192.168.0.12', download: 820000, upload: 130000, totalDownload: 4e10, totalUpload: 6e9, wifi: { rssi: -54, noise: -92, txRate: 866 } },
-  disk: { total: 512e9, free: 214e9, used: 298e9, read: 1.2e6, write: 3e5, volumes: [] },
+  disk: { total: 512e9, free: 214e9, used: 298e9, read: 1.2e6, write: 3e5, volumes: [{ name: 'Macintosh HD', path: '/', total: 512e9, free: 214e9 }, { name: 'Backup', path: '/Volumes/Backup', total: 2e12, free: 0.62e12 }] },
   power: { hasBattery: true, percent: 78, charging: false, pluggedIn: false, timeRemaining: 310, lowPowerMode: false },
   gpu: { usage: 21 },
   system: { hostname: 'MacBook-Pro', osVersion: '15.2', model: 'Mac15,6', chip: 'Apple M3 Pro', uptime: 93600, bootTime: new Date().toISOString(), appearance: 'dark' },
-  activity: { frontApp: 'Xcode', idle: 4, volume: 55, muted: false },
+  activity: { frontApp: 'Xcode', frontAppId: 'com.apple.dt.Xcode', idle: 4, volume: 55, muted: false },
+  docker: {
+    available: true, version: '29.1.3', engine: 'Docker Desktop', total: 5, running: 4, paused: 0, stopped: 1, unhealthy: 0,
+    images: 12, volumes: 5, cpus: 10, memoryTotal: 8e9, cpu: 23.4, memory: 1.1e9,
+    storage: { images: 9e9, containers: 1.2e8, volumes: 2e9, buildCache: 4e9, total: 15.12e9, reclaimable: 6e9 },
+    containers: [
+      { id: 'a1', name: 'api', image: 'node:22', state: 'running', status: 'Up 3 hours', created: 0, ports: [], cpu: 14.2, memory: 3.1e8 },
+      { id: 'b2', name: 'db', image: 'postgres:18', state: 'running', status: 'Up 3 hours', created: 0, ports: [], cpu: 6.1, memory: 1.8e8 },
+      { id: 'c3', name: 'web', image: 'nginx:1.27', state: 'running', status: 'Up 3 hours', created: 0, ports: [], cpu: 2.3, memory: 2.4e7 },
+    ],
+  },
   updatedAt: new Date().toISOString(),
 }
 

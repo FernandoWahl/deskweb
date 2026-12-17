@@ -89,6 +89,9 @@ describe('t', () => {
       }
     }
     walk(root)
+    // Papéis de parede da galeria usam o mesmo t() (de 'deskweb/format').
+    const gallery = join(root, '..', '..', 'wallpapers')
+    for (const name of readdirSync(gallery)) if (name.endsWith('.wallpaper.vue')) files.push(join(gallery, name))
     const used = new Set<string>()
     for (const file of files) {
       for (const match of readFileSync(file, 'utf8').matchAll(/\bt\('((?:[^'\\]|\\.)+)'/g)) used.add(match[1]!)
