@@ -26,7 +26,7 @@ With no URL set, it shows one of the pages that come with the app:
 | Page | What it shows |
 |---|---|
 | **Live Sky** | The sky where you are, at the right time: color by the sun's height, sun and moon on their arc, moon phase, sunrise and sunset, current weather and landscapes (mountains, dunes, sea, city…) |
-| **Mac Panel** | CPU, memory, network, disk, power and system in cards that update on their own |
+| **Mac Panel** | CPU, memory, network, disk, power, system and Docker in cards that update on their own |
 | **Classic Clock** | Clock, date and the number of the screen and desktop |
 
 The Sky has 10 landscapes, and each one changes with the time, weather, season and moon:
@@ -37,7 +37,7 @@ The Sky has 10 landscapes, and each one changes with the time, weather, season a
 
 ## Widgets
 
-The gallery has 34 ready-made widgets (Settings › Widget Gallery), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+The gallery has 43 ready-made widgets (Settings › Widget Gallery), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
 
 ![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 
@@ -48,7 +48,7 @@ The gallery has 34 ready-made widgets (Settings › Widget Gallery), installed w
 - **Mac data for the page**: screen, desktop, settings, weather and system metrics, through JavaScript (`window.deskweb`) or the URL. See the [API](docs/API.md).
 - **Interaction mode** (`⌃⌥⌘I`): the page comes to the front and takes mouse and keyboard; the same shortcut sends it back.
 - **Language and formats**: English, Portuguese and Spanish; date, 12/24 h time and °C/°F. Changes apply right away, Settings included.
-- **Widget gallery**: 34 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
+- **Widget gallery**: 43 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
 - **Accounts**: add the address and key for GitHub, GitLab and Kanbanize once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal). They also switch on their own by Wi-Fi network and time of day, and each profile chooses what to do during calendar meetings (less motion, another profile or pause).

@@ -164,6 +164,249 @@
       "preview": "previews/resumo-do-mac.png"
     },
     {
+      "id": "app-em-foco",
+      "name": "App em foco",
+      "description": "O app em primeiro plano e há quanto tempo o teclado e o mouse estão parados",
+      "category": "mac",
+      "version": "1.0",
+      "file": "app-em-foco.widget.vue",
+      "icon": "macwindow",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Focused app",
+          "description": "The app in the foreground and how long the keyboard and mouse have been idle"
+        },
+        "es": {
+          "name": "App en primer plano",
+          "description": "La app en primer plano y cuánto tiempo llevan quietos el teclado y el ratón"
+        }
+      },
+      "preview": "previews/app-em-foco.png"
+    },
+    {
+      "id": "wifi",
+      "name": "Wi-Fi",
+      "description": "Sinal, ruído, qualidade e velocidade do link Wi-Fi, com nível em barras",
+      "category": "mac",
+      "version": "1.0",
+      "file": "wifi.widget.vue",
+      "icon": "wifi",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Wi-Fi",
+          "description": "Wi-Fi signal, noise, quality and link speed, with a bar level"
+        },
+        "es": {
+          "name": "Wi-Fi",
+          "description": "Señal, ruido, calidad y velocidad del enlace Wi-Fi, con nivel en barras"
+        }
+      },
+      "preview": "previews/wifi.png"
+    },
+    {
+      "id": "termico",
+      "name": "Térmico e carga",
+      "description": "Estado térmico do Mac e a carga média de 1, 5 e 15 minutos comparada aos núcleos",
+      "category": "mac",
+      "version": "1.0",
+      "file": "termico.widget.vue",
+      "icon": "thermometer.medium",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Thermal and load",
+          "description": "The Mac thermal state and the 1, 5 and 15 minute load average compared to the cores"
+        },
+        "es": {
+          "name": "Térmico y carga",
+          "description": "Estado térmico del Mac y la carga media de 1, 5 y 15 minutos comparada con los núcleos"
+        }
+      },
+      "preview": "previews/termico.png"
+    },
+    {
+      "id": "nucleos",
+      "name": "Núcleos",
+      "description": "Mapa de calor do uso de cada núcleo, separando os de desempenho e os de eficiência",
+      "category": "mac",
+      "version": "1.0",
+      "file": "nucleos.widget.vue",
+      "icon": "square.grid.3x3.fill",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Cores",
+          "description": "Heat map of each core, splitting performance and efficiency cores"
+        },
+        "es": {
+          "name": "Núcleos",
+          "description": "Mapa de calor del uso de cada núcleo, separando los de rendimiento y los de eficiencia"
+        }
+      },
+      "preview": "previews/nucleos.png"
+    },
+    {
+      "id": "volumes",
+      "name": "Volumes",
+      "description": "Um anel de espaço usado para cada disco montado, com o espaço livre",
+      "category": "mac",
+      "version": "1.0",
+      "file": "volumes.widget.vue",
+      "icon": "externaldrive",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Volumes",
+          "description": "A used-space ring for each mounted disk, with the free space"
+        },
+        "es": {
+          "name": "Volúmenes",
+          "description": "Un anillo de espacio usado por cada disco montado, con el espacio libre"
+        }
+      },
+      "preview": "previews/volumes.png"
+    },
+    {
+      "id": "trafego",
+      "name": "Tráfego da sessão",
+      "description": "Total baixado e enviado desde que o Mac ligou, com VPN e IP local",
+      "category": "mac",
+      "version": "1.0",
+      "file": "trafego.widget.vue",
+      "icon": "arrow.up.arrow.down.circle",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Session traffic",
+          "description": "Total downloaded and uploaded since the Mac started, with VPN and local IP"
+        },
+        "es": {
+          "name": "Tráfico de la sesión",
+          "description": "Total descargado y enviado desde que el Mac se encendió, con VPN e IP local"
+        }
+      },
+      "preview": "previews/trafego.png"
+    },
+    {
+      "id": "sobre-este-mac",
+      "name": "Sobre este Mac",
+      "description": "Nome, chip, versão do macOS, modelo e há quanto tempo o Mac está ligado",
+      "category": "mac",
+      "version": "1.0",
+      "file": "sobre-este-mac.widget.vue",
+      "icon": "laptopcomputer",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "About this Mac",
+          "description": "Name, chip, macOS version, model and how long the Mac has been on"
+        },
+        "es": {
+          "name": "Acerca de este Mac",
+          "description": "Nombre, chip, versión de macOS, modelo y cuánto tiempo lleva encendido el Mac"
+        }
+      },
+      "preview": "previews/sobre-este-mac.png"
+    },
+    {
+      "id": "som",
+      "name": "Som",
+      "description": "Volume da saída de som e se está no mudo (só mostra, não altera)",
+      "category": "mac",
+      "version": "1.0",
+      "file": "som.widget.vue",
+      "icon": "speaker.wave.2",
+      "size": [
+        1,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Sound",
+          "description": "Output volume and whether it is muted (display only)"
+        },
+        "es": {
+          "name": "Sonido",
+          "description": "Volumen de la salida de sonido y si está en silencio (solo muestra)"
+        }
+      },
+      "preview": "previews/som.png"
+    },
+    {
+      "id": "swap-e-pressao",
+      "name": "Swap e pressão",
+      "description": "Pressão de memória com o swap usado e a memória comprimida, para ver quando o Mac começa a engasgar",
+      "category": "mac",
+      "version": "1.0",
+      "file": "swap-e-pressao.widget.vue",
+      "icon": "gauge.with.needle",
+      "size": [
+        2,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Swap and pressure",
+          "description": "Memory pressure with swap used and compressed memory, to see when the Mac starts to struggle"
+        },
+        "es": {
+          "name": "Swap y presión",
+          "description": "Presión de memoria con el swap usado y la memoria comprimida, para ver cuándo el Mac empieza a ir lento"
+        }
+      },
+      "preview": "previews/swap-e-pressao.png"
+    },
+    {
       "id": "clima-agora",
       "name": "Clima agora",
       "description": "Temperatura, sensação, vento e o céu do seu lugar",

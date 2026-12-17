@@ -66,14 +66,14 @@ mkdirSync(join(root, 'gallery/previews'), { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'deskweb-widget-preview-'))
 
 const system = {
-  cpu: { usage: 38, user: 24, system: 14, cores: [30, 55, 22, 41, 36, 28, 47, 33], load: [1.6, 1.4, 1.2], count: 8, thermal: 'nominal' },
-  memory: { total: 16e9, used: 9.4e9, app: 5e9, wired: 2e9, compressed: 1.2e9, free: 6.6e9, pressure: 'normal', swapTotal: 2e9, swapUsed: 2e8 },
+  cpu: { usage: 38, user: 24, system: 14, cores: [18, 12, 22, 9, 64, 81, 47, 58, 35, 72, 41, 26], load: [3.6, 3.1, 2.8], count: 12, performanceCores: 8, efficiencyCores: 4, thermal: 'fair' },
+  memory: { total: 16e9, used: 9.4e9, app: 5e9, wired: 2e9, compressed: 1.2e9, free: 6.6e9, pressure: 'normal', swapTotal: 2e9, swapUsed: 6e8 },
   network: { online: true, type: 'wifi', expensive: false, constrained: false, vpn: false, localIP: '192.168.0.12', download: 820000, upload: 130000, totalDownload: 4e10, totalUpload: 6e9, wifi: { rssi: -54, noise: -92, txRate: 866 } },
-  disk: { total: 512e9, free: 214e9, used: 298e9, read: 1.2e6, write: 3e5, volumes: [] },
+  disk: { total: 512e9, free: 214e9, used: 298e9, read: 1.2e6, write: 3e5, volumes: [{ name: 'Macintosh HD', path: '/', total: 512e9, free: 214e9 }, { name: 'Backup', path: '/Volumes/Backup', total: 2e12, free: 0.62e12 }, { name: 'Fotos', path: '/Volumes/Fotos', total: 1e12, free: 0.08e12 }] },
   power: { hasBattery: true, percent: 78, charging: false, pluggedIn: false, timeRemaining: 310, lowPowerMode: false },
   gpu: { usage: 21 },
   system: { hostname: 'MacBook-Pro', osVersion: '15.2', model: 'Mac15,6', chip: 'Apple M3 Pro', uptime: 93600, bootTime: new Date().toISOString(), appearance: 'dark' },
-  activity: { frontApp: 'Xcode', idle: 4, volume: 55, muted: false },
+  activity: { frontApp: 'Xcode', frontAppId: 'com.apple.dt.Xcode', idle: 4, volume: 55, muted: false },
   updatedAt: new Date().toISOString(),
 }
 
