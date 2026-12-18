@@ -89,9 +89,11 @@ public struct AgentSession: Codable, Equatable, Identifiable {
     public var since: EpochMillis
     /// Último evento recebido.
     public var updated: EpochMillis
+    /// Id do app em que o agente roda (com.googlecode.iterm2), mandado pelo script dos hooks.
+    public var app: String?
 
     public init(id: String, source: String, project: String, cwd: String? = nil, state: AgentState,
-                detail: String? = nil, since: EpochMillis, updated: EpochMillis) {
+                detail: String? = nil, since: EpochMillis, updated: EpochMillis, app: String? = nil) {
         self.id = id
         self.source = source
         self.project = project
@@ -100,6 +102,7 @@ public struct AgentSession: Codable, Equatable, Identifiable {
         self.detail = detail
         self.since = since
         self.updated = updated
+        self.app = app
     }
 }
 
@@ -119,6 +122,8 @@ public struct AgentEvent: Equatable {
     public var project: String?
     public var change: Change
     public var detail: String?
+    /// Id do app em que o agente roda (cabeçalho `X-DeskWeb-App` do script dos hooks).
+    public var app: String?
 
     public init(source: String, session: String, cwd: String? = nil, project: String? = nil, change: Change, detail: String? = nil) {
         self.source = source
@@ -327,6 +332,7 @@ public struct AgentStore: Codable, Equatable {
         case .touch:
             guard let index else { return false }
             sessions[index].updated = ms
+            if let app = event.app { sessions[index].app = app }
             return true
         case .state(let state):
             let project = event.project ?? event.cwd.map { ($0 as NSString).lastPathComponent } ?? event.source
@@ -341,11 +347,12 @@ public struct AgentStore: Codable, Equatable {
                     session.detail = nil
                 }
                 if let cwd = event.cwd { session.cwd = cwd; session.project = project }
+                if let app = event.app { session.app = app }
                 session.updated = ms
                 sessions[index] = session
             } else {
                 sessions.append(AgentSession(id: id, source: event.source, project: project, cwd: event.cwd, state: state,
-                                             detail: event.detail, since: ms, updated: ms))
+                                             detail: event.detail, since: ms, updated: ms, app: event.app))
             }
             return true
         }

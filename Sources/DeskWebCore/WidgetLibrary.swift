@@ -116,6 +116,8 @@ public struct WidgetManifest: Codable, Equatable {
     public var author: String?
     /// Usuário do GitHub de quem fez (opcional).
     public var github: String?
+    /// O que abre ao clicar no widget: um link ou `app:<id do app>` (opcional).
+    public var open: String?
 
     /// Perfil do autor no GitHub, só com um usuário válido.
     public var authorURL: URL? { GitHubProfile.url(from: github) }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AboutPane: View {
     @ObservedObject var updates: UpdateChecker
+    @ObservedObject var model: SettingsModel
     @State private var opensAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
@@ -47,6 +48,24 @@ struct AboutPane: View {
                         Spacer()
                         Toggle("Abrir ao iniciar sessão", isOn: Binding(get: { opensAtLogin }, set: { setLogin($0) }))
                             .labelsHidden().toggleStyle(.switch)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    Divider()
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Manter o modo interação sempre ligado")
+                            Text(model.interactionPinned
+                                 ? "A página fica por cima da mesa e recebe cliques o tempo todo, também depois de reabrir o app. O botão direito abre o menu da mesa; com a página pausada, um clique a retoma."
+                                 : "Para ligar, os ícones do Finder saem da mesa: a página fica por cima deles. Os arquivos continuam na pasta Mesa.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Toggle("Manter o modo interação sempre ligado", isOn: Binding(get: { model.interactionPinned }, set: { model.setInteractionPinned($0) }))
+                            .toggleStyle(.switch)
+                            .labelsHidden()
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)

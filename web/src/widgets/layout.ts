@@ -18,20 +18,24 @@ export function fits(item: WidgetPlacement, others: WidgetPlacement[], grid: Wid
   return !others.some((other) => other.id !== item.id && overlaps(other, item))
 }
 
+/** Largura do quadro (app antigo, sem `cellWidth`: quadrado). */
+export const widthOf = (grid: WidgetGrid) => grid.cellWidth ?? grid.cell
+
 /** Retângulo em px de um widget (ou de um quadro, com w = h = 1). */
 export function rectOf(item: Pick<WidgetPlacement, 'x' | 'y' | 'w' | 'h'>, grid: WidgetGrid) {
   const { cell, gapX, gapY } = grid
+  const cellW = widthOf(grid)
   return {
-    left: grid.originX + item.x * (cell + gapX),
+    left: grid.originX + item.x * (cellW + gapX),
     top: grid.originY + item.y * (cell + gapY),
-    width: item.w * cell + (item.w - 1) * gapX,
+    width: item.w * cellW + (item.w - 1) * gapX,
     height: item.h * cell + (item.h - 1) * gapY,
   }
 }
 
 /** Deslocamento em px → deslocamento em quadros (arredonda para o quadro mais próximo). */
 export function cellsFromPixels(dx: number, dy: number, grid: WidgetGrid): { dx: number; dy: number } {
-  return { dx: Math.round(dx / (grid.cell + grid.gapX)), dy: Math.round(dy / (grid.cell + grid.gapY)) }
+  return { dx: Math.round(dx / (widthOf(grid) + grid.gapX)), dy: Math.round(dy / (grid.cell + grid.gapY)) }
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -56,26 +60,52 @@ export function resized(start: WidgetPlacement, dx: number, dy: number, grid: Wi
   }
 }
 
+/** Quantos quadros cabem em `length` com o lado perto do meio de `low`...`high` (como WidgetGrid.count). */
+function countFor(length: number, low: number, high: number, gap: number): number {
+  return clampCount(Math.round((length + gap) / ((low + high) / 2 + gap)), length, low, high, gap)
+}
+
+/** Como WidgetGrid.clamp: o lado do quadro fica entre `low` e `high`, se a faixa couber. */
+function clampCount(count: number, length: number, low: number, high: number, gap: number): number {
+  const fewest = Math.ceil((length + gap) / (high + gap))
+  const most = Math.floor((length + gap) / (low + gap))
+  if (fewest > most) return Math.max(1, count)
+  return Math.max(1, Math.min(most, Math.max(fewest, count)))
+}
+
 /** Grade calculada como no app (WidgetGrid.swift), para a demonstração fora dele (`?widgets=demo`). */
 /** `iconRows` null = altura toda. */
-export function demoGrid(width: number, height: number, wantedRows?: number, iconColumns = 1, iconRows: number | null = 1, gap = 12): WidgetGrid {
+export function demoGrid(
+  width: number,
+  height: number,
+  wantedRows?: number,
+  iconColumns = 1,
+  iconRows: number | null = 1,
+  gap = 12,
+  limits: [number, number] = [80, 112],
+): WidgetGrid {
   const usableW = Math.max(0, width - 64)
   const usableH = Math.max(0, height - 56 - 32)
-  const rows = Math.max(1, wantedRows ?? Math.round((usableH + gap) / (120 + gap)))
+  const [low, high] = [Math.min(...limits), Math.max(...limits)]
+  const rows = Math.max(1, wantedRows ?? countFor(usableH, low, high, gap))
   const cell = Math.max(0, (usableH - (rows - 1) * gap) / rows)
-  const columns = cell > 0 ? Math.max(0, Math.floor((usableW + gap) / (cell + gap))) : 0
-  const ok = cell > 0 && columns > 0
+  let columns = cell > 0 ? Math.round((usableW + gap) / (cell + gap)) : 0
+  if (wantedRows === undefined) columns = clampCount(columns, usableW, low, high, gap)
+  columns = Math.max(cell > 0 && usableW > 0 ? 1 : 0, columns)
+  const cellWidth = columns > 0 ? (usableW - (columns - 1) * gap) / columns : 0
+  const ok = cell > 0 && cellWidth > 0
   const okRows = ok ? rows : 0
   const okColumns = ok ? columns : 0
   const reservedW = Math.min(Math.max(0, iconColumns), okColumns)
   const reservedH = Math.min(Math.max(1, iconRows ?? okRows), okRows)
   return {
-    columns: ok ? columns : 0,
-    rows: ok ? rows : 0,
+    columns: okColumns,
+    rows: okRows,
     cell,
-    gapX: columns > 1 ? (usableW - columns * cell) / (columns - 1) : gap,
+    cellWidth: Math.max(0, cellWidth),
+    gapX: gap,
     gapY: gap,
-    originX: 32 + (columns === 1 ? (usableW - cell) / 2 : 0),
+    originX: 32,
     originY: 56,
     reserved: reservedW > 0 && okRows > 0 ? { id: 'reserved', widget: 'reserved', x: okColumns - reservedW, y: 0, w: reservedW, h: reservedH } : undefined,
   }
@@ -88,6 +118,9 @@ export type AppMessage =
   | { type: 'openOptions'; id: string }
   | { type: 'removeWidget'; id: string }
   | { type: 'addWidget'; x?: number; y?: number }
+  | { type: 'openShortcut'; id: string }
+  | { type: 'open'; url: string }
+  | { type: 'openApp'; id: string }
 
 export function postToApp(message: AppMessage): boolean {
   const handler = window.webkit?.messageHandlers?.deskweb

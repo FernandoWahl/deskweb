@@ -8,6 +8,13 @@ final class AccountsTests: XCTestCase {
     private let kanban = Account(id: "k", service: .kanbanize, name: "Kanban", url: "https://empresa.kanbanize.com", key: "3f9a1234")
     private let proxy = Account(id: "p", service: .kanbanize, name: "Proxy", url: "https://n8n.exemplo.com/webhook/kanbanize", key: "")
 
+    func testWebLinksCarryOnlyTheAddress() {
+        let broken = Account(id: "x", service: .gitlab, name: "Quebrada", url: "ftp://nada", key: "k")
+        let links = Account.webLinks([github, kanban, broken])
+        XCTAssertEqual(links, ["g": "https://github.com", "k": "https://empresa.kanbanize.com"])
+        XCTAssertFalse(links.values.contains { $0.contains("segredo") || $0.contains("3f9a") })
+    }
+
     func testGitHubDotComGoesToApiHost() throws {
         XCTAssertEqual(try AccountRequest.url(for: github, path: "/user/repos?sort=pushed").absoluteString,
                        "https://api.github.com/user/repos?sort=pushed")

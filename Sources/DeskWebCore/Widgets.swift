@@ -60,10 +60,27 @@ public struct ScreenWidgets: Codable, Equatable {
     public static let rowsRange = 3...12
     public static let iconColumnsRange = 0...4
     public static let gap = 12
+    /// Tamanho do quadro no modo automático: limites possíveis e padrão (pt).
+    public static let cellRange = 60...240
+    public static let defaultCellMin = 80
+    public static let defaultCellMax = 112
 
-    /// Linhas da grade; nil = automático pela altura da tela (quadros de uns 120 pt).
+    /// Linhas da grade; nil = automático, com o quadro entre `cellMin` e `cellMax`.
     public var rows: Int? {
         didSet { rows = rows.map(Self.clampRows) }
+    }
+    /// Menor e maior lado do quadro no modo automático (pt); nil = padrão.
+    public var cellMin: Int? {
+        didSet { cellMin = cellMin.map(Self.clampCell) }
+    }
+    public var cellMax: Int? {
+        didSet { cellMax = cellMax.map(Self.clampCell) }
+    }
+    /// Faixa que vale (mínimo nunca acima do máximo).
+    public var cellLimits: ClosedRange<Int> {
+        let low = cellMin ?? Self.defaultCellMin
+        let high = cellMax ?? Self.defaultCellMax
+        return min(low, high)...max(low, high)
     }
     public var widgets: [WidgetPlacement]
     /// Colunas reservadas aos ícones da mesa, a partir da direita (0 = nenhuma).
@@ -75,8 +92,11 @@ public struct ScreenWidgets: Codable, Equatable {
         didSet { iconRows = iconRows.map { max(1, $0) } }
     }
 
-    public init(rows: Int? = nil, widgets: [WidgetPlacement] = [], iconColumns: Int = 1, iconRows: Int? = 1) {
+    public init(rows: Int? = nil, widgets: [WidgetPlacement] = [], iconColumns: Int = 1, iconRows: Int? = 1,
+                cellMin: Int? = nil, cellMax: Int? = nil) {
         self.rows = rows.map(Self.clampRows)
+        self.cellMin = cellMin.map(Self.clampCell)
+        self.cellMax = cellMax.map(Self.clampCell)
         self.widgets = widgets
         self.iconColumns = Self.clampIconColumns(iconColumns)
         self.iconRows = iconRows.map { max(1, $0) }
@@ -90,7 +110,9 @@ public struct ScreenWidgets: Codable, Equatable {
         self.init(rows: try c.decodeIfPresent(Int.self, forKey: .rows),
                   widgets: try c.decodeIfPresent([WidgetPlacement].self, forKey: .widgets) ?? [],
                   iconColumns: try c.decodeIfPresent(Int.self, forKey: .iconColumns) ?? base.iconColumns,
-                  iconRows: iconRows)
+                  iconRows: iconRows,
+                  cellMin: try c.decodeIfPresent(Int.self, forKey: .cellMin),
+                  cellMax: try c.decodeIfPresent(Int.self, forKey: .cellMax))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -99,9 +121,15 @@ public struct ScreenWidgets: Codable, Equatable {
         try c.encode(widgets, forKey: .widgets)
         try c.encode(iconColumns, forKey: .iconColumns)
         try c.encode(iconRows, forKey: .iconRows) // null = altura toda
+        try c.encodeIfPresent(cellMin, forKey: .cellMin)
+        try c.encodeIfPresent(cellMax, forKey: .cellMax)
     }
 
-    private enum CodingKeys: String, CodingKey { case rows, widgets, iconColumns, iconRows }
+    private enum CodingKeys: String, CodingKey { case rows, widgets, iconColumns, iconRows, cellMin, cellMax }
+
+    private static func clampCell(_ value: Int) -> Int {
+        min(cellRange.upperBound, max(cellRange.lowerBound, value))
+    }
 
     private static func clampRows(_ value: Int) -> Int {
         min(rowsRange.upperBound, max(rowsRange.lowerBound, value))
@@ -112,21 +140,22 @@ public struct ScreenWidgets: Codable, Equatable {
     }
 }
 
-/// A grade de uma tela, em pontos (= px CSS na página). Os quadros são quadrados e encaixam
-/// na tela: a altura útil é dividida pelas linhas (o lado do quadro), cabem quantas colunas der
-/// e a sobra da largura vira espaço entre as colunas. Telas maiores têm mais quadros.
+/// A grade de uma tela, em pontos (= px CSS na página). Ocupa toda a área útil (dentro das margens), com o
+/// mesmo espaço entre linhas e entre colunas: a altura útil é dividida pelas linhas e a largura pelas colunas.
+/// As colunas saem da altura do quadro, então ele fica quase quadrado (a diferença é de poucos pontos).
+/// No modo automático, as linhas e as colunas deixam o quadro entre o mínimo e o máximo da tela.
 public struct WidgetGrid: Codable, Equatable {
     public static let marginTop = 56   // barra de menu + folga
     public static let marginSide = 32
     public static let marginBottom = 32
-    /// Lado aproximado do quadro no modo automático.
-    public static let autoCell = 120.0
 
     public var columns: Int
     public var rows: Int
-    /// Lado do quadro.
+    /// Altura do quadro.
     public var cell: Double
-    /// Espaço entre colunas (esticado para fechar a largura) e entre linhas.
+    /// Largura do quadro (quase igual à altura).
+    public var cellWidth: Double
+    /// Espaço entre colunas e entre linhas (iguais).
     public var gapX: Double
     public var gapY: Double
     /// Canto superior esquerdo do primeiro quadro.
@@ -138,29 +167,90 @@ public struct WidgetGrid: Codable, Equatable {
     /// `iconColumns` × `iconRows` (nil = altura toda) ficam reservados no canto superior direito.
     public init(width: Double, height: Double, layer: ScreenWidgets, iconsVisible: Bool = true) {
         self.init(width: width, height: height, rows: layer.rows,
-                  iconColumns: iconsVisible ? layer.iconColumns : 0, iconRows: layer.iconRows)
+                  iconColumns: iconsVisible ? layer.iconColumns : 0, iconRows: layer.iconRows,
+                  cellLimits: layer.cellLimits)
     }
 
     public init(width: Double, height: Double, rows wanted: Int? = nil, iconColumns: Int = 1, iconRows: Int? = 1,
+                cellLimits: ClosedRange<Int> = ScreenWidgets.defaultCellMin...ScreenWidgets.defaultCellMax,
                 gap: Double = Double(ScreenWidgets.gap)) {
         let usableW = max(0, width - 2 * Double(Self.marginSide))
         let usableH = max(0, height - Double(Self.marginTop + Self.marginBottom))
-        let autoRows = Int(((usableH + gap) / (Self.autoCell + gap)).rounded())
-        let rows = max(1, wanted ?? autoRows)
+        let low = Double(cellLimits.lowerBound), high = Double(cellLimits.upperBound)
+        // Linhas: as escolhidas, ou as que deixam o quadro mais perto do meio da faixa, dentro dela se der.
+        let rows = max(1, wanted ?? Self.count(usableH, low: low, high: high, gap: gap))
         let cell = max(0, (usableH - Double(rows - 1) * gap) / Double(rows))
-        let columns = cell > 0 ? max(0, Int((usableW + gap) / (cell + gap))) : 0
-        self.rows = cell > 0 && columns > 0 ? rows : 0
+        // Colunas: as que deixam a largura do quadro mais perto da altura (fica quase quadrado).
+        var columns = cell > 0 ? Int(((usableW + gap) / (cell + gap)).rounded()) : 0
+        if wanted == nil { columns = Self.clamp(columns, usableW, low: low, high: high, gap: gap) }
+        columns = max(cell > 0 && usableW > 0 ? 1 : 0, columns)
+        let cellWidth = columns > 0 ? (usableW - Double(columns - 1) * gap) / Double(columns) : 0
+        self.rows = cell > 0 && cellWidth > 0 ? rows : 0
         self.columns = self.rows > 0 ? columns : 0
         self.cell = cell
+        self.cellWidth = max(0, cellWidth)
         gapY = gap
-        gapX = columns > 1 ? (usableW - Double(columns) * cell) / Double(columns - 1) : gap
-        originX = Double(Self.marginSide) + (columns == 1 ? (usableW - cell) / 2 : 0)
+        gapX = gap
+        originX = Double(Self.marginSide)
         originY = Double(Self.marginTop)
         let reservedW = min(max(0, iconColumns), self.columns)
         let reservedH = min(max(1, iconRows ?? self.rows), self.rows)
         reserved = reservedW > 0 && self.rows > 0
             ? WidgetPlacement(id: "reserved", widget: "reserved", x: self.columns - reservedW, y: 0, w: reservedW, h: reservedH)
             : nil
+    }
+
+    /// Quantos quadros cabem em `length` com o lado perto do meio de `low`...`high` (e dentro da faixa, se der).
+    static func count(_ length: Double, low: Double, high: Double, gap: Double) -> Int {
+        let target = Int(((length + gap) / ((low + high) / 2 + gap)).rounded())
+        return clamp(target, length, low: low, high: high, gap: gap)
+    }
+
+    /// Limita `count` para o lado do quadro ficar entre `low` e `high`; se a faixa não couber, fica como está.
+    static func clamp(_ count: Int, _ length: Double, low: Double, high: Double, gap: Double) -> Int {
+        let fewest = Int(((length + gap) / (high + gap)).rounded(.up))  // lado ≤ high
+        let most = Int(((length + gap) / (low + gap)).rounded(.down))   // lado ≥ low
+        guard fewest <= most else { return max(1, count) }
+        return max(1, min(most, max(fewest, count)))
+    }
+
+    /// Quadro sob um ponto da página (em pontos, a partir do canto superior esquerdo);
+    /// nil fora da grade ou no espaço entre quadros.
+    public func cell(atX px: Double, y py: Double) -> (x: Int, y: Int)? {
+        guard columns > 0, rows > 0, cell > 0 else { return nil }
+        let dx = px - originX, dy = py - originY
+        guard dx >= 0, dy >= 0 else { return nil }
+        let x = Int(dx / (cellWidth + gapX)), y = Int(dy / (cell + gapY))
+        guard x < columns, y < rows,
+              dx - Double(x) * (cellWidth + gapX) <= cellWidth,
+              dy - Double(y) * (cell + gapY) <= cell else { return nil }
+        return (x, y)
+    }
+
+    /// Widget sob um ponto da página: inclui o espaço entre os quadros que ele ocupa.
+    public func item(atX px: Double, y py: Double, among items: [WidgetPlacement]) -> WidgetPlacement? {
+        items.first { item in
+            let left = originX + Double(item.x) * (cellWidth + gapX)
+            let top = originY + Double(item.y) * (cell + gapY)
+            let width = Double(item.w) * cellWidth + Double(item.w - 1) * gapX
+            let height = Double(item.h) * cell + Double(item.h - 1) * gapY
+            return px >= left && px <= left + width && py >= top && py <= top + height
+        }
+    }
+
+    /// Tamanhos (dentro de `min`...`max`) que cabem com o canto superior esquerdo de `item` parado.
+    public func sizes(for item: WidgetPlacement, min: WidgetSize, max: WidgetSize, among others: [WidgetPlacement]) -> [WidgetSize] {
+        var result: [WidgetSize] = []
+        guard min.h <= max.h, min.w <= max.w else { return [] }
+        for h in min.h...max.h {
+            for w in min.w...max.w {
+                var probe = item
+                probe.w = w
+                probe.h = h
+                if fits(probe, among: others) { result.append(WidgetSize(w: w, h: h)) }
+            }
+        }
+        return result
     }
 
     /// Cabe na grade, fora da área reservada e sem encostar nos outros (o próprio `id` é ignorado).
@@ -222,9 +312,12 @@ public struct WidgetPageDefinition: Codable, Equatable {
     public var defaults: [String: WidgetOptionValue]
     /// "Linha 18: ..." quando não compilou.
     public var error: String?
+    /// O que abre ao clicar no widget (`open` do manifesto).
+    public var open: String?
 
     public init(name: String, code: String?, css: String?, min: WidgetSize, max: WidgetSize,
-                defaults: [String: WidgetOptionValue] = [:], error: String? = nil) {
+                defaults: [String: WidgetOptionValue] = [:], error: String? = nil, open: String? = nil) {
+        self.open = open
         self.name = name
         self.code = code
         self.css = css
@@ -237,7 +330,7 @@ public struct WidgetPageDefinition: Codable, Equatable {
     public init(_ widget: LibraryWidget) {
         if let compiled = widget.compiled {
             self.init(name: widget.title, code: compiled.code, css: compiled.css, min: compiled.manifest.size.min,
-                      max: compiled.manifest.size.max, defaults: compiled.manifest.defaults)
+                      max: compiled.manifest.size.max, defaults: compiled.manifest.defaults, open: compiled.manifest.open)
         } else {
             self.init(name: widget.title, code: nil, css: nil, min: WidgetSize(w: 1, h: 1),
                       max: WidgetSize(w: 12, h: 12), error: widget.error?.text)
@@ -253,12 +346,16 @@ public struct WidgetLayer: Codable, Equatable {
     public var editing: Bool
     /// Widgets de arquivo usados nesta tela, por id.
     public var definitions: [String: WidgetPageDefinition]
+    /// Atalhos de app, pasta e arquivo, pelo id da instância.
+    public var shortcuts: [String: ShortcutTile]
 
-    public init(grid: WidgetGrid, items: [WidgetPlacement], editing: Bool, definitions: [String: WidgetPageDefinition] = [:]) {
+    public init(grid: WidgetGrid, items: [WidgetPlacement], editing: Bool, definitions: [String: WidgetPageDefinition] = [:],
+                shortcuts: [String: ShortcutTile] = [:]) {
         self.grid = grid
         self.items = items
         self.editing = editing
         self.definitions = definitions
+        self.shortcuts = shortcuts
     }
 }
 
@@ -276,6 +373,12 @@ public enum PageMessage: Equatable {
     case addWidget(x: Double?, y: Double?)
     /// Abrir os Ajustes na Galeria de Papéis de Parede (botão da tela de boas-vindas).
     case openWallpaperGallery
+    /// Abrir um link fora do DeskWeb (`deskweb.open`), só com os esquemas de `ExternalLink`.
+    case open(URL)
+    /// Abrir um app pelo id (`deskweb.openApp`).
+    case openApp(String)
+    /// Clique num atalho de app, pasta ou arquivo (id da instância).
+    case openShortcut(String)
 
     /// `{type: "layout", items: [...]}`, `{type: "doneEditing"}`, `{type: "openOptions", id}`, `{type: "removeWidget", id}`
     /// ou `{type: "addWidget", x?, y?}`; qualquer outra coisa é ignorada.
@@ -299,6 +402,12 @@ public enum PageMessage: Equatable {
             return .layout(placements)
         case "openWallpaperGallery":
             return .openWallpaperGallery
+        case "open":
+            return (object["url"] as? String).flatMap(ExternalLink.url).map(PageMessage.open)
+        case "openApp":
+            return id.flatMap(ExternalLink.bundleID).map(PageMessage.openApp)
+        case "openShortcut":
+            return id.map(PageMessage.openShortcut)
         default:
             return nil
         }

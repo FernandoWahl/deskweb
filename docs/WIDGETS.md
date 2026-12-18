@@ -8,7 +8,7 @@ Documento autossuficiente: pode ser colado inteiro numa IA ou entregue a quem va
 
 Um widget é um componente Vue 3 num arquivo só, com a extensão `.widget.vue`. O arquivo traz a configuração (nome, tamanho em quadros, opções), o JavaScript, o HTML e o CSS. O DeskWeb compila o arquivo e mostra o widget numa camada por cima da página padrão (Céu ao vivo ou Painel do Mac), que funciona como papel de parede.
 
-A tela é dividida numa grade de quadros quadrados (uns 120 pt cada). O tamanho de um widget é dado em quadros: `[colunas, linhas]`.
+A tela é dividida numa grade de quadros quase quadrados (de 80 a 112 pt cada, por padrão; dá para mudar em Ajustes › Widgets). O tamanho de um widget é dado em quadros: `[colunas, linhas]`.
 
 ## Começo rápido
 
@@ -74,6 +74,7 @@ Contém um JSON com a configuração. O app lê este bloco para listar o widget,
 | `network` | `true` se o widget acessa a internet. Ao importar, o app avisa. Padrão `false`. |
 | `author` | Quem fez o widget (até 60 caracteres). Aparece na Biblioteca e em Opções…. |
 | `github` | Usuário do GitHub de quem fez, como `"FernandoWahl"` (aceita `"@nome"` e o endereço do perfil). Vira um link para o perfil. |
+| `open` | O que um clique no widget abre, no modo interação (0.29): um link (`https:`, `mailto:`, `x-apple.systempreferences:...`) ou um app pelo id, como `"app:com.apple.ActivityMonitor"`. Cliques em links, botões e campos do próprio widget não contam. |
 
 ## Opções
 
@@ -143,6 +144,10 @@ if (r.ok) console.log((await r.json()).data)
 - Erros do app rejeitam a Promise com `error.code`: `account-missing` (a conta foi apagada), `path`, `method`, `body`, `network` ou `page` (fora da página padrão). Versões do app sem contas (até 0.16) não têm `deskweb.fetch`, e o campo `account` aparece como texto comum: confira com `typeof window.deskweb?.fetch === 'function'`.
 - Deixe o caminho antigo (endereço e chave nas opções) como alternativa, para quem ainda não criou a conta.
 
+### Links
+
+No modo interação os widgets recebem clique (0.29). Um `<a href="https://..." target="_blank">` abre no navegador, nunca dentro do papel de parede. No script, `window.deskweb.open(url)` abre um link (esquemas `http`, `https`, `mailto`, `tel`, `x-apple.systempreferences`, `ical`, `x-apple-reminderkit` e `message`) e `window.deskweb.openApp('com.apple.Calendar')` abre um app pelo id. Os dois só funcionam na página padrão. Para o widget inteiro abrir algo, use `open` no bloco `<widget>`.
+
 ## Props: o que o widget recebe
 
 Declare as props com `defineProps(['size', 'options', 'system', 'context', 'format'])`. Tudo é reativo: o widget se atualiza sozinho a cada coleta do Monitoramento, ao mudar de tamanho e ao salvar as Opções.
@@ -189,8 +194,9 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `interactive` | `true` no modo interação. |
 | `settings` | Ajustes da página padrão: `template`, `city`, `latitude`, `longitude`, `opacity`… |
 | `weather` | `{ temperature, apparent, code, windSpeed, isDay, … }` com o Clima ao vivo ligado no Céu ao vivo; senão `null`. |
-| `agents` | Sessões dos agentes de IA (Ajustes › Agentes de IA), quem espera você primeiro: `{ id, source, project, state, detail, since, updated }`. `state` é `working`, `waiting`, `done`, `error` ou `idle`; `since` e `updated` em ms desde 1970. Vazio com a conexão local desligada; ausente em versões antigas. |
+| `agents` | Sessões dos agentes de IA (Ajustes › Agentes de IA), quem espera você primeiro: `{ id, source, project, state, detail, since, updated, app }`. `app` é o id do app em que o agente roda (`com.googlecode.iterm2`), quando o script dos hooks manda. `state` é `working`, `waiting`, `done`, `error` ou `idle`; `since` e `updated` em ms desde 1970. Vazio com a conexão local desligada; ausente em versões antigas. |
 | `calendar` | Eventos dos calendários do Mac, de hoje até 7 dias à frente, já ordenados: `{ access, events: [{ id, title, start, end, allDay, busy, calendar, color, location }] }`. `start` e `end` em ms; `busy` é `false` nos eventos marcados como "livre". Precisa de Ajustes › Monitoramento › Calendários ligado. `access` é `off`, `pending` (esperando a permissão do macOS), `denied` ou `granted`; `events` só vem com `granted`. `null` fora da página padrão; ausente em versões antigas. |
+| `accounts` | Endereço de cada conta de Ajustes › Contas, por id: `{ "<id>": "https://empresa.kanbanize.com" }`. Só o endereço, nunca a chave; serve para montar links (o card, o MR) quando o widget usa uma conta. Também em `window.deskweb.accounts`. Só na página padrão; ausente em versões antigas. |
 | `reminders` | Lembretes por fazer, com prazo primeiro: `{ access, items: [{ id, title, due, dueTime, priority, list, color }] }`. `due` em ms ou `null`; `dueTime` diz se o prazo tem hora. `priority` segue o macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa. Mesmas regras de `calendar`. |
 | `inbox` | Avisos (cards) mandados ao DeskWeb por scripts, n8n e agentes, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
 

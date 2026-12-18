@@ -96,8 +96,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         addProfileItems(to: menu) // vale também desativado: escolhe o que aparece ao ativar
 
         if enabled {
-            let interactive = ActionItem(String(localized: "Modo interação", bundle: .ui), shortcut: .interactive) { [weak self] in self?.manager.toggleInteractive() }
+            let pinned = manager.isInteractionPinned
+            let title = pinned ? String(localized: "Modo interação (sempre ligado)", bundle: .ui) : String(localized: "Modo interação", bundle: .ui)
+            let interactive = ActionItem(title, shortcut: .interactive) { [weak self] in self?.manager.toggleInteractive() }
             interactive.state = manager.isInteractive && !manager.isEditingWidgets ? .on : .off
+            interactive.isEnabled = !pinned // desliga em Ajustes › Geral e Sobre
             menu.addItem(interactive)
             let widgets = ActionItem(String(localized: "Editar widgets", bundle: .ui)) { [weak self] in self?.manager.toggleEditingWidgets() }
             widgets.state = manager.isEditingWidgets ? .on : .off
@@ -155,33 +158,39 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     /// Submenu "Perfil: <ativo>" com todos os perfis (✓ no ativo), Novo perfil e Editar perfis.
     private func addProfileItems(to menu: NSMenu) {
+        guard let root = Self.profileItem(manager: manager, openSettings: openSettings) else { return }
+        menu.addItem(root)
+        menu.addItem(.separator())
+    }
+
+    /// Item "Perfil: <ativo>" com o submenu dos perfis; também usado no menu da mesa.
+    static func profileItem(manager: WallpaperManager, openSettings: @escaping (SettingsPane?) -> Void) -> NSMenuItem? {
         let profiles = manager.profiles
-        guard let active = profiles.first(where: { $0.id == manager.activeProfileID }) else { return }
+        guard let active = profiles.first(where: { $0.id == manager.activeProfileID }) else { return nil }
         let submenu = NSMenu()
         let automation = manager.automation
         let detail = automation.reason.detail { $0.formatted(date: .omitted, time: .shortened) }
         if automation.hasManualChoice {
             // Escolha sua por cima das regras: dá para voltar a segui-las já.
-            submenu.addItem(ActionItem(String(localized: "Voltar à troca automática", bundle: .ui)) { [weak self] in
-                self?.manager.automation.resumeAutomatic()
+            submenu.addItem(ActionItem(String(localized: "Voltar à troca automática", bundle: .ui)) { [weak manager] in
+                manager?.automation.resumeAutomatic()
             })
             submenu.addItem(.separator())
         }
         for profile in profiles {
-            let item = ActionItem(profile.name) { [weak self] in self?.manager.activateProfile(profile.id) }
+            let item = ActionItem(profile.name) { [weak manager] in manager?.activateProfile(profile.id) }
             item.state = profile.id == active.id ? .on : .off
-            item.image = Self.profileImage(profile)
+            item.image = profileImage(profile)
             submenu.addItem(item)
         }
         submenu.addItem(.separator())
-        submenu.addItem(ActionItem(String(localized: "Gerenciar perfis…", bundle: .ui)) { [weak self] in self?.openSettings(.profiles) })
+        submenu.addItem(ActionItem(String(localized: "Gerenciar perfis…", bundle: .ui)) { openSettings(.profiles) })
         let title = detail.map { String(localized: "Perfil: \(active.name) · \($0)", bundle: .ui) }
             ?? String(localized: "Perfil: \(active.name)", bundle: .ui)
         let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        root.image = Self.profileImage(active)
+        root.image = profileImage(active)
         root.submenu = submenu
-        menu.addItem(root)
-        menu.addItem(.separator())
+        return root
     }
 
     /// Quadradinho colorido com o símbolo, como nos Ajustes.

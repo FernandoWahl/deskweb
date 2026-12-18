@@ -18,9 +18,12 @@ public struct InboxCard: Codable, Equatable, Identifiable {
     public var updated: EpochMillis
     /// Quando some sozinho; nil = fica até alguém tirar.
     public var expires: EpochMillis?
+    /// Link aberto ao clicar no card (só esquemas de `ExternalLink`).
+    public var url: String?
 
     public init(id: String, title: String, text: String? = nil, level: Level = .info, source: String? = nil, icon: String? = nil,
-                created: EpochMillis, updated: EpochMillis, expires: EpochMillis? = nil) {
+                created: EpochMillis, updated: EpochMillis, expires: EpochMillis? = nil, url: String? = nil) {
+        self.url = url
         self.id = id
         self.title = title
         self.text = text
@@ -43,9 +46,12 @@ public struct InboxCardInput: Equatable {
     public var icon: String?
     /// Segundos até sumir; nil = fica.
     public var ttl: Double?
+    /// Link do card (PR, deploy, execução do n8n...); nil = sem link.
+    public var url: String?
 
     public init(id: String? = nil, title: String, text: String? = nil, level: InboxCard.Level = .info, source: String? = nil,
-                icon: String? = nil, ttl: Double? = nil) {
+                icon: String? = nil, ttl: Double? = nil, url: String? = nil) {
+        self.url = url
         self.id = id
         self.title = title
         self.text = text
@@ -80,7 +86,8 @@ public struct InboxCardInput: Equatable {
                                        level: level,
                                        source: (json["source"] as? String).map { String($0.prefix(60)) },
                                        icon: json["icon"] as? String,
-                                       ttl: ttl.flatMap { $0 > 0 ? $0 : nil }))
+                                       ttl: ttl.flatMap { $0 > 0 ? $0 : nil },
+                                       url: (json["url"] as? String).flatMap(ExternalLink.url)?.absoluteString))
     }
 
     public static func parse(_ body: Data) -> Result<InboxCardInput, ParseError> {
@@ -113,12 +120,13 @@ public struct InboxStore: Codable, Equatable {
             card.icon = input.icon ?? card.icon
             card.updated = ms
             card.expires = expires
+            card.url = input.url ?? card.url
             cards.remove(at: index)
             cards.append(card)
             return card
         }
         let card = InboxCard(id: id, title: input.title, text: input.text, level: input.level, source: input.source,
-                             icon: input.icon, created: ms, updated: ms, expires: expires)
+                             icon: input.icon, created: ms, updated: ms, expires: expires, url: input.url)
         cards.append(card)
         if cards.count > Self.limit { cards.removeFirst(cards.count - Self.limit) }
         return card

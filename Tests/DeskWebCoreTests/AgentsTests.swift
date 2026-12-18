@@ -293,6 +293,23 @@ final class LocalAPITests: XCTestCase {
         XCTAssertEqual(desk.sessions.first?.state, .working)
     }
 
+    func testAgentEventKeepsTheAppItRunsIn() {
+        let start = ["session_id": "s1", "hook_event_name": "UserPromptSubmit", "prompt": "oi", "cwd": "/tmp/p"]
+        XCTAssertEqual(request("POST", "/v1/agents/events", body: start, query: ["source": "claude"],
+                               headers: ["x-deskweb-app": "com.googlecode.iterm2"]).status, 200)
+        XCTAssertEqual(desk.sessions.first?.app, "com.googlecode.iterm2")
+        // Sem o cabeçalho, ou com um valor que não é id de app, a sessão mantém o que tinha.
+        _ = request("POST", "/v1/agents/events", body: ["session_id": "s1", "hook_event_name": "Stop"], query: ["source": "claude"],
+                    headers: ["x-deskweb-app": "rm -rf /"])
+        XCTAssertEqual(desk.sessions.first?.app, "com.googlecode.iterm2")
+        XCTAssertEqual(desk.sessions.first?.state, .done)
+    }
+
+    func testHookScriptSendsTheApp() {
+        XCTAssertTrue(AgentHookScript.source.contains("X-DeskWeb-App: %s"))
+        XCTAssertTrue(AgentHookScript.source.contains("__CFBundleIdentifier//[^A-Za-z0-9._-]/"))
+    }
+
     func testEmptyTokenNeverAuthorizes() {
         api.token = ""
         XCTAssertEqual(request("GET", "/v1/cards", token: "").status, 401)

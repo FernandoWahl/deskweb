@@ -47,7 +47,8 @@ public final class LocalAPI {
         case ("POST", "/v1/agents/events"):
             switch AgentEvent.parse(request.body, source: request.query["source"], event: request.query["event"],
                                     cwd: request.headers["x-deskweb-cwd"]) {
-            case .success(let event):
+            case .success(var event):
+                event.app = request.headers["x-deskweb-app"].flatMap(ExternalLink.bundleID)
                 handler.receive(event)
                 return .json(200, ["ok": true])
             case .failure(.unknownEvent(let name)):

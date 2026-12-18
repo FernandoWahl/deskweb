@@ -104,6 +104,8 @@ struct WidgetsPane: View {
                 iconArea(layer: layer, grid: grid, screen: screen.id)
                 Divider()
                 rowsPicker(layer: layer, grid: grid, screen: screen.id)
+                Divider()
+                cellLimits(layer: layer, screen: screen.id)
             }
         }
     }
@@ -175,7 +177,7 @@ struct WidgetsPane: View {
             Text("Linhas")
             Spacer()
             if let grid {
-                Text("\(grid.columns) × \(grid.rows) quadros de \(Int(grid.cell)) pt").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(grid.columns) × \(grid.rows) quadros de \(Int(grid.cellWidth.rounded())) × \(Int(grid.cell.rounded())) pt").foregroundStyle(.secondary).monospacedDigit()
             }
             Picker("Linhas", selection: Binding(get: { layer.rows ?? 0 }, set: { model.setRows($0 == 0 ? nil : $0, for: screen) })) {
                 Text("Automático").tag(0)
@@ -184,6 +186,42 @@ struct WidgetsPane: View {
             .labelsHidden()
             .fixedSize()
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    /// Menor e maior lado do quadro no modo automático: a grade ocupa a tela toda com quadros nessa faixa.
+    private func cellLimits(layer: ScreenWidgets, screen: String) -> some View {
+        let limits = layer.cellLimits
+        let step = 4
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Tamanho do quadro")
+                Text(layer.rows == nil
+                     ? "A grade ocupa a tela toda, com quadros entre o mínimo e o máximo."
+                     : "Vale no modo automático de linhas.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Stepper(value: Binding(get: { limits.lowerBound },
+                                   set: { model.setCellLimits(min: $0, max: max($0, limits.upperBound), for: screen) }),
+                    in: ScreenWidgets.cellRange, step: step) {
+                Text("Mín. \(limits.lowerBound) pt").monospacedDigit()
+            }
+            .fixedSize()
+            Stepper(value: Binding(get: { limits.upperBound },
+                                   set: { model.setCellLimits(min: min($0, limits.lowerBound), max: $0, for: screen) }),
+                    in: ScreenWidgets.cellRange, step: step) {
+                Text("Máx. \(limits.upperBound) pt").monospacedDigit()
+            }
+            .fixedSize()
+            if layer.cellMin != nil || layer.cellMax != nil {
+                Button("Padrão") { model.setCellLimits(min: nil, max: nil, for: screen) }
+                    .buttonStyle(.link)
+            }
+        }
+        .disabled(layer.rows != nil)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
     }

@@ -20,9 +20,12 @@ public struct AgendaEvent: Codable, Equatable {
     public var location: String?
     /// Marca você como ocupado (no Calendário, "Mostrar como: Ocupado"). Eventos "livres" não contam como reunião.
     public var busy: Bool
+    /// Link da chamada (Meet, Zoom, Teams, Webex...) achado na URL, no local ou nas notas do evento.
+    public var meeting: String?
 
     public init(id: String, title: String, start: Double, end: Double, allDay: Bool,
-                calendar: String, color: String? = nil, location: String? = nil, busy: Bool = true) {
+                calendar: String, color: String? = nil, location: String? = nil, busy: Bool = true, meeting: String? = nil) {
+        self.meeting = meeting
         self.id = id
         self.title = title
         self.start = start
@@ -46,7 +49,8 @@ public struct AgendaEvent: Codable, Equatable {
             calendar: (try? c.decodeIfPresent(String.self, forKey: .calendar)) ?? "",
             color: try? c.decodeIfPresent(String.self, forKey: .color),
             location: try? c.decodeIfPresent(String.self, forKey: .location),
-            busy: (try? c.decodeIfPresent(Bool.self, forKey: .busy)) ?? true
+            busy: (try? c.decodeIfPresent(Bool.self, forKey: .busy)) ?? true,
+            meeting: try? c.decodeIfPresent(String.self, forKey: .meeting)
         )
     }
 }
@@ -98,6 +102,29 @@ public struct RemindersFeed: Codable, Equatable {
 
 /// Regras puras da agenda (janela, ordem e limites), separadas do EventKit para teste.
 public enum Agenda {
+    /// Serviços de chamada reconhecidos (host termina com um destes).
+    static let meetingHosts = ["meet.google.com", "zoom.us", "zoom.com", "teams.microsoft.com", "teams.live.com", "webex.com",
+                               "whereby.com", "meet.jit.si", "chime.aws", "around.co", "facetime.apple.com"]
+
+    /// Primeiro link de chamada em `url`, `location` e `notes`, nessa ordem; nil se não houver.
+    public static func meetingLink(url: URL?, location: String?, notes: String?) -> String? {
+        if let url, isMeeting(url) { return url.absoluteString }
+        for text in [location, notes].compactMap({ $0 }) where !text.isEmpty {
+            guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+            let range = NSRange(text.startIndex..., in: text)
+            for match in detector.matches(in: text, range: range) {
+                if let found = match.url, isMeeting(found) { return found.absoluteString }
+            }
+        }
+        return nil
+    }
+
+    private static func isMeeting(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host?.lowercased() else { return false }
+        return meetingHosts.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
     /// Dias à frente, contando hoje.
     public static let days = 7
     public static let maxEvents = 100

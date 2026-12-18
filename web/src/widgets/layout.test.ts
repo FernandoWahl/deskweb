@@ -2,21 +2,25 @@ import { describe, expect, it } from 'vitest'
 import type { WidgetPlacement } from '../deskweb/types'
 import { demoGrid, fits, moved, rectOf, resized } from './layout'
 
-// Mesmo caso do teste em Swift: 1440 × 900 → 10 × 6 quadros de 125,33, reserva de 2.
-const grid = demoGrid(1440, 900, undefined, 1, 2)
+// Mesmo caso do teste em Swift: 1440 × 900 com 6 linhas → 10 × 6 quadros de 125,33, reserva de 2.
+const grid = demoGrid(1440, 900, 6, 1, 2)
 const item = (id: string, x: number, y: number, w: number, h: number): WidgetPlacement => ({ id, widget: 'clock', x, y, w, h })
 
 describe('grade', () => {
   it('bate com o app e encaixa quadrados na tela', () => {
-    expect(grid).toMatchObject({ columns: 10, rows: 6, originX: 32, originY: 56 })
+    expect(grid).toMatchObject({ columns: 10, rows: 6, originX: 32, originY: 56, gapX: 12, gapY: 12 })
     expect(grid.cell).toBeCloseTo((812 - 60) / 6)
+    expect(grid.cellWidth).toBeCloseTo((1376 - 108) / 10)
     expect(grid.rows * grid.cell + (grid.rows - 1) * grid.gapY).toBeCloseTo(812)
-    expect(grid.columns * grid.cell + (grid.columns - 1) * grid.gapX).toBeCloseTo(1376)
+    expect(grid.columns * grid.cellWidth! + (grid.columns - 1) * grid.gapX).toBeCloseTo(1376)
+    const auto = demoGrid(1440, 900)
+    expect(auto).toMatchObject({ rows: 8, columns: 13 })
+    expect(auto.cellWidth).toBeCloseTo((1376 - 144) / 13)
     expect(grid.reserved).toMatchObject({ x: 9, y: 0, w: 1, h: 2 })
-    expect(demoGrid(1440, 900).reserved?.h).toBe(1)
-    expect(demoGrid(1440, 900, undefined, 0).reserved).toBeUndefined()
-    expect(demoGrid(1440, 900, undefined, 3, null).reserved).toMatchObject({ x: 7, y: 0, w: 3, h: 6 })
-    expect(demoGrid(1440, 900, undefined, 99, 99).reserved).toMatchObject({ x: 0, w: 10, h: 6 })
+    expect(demoGrid(1440, 900, 6).reserved?.h).toBe(1)
+    expect(demoGrid(1440, 900, 6, 0).reserved).toBeUndefined()
+    expect(demoGrid(1440, 900, 6, 3, null).reserved).toMatchObject({ x: 7, y: 0, w: 3, h: 6 })
+    expect(demoGrid(1440, 900, 6, 99, 99).reserved).toMatchObject({ x: 0, w: 10, h: 6 })
     const big = demoGrid(2560, 1440)
     expect(big.columns).toBeGreaterThan(10)
     expect(big.rows).toBeGreaterThan(6)
@@ -33,9 +37,9 @@ describe('grade', () => {
 
   it('converte quadros em px', () => {
     const r = rectOf(item('a', 1, 2, 2, 1), grid)
-    expect(r.left).toBeCloseTo(32 + grid.cell + grid.gapX)
+    expect(r.left).toBeCloseTo(grid.originX + grid.cellWidth! + grid.gapX)
     expect(r.top).toBeCloseTo(56 + 2 * (grid.cell + 12))
-    expect(r.width).toBeCloseTo(2 * grid.cell + grid.gapX)
+    expect(r.width).toBeCloseTo(2 * grid.cellWidth! + grid.gapX)
     expect(r.height).toBeCloseTo(grid.cell)
   })
 

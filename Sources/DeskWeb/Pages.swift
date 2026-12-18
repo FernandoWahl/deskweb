@@ -7,7 +7,7 @@ enum Pages {
     static func bridge(contextJSON: String, systemJSON: String) -> String {
         """
         (function () {
-          var api = { version: '0.27.0' };
+          var api = { version: '0.30.0' };
           var assign = function (data) { Object.keys(data).forEach(function (k) { api[k] = data[k]; }); };
           assign(\(contextJSON));
           api.system = \(systemJSON);
@@ -44,6 +44,26 @@ enum Pages {
                 return new Response(vazio ? null : r.body, { status: r.status, headers: r.headers || {} });
               });
             }
+          });
+          // deskweb.open(url): abre um link no navegador (ou no app do esquema: mailto:, x-apple.systempreferences:...).
+          // deskweb.openApp(id): abre um app pelo id (com.apple.ActivityMonitor). Só na página padrão do DeskWeb.
+          var post = function (message) {
+            var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deskweb;
+            if (!handler) return false;
+            handler.postMessage(message);
+            return true;
+          };
+          Object.defineProperty(api, 'open', {
+            enumerable: false,
+            value: function (url) {
+              if (post({ type: 'open', url: String(url || '') })) return true;
+              window.open(String(url || ''), '_blank', 'noopener');
+              return false;
+            }
+          });
+          Object.defineProperty(api, 'openApp', {
+            enumerable: false,
+            value: function (id) { return post({ type: 'openApp', id: String(id || '') }); }
           });
           window.deskweb = api;
         })();

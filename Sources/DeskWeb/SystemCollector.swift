@@ -308,8 +308,17 @@ final class SystemCollector {
 
     // MARK: - Uso
 
+    /// Último app em foco que não é o DeskWeb: no modo interação o DeskWeb fica na frente, e o widget
+    /// continua mostrando (e reabrindo) o app em que você estava.
+    private var lastFront: NSRunningApplication?
+
     private func activity() -> ActivityMetrics {
-        let front = NSWorkspace.shared.frontmostApplication
+        var front = NSWorkspace.shared.frontmostApplication
+        if let app = front, app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+            front = lastFront?.isTerminated == false ? lastFront : nil
+        } else {
+            lastFront = front
+        }
         let anyInput = CGEventType(rawValue: ~0)!
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         let audio = AudioOutput.read()

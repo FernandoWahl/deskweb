@@ -190,3 +190,18 @@ describe('parseManifest', () => {
     expect(m.options[4]).toEqual({ key: 'cor', type: 'color', label: 'cor', default: '#ffffff' })
   })
 })
+
+describe('"open" do manifesto', () => {
+  it('aceita link com esquema conhecido ou app:<id>', () => {
+    expect(parseManifest(JSON.stringify({ name: 'x', open: 'app:com.apple.ActivityMonitor' })).open).toBe('app:com.apple.ActivityMonitor')
+    expect(parseManifest(JSON.stringify({ name: 'x', open: 'x-apple.systempreferences:com.apple.Battery-Settings.extension' })).open).toBeTruthy()
+    expect(parseManifest(JSON.stringify({ name: 'x', open: 'https://example.com' })).open).toBe('https://example.com')
+    expect(parseManifest(JSON.stringify({ name: 'x' })).open).toBeUndefined()
+  })
+
+  it('recusa esquemas perigosos e ids inválidos', () => {
+    for (const open of ['javascript:alert(1)', 'file:///etc/passwd', 'app:semponto', 'app:../../bin/sh', 'sem esquema']) {
+      expect(() => parseManifest(JSON.stringify({ name: 'x', open }))).toThrow('"open"')
+    }
+  })
+})

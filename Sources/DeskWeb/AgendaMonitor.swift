@@ -163,7 +163,8 @@ final class AgendaMonitor: ObservableObject {
             calendar: e.calendar?.title ?? "",
             color: hex(e.calendar?.color),
             location: location?.isEmpty == false ? location : nil,
-            busy: e.availability != .free
+            busy: e.availability != .free,
+            meeting: Agenda.meetingLink(url: e.url, location: e.location, notes: e.notes)
         )
     }
 

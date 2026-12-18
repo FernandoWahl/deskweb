@@ -31,6 +31,7 @@ final class SettingsModel: ObservableObject {
     private var libraryObserver: NSObjectProtocol?
     private var wallpaperLibraryObserver: NSObjectProtocol?
     private var profilesObserver: NSObjectProtocol?
+    private var pageObserver: NSObjectProtocol?
     /// Perfil que as seções Página padrão, Widgets e Telas e URLs mostram e gravam (pode não ser o ativo).
     @Published private(set) var editingProfile: String
     @Published private(set) var profiles: [Profile] = []
@@ -59,6 +60,9 @@ final class SettingsModel: ObservableObject {
         profilesObserver = NotificationCenter.default.addObserver(forName: .deskwebProfilesChanged, object: nil, queue: .main) { [weak self] _ in
             self?.profilesChanged()
         }
+        pageObserver = NotificationCenter.default.addObserver(forName: .deskwebPageChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.pageChangedOutside()
+        }
         libraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.refreshLibrary()
         }
@@ -70,7 +74,7 @@ final class SettingsModel: ObservableObject {
     }
 
     deinit {
-        for observer in [widgetObserver, libraryObserver, wallpaperLibraryObserver, profilesObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [widgetObserver, libraryObserver, wallpaperLibraryObserver, profilesObserver, pageObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Lê a configuração gravada, descartando o que não foi salvo.
@@ -96,6 +100,7 @@ final class SettingsModel: ObservableObject {
         widgetLayers = store.allWidgets(in: editingProfile)
         widgetMessage = nil
         desktopIcons = DesktopIcons.visible
+        interactionPinned = manager.isInteractionPinned
     }
 
     var hasChanges: Bool {
@@ -165,11 +170,13 @@ final class SettingsModel: ObservableObject {
     func saveAccount(_ account: Account) {
         store.saveAccount(account)
         reloadAccounts()
+        manager.refreshContexts() // os widgets montam links com o endereço da conta
     }
 
     func removeAccount(_ account: Account) {
         store.removeAccount(id: account.id)
         reloadAccounts()
+        manager.refreshContexts()
     }
 
     func accountUsage(_ account: Account) -> Int {
@@ -273,6 +280,14 @@ final class SettingsModel: ObservableObject {
     }
 
     /// Lista, perfil ativo e, se a pessoa estava no ativo sem alterações, passa a mostrar o novo ativo.
+    /// Papel de parede trocado pelo menu da mesa: a tela aberta mostra o novo, sem perder o resto que não foi salvo.
+    private func pageChangedOutside() {
+        guard editingProfile == store.activeProfileID else { return }
+        let saved = store.pageSettings(in: editingProfile)
+        page.wallpaperId = saved.wallpaperId
+        page.wallpaperOptions = saved.wallpaperOptions
+    }
+
     private func profilesChanged() {
         let followActive = editingProfile == activeProfile && !hasChanges
         profiles = store.profiles
@@ -500,6 +515,10 @@ final class SettingsModel: ObservableObject {
         manager.setRows(rows, for: id, profile: editingProfile)
     }
 
+    func setCellLimits(min low: Int?, max high: Int?, for id: String) {
+        manager.setCellLimits(min: low, max: high, for: id, profile: editingProfile)
+    }
+
     func setIconArea(columns: Int, rows: Int?, for id: String) {
         manager.setIconArea(columns: columns, rows: rows, for: id, profile: editingProfile)
     }
@@ -509,13 +528,46 @@ final class SettingsModel: ObservableObject {
 
     func setDesktopIcons(_ visible: Bool) {
         do {
+            let wasPinned = manager.isInteractionPinned
             try manager.setDesktopIconsVisible(visible)
             desktopIcons = DesktopIcons.visible
+            interactionPinned = manager.isInteractionPinned // mostrar os ícones desliga o modo fixo
+            if wasPinned && !interactionPinned {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "O modo interação sempre ligado foi desligado", bundle: .ui)
+                alert.informativeText = String(localized: "Com os ícones do Finder na mesa, a página volta para trás deles. Para ligar de novo, use Ajustes › Geral e Sobre (os ícones saem da mesa).", bundle: .ui)
+                alert.runModal()
+            }
             widgetMessage = nil
         } catch {
             desktopIcons = DesktopIcons.visible
             widgetMessage = String(localized: "Não foi possível mudar os ícones da mesa: \(error.localizedDescription)", bundle: .ui)
         }
+    }
+
+    /// Modo interação fixo (vale para todos os perfis).
+    @Published private(set) var interactionPinned = false
+
+    /// Ligar pede para tirar os ícones do Finder da mesa (a página ficaria por cima deles).
+    func setInteractionPinned(_ pinned: Bool) {
+        defer { interactionPinned = manager.isInteractionPinned }
+        guard pinned else { return manager.setInteractionPinned(false) }
+        if DesktopIcons.visible {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Tirar os ícones do Finder da mesa?", bundle: .ui)
+            alert.informativeText = String(localized: "No modo interação sempre ligado, a página fica por cima da mesa e recebe os cliques. Os ícones do Finder ficariam cobertos e sem clique, por isso eles saem da mesa. Os arquivos continuam na pasta Mesa, e o Finder reinicia (as janelas dele voltam sozinhas).", bundle: .ui)
+            alert.addButton(withTitle: String(localized: "Tirar os ícones e ligar", bundle: .ui))
+            alert.addButton(withTitle: String(localized: "Cancelar", bundle: .ui))
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            setDesktopIcons(false)
+            guard !DesktopIcons.visible else { // não deu para mudar o Finder: avisa aqui (a mensagem dos widgets fica em outra seção)
+                let failure = NSAlert()
+                failure.messageText = widgetMessage ?? String(localized: "Não foi possível mudar os ícones da mesa.", bundle: .ui)
+                failure.runModal()
+                return
+            }
+        }
+        manager.setInteractionPinned(true)
     }
 
     var isEditingWidgets: Bool { manager.isEditingWidgets }

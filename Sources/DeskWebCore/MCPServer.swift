@@ -104,6 +104,7 @@ public final class MCPServer {
                     "id": ["type": "string", "description": "Stable id to update this card later."],
                     "ttl": ["type": "number", "description": "Seconds until it disappears. Omit to keep it."],
                     "source": ["type": "string", "description": "Who sent it, e.g. the project name."],
+                    "url": ["type": "string", "description": "Link opened when the card is clicked (https:, mailto:...)."],
                 ], ["title"]),
                 tool("remove_card", "Remove a card from the desktop inbox.", ["id": ["type": "string"]], ["id"], destructive: true),
             ]

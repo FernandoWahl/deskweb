@@ -1,5 +1,6 @@
 import AppKit
 import DeskWebCore
+import UniformTypeIdentifiers
 
 struct ConnectedScreen {
     let id: String          // chave no ScreenStore (UUID, com sufixo se repetido)
@@ -16,6 +17,8 @@ extension Notification.Name {
     static let deskwebWidgetLibraryChanged = Notification.Name("deskwebWidgetLibraryChanged")
     /// Perfil ativo trocado, ou perfis criados, renomeados ou apagados.
     static let deskwebProfilesChanged = Notification.Name("deskwebProfilesChanged")
+    /// Papel de parede do perfil ativo trocado fora dos Ajustes (menu da mesa).
+    static let deskwebPageChanged = Notification.Name("deskwebPageChanged")
 }
 
 /// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
@@ -23,7 +26,12 @@ final class WallpaperManager {
     private let store: ScreenStore
     private(set) var wallpapers: [String: ScreenWallpaper] = [:]
     private(set) var connected: [ConnectedScreen] = []
-    private(set) var isInteractive = false
+    /// Modo interação ligado pelo atalho ou pelo menu (temporário).
+    private var interactiveToggled = false
+    /// Modo interação: temporário (atalho, menu, edição de widgets) ou fixo (Ajustes › Widgets).
+    var isInteractive: Bool { isEnabled && (interactiveToggled || isInteractionPinned) }
+    /// Modo interação fixo: a página fica sempre por cima dos ícones; vale também depois de reabrir o app.
+    var isInteractionPinned: Bool { store.interactionPinned }
     /// Modo "Editar widgets": como o modo interação, mais a grade na página padrão.
     private(set) var isEditingWidgets = false
     private(set) var isEnabled: Bool
@@ -43,7 +51,7 @@ final class WallpaperManager {
     private(set) lazy var widgetOptions = WidgetOptionsPanel(manager: self)
     private lazy var widgetPicker = WidgetPickerPanel(manager: self)
     /// Abre uma seção dos Ajustes (o AppDelegate liga ao controlador da janela).
-    var openSettings: ((SettingsPane) -> Void)?
+    var openSettings: ((SettingsPane?) -> Void)?
     /// Chamadas dos widgets com a chave de uma conta (Ajustes › Contas) e o botão Testar.
     private(set) lazy var accounts = AccountsClient(store: store)
     /// Ajustes › Energia: quando pausar as páginas e reduzir o movimento.
@@ -72,6 +80,8 @@ final class WallpaperManager {
     let lockScreen = LockScreenController()
     /// O que a última foto usou por tela; mudou, refaz.
     private var lockScreenContent: [String: WallpaperPageDefinition] = [:]
+    /// Quadro escolhido em "Adicionar widget aqui…": o próximo widget adicionado nessa tela tenta ir para ele.
+    private var pendingSpot: (screen: String, x: Int, y: Int)?
     /// Ajustes › Perfis: troca de perfil sozinha (Wi-Fi e horário) e o que fazer durante reuniões.
     private(set) lazy var automation = ProfileAutomationController(store: store, manager: self) { [weak self] in
         self?.agenda.calendar.events ?? []
@@ -115,7 +125,7 @@ final class WallpaperManager {
     /// Desativado: fecha janelas e páginas (o app continua na barra de menu). Ativado: recria tudo.
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
-        if !enabled { setEditingWidgets(false); setInteractive(false) }
+        if !enabled { setEditingWidgets(false); setInteractive(false) } // o modo fixo volta ao ativar
         isEnabled = enabled
         store.isEnabled = enabled
         if enabled {
@@ -178,6 +188,12 @@ final class WallpaperManager {
                 wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
                 wallpaper.onAccountRequest = { [weak self] call, reply in self?.accounts.perform(call, reply: reply) }
                 wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
+                wallpaper.onPausedClick = { [weak self] in self?.energy.resumeNow() }
+                wallpaper.onFileDrop = { [weak self] urls, point in self?.dropFiles(urls, at: point, on: id) ?? false }
+                wallpaper.contextMenu = { [weak self] point in
+                    guard let self else { return nil }
+                    return DesktopMenu(manager: self, screen: id, point: point).items()
+                }
                 if let latest = monitor.latest { wallpaper.updateSystem(latest) }
                 wallpaper.load(resolvedURL(for: id))
                 wallpaper.setInteractive(isInteractive)
@@ -260,12 +276,14 @@ final class WallpaperManager {
         return screens.first { $0.stableID == info.displayUUID }
     }
 
-    /// Pausa ou retoma cada tela conforme Ajustes › Energia; no modo interação, nunca pausa.
+    /// Pausa ou retoma cada tela conforme Ajustes › Energia. No modo interação temporário (e editando widgets),
+    /// nunca pausa; no fixo, pausa como sempre e um clique na tela pausada a retoma.
     /// Movimento reduzido mudou: avisa as páginas.
     private func applyEnergy() {
         let delay = energy.pauseDelay
+        let neverPause = interactiveToggled || isEditingWidgets
         for (id, wallpaper) in wallpapers {
-            wallpaper.setPaused(!isInteractive && energy.shouldPause(screen: id), delay: delay)
+            wallpaper.setPaused(!neverPause && energy.shouldPause(screen: id), delay: delay)
         }
         if energy.reducedMotion != lastReducedMotion {
             lastReducedMotion = energy.reducedMotion
@@ -297,23 +315,36 @@ final class WallpaperManager {
         wallpapers.values.forEach { $0.reload() }
     }
 
+    /// Com o modo fixo, o atalho não desliga nada.
     func toggleInteractive() {
-        guard isEnabled else { return }
-        setInteractive(!isInteractive)
+        guard isEnabled, !isInteractionPinned else { return }
+        setInteractive(!interactiveToggled)
     }
 
-    func setInteractive(_ interactive: Bool) {
-        isInteractive = interactive
-        if !interactive { isEditingWidgets = false; widgetOptions.close(); widgetPicker.close() }
+    /// Liga ou desliga o modo temporário; com o modo fixo, as janelas continuam por cima.
+    func setInteractive(_ wanted: Bool) {
+        interactiveToggled = wanted
+        if !wanted { isEditingWidgets = false; widgetOptions.close(); widgetPicker.close() }
+        let interactive = isInteractive
         wallpapers.values.forEach { $0.setInteractive(interactive) }
         applyEnergy()
         refreshContexts()
-        guard interactive else { return }
+        guard wanted else { return }
 
         NSApp.activate(ignoringOtherApps: true)
         let mouse = NSEvent.mouseLocation
         let target = wallpapers.values.first { NSMouseInRect(mouse, $0.frame, false) } ?? wallpapers.values.first
         target?.makeKey()
+    }
+
+    /// Liga ou desliga o modo interação fixo (quem chama já tirou os ícones do Finder da mesa).
+    func setInteractionPinned(_ pinned: Bool) {
+        guard pinned != store.interactionPinned else { return }
+        store.interactionPinned = pinned
+        let interactive = isInteractive
+        wallpapers.values.forEach { $0.setInteractive(interactive) }
+        applyEnergy()
+        refreshContexts()
     }
 
     func toggleEditingWidgets() {
@@ -326,6 +357,7 @@ final class WallpaperManager {
         if editing {
             setInteractive(true)
             isEditingWidgets = true
+            applyEnergy()
             refreshContexts()
         } else if isEditingWidgets {
             setInteractive(false) // também zera isEditingWidgets e avisa as páginas
@@ -369,9 +401,10 @@ final class WallpaperManager {
                           iconsVisible: DesktopIcons.visible)
     }
 
-    /// Tamanhos de todos os widgets de arquivo que compilaram.
+    /// Tamanhos de todos os widgets de arquivo que compilaram e dos atalhos (app, pasta, arquivo).
     func widgetSpecs() -> [String: WidgetSpec] {
         var specs: [String: WidgetSpec] = [:]
+        for kind in DeskShortcut.Kind.allCases { specs[kind.widget] = DeskShortcut.spec }
         for widget in library.widgets {
             if let manifest = widget.compiled?.manifest { specs[widget.id] = WidgetSpec(manifest: manifest, title: widget.title) }
         }
@@ -383,6 +416,17 @@ final class WallpaperManager {
     func addWidget(_ widget: String, to id: String, profile: String? = nil) -> String? {
         guard let grid = grid(for: id, profile: profile), let spec = widgetSpecs()[widget] else { return nil }
         var layer = store.widgets(for: id, in: profile)
+        if let spot = pendingSpot, spot.screen == id, profile == nil {
+            pendingSpot = nil
+            for size in [spec.defaultSize, spec.minSize] {
+                let placement = WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h)
+                if grid.fits(placement, among: layer.widgets) {
+                    layer.widgets.append(placement)
+                    saveWidgets(layer, for: id, profile: profile)
+                    return placement.id
+                }
+            }
+        }
         for size in [spec.defaultSize, spec.minSize] {
             if let spot = grid.firstFree(size, among: layer.widgets) {
                 let placement = WidgetPlacement(widget: widget, x: spot.x, y: spot.y, w: size.w, h: size.h)
@@ -392,6 +436,81 @@ final class WallpaperManager {
             }
         }
         return nil
+    }
+
+    // MARK: - Menu da mesa (botão direito no modo interação)
+
+    /// Grade e widgets da tela como a página os mostra; nil em tela com URL própria (sem camada de widgets).
+    func layout(for id: String) -> (grid: WidgetGrid, items: [WidgetPlacement])? {
+        guard resolvedURL(for: id) == nil, let grid = grid(for: id) else { return nil }
+        return (grid, grid.arrange(store.widgets(for: id).widgets, specs: widgetSpecs()))
+    }
+
+    /// Põe um widget de arquivo no quadro `spot` (se couber) ou na primeira posição livre; abre as opções dele.
+    func addWidgetHere(_ widget: String, on id: String, at spot: (x: Int, y: Int)?) {
+        pendingSpot = spot.map { (id, $0.x, $0.y) }
+        guard let instance = addWidget(widget, to: id) else { return NSSound.beep() }
+        if library.widget(id: widget)?.compiled?.manifest.options.isEmpty == false {
+            widgetOptions.show(instance: instance, screen: id)
+        }
+    }
+
+    /// Abre a lista de widgets; com `spot`, o primeiro adicionado tenta ir para esse quadro.
+    func showWidgetPicker(screen id: String, spot: (x: Int, y: Int)? = nil) {
+        pendingSpot = spot.map { (id, $0.x, $0.y) }
+        setEditingWidgets(true)
+        widgetPicker.show(screen: id)
+    }
+
+    func resizeWidget(_ instance: String, to size: WidgetSize, on id: String) {
+        guard let grid = grid(for: id) else { return }
+        var layer = store.widgets(for: id)
+        guard let index = layer.widgets.firstIndex(where: { $0.id == instance }) else { return }
+        var changed = layer.widgets[index]
+        changed.w = size.w
+        changed.h = size.h
+        guard grid.fits(changed, among: layer.widgets) else { return }
+        layer.widgets[index] = changed
+        saveWidgets(layer, for: id)
+    }
+
+    /// Cópia com as mesmas opções na primeira posição livre. Devolve false sem espaço.
+    @discardableResult
+    func duplicateWidget(_ instance: String, on id: String) -> Bool {
+        guard let grid = grid(for: id) else { return false }
+        var layer = store.widgets(for: id)
+        guard let original = layer.widgets.first(where: { $0.id == instance }),
+              let spot = grid.firstFree(WidgetSize(w: original.w, h: original.h), among: layer.widgets) else { return false }
+        layer.widgets.append(WidgetPlacement(widget: original.widget, x: spot.x, y: spot.y, w: original.w, h: original.h,
+                                             options: original.options))
+        saveWidgets(layer, for: id)
+        return true
+    }
+
+    /// Papel de parede da Galeria escolhido pelo menu da mesa (perfil ativo), com as opções dele.
+    func selectWallpaper(_ wallpaperID: String) {
+        var page = store.pageSettings
+        guard page.wallpaperId != wallpaperID, let item = wallpaperLibrary.wallpaper(id: wallpaperID) else { return }
+        page.wallpaperId = wallpaperID
+        if let manifest = item.compiled?.manifest {
+            page.wallpaperOptions = manifest.resolvedOptions(from: page.wallpaperOptions)
+        }
+        store.setPageSettings(page)
+        applySystemSettings()
+        refreshContexts()
+        NotificationCenter.default.post(name: .deskwebPageChanged, object: nil)
+    }
+
+    var activeWallpaperID: String? { store.pageSettings.wallpaperId }
+
+    func isPaused(screen id: String) -> Bool { wallpapers[id]?.isPaused ?? false }
+
+    func copySnapshot(of id: String) {
+        wallpapers[id]?.snapshot { image in
+            guard let image else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([image])
+        }
     }
 
     func removeWidget(_ instance: String, from id: String, profile: String? = nil) {
@@ -411,6 +530,121 @@ final class WallpaperManager {
     /// Em quantas telas (gravadas, conectadas ou não, em todos os perfis) um widget aparece.
     func screensUsing(_ widget: String) -> Int {
         store.profiles.flatMap { $0.widgets.values }.filter { layer in layer.widgets.contains { $0.widget == widget } }.count
+    }
+
+    // MARK: - Atalhos de app, pasta e arquivo
+
+    /// Ícones já desenhados, por caminho (o Finder demora para os de apps grandes).
+    private var iconCache: [String: String] = [:]
+
+    private func shortcutTiles(for items: [WidgetPlacement]) -> [String: ShortcutTile] {
+        var tiles: [String: ShortcutTile] = [:]
+        for item in items {
+            guard let kind = DeskShortcut.kind(of: item.widget), let path = DeskShortcut.path(of: item) else { continue }
+            let exists = FileManager.default.fileExists(atPath: path)
+            tiles[item.id] = ShortcutTile(kind: kind, name: DeskShortcut.name(path: path),
+                                          icon: exists ? icon(for: path) : nil, missing: !exists)
+        }
+        return tiles
+    }
+
+    private func icon(for path: String) -> String? {
+        if let cached = iconCache[path] { return cached }
+        let image = NSWorkspace.shared.icon(forFile: path)
+        let side = 128
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = rep.representation(using: .png, properties: [:]) else { return nil }
+        let url = "data:image/png;base64," + png.base64EncodedString()
+        iconCache[path] = url
+        return url
+    }
+
+    /// Caminho do atalho da instância nesta tela.
+    func shortcutPath(_ instance: String, on id: String) -> String? {
+        store.widgets(for: id).widgets.first { $0.id == instance }.flatMap(DeskShortcut.path)
+    }
+
+    func openShortcut(_ instance: String, on id: String) {
+        guard let path = shortcutPath(instance, on: id) else { return }
+        guard FileManager.default.fileExists(atPath: path) else { return NSSound.beep() }
+        NSWorkspace.shared.open(URL(fileURLWithPath: path))
+    }
+
+    func openApp(_ bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            NSLog("DeskWeb: app não encontrado: \(bundleID)")
+            return
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Atalho para `url` no quadro `spot` (se couber) ou na primeira posição livre. Devolve false sem espaço.
+    @discardableResult
+    func addShortcut(_ url: URL, to id: String, at spot: (x: Int, y: Int)? = nil) -> Bool {
+        guard let grid = grid(for: id) else { return false }
+        var layer = store.widgets(for: id)
+        let path = url.standardizedFileURL.path
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else { return false }
+        let kind = DeskShortcut.kind(path: path, isDirectory: isDirectory.boolValue)
+        var candidates: [(x: Int, y: Int)] = []
+        if let spot { candidates.append(spot) }
+        if let free = grid.firstFree(WidgetSize(w: 1, h: 1), among: layer.widgets) { candidates.append(free) }
+        for place in candidates {
+            let item = DeskShortcut.placement(path: path, kind: kind, x: place.x, y: place.y)
+            if grid.fits(item, among: layer.widgets) {
+                layer.widgets.append(item)
+                saveWidgets(layer, for: id)
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Arquivos soltos na mesa: cada um vira um atalho, a partir do quadro onde caíram.
+    private func dropFiles(_ urls: [URL], at point: CGPoint, on id: String) -> Bool {
+        guard let layout = layout(for: id) else { return false } // tela com URL própria: o site decide
+        var spot = layout.grid.cell(atX: point.x, y: point.y)
+        var added = false
+        for url in urls.prefix(20) {
+            if addShortcut(url, to: id, at: spot) { added = true }
+            spot = nil
+        }
+        if !added { NSSound.beep() }
+        return true
+    }
+
+    /// Pede um app ou uma pasta no painel do macOS e põe o atalho na mesa.
+    func chooseShortcut(apps: Bool, on id: String, at spot: (x: Int, y: Int)?) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = apps
+        panel.canChooseDirectories = !apps
+        panel.allowsMultipleSelection = true
+        panel.treatsFilePackagesAsDirectories = false
+        if apps {
+            panel.allowedContentTypes = [.application]
+            panel.directoryURL = URL(fileURLWithPath: "/Applications")
+            panel.message = String(localized: "Escolha os apps para pôr na mesa.", bundle: .ui)
+        } else {
+            panel.message = String(localized: "Escolha as pastas para pôr na mesa.", bundle: .ui)
+        }
+        panel.prompt = String(localized: "Adicionar", bundle: .ui)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.level = .floating
+        guard panel.runModal() == .OK else { return }
+        var next = spot
+        var added = false
+        for url in panel.urls {
+            if addShortcut(url, to: id, at: next) { added = true }
+            next = nil
+        }
+        if !added { NSSound.beep() }
     }
 
     // MARK: - Biblioteca de widgets de arquivo
@@ -480,8 +714,10 @@ final class WallpaperManager {
     }
 
     /// Liga ou desliga os ícones da mesa no Finder. Desligados, a área reservada some de todas as telas.
+    /// Mostrar os ícones desliga o modo interação fixo (a página os cobriria).
     func setDesktopIconsVisible(_ visible: Bool) throws {
         try DesktopIcons.setVisible(visible)
+        if visible { setInteractionPinned(false) }
         for profile in store.profiles {
             for info in connected {
                 var layer = store.widgets(for: info.id, in: profile.id)
@@ -494,6 +730,14 @@ final class WallpaperManager {
     func setRows(_ rows: Int?, for id: String, profile: String? = nil) {
         var layer = store.widgets(for: id, in: profile)
         layer.rows = rows
+        rearrange(&layer, for: id, profile: profile)
+    }
+
+    /// Menor e maior lado do quadro no modo automático (nil = padrão); a disposição é reajustada.
+    func setCellLimits(min low: Int?, max high: Int?, for id: String, profile: String? = nil) {
+        var layer = store.widgets(for: id, in: profile)
+        layer.cellMin = low
+        layer.cellMax = high
         rearrange(&layer, for: id, profile: profile)
     }
 
@@ -532,6 +776,13 @@ final class WallpaperManager {
             widgetPicker.show(screen: id)
         case .openWallpaperGallery:
             openSettings?(.wallpapers)
+        case .open(let url):
+            NSWorkspace.shared.open(url)
+        case .openApp(let bundleID):
+            openApp(bundleID)
+        case .openShortcut(let instance):
+            guard !isEditingWidgets else { return } // editando, o clique é para arrastar
+            openShortcut(instance, on: id)
         }
     }
 
@@ -560,7 +811,8 @@ final class WallpaperManager {
             // para a troca de perfis (Monitoramento › Calendários desligado), também não vai para a página.
             calendar: layer == nil || !store.systemSettings.calendar ? nil : agenda.calendar,
             reminders: layer == nil ? nil : agenda.reminders,
-            wallpaper: activeWallpaper
+            wallpaper: activeWallpaper,
+            accounts: layer == nil ? nil : Account.webLinks(store.accounts)
         )
     }
 
@@ -585,7 +837,9 @@ final class WallpaperManager {
         let layer = store.widgets(for: info.id)
         let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
         let items = grid.arrange(layer.widgets, specs: widgetSpecs())
-        return WidgetLayer(grid: grid, items: items, editing: isEditingWidgets, definitions: definitions(for: items))
+        return WidgetLayer(grid: grid, items: items, editing: isEditingWidgets,
+                           definitions: definitions(for: items.filter { !DeskShortcut.isShortcut($0.widget) }),
+                           shortcuts: shortcutTiles(for: items))
     }
 
     /// Código compilado (ou o erro) de cada widget de arquivo usado nos itens.

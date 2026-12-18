@@ -3,6 +3,7 @@ import { fmt } from '../i18n/format'
 import { t } from '../i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DeskContext, SystemSnapshot, WidgetLayer, WidgetPlacement } from '../deskweb/types'
+import ShortcutTile from './ShortcutTile.vue'
 import WidgetHost from './WidgetHost.vue'
 import { fits, moved, postToApp, rectOf, resized } from './layout'
 import { optionsFor, widgetFor, type WidgetDefinition } from './registry'
@@ -54,6 +55,33 @@ function definitionOf(item: WidgetPlacement): WidgetDefinition | undefined {
   return widgetFor(item.widget, props.layer.definitions ?? undefined)
 }
 
+function shortcutOf(item: WidgetPlacement) {
+  return props.layer.shortcuts?.[item.id]
+}
+
+/** Clique num atalho (fora da edição): o app abre o app, a pasta ou o arquivo. */
+function openShortcut(item: WidgetPlacement) {
+  if (editing.value) return
+  postToApp({ type: 'openShortcut', id: item.id })
+}
+
+/** `open` do manifesto do widget: o que um clique nele abre. */
+function openOf(item: WidgetPlacement): string | undefined {
+  return props.layer.definitions?.[item.widget]?.open
+}
+
+const INTERACTIVE = new Set(['A', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'LABEL'])
+
+/** Clique no widget (fora da edição e fora de um link ou botão dele): abre o link ou o app do manifesto. */
+function clickWidget(event: MouseEvent, item: WidgetPlacement) {
+  const open = openOf(item)
+  if (editing.value || !open || event.button !== 0) return
+  const path = event.composedPath() as Element[]
+  if (path.some((el) => el instanceof Element && (INTERACTIVE.has(el.tagName) || el.getAttribute?.('contenteditable') === 'true'))) return
+  if (open.startsWith('app:')) postToApp({ type: 'openApp', id: open.slice(4) })
+  else postToApp({ type: 'open', url: open })
+}
+
 function placementOf(item: WidgetPlacement): WidgetPlacement {
   return drag.value?.id === item.id ? drag.value.candidate : item
 }
@@ -84,8 +112,9 @@ function move(event: PointerEvent) {
     d.candidate = moved(d.start, dx, dy, grid.value)
   } else {
     const def = definitionOf(d.start)
+    const shortcut = !!shortcutOf(d.start)
     const min = def?.min ?? { w: 1, h: 1 }
-    const max = def?.max ?? { w: grid.value.columns, h: grid.value.rows }
+    const max = def?.max ?? (shortcut ? { w: 2, h: 2 } : { w: grid.value.columns, h: grid.value.rows })
     d.candidate = resized(d.start, dx, dy, grid.value, min, max)
   }
 }
@@ -165,15 +194,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       v-for="item in items"
       :key="item.id"
       class="widget"
-      :class="{ dragging: drag?.id === item.id }"
+      :class="{ dragging: drag?.id === item.id, clickable: !editing && !!openOf(item) }"
       :style="styleOf(placementOf(item))"
+      @click="clickWidget($event, item)"
       @pointerdown="begin($event, item, 'move')"
       @pointermove="move"
       @pointerup="end"
       @pointercancel="end"
     >
+      <ShortcutTile
+        v-if="shortcutOf(item)"
+        :tile="shortcutOf(item)!"
+        :width="sizeOf(placementOf(item)).width"
+        :height="sizeOf(placementOf(item)).height"
+        @click="openShortcut(item)"
+      />
       <WidgetHost
-        v-if="definitionOf(item)"
+        v-else-if="definitionOf(item)"
         :definition="definitionOf(item)!"
         :widget-props="{ size: sizeOf(placementOf(item)), options: optionsFor(definitionOf(item)!, item.options), system, context, format: fmt() }"
       />
@@ -239,7 +276,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   background: rgba(48, 209, 88, 0.12);
 }
 .target.invalid { border-color: #ff453a; background: rgba(255, 69, 58, 0.14); }
-.widget { position: absolute; }
+/* Widgets e atalhos recebem clique (links, botões); a camada em volta, não. */
+.widget { position: absolute; pointer-events: auto; }
+.widget.clickable { cursor: pointer; }
 .editing .widget { cursor: grab; outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; border-radius: 18px; }
 .editing .widget.dragging { cursor: grabbing; opacity: 0.85; z-index: 2; transition: none; }
 .editing .widget :deep(.host) { pointer-events: none; }
