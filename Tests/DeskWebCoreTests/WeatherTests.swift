@@ -51,7 +51,40 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(value("latitude"), "-23.5505")
         XCTAssertEqual(value("longitude"), "-46.6333")
         XCTAssertEqual(value("past_hours"), "3")
+        XCTAssertEqual(value("forecast_hours"), "168")
+        XCTAssertEqual(value("forecast_days"), "7")
         XCTAssertTrue(value("current")?.contains("weather_code") == true)
+        XCTAssertTrue(value("hourly")?.contains("precipitation_probability") == true)
+        XCTAssertTrue(value("daily")?.contains("temperature_2m_max") == true)
+    }
+
+    func testParsesHourlyAndDailyForecast() throws {
+        let json = """
+        {"current":{"time":"2026-12-11T14:15","temperature_2m":23.4,"weather_code":3,"is_day":1,"precipitation":0},
+         "hourly":{"time":["2026-12-11T12:00","2026-12-11T13:00","2026-12-11T14:00","2026-12-11T15:00"],
+                   "temperature_2m":[22,23,23.4,24.5],"apparent_temperature":[22,23,24,25],
+                   "weather_code":[3,3,3,61],"precipitation_probability":[0,0,10,70],
+                   "precipitation":[0,0,0,1.2],"wind_speed_10m":[10,11,12,null],"is_day":[1,1,1,1]},
+         "daily":{"time":["2026-12-11","2026-12-12"],"weather_code":[61,0],
+                  "temperature_2m_max":[26,29],"temperature_2m_min":[18,19],
+                  "precipitation_probability_max":[70,5],"precipitation_sum":[4.1,0],
+                  "sunrise":["2026-12-11T05:12","2026-12-12T05:12"],"sunset":["2026-12-11T18:40","2026-12-12T18:41"]}}
+        """
+        let w = try OpenMeteo.parse(Data(json.utf8))
+        // Começa na hora em curso: as passadas ficam de fora.
+        XCTAssertEqual(w.hourly?.map(\.time), ["2026-12-11T14:00", "2026-12-11T15:00"])
+        XCTAssertEqual(w.hourly?.last, WeatherHour(time: "2026-12-11T15:00", temperature: 24.5, apparent: 25, code: 61,
+                                                   precipitationProbability: 70, precipitation: 1.2, windSpeed: nil, isDay: true))
+        XCTAssertEqual(w.daily?.count, 2)
+        XCTAssertEqual(w.daily?.first, WeatherDay(date: "2026-12-11", code: 61, max: 26, min: 18, precipitationProbability: 70,
+                                                  precipitation: 4.1, sunrise: "2026-12-11T05:12", sunset: "2026-12-11T18:40"))
+    }
+
+    func testMissingForecastFieldsBecomeNull() throws {
+        // Resposta antiga, só com a chuva por hora: a previsão vem sem os campos que faltam.
+        let w = try OpenMeteo.parse(response(code: 3))
+        XCTAssertEqual(w.hourly, [WeatherHour(time: "2026-12-11T14:00", precipitation: 0)])
+        XCTAssertNil(w.daily)
     }
 
     func testConditionNames() {

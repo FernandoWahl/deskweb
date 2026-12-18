@@ -19,13 +19,19 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-// Busca direto do Open‑Meteo (sem chave), com a coordenada de Ajustes › Página padrão.
-// A última previsão fica guardada: ao remontar (recarga da página, troca de perfil) aparece na hora,
+// Com "Clima ao vivo" ligado, a previsão vem do app (context.weather.daily) e o widget não acessa a rede.
+// Desligado, busca direto do Open‑Meteo (sem chave), com a coordenada de Ajustes › Página padrão.
+// A última previsão buscada fica guardada: ao remontar (recarga da página, troca de perfil) aparece na hora,
 // e só busca de novo depois de 3 horas. Falhou: tenta de novo em 5 minutos.
 const VALIDADE = 3 * 60 * 60 * 1000
 const NOVA_TENTATIVA = 5 * 60 * 1000
 const dias = ref([])
 const erro = ref('')
+const doApp = computed(() => {
+  const d = props.context && props.context.weather && props.context.weather.daily
+  if (!Array.isArray(d) || !d.length) return null
+  return d.map((x) => ({ dia: x.date, codigo: x.code, max: x.max, min: x.min, chuva: x.precipitationProbability }))
+})
 const lugar = computed(() => {
   const s = props.context && props.context.settings
   return s && Number.isFinite(s.latitude) && Number.isFinite(s.longitude) ? `${s.latitude.toFixed(2)},${s.longitude.toFixed(2)}` : ''
@@ -48,6 +54,11 @@ function agendar(ms) {
 }
 
 async function buscar() {
+  if (doApp.value) {
+    clearTimeout(timer)
+    erro.value = ''
+    return
+  }
   if (!lugar.value) return
   const salvo = guardada()
   if (salvo) dias.value = salvo.dias.filter((d) => d.dia >= hojeISO())
@@ -85,8 +96,12 @@ function hojeISO() {
 onMounted(buscar)
 onUnmounted(() => clearTimeout(timer))
 watch(lugar, buscar)
+watch(() => !!doApp.value, buscar)
 
-const mostrados = computed(() => dias.value.slice(0, Math.min(props.options.dias, Math.max(3, props.size.cols + 1))))
+const mostrados = computed(() => {
+  const lista = doApp.value ? doApp.value.filter((d) => d.dia >= hojeISO()) : dias.value
+  return lista.slice(0, Math.min(props.options.dias, Math.max(3, props.size.cols + 1)))
+})
 const nomeDia = (iso, i) => (i === 0 ? 'Hoje' : new Intl.DateTimeFormat(props.format.locale, { weekday: 'short' }).format(new Date(`${iso}T12:00`)).replace('.', ''))
 function icone(codigo) {
   if (codigo === 0) return 'sol'

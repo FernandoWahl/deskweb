@@ -18,9 +18,14 @@ public struct WeatherSnapshot: Codable, Equatable {
     public var rainRecently: Bool
     /// Hora da leitura, ISO 8601.
     public var updatedAt: String
+    /// Previsão hora a hora, da hora em curso até 7 dias à frente (168 horas).
+    public var hourly: [WeatherHour]?
+    /// Previsão dos próximos 7 dias, começando por hoje.
+    public var daily: [WeatherDay]?
 
     public init(temperature: Double, apparent: Double? = nil, code: Int, windSpeed: Double, windGusts: Double,
-                isDay: Bool, rainRecently: Bool = false, updatedAt: String) {
+                isDay: Bool, rainRecently: Bool = false, updatedAt: String,
+                hourly: [WeatherHour]? = nil, daily: [WeatherDay]? = nil) {
         self.temperature = temperature
         self.apparent = apparent
         self.code = code
@@ -29,6 +34,71 @@ public struct WeatherSnapshot: Codable, Equatable {
         self.isDay = isDay
         self.rainRecently = rainRecently
         self.updatedAt = updatedAt
+        self.hourly = hourly
+        self.daily = daily
+    }
+}
+
+/// Uma hora da previsão. Campos que a Open-Meteo não mandou ficam nulos.
+public struct WeatherHour: Codable, Equatable {
+    /// Hora local, "aaaa-mm-ddThh:mm".
+    public var time: String
+    /// °C
+    public var temperature: Double?
+    /// Sensação térmica, °C
+    public var apparent: Double?
+    /// Código WMO
+    public var code: Int?
+    /// Chance de chuva, %
+    public var precipitationProbability: Double?
+    /// mm
+    public var precipitation: Double?
+    /// km/h
+    public var windSpeed: Double?
+    public var isDay: Bool?
+
+    public init(time: String, temperature: Double? = nil, apparent: Double? = nil, code: Int? = nil,
+                precipitationProbability: Double? = nil, precipitation: Double? = nil,
+                windSpeed: Double? = nil, isDay: Bool? = nil) {
+        self.time = time
+        self.temperature = temperature
+        self.apparent = apparent
+        self.code = code
+        self.precipitationProbability = precipitationProbability
+        self.precipitation = precipitation
+        self.windSpeed = windSpeed
+        self.isDay = isDay
+    }
+}
+
+/// Um dia da previsão.
+public struct WeatherDay: Codable, Equatable {
+    /// Data local, "aaaa-mm-dd".
+    public var date: String
+    /// Código WMO
+    public var code: Int?
+    /// Máxima e mínima, °C
+    public var max: Double?
+    public var min: Double?
+    /// Maior chance de chuva do dia, %
+    public var precipitationProbability: Double?
+    /// Chuva somada no dia, mm
+    public var precipitation: Double?
+    /// Hora local, "aaaa-mm-ddThh:mm".
+    public var sunrise: String?
+    public var sunset: String?
+
+    public init(date: String, code: Int? = nil, max: Double? = nil, min: Double? = nil,
+                precipitationProbability: Double? = nil, precipitation: Double? = nil,
+                sunrise: String? = nil, sunset: String? = nil) {
+        self.date = date
+        self.code = code
+        self.max = max
+        self.min = min
+        self.precipitationProbability = precipitationProbability
+        self.precipitation = precipitation
+        self.sunrise = sunrise
+        self.sunset = sunset
     }
 }
 
@@ -81,13 +151,19 @@ public enum OpenMeteo {
             URLQueryItem(name: "latitude", value: String(format: "%.4f", locale: posix, latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.4f", locale: posix, longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,is_day,precipitation"),
-            URLQueryItem(name: "hourly", value: "precipitation"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,apparent_temperature,weather_code,precipitation_probability,precipitation,wind_speed_10m,is_day"),
+            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset"),
+            // 3 horas passadas (para o arco-íris) e 7 dias à frente.
             URLQueryItem(name: "past_hours", value: "3"),
-            URLQueryItem(name: "forecast_hours", value: "1"),
+            URLQueryItem(name: "forecast_hours", value: String(forecastDays * 24)),
+            URLQueryItem(name: "forecast_days", value: String(forecastDays)),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
         return components.url!
     }
+
+    /// Dias de previsão pedidos (diária e hora a hora).
+    public static let forecastDays = 7
 
     private struct Response: Decodable {
         struct Current: Decodable {
@@ -102,10 +178,27 @@ public enum OpenMeteo {
         }
         struct Hourly: Decodable {
             let time: [String]
-            let precipitation: [Double?]
+            let temperature_2m: [Double?]?
+            let apparent_temperature: [Double?]?
+            let weather_code: [Int?]?
+            let precipitation_probability: [Double?]?
+            let precipitation: [Double?]?
+            let wind_speed_10m: [Double?]?
+            let is_day: [Int?]?
+        }
+        struct Daily: Decodable {
+            let time: [String]
+            let weather_code: [Int?]?
+            let temperature_2m_max: [Double?]?
+            let temperature_2m_min: [Double?]?
+            let precipitation_probability_max: [Double?]?
+            let precipitation_sum: [Double?]?
+            let sunrise: [String?]?
+            let sunset: [String?]?
         }
         let current: Current
         let hourly: Hourly?
+        let daily: Daily?
     }
 
     public static func parse(_ data: Data) throws -> WeatherSnapshot {
@@ -120,8 +213,50 @@ public enum OpenMeteo {
             windGusts: current.wind_gusts_10m ?? current.wind_speed_10m ?? 0,
             isDay: (current.is_day ?? 1) == 1,
             rainRecently: !raining && rainedBefore(current.time, hourly: response.hourly),
-            updatedAt: current.time
+            updatedAt: current.time,
+            hourly: response.hourly.map { hours(from: current.time, hourly: $0) },
+            daily: response.daily.map(days)
         )
+    }
+
+    /// Valor na posição `i`, ou nulo se a lista faltar ou for mais curta.
+    private static func value<T>(_ list: [T?]?, _ i: Int) -> T? {
+        guard let list, list.indices.contains(i) else { return nil }
+        return list[i]
+    }
+
+    /// Horas da hora em curso em diante (as passadas só servem para o arco-íris).
+    private static func hours(from now: String, hourly: Response.Hourly) -> [WeatherHour] {
+        let hourPrefix = String(now.prefix(13))
+        return hourly.time.indices.compactMap { i in
+            let time = hourly.time[i]
+            guard time.prefix(13) >= hourPrefix else { return nil }
+            return WeatherHour(
+                time: time,
+                temperature: value(hourly.temperature_2m, i),
+                apparent: value(hourly.apparent_temperature, i),
+                code: value(hourly.weather_code, i),
+                precipitationProbability: value(hourly.precipitation_probability, i),
+                precipitation: value(hourly.precipitation, i),
+                windSpeed: value(hourly.wind_speed_10m, i),
+                isDay: value(hourly.is_day, i).map { $0 == 1 }
+            )
+        }
+    }
+
+    private static func days(_ daily: Response.Daily) -> [WeatherDay] {
+        daily.time.indices.map { i in
+            WeatherDay(
+                date: daily.time[i],
+                code: value(daily.weather_code, i),
+                max: value(daily.temperature_2m_max, i),
+                min: value(daily.temperature_2m_min, i),
+                precipitationProbability: value(daily.precipitation_probability_max, i),
+                precipitation: value(daily.precipitation_sum, i),
+                sunrise: value(daily.sunrise, i),
+                sunset: value(daily.sunset, i)
+            )
+        }
     }
 
     /// Garoa, chuva, pancadas e tempestade (neve não conta para o arco-íris).
@@ -131,9 +266,9 @@ public enum OpenMeteo {
 
     /// Chuva (≥ 0,1 mm) em alguma das duas horas cheias antes de `now` (horários locais "aaaa-mm-ddThh:mm").
     private static func rainedBefore(_ now: String, hourly: Response.Hourly?) -> Bool {
-        guard let hourly else { return false }
+        guard let hourly, let precipitation = hourly.precipitation else { return false }
         let hourPrefix = String(now.prefix(13)) // "2026-12-11T14"
-        let past = zip(hourly.time, hourly.precipitation).filter { $0.0 < hourPrefix }.suffix(2)
+        let past = zip(hourly.time, precipitation).filter { $0.0 < hourPrefix }.suffix(2)
         return past.contains { ($0.1 ?? 0) >= 0.1 }
     }
 }
