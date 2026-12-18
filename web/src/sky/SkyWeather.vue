@@ -172,7 +172,7 @@ const FLAKES = Array.from({ length: 130 }, () => ({ left: random() * 100, delay:
 // ——— Vento em rajadas: entre elas a chuva cai quase reta; numa rajada ela inclina, aparecem os riscos e as
 // folhas, e depois tudo volta. Vento constante deixava a chuva sempre na mesma diagonal. ———
 const ownGust = useGust(
-  () => props.gust == null && props.part === 'air' && !props.paused && gustyWind(props.scene.wind, props.scene.strongWind),
+  () => props.gust == null && props.part === 'air' && !props.paused && gustyWind(props.scene),
   () => props.scene.wind,
   () => !!props.often,
 )

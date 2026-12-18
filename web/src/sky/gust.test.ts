@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { gustInterval, gustLean, gustLength, gustyWind } from './gust'
 
 describe('rajadas de vento', () => {
-  it('só há rajada com vento forte ou acima de 0,3', () => {
-    expect(gustyWind(0.2, false)).toBe(false)
-    expect(gustyWind(0.31, false)).toBe(true)
-    expect(gustyWind(0.1, true)).toBe(true)
+  it('só há rajada quando o tempo diz vento forte', () => {
+    expect(gustyWind({ wind: 0.2, strongWind: false })).toBe(false)
+    // Vento moderado (rajadas de 26 a 40 km/h) não basta: o tempo não fala em vento.
+    expect(gustyWind({ wind: 0.5, strongWind: false })).toBe(false)
+    expect(gustyWind({ wind: 0.1, strongWind: true })).toBe(true)
   })
 
   it('mais vento, rajadas mais seguidas; com `often` vêm a cada 3 a 5 s', () => {

@@ -346,7 +346,7 @@ watch(
 )
 onBeforeUnmount(() => window.clearTimeout(mistTimer))
 const gust = useGust(
-  () => !paused.value && !!effects.value && gustyWind(effects.value.wind, effects.value.strongWind),
+  () => !paused.value && !!effects.value && gustyWind(effects.value),
   () => wind.value,
   () => props.meteorsOften,
   () => gustSignal.value,
