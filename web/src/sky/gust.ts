@@ -4,8 +4,11 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useRecurring } from './recurring'
 
-/** Venta o bastante para ter rajadas. */
-export const gustyWind = (wind: number, strong: boolean) => strong || wind > 0.3
+/**
+ * Há rajadas: só com vento forte na previsão (rajadas acima de STRONG_GUSTS, o mesmo limite do "Vento forte").
+ * Vento moderado deixa só o balanço de fundo, sem rajadas que o tempo não anuncia.
+ */
+export const gustyWind = (scene: { wind: number; strongWind: boolean }) => scene.strongWind
 
 /** Segundos até a próxima rajada: mais seguidas com mais vento. */
 export function gustInterval(wind: number, first: boolean, often: boolean, random = Math.random): number {
