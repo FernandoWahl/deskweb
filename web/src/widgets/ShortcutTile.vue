@@ -27,7 +27,7 @@ const iconSize = computed(() => Math.max(24, Math.min(props.width * 0.62, props.
   width: 100%;
   height: 100%;
   border-radius: 18px;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   transition: background 0.15s;
 }

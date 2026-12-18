@@ -1,6 +1,8 @@
 /* Base comum dos widgets (fica dentro do Shadow DOM de cada um). */
 :host {
   all: initial;
+  /* O cursor vem de fora: a camada põe a mãozinha nos widgets que abrem algo num clique. */
+  cursor: inherit;
   display: block;
   width: 100%;
   height: 100%;
