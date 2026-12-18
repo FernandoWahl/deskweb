@@ -1,24 +1,39 @@
 <script setup lang="ts">
-import { fmt } from '../i18n/format'
+import { currentFormat, fmt } from '../i18n/format'
 import { t } from '../i18n/messages'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useDeskweb } from '../deskweb/useDeskweb'
 import { analemmaPositions, computeSky, phaseName, sunDayPath, sunPositionAt, type Location } from './astro'
-import { arcFor, makeStars } from './geometry'
+import { arcFor } from './geometry'
+import StarrySky from './StarrySky.vue'
+import { limitingMagnitude, milkyWayStrength, projectPlanets, projectStars, showConstellations, starArc, type ConstellationMode } from './starfield'
+import {
+  eclipseDarkness,
+  eclipsedSunAltitude,
+  isSupermoon,
+  lunarEclipseAt,
+  moonDistanceKm,
+  moonScale,
+  solarEclipseAt,
+  type LunarEclipse,
+  type SolarEclipse,
+} from './eclipses'
+import { SHOWERS, showerSky } from './showers'
+import IssPass, { type IssWhere } from './IssPass.vue'
 import { forcedMoonTime, moonPlacement, sunPlacement, tracePath, tracePoints } from './skypath'
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
 import { moonVisibility, moonlightLevel, moonlit } from './moonlight'
 import ShootingStars from './ShootingStars.vue'
-import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
-import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
+import SkyLandscape, { type Reflection, type StarGlint } from './SkyLandscape.vue'
+import { BOX, DEFAULT_LANDSCAPE, LAKE_SHORE, SEA_HORIZON, silhouettes, type Landscape } from './landscapes'
 import { createClock, isSimulated, type Simulation } from './clock'
 import { moonIlluminationForAngle, type RareEventTrigger } from './debug'
 import { mixHex } from './scene'
 import LandLife from './LandLife.vue'
 import SkyLife from './SkyLife.vue'
-import { festiveFor, type HolidayOverride } from './holidays'
+import { festiveFor, inBrazil, type HolidayOverride } from './holidays'
 import SkyWeather from './SkyWeather.vue'
 import ValleyMist from './ValleyMist.vue'
 import { valleyMist } from './mist'
@@ -80,6 +95,14 @@ const props = withDefaults(
     holidayOverride?: HolidayOverride | null
     /** No modo interação, troca a nota do rodapé por um botão que abre a régua da previsão de 7 dias. */
     forecastTimeline?: boolean
+    /** Linhas e nomes das constelações: nunca, só no modo interação (padrão) ou sempre. */
+    constellations?: ConstellationMode
+    /** Debug da Cena: eclipse total agora, chuva de meteoros no pico e superlua. */
+    eclipseOverride?: 'solar' | 'lunar' | null
+    showerOverride?: string | null
+    supermoonOverride?: boolean
+    /** Debug da Cena: passagem de mentira da ISS. */
+    issDemo?: boolean
   }>(),
   {
     info: true,
@@ -104,6 +127,11 @@ const props = withDefaults(
     holidays: true,
     holidayOverride: null,
     forecastTimeline: false,
+    constellations: 'interaction',
+    eclipseOverride: null,
+    showerOverride: null,
+    supermoonOverride: false,
+    issDemo: false,
   },
 )
 
@@ -113,6 +141,12 @@ const SKY_INTERVAL = 10_000
 let clock = createClock(props.simulation)
 const now = ref(clock())
 const sky = shallowRef(computeSky(now.value, props.location))
+/** Instante do último cálculo do céu: as estrelas andam junto com o sol e a lua. */
+const skyTime = shallowRef(now.value)
+function refreshSky() {
+  skyTime.value = sceneTime()
+  sky.value = computeSky(skyTime.value, props.location)
+}
 const size = ref({ width: window.innerWidth, height: window.innerHeight })
 
 let lastSky = Date.now()
@@ -123,7 +157,7 @@ function startTimer() {
   timer = window.setInterval(() => {
     now.value = clock()
     if (fast || Date.now() - lastSky >= SKY_INTERVAL) {
-      sky.value = computeSky(sceneTime(), props.location)
+      refreshSky()
       lastSky = Date.now()
     }
   }, fast ? 200 : 1000)
@@ -138,7 +172,7 @@ watch(
   () => {
     clock = createClock(props.simulation)
     now.value = clock()
-    sky.value = computeSky(sceneTime(), props.location)
+    refreshSky()
     lastSky = Date.now()
     startTimer()
   },
@@ -146,7 +180,7 @@ watch(
 watch(
   [() => props.location.lat, () => props.location.lon],
   () => {
-    sky.value = computeSky(sceneTime(), props.location)
+    refreshSky()
     lastSky = Date.now()
   },
 )
@@ -192,7 +226,7 @@ watch(canForecast, (ok) => {
 watch(
   () => previewHour.value?.time ?? null,
   () => {
-    sky.value = computeSky(sceneTime(), props.location)
+    refreshSky()
     lastSky = Date.now()
   },
 )
@@ -206,16 +240,33 @@ const freightSignal = ref(0)
 /** Cliques na casa do Campo (cada um avança as luzes: automático, todas acesas, apagadas). */
 const fieldHouseSignal = ref(0)
 
-const stars = makeStars()
 /**
- * Cor da estrela com o brilho dela no alfa. As animações de piscar usam opacidade com valores fixos
- * (sem var()): assim rodam na GPU; com var() nos keyframes o navegador recalculava as 110 a cada quadro.
+ * Eclipse solar visto daqui: só procura com o sol acima do horizonte e a lua nova (a busca são duas
+ * posições topocêntricas). O céu escurece pela fração coberta.
  */
-function starColor(hex: string, alpha: number): string {
-  const n = Number.parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha.toFixed(2)})`
-}
-const blend = computed(() => blendFor(sky.value.sunAltitude, sky.value.morning))
+const solarEclipse = computed<SolarEclipse | null>(() => {
+  if (props.eclipseOverride === 'solar') return { coverage: 1, moonRadius: 1.04, right: 0.06, up: -0.04 }
+  const a = sky.value.moonPhaseAngle
+  if (sky.value.sunAltitude < -1 || (a > 4 && a < 356)) return null
+  return solarEclipseAt(skyTime.value, props.location)
+})
+const eclipseDark = computed(() => eclipseDarkness(solarEclipse.value?.coverage ?? 0))
+const blend = computed(() => blendFor(eclipsedSunAltitude(sky.value.sunAltitude, eclipseDark.value), sky.value.morning))
+/** Eclipse lunar agora (lua avermelhada). */
+const lunarEclipse = computed<LunarEclipse | null>(() =>
+  props.eclipseOverride === 'lunar' ? { red: 1, dim: 0.72, kind: 'total' } : lunarEclipseAt(skyTime.value),
+)
+/** Distância real da lua: o disco cresce perto do perigeu (superlua). */
+const moonDistance = computed(() => (props.supermoonOverride ? 356_500 : moonDistanceKm(skyTime.value)))
+const supermoon = computed(() => isSupermoon(props.supermoonOverride ? 1 : moonIllumination.value, moonDistance.value))
+/** Chuva de meteoros com o radiante na tela (forçada pelo Debug: no pico, radiante no alto). */
+const shower = computed(() => {
+  if (props.showerOverride) {
+    const s = SHOWERS.find((x) => x.id === props.showerOverride)
+    if (s) return { activity: { shower: s, level: 1, peak: true }, rate: 6, radiant: { x: size.value.width * 0.62, y: size.value.height * 0.12 }, radiantAltitude: 70 }
+  }
+  return showerSky(skyTime.value, props.location, starArc(arc.value))
+})
 const colors = computed(() => resolveColors(blend.value))
 const arc = computed(() => arcFor(size.value.width, size.value.height))
 const moonPhaseAngle = computed(() => props.moonPhaseOverride ?? sky.value.moonPhaseAngle)
@@ -253,7 +304,37 @@ const moonSeen = computed(() => moonVisibility(sky.value.sunAltitude, moonIllumi
 const moonOpacity = computed(() => moonSeen.value.night * veil.value * moonPlace.value.visible)
 const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value * moonPlace.value.visible)
 /** Luar (0 a 1): lua cheia no alto clareia a paisagem e abre o caminho de luz na água. */
-const moonLight = computed(() => moonlightLevel(moonOpacity.value, moonIllumination.value, moonSky.value.moon.altitude))
+/** Estrela mais fraca que aparece e força da Via Láctea: paisagem (poluição luminosa), luar e crepúsculo. */
+const starLimit = computed(() => limitingMagnitude(props.landscape, moonLight.value, colors.value.stars))
+const milkyWay = computed(() => milkyWayStrength(props.landscape, moonLight.value, colors.value.stars))
+const constellationLines = computed(() => showConstellations(props.constellations, context.value?.interactive === true))
+/**
+ * Estrelas e planetas mais brilhantes refletidos na água do Mar e do Lago: um traço curto abaixo da linha
+ * d'água, mais perto da margem quanto mais baixo o astro. O vento quebra o reflexo.
+ */
+const starGlints = computed<StarGlint[]>(() => {
+  const water = props.landscape === 'sea' ? SEA_HORIZON : props.landscape === 'lake' ? LAKE_SHORE : null
+  const vis = colors.value.stars * (1 - cloudCover.value) * (1 - 0.7 * wind.value)
+  if (water === null || vis < 0.05) return []
+  const sArc = starArc(arc.value)
+  const points = [
+    ...projectStars(skyTime.value, props.location, sArc, Math.min(starLimit.value, 2.3)),
+    ...projectPlanets(skyTime.value, props.location, sArc, starLimit.value),
+  ]
+  const { width, height } = size.value
+  const waterY = height - BOX.height + water
+  return points.flatMap((p) => {
+    const y = water + 5 + (waterY - p.y) * 0.3
+    if (p.y >= waterY || y > BOX.height - 10) return []
+    return [{ x: (p.x * BOX.width) / width, y, w: p.r * 3, opacity: p.alpha * vis * 0.55, color: p.color }]
+  })
+})
+// No eclipse lunar a lua entra na sombra da Terra: o luar quase some.
+const moonLight = computed(
+  () =>
+    moonlightLevel(moonOpacity.value, moonIllumination.value, moonSky.value.moon.altitude) *
+    (1 - Math.min(1, (lunarEclipse.value?.dim ?? 0) * 1.3)),
+)
 
 // ——— Clima ———
 const weatherScene = computed(() => {
@@ -379,7 +460,9 @@ const weatherText = computed(() => (props.weatherInfo && weatherScene.value ? we
 // ——— Vida nos biomas ———
 const season = computed(() => props.season ?? seasonFor(now.value, props.location.lat))
 const moments = computed(() => momentsFor(sky.value.sunAltitude, sky.value.morning))
-const festive = computed(() => festiveFor(now.value, props.holidays, props.holidayOverride ?? 'auto'))
+/** Festa junina só em lugar do Brasil. */
+const brazil = computed(() => inBrazil(props.location.lat, props.location.lon))
+const festive = computed(() => festiveFor(now.value, props.holidays, props.holidayOverride ?? 'auto', brazil.value))
 const newYear = computed(() => festive.value.newYear)
 /** Sem clima, uma brisa leve balança o capim e gira o moinho. */
 const wind = computed(() => effects.value?.wind ?? 0.15)
@@ -619,9 +702,38 @@ const simLabel = computed(() =>
 const place = computed(() =>
   [props.location.city, momentLabel(sky.value, now.value), simLabel.value].filter(Boolean).join(' · '),
 )
-const note = computed(() => contextNote(sky.value, now.value))
+/** A ISS está cruzando o céu agora (o IssPass avisa): na tela ou o lado para onde olhar. */
+const issPassing = ref<IssWhere>(null)
+const ISS_NOTES: Record<Exclude<IssWhere, null>, string> = {
+  screen: 'ISS passando agora',
+  north: 'ISS passando agora · olhe para o norte',
+  east: 'ISS passando agora · olhe para o leste',
+  south: 'ISS passando agora · olhe para o sul',
+  west: 'ISS passando agora · olhe para o oeste',
+}
+/** Eventos do céu têm a vez na nota do rodapé: eclipse acontecendo, ISS passando e pico de chuva de meteoros. */
+const eventNote = computed(() => {
+  if (issPassing.value) return t(ISS_NOTES[issPassing.value])
+  const solar = solarEclipse.value
+  if (solar && solar.coverage > 0.005) return t('Eclipse solar · {pct}% do sol coberto', { pct: Math.round(solar.coverage * 100) })
+  const lunar = lunarEclipse.value
+  if (lunar && lunar.kind !== 'penumbral' && moonDiscOpacity.value > 0) {
+    return t(lunar.kind === 'total' ? 'Eclipse lunar total' : 'Eclipse lunar parcial')
+  }
+  const s = shower.value
+  if (s?.activity.peak && colors.value.stars > 0.5) {
+    return t('Chuva de meteoros: {name}', { name: showerName(s.activity.shower.name) })
+  }
+  return null
+})
+function showerName(name: { pt: string; en: string; es: string }): string {
+  const lang = currentFormat.value.language.slice(0, 2)
+  return lang === 'en' ? name.en : lang === 'es' ? name.es : name.pt
+}
+const note = computed(() => eventNote.value ?? contextNote(sky.value, now.value))
 const moonText = computed(
-  () => `${t(phaseName(moonPhaseAngle.value))} · ${Math.round(moonIllumination.value * 100)}%`,
+  () =>
+    `${t(phaseName(moonPhaseAngle.value))} · ${Math.round(moonIllumination.value * 100)}%${supermoon.value ? ` · ${t('Superlua')}` : ''}`,
 )
 
 const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px` })
@@ -640,23 +752,31 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       aria-hidden="true"
       :style="{ opacity: colors.stars * (1 - cloudCover) }"
     >
-      <span
-        v-for="(star, i) in stars"
-        :key="i"
-        class="star"
-        :class="{ paused, flicker: star.flicker }"
-        :style="{
-          left: `${star.x}%`,
-          top: `${star.y}%`,
-          width: `${star.size}px`,
-          height: `${star.size}px`,
-          background: starColor(star.color, star.opacity),
-          boxShadow: star.size > 2 ? `0 0 4px ${starColor(star.color, star.opacity)}` : 'none',
-          animationDelay: star.flicker ? `${star.flickerDelay}s` : `${star.delay}s`,
-          animationDuration: star.flicker ? `${star.flickerDuration}s` : undefined,
-        }"
+      <StarrySky
+        :time="skyTime"
+        :location="location"
+        :arc="arc"
+        :width="size.width"
+        :height="size.height"
+        :limit="starLimit"
+        :milky-way="milkyWay"
+        :lines="constellationLines"
+        :paused="paused"
       />
     </div>
+
+    <IssPass
+      :elements="context?.iss ?? null"
+      :now="sceneTime"
+      :location="location"
+      :arc="arc"
+      :sun-altitude="sky.sunAltitude"
+      :demo="issDemo"
+      :label="context?.interactive === true"
+      :paused="paused"
+      :veil="1 - cloudCover"
+      @visible="issPassing = $event"
+    />
 
     <ShootingStars
       :active="night"
@@ -665,6 +785,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :height="size.height"
       :often="meteorsOften"
       :rare-event="rareEvent"
+      :shower="shower ? { rate: shower.rate, radiant: shower.radiant } : null"
     />
 
     <svg v-if="sunPath || analemma" class="layer" aria-hidden="true" :width="size.width" :height="size.height" :viewBox="`0 0 ${size.width} ${size.height}`">
@@ -692,6 +813,20 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         aria-hidden="true"
         :style="{ ...at(sunPoint), opacity: Math.max(0.15, veil) * sunPlace.visible, width: '76px', height: '76px', background: colors.sun, boxShadow: `0 0 60px 12px ${colors.halo}` }"
       />
+      <!-- Eclipse solar: a lua passa na frente do sol (posição real); na totalidade aparece a coroa. -->
+      <div
+        v-if="solarEclipse"
+        class="body eclipse-moon"
+        aria-hidden="true"
+        :style="{
+          left: `${sunPoint.x + solarEclipse.right * 38}px`,
+          top: `${sunPoint.y - solarEclipse.up * 38}px`,
+          width: `${76 * solarEclipse.moonRadius}px`,
+          height: `${76 * solarEclipse.moonRadius}px`,
+          opacity: sunPlace.visible,
+          boxShadow: solarEclipse.coverage > 0.985 ? '0 0 26px 10px rgba(235, 240, 255, 0.55), 0 0 70px 26px rgba(200, 215, 255, 0.22)' : 'none',
+        }"
+      />
     </template>
 
     <template v-if="moonPoint && moonDiscOpacity > 0">
@@ -701,7 +836,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         aria-hidden="true"
         :style="{
           ...at(moonPoint),
-          opacity: moonOpacity,
+          opacity: moonOpacity * (1 - (lunarEclipse?.dim ?? 0)),
           width: '300px',
           height: '300px',
           background: 'radial-gradient(circle, rgba(220,228,255,0.16) 0%, rgba(220,228,255,0) 65%)',
@@ -709,7 +844,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       />
       <MoonDisc
         class="body"
-        :style="{ ...at(moonPoint), opacity: moonDiscOpacity, transform: `translate(-50%, -50%) scale(${moonPlace.scale})` }"
+        :style="{ ...at(moonPoint), opacity: moonDiscOpacity * (1 - (lunarEclipse?.dim ?? 0) * 0.35), transform: `translate(-50%, -50%) scale(${moonPlace.scale * moonScale(moonDistance)})` }"
         :size="64"
         :illumination="moonIllumination"
         :phase-angle="moonPhaseAngle"
@@ -719,6 +854,18 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         shadow="#0d1430"
         :dark-side="moonSeen.night"
         :glow="moonSeen.night > 0.5"
+      />
+      <!-- Eclipse lunar: a sombra da Terra deixa a lua cor de cobre. -->
+      <div
+        v-if="lunarEclipse && lunarEclipse.red > 0"
+        class="body blood-moon"
+        aria-hidden="true"
+        :style="{
+          ...at(moonPoint),
+          width: `${60 * moonPlace.scale * moonScale(moonDistance)}px`,
+          height: `${60 * moonPlace.scale * moonScale(moonDistance)}px`,
+          opacity: moonDiscOpacity * lunarEclipse.red * 0.9,
+        }"
       />
     </template>
 
@@ -744,6 +891,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :music="music && !paused"
       :festive="festive"
       :moonlight="moonLight"
+      :star-glints="starGlints"
       :colors="landColors"
       :night="colors.stars"
       :reflection="reflection"
@@ -887,65 +1035,17 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
   position: absolute;
   inset: 0;
 }
-.star {
-  position: absolute;
-  border-radius: 50%;
-  background: #ffffff;
-  animation: twinkle 4s ease-in-out infinite;
-}
-/* Algumas estrelas ficam quase paradas e de vez em quando dão uma piscada dupla. */
-.star.flicker {
-  animation-name: flicker;
-  animation-timing-function: linear;
-}
 .desert {
   filter: brightness(1.35);
 }
-.star.paused {
-  animation: none;
+.eclipse-moon {
+  border-radius: 50%;
+  background: #10131c;
 }
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-@keyframes flicker {
-  0%,
-  88%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  90% {
-    opacity: 0.15;
-  }
-  92% {
-    opacity: 1;
-    transform: scale(1.6);
-  }
-  94% {
-    opacity: 0.3;
-    transform: scale(1);
-  }
-  96% {
-    opacity: 1;
-    transform: scale(1.3);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .star,
-  .star.flicker {
-    animation: none;
-  }
-}
-/* Movimento reduzido pedido pelo app (Ajustes › Energia): as mesmas regras. */
-:root.deskweb-reduce-motion .star,
-:root.deskweb-reduce-motion .star.flicker {
-  animation: none;
+.blood-moon {
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 40%, #c4623a 0%, #8c3220 55%, #4e170f 100%);
+  mix-blend-mode: multiply;
 }
 .body {
   position: absolute;

@@ -14,6 +14,8 @@ import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
+import Bunting from './Bunting.vue'
+import Pumpkin from './Pumpkin.vue'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -391,6 +393,14 @@ const fireflies = computed(() => {
       <template v-if="festive?.christmas">
         <line x1="-42" y1="-10" x2="-42" y2="2" :stroke="dockDark" stroke-width="1.2" />
         <XmasLights :night="night" :x1="6" :y1="-26" :x2="-42" :y2="-10" :sag="2.2" :count="9" :r="0.8" />
+      </template>
+      <template v-if="festive?.halloween">
+        <Pumpkin :x="-36" :y="0" :s="0.9" :night="night" />
+        <Pumpkin :x="-31" :y="0" :s="0.7" :night="night" />
+      </template>
+      <template v-if="festive?.junina">
+        <line x1="-42" y1="-10" x2="-42" y2="2" :stroke="dockDark" stroke-width="1.2" />
+        <Bunting :night="night" :x1="6" :y1="-26" :x2="-42" :y2="-10" :sag="2.2" :count="7" :r="0.8" />
       </template>
 
       <!-- Estacas do píer entrando na água -->

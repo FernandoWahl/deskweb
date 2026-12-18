@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
     "astronomy-engine": "^2.1.19",
+    "satellite.js": "^6.0.2",
     "vue": "^3.5.47"
   },
   "devDependencies": {

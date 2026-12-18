@@ -45,6 +45,29 @@ export function makeMeteor(width: number, height: number, rand: () => number = M
   }
 }
 
+/**
+ * Meteoro de uma chuva: sai na direção oposta ao radiante, começando a uma certa distância dele (o rastro
+ * nunca aparece colado no radiante). Fica na parte de cima da tela; se não couber, vira um meteoro comum.
+ */
+export function makeShowerMeteor(width: number, height: number, radiant: { x: number; y: number }, rand: () => number = Math.random): Meteor {
+  for (let i = 0; i < 8; i++) {
+    const theta = rand() * Math.PI * 2
+    const dist = between(rand, 60, 280)
+    const x = radiant.x + Math.cos(theta) * dist
+    const y = radiant.y + Math.sin(theta) * dist
+    if (x < 0.04 * width || x > 0.96 * width || y < 0.04 * height || y > 0.55 * height) continue
+    return {
+      x,
+      y,
+      angle: (theta * 180) / Math.PI,
+      length: between(rand, 80, 170),
+      travel: between(rand, 0.14, 0.26) * Math.min(width, height * 1.6),
+      duration: between(rand, 0.6, 1.1),
+    }
+  }
+  return makeMeteor(width, height, rand)
+}
+
 /** Avião (só na paisagem da cidade): luzes piscando que cruzam o céu devagar. */
 export interface Plane {
   y: number

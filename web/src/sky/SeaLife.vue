@@ -8,6 +8,8 @@ import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
+import Bunting from './Bunting.vue'
+import Pumpkin from './Pumpkin.vue'
 import XmasTree from './XmasTree.vue'
 import XmasWreath from './XmasWreath.vue'
 import { seeded } from './geometry'
@@ -356,6 +358,14 @@ watch(
         <XmasLights :night="night" :x1="-11.2" :y1="-9.5" :x2="0" :y2="-16.8" :sag="0.3" :count="5" :r="0.42" />
         <XmasLights :night="night" :x1="0" :y1="-16.8" :x2="11.2" :y2="-9.5" :sag="0.3" :count="5" :r="0.42" :seed="2" />
         <XmasWreath :x="0" :y="-4" :r="0.9" />
+      </template>
+      <template v-if="festive?.halloween">
+        <Pumpkin :x="-8" :y="0" :s="0.75" :night="night" />
+        <Pumpkin :x="7.5" :y="0" :s="0.65" :night="night" />
+      </template>
+      <template v-if="festive?.junina">
+        <Bunting :night="night" :x1="-11.2" :y1="-9.5" :x2="0" :y2="-16.8" :sag="0.3" :count="4" :r="0.42" />
+        <Bunting :night="night" :x1="0" :y1="-16.8" :x2="11.2" :y2="-9.5" :sag="0.3" :count="4" :r="0.42" :seed="2" />
       </template>
       <g v-if="keeperSmoke" transform="translate(6.1 -16.8)" opacity="0.45">
         <circle

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   NO_FESTIVE,
   festiveFor,
+  inBrazil,
   isChristmasEve,
   isChristmasSeason,
   isNewYear,
@@ -68,5 +69,28 @@ describe('datas comemorativas', () => {
     expect(shouldSpawnSanta(festiveFor(season), season, false, () => 0.001)).toBe(true)
     const july = at('2026-07-20T22:00')
     expect(shouldSpawnSanta(festiveFor(july), july, false, () => 0)).toBe(false)
+  })
+})
+
+describe('Halloween e festa junina', () => {
+  it('Halloween na última semana de outubro, em qualquer lugar', () => {
+    expect(festiveFor(new Date(2026, 9, 31, 21)).halloween).toBe(true)
+    expect(festiveFor(new Date(2026, 9, 20, 21)).halloween).toBe(false)
+    expect(festiveFor(new Date(2026, 9, 31, 21), false).halloween).toBe(false)
+  })
+
+  it('festa junina em junho, só no Brasil', () => {
+    expect(festiveFor(new Date(2026, 5, 24, 20), true, 'auto', true).junina).toBe(true)
+    expect(festiveFor(new Date(2026, 5, 24, 20), true, 'auto', false).junina).toBe(false)
+    expect(festiveFor(new Date(2026, 6, 10, 20), true, 'auto', true).junina).toBe(false)
+    expect(festiveFor(new Date(2026, 0, 10), true, 'junina').junina).toBe(true)
+    expect(parseHolidayOverride('halloween')).toBe('halloween')
+  })
+
+  it('sabe quais cidades ficam no Brasil', () => {
+    const br = [[-23.55, -46.63], [-22.9, -43.2], [-3.1, -60.0], [-30.03, -51.23], [-15.8, -47.9], [-8.05, -34.9], [-1.45, -48.5], [-9.97, -67.8]]
+    const out = [[-34.6, -58.4], [-34.9, -56.2], [-25.3, -57.6], [-16.5, -68.15], [-12.05, -77.05], [4.7, -74.1], [10.5, -66.9], [38.7, -9.1], [40.7, -74.0]]
+    for (const [lat, lon] of br) expect(inBrazil(lat!, lon!), `${lat},${lon}`).toBe(true)
+    for (const [lat, lon] of out) expect(inBrazil(lat!, lon!), `${lat},${lon}`).toBe(false)
   })
 })

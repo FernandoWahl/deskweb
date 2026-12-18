@@ -9,6 +9,7 @@ import { makeBurst, type Burst, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
 import { NO_FESTIVE, type Festive } from './holidays'
 import SkySanta from './SkySanta.vue'
+import SkyBats from './SkyBats.vue'
 import SkyUfo from './SkyUfo.vue'
 
 const props = defineProps<{
@@ -382,6 +383,14 @@ const leaves = computed(() =>
     />
 
     <SkyUfo :active="night >= 0.9 && !wet && !calm" :paused="paused" :width="width" :height="height" :often="often" :rare-event="rareEvent" />
+    <SkyBats
+      :active="(festive?.halloween ?? false) && night >= 0.6 && !calm"
+      :paused="paused"
+      :width="width"
+      :height="height"
+      :moon="moon ?? null"
+      :rare-event="rareEvent"
+    />
     <SkySanta :active="night >= 0.6 && !calm" :paused="paused" :width="width" :height="height" :festive="festive ?? NO_FESTIVE" :now="now ?? new Date()" :moon="moon ?? null" :rare-event="rareEvent" />
   </div>
 </template>

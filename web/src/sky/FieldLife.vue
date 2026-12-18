@@ -23,6 +23,9 @@ import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
+import Bunting from './Bunting.vue'
+import Pumpkin from './Pumpkin.vue'
+import Bonfire from './Bonfire.vue'
 import XmasTree from './XmasTree.vue'
 import XmasWreath from './XmasWreath.vue'
 
@@ -505,6 +508,17 @@ const fireflies = computed(() => {
         <XmasLights :night="night" :x1="9.4" :y1="-9.8" :x2="20.8" :y2="-7.8" :sag="0.6" :count="5" :r="0.45" :seed="1" />
         <XmasWreath :x="6" :y="-5.6" :r="1.1" />
       </template>
+      <template v-if="festive?.halloween">
+        <Pumpkin :x="-15" :y="0" :s="0.9" :night="night" />
+        <Pumpkin :x="4" :y="0" :s="0.8" :night="night" />
+        <Pumpkin :x="17" :y="0" :s="0.7" :night="night" />
+      </template>
+      <template v-if="festive?.junina">
+        <Bunting :night="night" :x1="-17.2" :y1="-11.2" :x2="-2" :y2="-22.6" :sag="0.3" :count="6" :r="0.5" />
+        <Bunting :night="night" :x1="-2" :y1="-22.6" :x2="13.2" :y2="-11.2" :sag="0.3" :count="6" :r="0.5" :seed="3" />
+        <Bunting :night="night" :x1="9.4" :y1="-9.8" :x2="20.8" :y2="-7.8" :sag="0.6" :count="4" :r="0.45" :seed="1" />
+        <Bonfire :x="31" :y="0" :s="0.9" :night="night" :paused="paused" />
+      </template>
     </g>
 
     <!-- Cerca de madeira rústica acompanhando o terreno -->
@@ -581,6 +595,10 @@ const fireflies = computed(() => {
       <template v-if="festive?.christmas">
         <XmasLights :night="night" :x1="-26" :y1="-36" :x2="26" :y2="-34" :sag="2.6" :count="12" :r="0.75" />
         <XmasLights :night="night" :x1="-18" :y1="-48" :x2="18" :y2="-47" :sag="2" :count="9" :r="0.75" :seed="2" />
+      </template>
+      <template v-if="festive?.junina">
+        <Bunting :night="night" :x1="-26" :y1="-36" :x2="26" :y2="-34" :sag="2.6" :count="10" :r="0.75" />
+        <Bunting :night="night" :x1="-18" :y1="-48" :x2="18" :y2="-47" :sag="2" :count="7" :r="0.75" :seed="2" />
       </template>
     </g>
 

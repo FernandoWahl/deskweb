@@ -21,6 +21,7 @@ import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
+import Bunting from './Bunting.vue'
 import XmasWreath from './XmasWreath.vue'
 import { musicSpots } from './music'
 
@@ -489,6 +490,9 @@ const controlTowerColor = computed(() => mixHex(props.colors[2], '#5a4a42', 0.58
       <template v-if="festive?.christmas">
         <XmasWreath :x="0" :y="-35" :r="6.6" />
         <XmasLights :night="night" :x1="-130" :y1="-23" :x2="130" :y2="-23" :sag="-13.5" :count="28" :r="1" />
+      </template>
+      <template v-if="festive?.junina">
+        <Bunting :night="night" :x1="-130" :y1="-23" :x2="130" :y2="-23" :sag="-13.5" :count="22" :r="1" />
       </template>
       <line x1="0" y1="-35" x2="0" y2="-38.2" stroke="#1e2430" stroke-width="0.8" stroke-linecap="round" />
       <line x1="0" y1="-35" x2="2.6" y2="-34" stroke="#1e2430" stroke-width="0.7" stroke-linecap="round" />

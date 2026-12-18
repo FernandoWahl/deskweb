@@ -114,7 +114,7 @@ The app can also run the Lab by itself: 4 clicks on the icon in Settings › Gen
 
 The **Simulação** section has a complete made-up Mac: weather with a 7-day forecast (turn on **Clima ao vivo** in a sky), calendar, reminders and inbox, plus **Tocando música** (the widgets' controls play, pause, skip and seek) and **Agentes de IA**.
 
-For skies, the **Scene Debug** panel controls the time (with shortcuts for dawn, day, sunset, night and New Year's Eve), time speed, weather, season, place, moon and rare events. The **Simulation** section turns on Mac under load, reduced motion, meeting mode and lock screen.
+For skies, the **Scene Debug** panel controls the time (with shortcuts for dawn, day, sunset, night, Christmas, New Year's Eve and well-known constellations), time speed, weather, season, place, moon, holidays, constellations, eclipses, meteor showers, supermoons, the ISS and rare events. The **Simulation** section turns on Mac under load, reduced motion, meeting mode and lock screen.
 
 ![Lab: the mountain Sky at sunset, with the scene debug panel beside it](docs/images/lab-ceu.png)
 
