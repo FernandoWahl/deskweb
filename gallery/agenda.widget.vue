@@ -3,6 +3,7 @@
   "name": "Agenda",
   "description": "Seus próximos eventos dos calendários do Mac (iCloud, Google, Exchange…)",
   "icon": "calendar.day.timeline.left",
+  "open": "app:com.apple.iCal",
   "size": { "default": [3, 3], "min": [2, 2], "max": [4, 6] },
   "options": {
     "dias": { "type": "choice", "label": "Mostrar", "default": "amanha", "choices": [
@@ -139,7 +140,9 @@ function selo(e) {
             <span class="nome">{{ e.title }}</span>
             <small>{{ quando(e) }}<template v-if="props.options.local && e.location"> · {{ e.location }}</template></small>
           </div>
-          <span v-if="selo(e)" class="selo" :class="selo(e).tipo">{{ selo(e).texto }}</span>
+          <a v-if="e.meeting && selo(e)" class="selo entrar" :href="e.meeting" target="_blank" title="Entrar na chamada">Entrar</a>
+          <span v-else-if="selo(e)" class="selo" :class="selo(e).tipo">{{ selo(e).texto }}</span>
+          <a v-else-if="e.meeting" class="video" :href="e.meeting" target="_blank" title="Entrar na chamada" aria-label="Entrar na chamada"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2" /><path d="M15 11l6-3v8l-6-3" /></svg></a>
         </div>
       </template>
       <small v-if="escondidos > 0" class="mais">+{{ escondidos }} {{ escondidos === 1 ? 'evento' : 'eventos' }}</small>
@@ -165,4 +168,9 @@ small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; t
 .selo { flex: none; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap; }
 .selo.agora { background: rgba(48, 209, 88, 0.16); color: #30d158; }
 .selo.logo { background: rgba(255, 159, 10, 0.16); color: #ff9f0a; }
+.selo.entrar { background: #30d158; color: #06210f; text-decoration: none; }
+.selo.entrar:hover { filter: brightness(1.1); }
+.video { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: rgba(255, 255, 255, 0.7); }
+.video:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.video svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 </style>

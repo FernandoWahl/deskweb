@@ -3,6 +3,7 @@
   "name": "Memória",
   "description": "Uso de memória, pressão e como ela está dividida",
   "icon": "memorychip",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 2], "min": [2, 1], "max": [3, 3] },
   "options": {
     "swap": { "type": "toggle", "label": "Mostrar swap", "default": true }

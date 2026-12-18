@@ -11,6 +11,8 @@
       "help": "Sem conta: um proxy com os mesmos caminhos /api/v2 (direto no Kanbanize o navegador bloqueia, por CORS)." },
     "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
       "help": "Sem conta. Fica só neste widget. Vazio: a chave fica no proxy." },
+    "abrir": { "type": "text", "label": "Abrir o board em", "placeholder": "https://empresa.kanbanize.com", "group": "Conexão",
+      "help": "Endereço do Kanbanize no navegador: um clique no widget abre o board lá. Vazio: o endereço da conta escolhida; sem conta, o widget não abre nada." },
     "board": { "type": "text", "label": "Board", "placeholder": "42", "required": true, "group": "Conexão",
       "help": "O número no endereço do board: …/ctrl_board/42." },
     "backlog": { "type": "toggle", "label": "Mostrar colunas do backlog", "default": false, "group": "Exibição" },
@@ -290,10 +292,27 @@ const mostradas = computed(() => colunas.value.slice(0, largo.value ? 8 : 4))
 const barra = (c) => `${Math.min(100, c.limite ? (c.n / c.limite) * 100 : Math.min(100, c.n * 10))}%`
 
 const temBloqueados = computed(() => mostradas.value.some((c) => c.bloqueados))
+
+// Endereço da conta escolhida (Ajustes › Contas); o app manda só o endereço, nunca a chave.
+const webDaConta = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return (config('conta') && contas && contas[config('conta')]) || ''
+}
+function linkDoBoard(b) {
+  const raiz = semBarraNoFim(config('abrir') || webDaConta())
+  if (!raiz || !/^https?:\/\//i.test(raiz)) return undefined
+  return b ? `${raiz}/ctrl_board/${encodeURIComponent(b)}` : raiz
+}
+// Abre um link no navegador pelo app (só no modo interação, que é quando a página recebe cliques).
+function abrir(url) {
+  const api = window.deskweb
+  if (url && api && typeof api.open === 'function') api.open(url)
+}
+const link = computed(() => linkDoBoard(board()))
 </script>
 
 <template>
-  <div class="card">
+  <div class="card" :class="{ link }" @click="abrir(link)">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 4v16" /></svg>
       <span class="titulo">{{ dados && dados.estrutura.nome ? dados.estrutura.nome : 'Fluxo do board' }}</span>
@@ -322,6 +341,7 @@ const temBloqueados = computed(() => mostradas.value.some((c) => c.bloqueados))
 
 <style>
 .card { display: flex; flex-direction: column; gap: 8px; }
+.card.link { cursor: pointer; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

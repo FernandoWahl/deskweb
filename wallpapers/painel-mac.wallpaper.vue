@@ -3,7 +3,7 @@
   "name": "Painel do Mac",
   "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.",
   "category": "system",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "gauge.with.dots.needle.67percent",
   "capabilities": ["system", "network"],
   "interactive": false,
@@ -98,6 +98,25 @@ const props = defineProps({
 })
 
 const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity', 'docker']
+/** O que um clique no cartão abre (no modo interação): um app pelo id ou um painel dos Ajustes do Sistema. */
+const GROUP_OPEN = {
+  cpu: 'app:com.apple.ActivityMonitor',
+  memory: 'app:com.apple.ActivityMonitor',
+  gpu: 'app:com.apple.ActivityMonitor',
+  activity: 'app:com.apple.ActivityMonitor',
+  network: 'x-apple.systempreferences:com.apple.Network-Settings.extension',
+  disk: 'app:com.apple.DiskUtility',
+  power: 'x-apple.systempreferences:com.apple.Battery-Settings.extension',
+  system: 'app:com.apple.SystemProfiler',
+  docker: 'app:com.docker.docker',
+}
+function openGroup(group) {
+  const target = GROUP_OPEN[group]
+  const api = window.deskweb
+  if (!target || !api || typeof api.open !== 'function') return
+  if (target.startsWith('app:')) api.openApp(target.slice(4))
+  else api.open(target)
+}
 const GROUP_TITLES = {
   cpu: 'CPU',
   memory: 'Memória',
@@ -440,6 +459,7 @@ const volumeLabel = computed(() => {
           class="card"
           :class="{ alert: !!alerts[group], compact: compactCards }"
           :style="{ '--tint': tintFor(group) }"
+          @click="openGroup(group)"
         >
           <header>
             <span class="dot" />
@@ -736,8 +756,10 @@ footer { font-size: 12px; color: rgba(var(--ink), 0.35); }
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   overflow: hidden;
+  cursor: pointer;
   transition: background 0.4s, border-color 0.4s;
 }
+.card:hover { border-color: rgba(var(--ink), 0.2); }
 .card.compact { min-height: 0; padding: 12px 16px 10px; gap: 4px; }
 .card.compact .big { font-size: 24px; }
 .card.compact .big.mid, .card.compact .big.name { font-size: 18px; }

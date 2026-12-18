@@ -11,6 +11,8 @@
       "help": "Sem conta: um proxy com os mesmos caminhos /api/v2 (direto no Kanbanize o navegador bloqueia, por CORS)." },
     "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
       "help": "Sem conta. Fica só neste widget. Vazio: a chave fica no proxy." },
+    "abrir": { "type": "text", "label": "Abrir os cards em", "placeholder": "https://empresa.kanbanize.com", "group": "Conexão",
+      "help": "Endereço do Kanbanize no navegador: um clique no card abre ele lá. Vazio: o endereço da conta escolhida; sem conta, os cards não abrem." },
     "board": { "type": "text", "label": "Board", "placeholder": "42", "required": true, "group": "Conexão",
       "help": "O número no endereço do board: …/ctrl_board/42." },
     "meus": { "type": "toggle", "label": "Só os meus cards", "default": false, "group": "Exibição" },
@@ -66,6 +68,17 @@ const semBarraNoFim = (s) => { while (s.endsWith('/')) s = s.slice(0, -1); retur
 const base = () => semBarraNoFim(config('endereco'))
 const acesso = () => (config('conta') ? `conta:${config('conta')}` : `${base()}#${impressao(config('chave'))}`)
 const board = () => config('board')
+/** Card no navegador (opção "Abrir os cards em"); sem endereço, nenhum link. */
+// Endereço da conta escolhida (Ajustes › Contas); o app manda só o endereço, nunca a chave.
+const webDaConta = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return (config('conta') && contas && contas[config('conta')]) || ''
+}
+function linkDe(c) {
+  const raiz = semBarraNoFim(config('abrir') || webDaConta())
+  return raiz && /^https?:\/\//i.test(raiz) && c.board ? `${raiz}/ctrl_board/${c.board}/cards/${c.id}/details/` : undefined
+}
+
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 
 function falha(tipo, mensagem) {
@@ -329,7 +342,7 @@ const visiveis = computed(() => itens.value.slice(0, cabem.value))
     </div>
 
     <template v-else>
-      <div v-for="c in visiveis" :key="c.id" class="item">
+      <a v-for="c in visiveis" :key="c.id" class="item" :href="linkDe(c)" target="_blank">
         <svg class="marca" :class="tipoDe(c)" viewBox="0 0 24 24" role="img" :aria-label="rotuloDe(c)">
           <template v-if="tipoDe(c) === 'bloqueado'"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12h8" /></template>
           <template v-else-if="tipoDe(c) === 'atrasado'"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></template>
@@ -340,7 +353,7 @@ const visiveis = computed(() => itens.value.slice(0, cabem.value))
           <span class="nome">{{ c.titulo }}</span>
           <small :class="{ ruim: c.bloqueado, alerta: !c.bloqueado && atrasado(c) }">{{ metaDe(c, nomeColuna(c)) }}</small>
         </div>
-      </div>
+      </a>
       <small v-if="itens.length > visiveis.length" class="mais">+{{ itens.length - visiveis.length }} {{ itens.length - visiveis.length === 1 ? 'outro' : 'outros' }}</small>
     </template>
   </div>
@@ -363,6 +376,8 @@ small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; t
 .marca.parado { color: #64d2ff; }
 .marca.normal circle { fill: currentColor; stroke: none; }
 .item { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; }
+a.item { color: inherit; text-decoration: none; border-radius: 8px; margin: 0 -4px; padding: 0 4px; }
+a.item[href]:hover { background: rgba(255, 255, 255, 0.08); }
 .texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mais { margin-top: auto; }

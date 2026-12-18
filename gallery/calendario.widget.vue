@@ -3,6 +3,7 @@
   "name": "Calendário do mês",
   "description": "O mês inteiro com o dia de hoje marcado",
   "icon": "calendar",
+  "open": "app:com.apple.iCal",
   "size": { "default": [2, 2], "min": [2, 2], "max": [3, 3] },
   "options": {
     "cor": { "type": "color", "label": "Cor do dia de hoje", "default": "#0a84ff" },

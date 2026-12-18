@@ -3,6 +3,7 @@
   "name": "Volumes",
   "description": "Um anel de espaço usado para cada disco montado, com o espaço livre",
   "icon": "externaldrive",
+  "open": "app:com.apple.DiskUtility",
   "size": { "default": [2, 1], "min": [1, 1], "max": [4, 2] },
   "options": {},
   "network": false,

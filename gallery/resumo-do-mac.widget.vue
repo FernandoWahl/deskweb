@@ -3,6 +3,7 @@
   "name": "Resumo do Mac",
   "description": "CPU, memória, bateria e armazenamento em gráficos circulares",
   "icon": "circle.grid.2x2",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 2], "min": [2, 1], "max": [4, 4] },
   "options": {
     "estilo": {
@@ -222,6 +223,17 @@ const aneis = computed(() =>
     return { ...item, r, c, offset: c * (1 - item.pct / 100) }
   }),
 )
+// Um clique num mostrador abre o app ou o ajuste dele; fora deles vale o "open" do manifesto.
+const ABRE = {
+  cpu: 'com.apple.ActivityMonitor',
+  memoria: 'com.apple.ActivityMonitor',
+  bateria: 'com.apple.Battery-Settings.extension',
+  disco: 'com.apple.DiskUtility',
+}
+function abrirMetrica(id) {
+  const api = window.deskweb
+  if (ABRE[id] && api && typeof api.openApp === 'function') api.openApp(ABRE[id])
+}
 </script>
 
 <template>
@@ -250,7 +262,7 @@ const aneis = computed(() =>
           </svg>
         </div>
         <ul class="legenda">
-          <li v-for="m in metricas" :key="m.id" :class="{ inativo: !m.ativo }">
+          <li v-for="m in metricas" :key="m.id" :class="{ inativo: !m.ativo }" @click.stop="abrirMetrica(m.id)">
             <i :style="{ background: m.cor }" />
             <div class="texto">
               <div class="topo">
@@ -264,7 +276,7 @@ const aneis = computed(() =>
       </template>
 
       <div v-else class="grade">
-        <div v-for="m in metricas" :key="m.id" class="celula" :class="{ inativo: !m.ativo }">
+        <div v-for="m in metricas" :key="m.id" class="celula" :class="{ inativo: !m.ativo }" @click.stop="abrirMetrica(m.id)">
           <div class="grafico">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle cx="50" cy="50" :r="R" class="trilha" />

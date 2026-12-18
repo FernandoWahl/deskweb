@@ -3,6 +3,7 @@
   "name": "Núcleos",
   "description": "Mapa de calor do uso de cada núcleo, separando os de desempenho e os de eficiência",
   "icon": "square.grid.3x3.fill",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 2], "min": [2, 1], "max": [4, 3] },
   "options": {
     "valores": { "type": "toggle", "label": "Mostrar a % em cada núcleo", "default": false, "help": "Aparece a partir de 2 linhas." }

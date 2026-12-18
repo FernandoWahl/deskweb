@@ -69,12 +69,17 @@ onUnmounted(() => clearTimeout(timer))
 watch(() => props.options.moedas, () => { cotacoes.value = []; void buscar() })
 
 const reais = (v) => new Intl.NumberFormat(props.format.locale, { style: 'currency', currency: 'BRL', maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v)
+// Um clique numa moeda abre a cotação dela no Google Finance (modo interação).
+function abrir(moeda) {
+  const api = window.deskweb
+  if (api && typeof api.open === 'function') api.open(`https://www.google.com/finance/quote/${encodeURIComponent(moeda)}-BRL`)
+}
 const mostradas = computed(() => cotacoes.value.slice(0, props.size.cols >= 3 || props.size.rows > 1 ? 4 : 2))
 </script>
 
 <template>
   <div class="card" :class="{ grade: size.rows > 1 }">
-    <div v-for="c in mostradas" :key="c.moeda" class="moeda">
+    <div v-for="c in mostradas" :key="c.moeda" class="moeda" @click="abrir(c.moeda)">
       <small>{{ NOMES[c.moeda] || c.moeda }}</small>
       <b>{{ reais(c.valor) }}</b>
       <span :class="c.variacao >= 0 ? 'sobe' : 'desce'">{{ c.variacao >= 0 ? '▲' : '▼' }} {{ Math.abs(c.variacao).toFixed(2) }}%</span>
@@ -84,6 +89,7 @@ const mostradas = computed(() => cotacoes.value.slice(0, props.size.cols >= 3 ||
 </template>
 
 <style>
+.moeda { cursor: pointer; }
 .card { display: flex; align-items: center; justify-content: space-around; gap: 10px; }
 .card.grade { display: grid; grid-template-columns: 1fr 1fr; align-content: center; }
 .moeda { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

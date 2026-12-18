@@ -3,6 +3,7 @@
   "name": "Tráfego da sessão",
   "description": "Total baixado e enviado desde que o Mac ligou, com VPN e IP local",
   "icon": "arrow.up.arrow.down.circle",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 1], "min": [2, 1], "max": [3, 2] },
   "options": {
     "ip": {

@@ -51,6 +51,12 @@ function tempo(sessao) {
   return ativa ? texto : `há ${texto}`
 }
 const fonte = (s) => FONTES[s.source] || s.source
+
+// Traz para a frente o app em que o agente roda (terminal ou editor), que o script dos hooks informa.
+function abrirApp(id) {
+  const api = window.deskweb
+  if (id && api && typeof api.openApp === 'function') api.openApp(id)
+}
 </script>
 
 <template>
@@ -66,7 +72,7 @@ const fonte = (s) => FONTES[s.source] || s.source
     <p v-else-if="!sessoes.length" class="vazio">Nenhum agente {{ props.options.mostrar === 'ativas' ? 'trabalhando agora' : 'por aqui' }}.</p>
 
     <ul v-else>
-      <li v-for="s in visiveis" :key="s.id" :class="s.state">
+      <li v-for="s in visiveis" :key="s.id" :class="[s.state, { link: s.app }]" @click="abrirApp(s.app)">
         <span class="ponto" />
         <div class="texto">
           <div class="linha">
@@ -84,6 +90,7 @@ const fonte = (s) => FONTES[s.source] || s.source
 </template>
 
 <style>
+li.link { cursor: pointer; }
 .card { display: flex; flex-direction: column; gap: 6px; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }

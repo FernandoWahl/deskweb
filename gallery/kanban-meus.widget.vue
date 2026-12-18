@@ -3,7 +3,7 @@
   "name": "Kanban: meus cards",
   "description": "Os cards em que você é o responsável, por coluna, com bloqueio, prazo e tempo parado",
   "icon": "person.text.rectangle",
-  "size": { "default": [2, 3], "min": [2, 2], "max": [4, 4] },
+  "size": { "default": [2, 3], "min": [2, 2], "max": [6, 8] },
   "options": {
     "conta": { "type": "text", "label": "Conta", "account": "kanbanize", "group": "Conexão",
       "help": "Uma conta de Ajustes › Contas: o DeskWeb chama o Kanbanize direto, sem proxy. Nenhuma: use o endereço e a chave abaixo." },
@@ -11,6 +11,8 @@
       "help": "Sem conta: um proxy com os mesmos caminhos /api/v2 (direto no Kanbanize o navegador bloqueia, por CORS)." },
     "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
       "help": "Sem conta. Fica só neste widget. Vazio: a chave fica no proxy." },
+    "abrir": { "type": "text", "label": "Abrir os cards em", "placeholder": "https://empresa.kanbanize.com", "group": "Conexão",
+      "help": "Endereço do Kanbanize no navegador: um clique no card abre ele lá. Vazio: o endereço da conta escolhida; sem conta, os cards não abrem." },
     "board": { "type": "text", "label": "Board", "placeholder": "42", "group": "Conexão",
       "help": "O número no endereço do board: …/ctrl_board/42. Vazio: os seus cards de todos os boards." },
     "backlog": { "type": "toggle", "label": "Incluir backlog", "default": false, "group": "Exibição" },
@@ -66,6 +68,17 @@ const semBarraNoFim = (s) => { while (s.endsWith('/')) s = s.slice(0, -1); retur
 const base = () => semBarraNoFim(config('endereco'))
 const acesso = () => (config('conta') ? `conta:${config('conta')}` : `${base()}#${impressao(config('chave'))}`)
 const board = () => config('board')
+/** Card no navegador (opção "Abrir os cards em"); sem endereço, nenhum link. */
+// Endereço da conta escolhida (Ajustes › Contas); o app manda só o endereço, nunca a chave.
+const webDaConta = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return (config('conta') && contas && contas[config('conta')]) || ''
+}
+function linkDe(c) {
+  const raiz = semBarraNoFim(config('abrir') || webDaConta())
+  return raiz && /^https?:\/\//i.test(raiz) && c.board ? `${raiz}/ctrl_board/${c.board}/cards/${c.id}/details/` : undefined
+}
+
 const intervalo = () => Math.max(1, Number(props.options.intervalo) || 5) * 60 * 1000
 
 function falha(tipo, mensagem) {
@@ -342,7 +355,7 @@ const bloqueados = computed(() => grupos.value.reduce((n, g) => n + g.itens.filt
     <template v-else>
       <template v-for="g in visiveis" :key="g.chave">
         <span class="coluna">{{ g.nome }}</span>
-        <div v-for="c in g.itens" :key="c.id" class="item">
+        <a v-for="c in g.itens" :key="c.id" class="item" :href="linkDe(c)" target="_blank">
           <svg class="marca" :class="tipoDe(c)" viewBox="0 0 24 24" role="img" :aria-label="rotuloDe(c)">
           <template v-if="tipoDe(c) === 'bloqueado'"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12h8" /></template>
           <template v-else-if="tipoDe(c) === 'atrasado'"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></template>
@@ -353,7 +366,7 @@ const bloqueados = computed(() => grupos.value.reduce((n, g) => n + g.itens.filt
             <span class="nome">{{ c.titulo }}</span>
             <small :class="{ ruim: c.bloqueado, alerta: !c.bloqueado && atrasado(c) }">{{ metaDe(c, '') }}</small>
           </div>
-        </div>
+        </a>
       </template>
     </template>
     <small v-if="dados && escondidos > 0" class="mais">+{{ escondidos }} {{ escondidos === 1 ? 'outro' : 'outros' }}</small>
@@ -378,6 +391,8 @@ small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; t
 .marca.normal circle { fill: currentColor; stroke: none; }
 .coluna { flex: none; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; }
+a.item { color: inherit; text-decoration: none; border-radius: 8px; margin: 0 -4px; padding: 0 4px; }
+a.item[href]:hover { background: rgba(255, 255, 255, 0.08); }
 .texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mais { margin-top: auto; }

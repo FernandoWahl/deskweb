@@ -3,6 +3,7 @@
   "name": "Sobre este Mac",
   "description": "Nome, chip, versão do macOS, modelo e há quanto tempo o Mac está ligado",
   "icon": "laptopcomputer",
+  "open": "app:com.apple.SystemProfiler",
   "size": { "default": [2, 1], "min": [2, 1], "max": [3, 2] },
   "options": {},
   "network": false,

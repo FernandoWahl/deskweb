@@ -264,6 +264,11 @@ const linhas = computed(() => (dados.value ? dados.value.projetos.map((p) => ({ 
 const visiveis = computed(() => linhas.value.slice(0, cabem.value))
 const falhas = computed(() => linhas.value.filter((p) => p.estado === 'fail').length)
 
+// Endereço para os links: o da conta escolhida (Ajustes › Contas, só o endereço) ou o das opções.
+const web = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return semBarraNoFim(String((conta() && contas && contas[conta()]) || base()))
+}
 </script>
 
 <template>
@@ -278,15 +283,15 @@ const falhas = computed(() => linhas.value.filter((p) => p.estado === 'fail').le
     <p v-else-if="!linhas.length" class="vazio">Nenhuma pipeline nos projetos{{ dados.naoAchados.length ? ` (não achei: ${dados.naoAchados.join(', ')})` : '' }}.</p>
 
     <div v-else-if="compacto" class="lista">
-      <div v-for="p in visiveis" :key="p.caminho" class="curta">
+      <a v-for="p in visiveis" :key="p.caminho" class="curta" :href="`${web()}/${p.caminho}/-/pipelines`" target="_blank">
         <svg class="estado" :class="p.estado" viewBox="0 0 24 24" role="img" :aria-label="NOMES_ESTADO[p.estado]"><circle cx="12" cy="12" r="9" /><path v-if="MARCAS[p.estado]" :d="MARCAS[p.estado]" /></svg>
         <span class="nome">{{ p.projeto }}</span>
         <small>{{ p.ref }}</small>
-      </div>
+      </a>
     </div>
 
     <div v-else class="lista" :class="{ duas: colunas === 2 }">
-      <div v-for="p in visiveis" :key="p.caminho" class="pipe">
+      <a v-for="p in visiveis" :key="p.caminho" class="pipe" :href="`${web()}/${p.caminho}/-/pipelines`" target="_blank">
         <svg class="estado" :class="p.estado" viewBox="0 0 24 24" role="img" :aria-label="NOMES_ESTADO[p.estado]"><circle cx="12" cy="12" r="9" /><path v-if="MARCAS[p.estado]" :d="MARCAS[p.estado]" /></svg>
         <div class="texto">
           <span class="nome">{{ p.projeto }}</span>
@@ -294,7 +299,7 @@ const falhas = computed(() => linhas.value.filter((p) => p.estado === 'fail').le
           <small class="meta" :class="p.estado">{{ detalhe(p) }}</small>
           <div v-if="p.estado === 'run'" class="barra"><div :style="{ width: `${progresso(p)}%` }"></div></div>
         </div>
-      </div>
+      </a>
     </div>
     <small v-if="dados && linhas.length > visiveis.length" class="mais">+{{ linhas.length - visiveis.length }} projetos{{ falhas ? ` · ${falhas} com falha` : '' }}</small>
   </div>
@@ -312,7 +317,9 @@ small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; t
 .lista { display: flex; flex-direction: column; min-height: 0; }
 .lista.duas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-content: start; }
 .pipe { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.curta { display: flex; align-items: center; gap: 8px; min-width: 0; height: 24px; }
+.curta { display: flex; align-items: center; gap: 8px; min-width: 0; height: 24px; color: inherit; text-decoration: none; border-radius: 8px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
+.pipe, .curta { color: inherit; text-decoration: none; }
+.pipe:hover, .curta:hover { background: rgba(255, 255, 255, 0.08); border-radius: 8px; }
 .curta .nome { flex: none; max-width: 55%; }
 .texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .nome { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

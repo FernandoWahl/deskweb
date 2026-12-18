@@ -3,6 +3,7 @@
   "name": "Bateria",
   "description": "Carga, tempo restante e se está na tomada",
   "icon": "battery.75percent",
+  "open": "x-apple.systempreferences:com.apple.Battery-Settings.extension",
   "size": { "default": [1, 1], "min": [1, 1], "max": [2, 2] },
   "options": {},
   "network": false,

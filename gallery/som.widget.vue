@@ -3,6 +3,7 @@
   "name": "Som",
   "description": "Volume da saída de som e se está no mudo (só mostra, não altera)",
   "icon": "speaker.wave.2",
+  "open": "x-apple.systempreferences:com.apple.Sound-Settings.extension",
   "size": { "default": [1, 1], "min": [1, 1], "max": [2, 1] },
   "options": {},
   "network": false,

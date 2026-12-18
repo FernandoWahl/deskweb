@@ -36,10 +36,21 @@ const extra = computed(() => {
   return partes.join(' · ')
 })
 const largo = computed(() => (props.size?.cols ?? 1) >= 2)
+// Um clique leva ao agente que mais pede atenção: quem espera você, depois quem trabalha, depois o que deu erro.
+const alvo = computed(() => {
+  const comApp = (props.context?.agents ?? []).filter((s) => s.app)
+  return ['waiting', 'working', 'error'].map((e) => comApp.find((s) => s.state === e)).find(Boolean) || comApp[0] || null
+})
+
+// Traz para a frente o app em que o agente roda (terminal ou editor), que o script dos hooks informa.
+function abrirApp(id) {
+  const api = window.deskweb
+  if (id && api && typeof api.openApp === 'function') api.openApp(id)
+}
 </script>
 
 <template>
-  <div class="card">
+  <div class="card" :class="{ link: alvo }" @click="abrirApp(alvo && alvo.app)">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
       <span class="titulo">Agentes</span>
@@ -57,6 +68,7 @@ const largo = computed(() => (props.size?.cols ?? 1) >= 2)
 
 <style>
 .card { display: flex; flex-direction: column; gap: 6px; }
+.card.link { cursor: pointer; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

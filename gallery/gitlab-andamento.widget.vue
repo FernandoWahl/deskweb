@@ -190,7 +190,7 @@ const QUERY = `query($caminhos: [String!], $porCaminho: Boolean!, $n: Int!) {
 }
 fragment projeto on Project {
   name fullPath
-  pipelines(first: 3) { nodes { status ref createdAt finishedAt duration user { username } stages { nodes { name status } } } }
+  pipelines(first: 3) { nodes { id status ref createdAt finishedAt duration user { username } stages { nodes { name status } } } }
 }`
 
 const chaveCache = () => `deskweb.gitlab.projetos.${acesso()}.${listaProjetos().join(',')}`
@@ -202,6 +202,7 @@ function simplificarPipeline(p) {
   const etapas = p.stages && p.stages.nodes ? p.stages.nodes : []
   return {
     estado: estado(p.status),
+    numero: String(p.id || '').split('/').pop(),
     ref: p.ref,
     criada: p.createdAt,
     terminada: p.finishedAt,
@@ -256,7 +257,7 @@ const progresso = (p) => (p.etapas.length ? Math.round((feitas(p) / p.etapas.len
 const ATIVAS = ['run', 'pending']
 const todas = computed(() => {
   if (!dados.value) return []
-  const lista = dados.value.projetos.flatMap((p) => p.pipelines.map((x) => ({ ...x, projeto: p.nome, chave: `${p.caminho}#${x.criada}` })))
+  const lista = dados.value.projetos.flatMap((p) => p.pipelines.map((x) => ({ ...x, projeto: p.nome, caminho: p.caminho, chave: `${p.caminho}#${x.criada}` })))
   const minhas = props.options.minhas !== false ? lista.filter((x) => x.autor === dados.value.eu) : lista
   return minhas.sort((a, b) => new Date(b.criada) - new Date(a.criada))
 })
@@ -278,11 +279,23 @@ const direita = computed(() => {
   if (!p) return ''
   return ATIVAS.includes(p.estado) ? decorrido(p) : `${NOMES_ESTADO[p.estado]} ${ha(p.terminada || p.criada)}`
 })
+// A pipeline no GitLab; sem o número (dados guardados de antes), a lista de pipelines do projeto.
+// Endereço para os links: o da conta escolhida (Ajustes › Contas, só o endereço) ou o das opções.
+const web = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return semBarraNoFim(String((conta() && contas && contas[conta()]) || base()))
+}
+const linkDe = (x) => (x && x.caminho ? `${web()}/${x.caminho}/-/pipelines${x.numero ? `/${x.numero}` : ''}` : undefined)
 
+// Abre um link no navegador pelo app (só no modo interação, que é quando a página recebe cliques).
+function abrir(url) {
+  const api = window.deskweb
+  if (url && api && typeof api.open === 'function') api.open(url)
+}
 </script>
 
 <template>
-  <div class="card">
+  <div class="card" :class="{ link: alvo }" @click="abrir(linkDe(alvo))">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle cx="19" cy="12" r="2.5" /><path d="M7.5 12h2M14.5 12h2" /></svg>
       <span class="titulo">{{ alvo ? `${alvo.projeto} · ${alvo.ref}` : 'Pipeline em andamento' }}</span>
@@ -311,7 +324,7 @@ const direita = computed(() => {
 
     <div v-if="dados && outras.length && size.rows > 1" class="outras">
       <small class="rotulo">Também rodando</small>
-      <div v-for="o in outras" :key="o.chave" class="outra">
+      <div v-for="o in outras" :key="o.chave" class="outra" @click.stop="abrir(linkDe(o))">
         <svg class="estado" :class="o.estado" viewBox="0 0 24 24" role="img" :aria-label="NOMES_ESTADO[o.estado]"><circle cx="12" cy="12" r="9" /><path v-if="MARCAS[o.estado]" :d="MARCAS[o.estado]" /></svg>
         <span>{{ o.projeto }}</span>
         <small>{{ o.ref }} · {{ detalhe(o) }}</small>
@@ -322,6 +335,7 @@ const direita = computed(() => {
 
 <style>
 .card { display: flex; flex-direction: column; gap: 8px; }
+.card.link { cursor: pointer; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -3,6 +3,7 @@
   "name": "Disco",
   "description": "Espaço livre no disco e nos volumes ligados",
   "icon": "internaldrive",
+  "open": "app:com.apple.DiskUtility",
   "size": { "default": [2, 1], "min": [1, 1], "max": [3, 3] },
   "options": {
     "alerta": { "type": "number", "label": "Ficar vermelho com menos de (GB livres)", "default": 20, "min": 1, "max": 500, "step": 5 }

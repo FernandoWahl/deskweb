@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as Vue from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFormatter, DEFAULT_FORMAT } from '../i18n/format'
 import { compileWidget } from './compile'
 import { defaultOptions } from './manifest'
@@ -98,5 +98,20 @@ describe('Resumo do Mac', () => {
     const parcial = mount({ cpu: completo.cpu })
     expect(parcial.querySelectorAll('.celula.inativo')).toHaveLength(3)
     expect([...parcial.querySelectorAll('.valor')].map((v) => v.textContent)).toEqual(['24%', '—', '—', '—'])
+  })
+
+  it('cada mostrador abre o app dele, sem passar o clique para o widget', () => {
+    const openApp = vi.fn()
+    vi.stubGlobal('deskweb', { openApp })
+    const el = mount(completo)
+    const fora = vi.fn()
+    el.addEventListener('click', fora)
+    const celulas = [...el.querySelectorAll('.celula')] as HTMLElement[]
+    celulas.forEach((c) => c.click())
+    expect(openApp.mock.calls.map((c) => c[0])).toEqual([
+      'com.apple.ActivityMonitor', 'com.apple.ActivityMonitor', 'com.apple.Battery-Settings.extension', 'com.apple.DiskUtility',
+    ])
+    expect(fora).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })

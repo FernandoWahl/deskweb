@@ -3,6 +3,7 @@
   "name": "Previsão 5 dias",
   "description": "Máxima, mínima e o céu dos próximos dias, do Open‑Meteo",
   "icon": "calendar.day.timeline.right",
+  "open": "app:com.apple.weather",
   "size": { "default": [4, 2], "min": [3, 2], "max": [6, 2] },
   "options": {
     "dias": { "type": "number", "label": "Dias", "default": 5, "min": 3, "max": 7, "step": 1 }

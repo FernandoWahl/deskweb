@@ -3,6 +3,7 @@
   "name": "Fase da lua",
   "description": "A lua de hoje desenhada, com a próxima lua cheia",
   "icon": "moonphase.waxing.gibbous",
+  "open": "app:com.apple.weather",
   "size": { "default": [1, 1], "min": [1, 1], "max": [2, 2] },
   "options": {},
   "network": false,

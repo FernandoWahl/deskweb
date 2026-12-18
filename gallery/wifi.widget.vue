@@ -3,6 +3,7 @@
   "name": "Wi-Fi",
   "description": "Sinal, ruído, qualidade e velocidade do link Wi-Fi, com nível em barras",
   "icon": "wifi",
+  "open": "x-apple.systempreferences:com.apple.wifi-settings-extension",
   "size": { "default": [2, 1], "min": [1, 1], "max": [3, 2] },
   "options": {},
   "network": false,

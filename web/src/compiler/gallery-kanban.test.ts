@@ -207,4 +207,23 @@ describe('widgets de kanban', () => {
     const { el } = await mount('kanban-meus.widget.vue', { endereco: 'https://empresa.kanbanize.com', board: '10' })
     expect(el.textContent).toContain('use um proxy')
   })
+
+  it('fluxo e resumo: com "Abrir o board em", o clique abre o board; sem ela, nada', async () => {
+    const open = vi.fn()
+    vi.stubGlobal('deskweb', { open })
+    vi.stubGlobal('fetch', api())
+    const fluxo = await mount('kanban-fluxo.widget.vue', { endereco: PROXY, board: '10', abrir: 'https://empresa.kanbanize.com/' })
+    ;(fluxo.el.querySelector('.card') as HTMLElement).click()
+    expect(open).toHaveBeenLastCalledWith('https://empresa.kanbanize.com/ctrl_board/10')
+
+    // Sem board escolhido: os seus cards são todos do mesmo board, então abre ele.
+    const resumo = await mount('kanban-resumo.widget.vue', { endereco: PROXY, abrir: 'https://empresa.kanbanize.com' }, { cols: 2, rows: 1, width: 250, height: 120 })
+    ;(resumo.el.querySelector('.card') as HTMLElement).click()
+    expect(open).toHaveBeenLastCalledWith('https://empresa.kanbanize.com/ctrl_board/10')
+
+    open.mockClear()
+    const semLink = await mount('kanban-fluxo.widget.vue', { endereco: PROXY, board: '10', abrir: 'javascript:alert(1)' })
+    ;(semLink.el.querySelector('.card') as HTMLElement).click()
+    expect(open).not.toHaveBeenCalled()
+  })
 })

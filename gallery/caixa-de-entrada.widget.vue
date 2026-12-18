@@ -63,7 +63,7 @@ function hora(ms) {
 
     <ul v-else>
       <li v-for="c in visiveis" :key="c.id" :class="c.level">
-        <div class="linha"><b>{{ c.title }}</b><span class="tempo">{{ hora(c.updated) }}</span></div>
+        <div class="linha"><a v-if="c.url" class="titulo-link" :href="c.url" target="_blank"><b>{{ c.title }}</b></a><b v-else>{{ c.title }}</b><span class="tempo">{{ hora(c.updated) }}</span></div>
         <span v-if="c.text" class="texto">{{ c.text }}</span>
         <span v-if="props.options.origem !== false && c.source" class="origem">{{ c.source }}</span>
       </li>
@@ -89,5 +89,7 @@ li.error { border-left-color: #ff6961; }
 .tempo { font-size: 11px; opacity: 0.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .texto { font-size: 12px; opacity: 0.68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .origem { font-size: 10px; opacity: 0.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titulo-link { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.titulo-link:hover { text-decoration: underline; }
 li.mais { background: none; border: 0; padding: 0 2px; font-size: 11px; opacity: 0.5; }
 </style>
