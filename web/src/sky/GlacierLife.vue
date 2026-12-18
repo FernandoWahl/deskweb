@@ -12,6 +12,10 @@ import { GLACIER_BASE_X, GLACIER_POINTS, GLACIER_TONGUE, mountainShadePath, silh
 import { groundY, walkFrames, type CityAgentState, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasWreath from './XmasWreath.vue'
 import { seeded } from './geometry'
 
 const props = defineProps<{
@@ -35,6 +39,10 @@ const props = defineProps<{
   /** Aurora no céu agora (0 a 1): a neve dos picos fica esverdeada. */
   aurora?: number
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
 }>()
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
@@ -499,6 +507,14 @@ const snowLine = computed(() => mixHex('#f4f8fc', props.colors[2], 0.35 + props.
         :fill="k <= litWindows ? '#ffd58a' : hutShade"
         :data-lit="k <= litWindows ? '1' : '0'"
       />
+      <MusicNotes v-if="music" :night="night" :x="2" :y="-17" :scale="1.7" :dir="-1" :seed="6" />
+      <!-- Natal: luzinhas no teto curvo do alojamento e guirlanda na porta -->
+      <template v-if="festive?.christmas">
+        <XmasLights :night="night" :x1="-18" :y1="-9" :x2="-7" :y2="-16.8" :sag="-0.6" :count="5" :r="0.55" />
+        <XmasLights :night="night" :x1="-7" :y1="-17" :x2="10" :y2="-17" :sag="0.5" :count="7" :r="0.55" :seed="2" />
+        <XmasLights :night="night" :x1="10" :y1="-16.8" :x2="20" :y2="-9" :sag="-0.6" :count="5" :r="0.55" :seed="4" />
+        <XmasWreath :x="15" :y="-5" :r="1.2" />
+      </template>
       <!-- Antena com farol (Agentes) e ondas de rádio (Rede) -->
       <path d="M26 0 L28 -34 L30 0 M26.8 -12 L29.2 -12 M27.4 -24 L28.6 -24" :stroke="metal" stroke-width="0.9" fill="none" />
       <circle class="base-beacon" :class="[beaconClass, { paused }]" cx="28" cy="-35" r="1.8" />

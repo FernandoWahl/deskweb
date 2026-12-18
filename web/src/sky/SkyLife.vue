@@ -7,6 +7,8 @@ import type { RareEventTrigger } from './debug'
 import type { Landscape } from './landscapes'
 import { makeBurst, type Burst, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
+import { NO_FESTIVE, type Festive } from './holidays'
+import SkySanta from './SkySanta.vue'
 import SkyUfo from './SkyUfo.vue'
 
 const props = defineProps<{
@@ -15,6 +17,12 @@ const props = defineProps<{
   night: number
   season: Season
   newYear: boolean
+  /** Datas comemorativas (Papai Noel na temporada de Natal). */
+  festive?: Festive
+  /** Hora da cena. */
+  now?: Date
+  /** Lua no céu (px), se estiver à vista. */
+  moon?: { x: number; y: number } | null
   /** Chovendo ou nevando: bichos ficam quietos. */
   wet: boolean
   /** Rajada de vento (SkyScene): o bando é empurrado e desvia, depois volta ao rumo. */
@@ -114,14 +122,14 @@ const V = [
   [-48, 27],
 ]
 
-// Fogos no Réveillon, na cidade.
+// Fogos no Réveillon em todos os céus: grandes sobre a cidade, menores e mais baixos (longe) nos outros.
 const bursts = ref<Burst[]>([])
 let burstCount = 0
 useRecurring(
-  () => props.landscape === 'city' && props.newYear && !props.paused,
+  () => props.newYear && !props.paused,
   (first) => (first ? 1 : between(0.4, 1.6)),
   () => {
-    if (bursts.value.length < 8) bursts.value = [...bursts.value, makeBurst(++burstCount, props.width, props.height)]
+    if (bursts.value.length < 8) bursts.value = [...bursts.value, makeBurst(++burstCount, props.width, props.height, Math.random, props.landscape !== 'city')]
   },
 )
 const doneBurst = (id: number) => (bursts.value = bursts.value.filter((b) => b.id !== id))
@@ -133,7 +141,7 @@ watch(
     const kind = props.rareEvent?.kind
     if (!kind) return
     if (kind === 'fireworks') {
-      const batch = Array.from({ length: 4 }, () => makeBurst(++burstCount, props.width, props.height))
+      const batch = Array.from({ length: 4 }, () => makeBurst(++burstCount, props.width, props.height, Math.random, props.landscape !== 'city'))
       bursts.value = [...bursts.value.slice(-4), ...batch]
     } else if (kind === 'eagle' && props.landscape === 'mountains') {
       eagle.value = { id: ++manualFlightId, y: props.height * between(0.18, 0.4), toRight: Math.random() < 0.5, duration: 36 }
@@ -374,6 +382,7 @@ const leaves = computed(() =>
     />
 
     <SkyUfo :active="night >= 0.9 && !wet && !calm" :paused="paused" :width="width" :height="height" :often="often" :rare-event="rareEvent" />
+    <SkySanta :active="night >= 0.6 && !calm" :paused="paused" :width="width" :height="height" :festive="festive ?? NO_FESTIVE" :now="now ?? new Date()" :moon="moon ?? null" :rare-event="rareEvent" />
   </div>
 </template>
 

@@ -157,6 +157,8 @@ final class SettingsModel: ObservableObject {
 
     var monitor: SystemMonitor { manager.monitor }
     var agenda: AgendaMonitor { manager.agenda }
+    var nowPlaying: NowPlayingMonitor { manager.nowPlaying }
+    var lab: LabServer { manager.lab }
 
     // MARK: - Contas
 

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // Vida e cenário do Campo (SVG 1440×340):
 // `back`: catavento metálico (CPU + vento), cavalo correndo livre ao fundo e neblina suave ao amanhecer.
-// `mid`:  árvore solitária com balanço de corda e lampião (Agentes IA), cerca de madeira rústica, flores e andorinhas.
+// `mid`:  casa de campo rústica (chaminé pela CPU, janelas pela hora, lampião da varanda pelos Agentes IA, clique
+//         alterna as luzes), árvore solitária com balanço de corda e lampião, cerca de madeira rústica, flores e andorinhas.
 // `front`: tufos de capim balançando, flores/espigas sazonais, lebre saltando, sementes de dente-de-leão e vaga-lumes (Rede).
 import { computed, ref, watch } from 'vue'
 import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import {
+  FIELD_HOUSE_SCALE,
+  FIELD_HOUSE_X,
   groundY,
   makeFlowers,
   makeTufts,
@@ -17,6 +20,11 @@ import {
 } from './life'
 import { useRecurring, useSmoothAnimation } from './recurring'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasTree from './XmasTree.vue'
+import XmasWreath from './XmasWreath.vue'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -39,6 +47,14 @@ const props = defineProps<{
   /** Agentes IA: 'working' acende o lampião na árvore em amarelo quente fixo; 'waiting' pulsa em âmbar. */
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
+  /** Hora local (0 a 23): as janelas da casa apagam tarde da noite. */
+  hour?: number
+  /** Conta os cliques na casa (SkyScene): cada um avança as luzes (automático, todas acesas, apagadas). */
+  houseSignal?: number
 }>()
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
@@ -229,6 +245,50 @@ const swingAngle = computed(() => `${(2.5 + props.wind * 11).toFixed(1)}deg`)
 const treeLampOn = computed(() => props.night > 0.22 || props.agentState === 'working' || props.agentState === 'waiting')
 const treeLampColor = computed(() => (props.agentState === 'waiting' ? '#ffb340' : '#ffe294'))
 
+// ——— Casa de campo rústica (mid, à esquerda, atrás da cerca) ———
+const house = { x: FIELD_HOUSE_X, y: groundY('field', 1, FIELD_HOUSE_X)! + 4 }
+const houseWood = computed(() => mixHex(props.colors[1], '#9a6a44', 0.74 * (1 - props.night * 0.78)))
+const houseWoodDark = computed(() => mixHex(houseWood.value, '#2a1a10', 0.38))
+const houseRoof = computed(() => mixHex(props.colors[1], '#5b3a2a', 0.74 * (1 - props.night * 0.75)))
+const houseStone = computed(() => mixHex(props.colors[1], '#8d8780', 0.66 * (1 - props.night * 0.75)))
+const houseShutter = computed(() => mixHex(props.colors[1], '#46613f', 0.66 * (1 - props.night * 0.75)))
+const houseGlass = computed(() => mixHex(props.colors[1], '#c6dced', 0.55 * (1 - props.night * 0.8)))
+const housePuffs = Array.from({ length: 4 }, (_, k) => ({ r: 1 + k * 0.5, delay: k * 1.35 }))
+/** Floreiras nas janelas na primavera e no verão. */
+const houseFlowers = computed(() => !wintry.value && (props.season === 'spring' || props.season === 'summer'))
+
+/** Luzes da casa: o clique (modo interação) troca entre automático, todas acesas e apagadas. */
+type HouseLights = 'auto' | 'on' | 'off'
+const houseLights = ref<HouseLights>('auto')
+watch(
+  () => props.houseSignal,
+  (count, before) => {
+    if (count == null || count === before) return
+    houseLights.value = houseLights.value === 'auto' ? 'on' : houseLights.value === 'on' ? 'off' : 'auto'
+  },
+)
+/** Janela da sala, do quarto e do sótão: acendem uma a uma no anoitecer; tarde da noite só fica a da sala. */
+const houseWindows = computed(() => {
+  if (houseLights.value !== 'auto') return [0, 1, 2].map(() => houseLights.value === 'on')
+  const h = props.hour ?? 20
+  const late = h >= 23 || h < 5
+  return [0.18, 0.32, 0.46].map((threshold, i) => props.night > threshold && !(late && i > 0) && !(i === 2 && h >= 22))
+})
+const houseLit = computed(() => houseWindows.value.some(Boolean))
+
+/** Fumaça da chaminé: mais forte no inverno, à noite e com a CPU alta. */
+const houseSmoke = computed(() => {
+  if (props.cpu == null) return wintry.value || props.night > 0.45 ? 0.6 : 0.35
+  const base = wintry.value ? 0.3 : props.night > 0.45 ? 0.22 : 0.12
+  return Number(Math.min(0.92, base + cpuLoad.value * 0.7).toFixed(2))
+})
+
+/** Lampião da varanda: aceso à noite (se as luzes não foram apagadas); com agentes, acende e pulsa em âmbar quando esperam. */
+const porchLampOn = computed(
+  () => props.agentState === 'waiting' || props.agentState === 'working' || (props.night > 0.22 && houseLights.value !== 'off') || houseLights.value === 'on',
+)
+const porchLampColor = computed(() => (props.agentState === 'waiting' ? '#ffb340' : '#ffdf8e'))
+
 // Cerca de madeira rústica cruzando toda a tela acompanhando a curva da camada do meio
 const fencePosts = Array.from({ length: 40 }, (_, i) => {
   const x = -10 + i * 38
@@ -353,6 +413,100 @@ const fireflies = computed(() => {
 
   <!-- ========== MID (cerca rústica, árvore solitária + balanço + lampião, flores e andorinhas) ========== -->
   <template v-else-if="part === 'mid'">
+    <!-- Casa de campo rústica: toras, base de pedra, chaminé, varanda e floreiras (atrás da cerca) -->
+    <g class="field-house" :transform="`translate(${house.x} ${house.y}) scale(${sx * FIELD_HOUSE_SCALE} ${FIELD_HOUSE_SCALE})`">
+      <defs>
+        <radialGradient :id="`fhouse-glow-${uid}`">
+          <stop offset="0" stop-color="#ffcf7a" stop-opacity="0.55" />
+          <stop offset="1" stop-color="#ffcf7a" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient :id="`fhouse-porch-${uid}`">
+          <stop offset="0" :stop-color="porchLampColor" stop-opacity="0.75" />
+          <stop offset="0.55" :stop-color="porchLampColor" stop-opacity="0.2" />
+          <stop offset="1" :stop-color="porchLampColor" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <!-- Sombra de dia e luz das janelas no chão à noite -->
+      <ellipse v-if="night < 0.6" cx="2" cy="0.6" rx="23" ry="2.4" fill="#0b1020" :opacity="0.18 * (1 - night)" />
+      <ellipse v-if="houseLit && night > 0.25" cx="-6" cy="1.2" rx="20" ry="3.6" :fill="`url(#fhouse-glow-${uid})`" :opacity="Math.min(1, night * 1.3)" />
+
+      <!-- Fumaça da chaminé (CPU) -->
+      <g :opacity="houseSmoke" transform="translate(-9.3 -25)">
+        <circle
+          v-for="(p, k) in housePuffs"
+          :key="k"
+          class="steam-puff"
+          :r="(p.r * (0.85 + cpuLoad * 0.45)).toFixed(2)"
+          :fill="night > 0.5 ? '#a2acc2' : '#eef2f7'"
+          :style="{ '--dx': `${(5 + wind * 16).toFixed(1)}px`, animationDelay: `-${p.delay}s` }"
+        />
+      </g>
+      <!-- Chaminé de pedra -->
+      <rect x="-11" y="-24.6" width="3.4" height="10" :fill="houseStone" />
+      <rect x="-11.4" y="-25.4" width="4.2" height="1.1" :fill="houseWoodDark" />
+
+      <!-- Lenha empilhada -->
+      <g transform="translate(-19.2 -1.2)" :fill="houseWood">
+        <circle v-for="([lx, ly], i) in [[0, 0], [1.9, 0], [3.8, 0], [0.95, -1.6], [2.85, -1.6], [1.9, -3.2]]" :key="i" :cx="lx" :cy="ly" r="0.95" :stroke="houseWoodDark" stroke-width="0.25" />
+      </g>
+
+      <!-- Paredes de toras e base de pedra -->
+      <rect x="-14" y="-12" width="24" height="12" :fill="houseWood" />
+      <line v-for="ly in [-9.6, -7.2, -4.8, -2.4]" :key="ly" x1="-14" :y1="ly" x2="10" :y2="ly" :stroke="houseWoodDark" stroke-width="0.35" opacity="0.55" />
+      <rect x="-14.6" y="-1.8" width="25.2" height="1.8" :fill="houseStone" />
+
+      <!-- Varanda: piso, coluna e telhadinho -->
+      <rect x="10" y="-1.4" width="10.4" height="1.4" :fill="houseWoodDark" />
+      <line x1="19.6" y1="-8.7" x2="19.6" y2="-1.4" :stroke="houseWoodDark" stroke-width="0.9" />
+      <line x1="15" y1="-9.4" x2="15" y2="-1.4" :stroke="houseWoodDark" stroke-width="0.6" opacity="0.8" />
+      <path d="M9.4 -10.8 L20.8 -8.7 L20.8 -7.8 L9.4 -9.8 Z" :fill="houseRoof" />
+      <path v-if="wintry" d="M9.4 -10.8 L20.8 -8.7 L20.8 -8.2 L9.4 -10.2 Z" fill="#f3f7ff" :opacity="0.9 * (1 - night * 0.4)" />
+
+      <!-- Telhado em duas águas, com neve no inverno -->
+      <path d="M-17.2 -11.2 L-2 -22.6 L13.2 -11.2 Z" :fill="houseRoof" />
+      <path d="M-17.2 -11.2 L13.2 -11.2" :stroke="houseWoodDark" stroke-width="0.6" />
+      <path v-if="wintry" d="M-17.2 -11.2 L-2 -22.6 L13.2 -11.2 L11.2 -11.2 L-2 -20.9 L-15.2 -11.2 Z" fill="#f3f7ff" :opacity="0.92 * (1 - night * 0.4)" />
+      <!-- Janelinha redonda do sótão -->
+      <circle cx="-2" cy="-15.6" r="1.7" :fill="houseWindows[2] ? '#ffd98a' : houseGlass" :stroke="houseWoodDark" stroke-width="0.4" />
+
+      <!-- Janelas com venezianas (sala e quarto) -->
+      <g v-for="(wx, i) in [-11.6, -5]" :key="wx">
+        <rect :x="wx - 1.3" y="-8.8" width="1.1" height="4.2" :fill="houseShutter" />
+        <rect :x="wx + 4.6" y="-8.8" width="1.1" height="4.2" :fill="houseShutter" />
+        <rect :x="wx" y="-8.8" width="4.4" height="4.2" :fill="houseWindows[i] ? '#ffe194' : houseGlass" :opacity="houseWindows[i] ? 0.96 : 0.8" />
+        <line :x1="wx + 2.2" y1="-8.8" :x2="wx + 2.2" y2="-4.6" :stroke="houseWoodDark" stroke-width="0.4" />
+        <line :x1="wx" y1="-6.7" :x2="wx + 4.4" y2="-6.7" :stroke="houseWoodDark" stroke-width="0.4" />
+        <rect :x="wx - 0.3" y="-4.6" width="5" height="1" :fill="houseWoodDark" />
+        <g v-if="houseFlowers" :opacity="1 - night * 0.6">
+          <circle v-for="fx in [0.6, 1.8, 3, 4.2]" :key="fx" :cx="wx + fx" cy="-4.9" r="0.55" :fill="fx === 1.8 || fx === 4.2 ? '#f08aa5' : '#ffd166'" />
+        </g>
+      </g>
+
+      <!-- Porta de tábuas -->
+      <rect x="4" y="-7.8" width="4" height="7.8" :fill="houseWoodDark" />
+      <line x1="6" y1="-7.8" x2="6" y2="0" :stroke="houseWood" stroke-width="0.25" opacity="0.5" />
+      <circle cx="7.2" cy="-3.8" r="0.3" fill="#d9b25a" />
+
+      <!-- Lampião da varanda (Agentes IA) -->
+      <line x1="12.4" y1="-10.3" x2="12.4" y2="-8.6" :stroke="houseWoodDark" stroke-width="0.35" />
+      <g v-if="porchLampOn" class="porch-lamp" :class="agentState || 'idle'">
+        <circle cx="12.4" cy="-7.8" r="6.5" :fill="`url(#fhouse-porch-${uid})`" />
+        <circle cx="12.4" cy="-7.8" r="0.95" :fill="porchLampColor" />
+      </g>
+      <circle v-else cx="12.4" cy="-7.8" r="0.75" :fill="houseWoodDark" />
+      <!-- Música tocando no Mac: notas saindo pela janelinha do sótão -->
+      <MusicNotes v-if="music" :night="night" :x="-2" :y="-17.6" :seed="1" />
+      <!-- Natal: árvore na janela da sala, luzinhas no telhado e na varanda, guirlanda na porta -->
+      <template v-if="festive?.christmas">
+        <XmasTree :x="-9.4" :y="-4.7" :h="3.6" :night="night" />
+        <XmasLights :night="night" :x1="-17.2" :y1="-11.2" :x2="-2" :y2="-22.6" :sag="0.3" :count="7" :r="0.5" />
+        <XmasLights :night="night" :x1="-2" :y1="-22.6" :x2="13.2" :y2="-11.2" :sag="0.3" :count="7" :r="0.5" :seed="3" />
+        <XmasLights :night="night" :x1="9.4" :y1="-9.8" :x2="20.8" :y2="-7.8" :sag="0.6" :count="5" :r="0.45" :seed="1" />
+        <XmasWreath :x="6" :y="-5.6" :r="1.1" />
+      </template>
+    </g>
+
     <!-- Cerca de madeira rústica acompanhando o terreno -->
     <g class="field-fence" :stroke="fenceColor" stroke-linecap="round" fill="none">
       <polyline :points="fencePosts.map((p) => `${p.x},${p.y - 6.5}`).join(' ')" stroke-width="0.9" />
@@ -422,6 +576,11 @@ const fireflies = computed(() => {
         <g v-if="snowy" fill="#f1f6ff" :opacity="0.88 * (1 - night * 0.42)">
           <path d="M-24 -42 Q-14 -55 -4 -48 Q2 -60 12 -49 Q22 -52 25 -40 Q14 -45 6 -44 Q-4 -48 -14 -43 Z" />
         </g>
+      </template>
+      <!-- Natal: fios de luzinhas atravessando a copa -->
+      <template v-if="festive?.christmas">
+        <XmasLights :night="night" :x1="-26" :y1="-36" :x2="26" :y2="-34" :sag="2.6" :count="12" :r="0.75" />
+        <XmasLights :night="night" :x1="-18" :y1="-48" :x2="18" :y2="-47" :sag="2" :count="9" :r="0.75" :seed="2" />
       </template>
     </g>
 
@@ -529,8 +688,26 @@ const fireflies = computed(() => {
     transform: rotate(var(--a));
   }
 }
-.tree-lamp.waiting {
+.tree-lamp.waiting,
+.porch-lamp.waiting {
   animation: field-pulse 1.15s ease-in-out infinite;
+}
+.steam-puff {
+  opacity: 0;
+  animation: field-steam 5.4s ease-out infinite;
+}
+@keyframes field-steam {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(var(--dx), -22px) scale(1.7);
+    opacity: 0;
+  }
 }
 @keyframes field-pulse {
   50% {
@@ -665,6 +842,8 @@ const fireflies = computed(() => {
   .windpump-wheel,
   .tree-swing,
   .tree-lamp,
+  .porch-lamp,
+  .steam-puff,
   .horse-gallop,
   .horse-legs,
   .horse-tail,
@@ -679,6 +858,8 @@ const fireflies = computed(() => {
 :root.deskweb-reduce-motion .windpump-wheel,
 :root.deskweb-reduce-motion .tree-swing,
 :root.deskweb-reduce-motion .tree-lamp,
+:root.deskweb-reduce-motion .porch-lamp,
+:root.deskweb-reduce-motion .steam-puff,
 :root.deskweb-reduce-motion .horse-gallop,
 :root.deskweb-reduce-motion .horse-legs,
 :root.deskweb-reduce-motion .horse-tail,

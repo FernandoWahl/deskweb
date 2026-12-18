@@ -38,6 +38,10 @@ final class WallpaperManager {
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
     let weather = WeatherMonitor()
+    /// Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora).
+    let nowPlaying = NowPlayingMonitor()
+    /// Lab local da seção Desenvolvedor (Ajustes › Geral e Sobre).
+    let lab = LabServer()
     /// "Usar a localização do Mac": a cidade da página e dos papéis de parede segue o Mac.
     let location = LocationMonitor()
     /// Calendários e Lembretes do Mac, só com o ajuste ligado (pede permissão do macOS).
@@ -98,6 +102,9 @@ final class WallpaperManager {
         weather.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `weather`, sem recarregar
         }
+        nowPlaying.onUpdate = { [weak self] _ in
+            self?.refreshContexts() // `deskweb:change` com o novo `nowPlaying`
+        }
         location.onChange = { [weak self] in
             self?.applySystemSettings() // clima e foto da tela de bloqueio na nova cidade
             self?.refreshContexts()     // `deskweb:change` com a nova cidade, sem recarregar
@@ -144,6 +151,7 @@ final class WallpaperManager {
         // A agenda também é lida para reuniões e feriados da troca automática de perfis (sem ir para a página).
         agenda.apply(calendar: system.calendar || automation.needsCalendar, reminders: system.reminders, running: isEnabled)
         location.apply(wanted: isEnabled && store.followsLocation)
+        nowPlaying.apply(enabled: isEnabled && system.nowPlaying)
         let page = livePage
         energy.settings = page.energy
         if let id = page.wallpaperId, !id.isEmpty,
@@ -783,6 +791,9 @@ final class WallpaperManager {
         case .openShortcut(let instance):
             guard !isEditingWidgets else { return } // editando, o clique é para arrastar
             openShortcut(instance, on: id)
+        case .media(let command):
+            guard store.systemSettings.nowPlaying, !isEditingWidgets else { return }
+            nowPlaying.send(command)
         }
     }
 
@@ -812,7 +823,9 @@ final class WallpaperManager {
             calendar: layer == nil || !store.systemSettings.calendar ? nil : agenda.calendar,
             reminders: layer == nil ? nil : agenda.reminders,
             wallpaper: activeWallpaper,
-            accounts: layer == nil ? nil : Account.webLinks(store.accounts)
+            accounts: layer == nil ? nil : Account.webLinks(store.accounts),
+            // O que você ouve e assiste também é pessoal: mesma regra da agenda.
+            nowPlaying: layer == nil || !store.systemSettings.nowPlaying ? nil : nowPlaying.latest
         )
     }
 

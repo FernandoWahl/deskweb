@@ -1,4 +1,8 @@
+import { MockPlayer, mockAgents, mockCalendar, mockInbox, mockReminders, mockWeather, type MockContextOptions } from './mockContext'
 import type { DeskwebAPI, DockerContainer, DockerMetrics, SystemSnapshot } from './types'
+
+/** Um player só para a página: trocar a simulação (Mac sob carga, música) não volta a faixa para o começo. */
+let player: MockPlayer | null = null
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
@@ -89,10 +93,11 @@ export function mockSnapshot(alert = false): SystemSnapshot {
 }
 
 /**
- * Imita a ponte do DeskWeb no navegador comum (só em `npm run dev`): cria `window.deskweb`
+ * Imita a ponte do DeskWeb no navegador comum (só em `npm run dev`): cria `window.deskweb` com um contexto
+ * inventado (clima com previsão de 7 dias, agenda, lembretes, caixa de entrada e, se pedido, música e agentes)
  * e dispara `deskweb:system` a cada `interval` ms. Devolve a função que para a simulação.
  */
-export function installMock(win: Window = window, interval = 2000, alert = false): () => void {
+export function installMock(win: Window = window, interval = 2000, alert = false, extras: MockContextOptions = {}): () => void {
   const api: DeskwebAPI = {
     version: 'mock',
     screen: { id: 'MOCK-SCREEN', name: 'Navegador', index: 1 },
@@ -107,12 +112,34 @@ export function installMock(win: Window = window, interval = 2000, alert = false
       panelClock: true, panelCharts: true, panelAlerts: true,
     },
     system: mockSnapshot(alert),
+    weather: mockWeather(),
+    calendar: mockCalendar(),
+    reminders: mockReminders(),
+    inbox: mockInbox(),
+    agents: extras.agents ? mockAgents() : [],
+    nowPlaying: null,
+  }
+  if (extras.music) {
+    player ??= new MockPlayer()
+    api.nowPlaying = player.snapshot()
+    api.media = (action, position) => {
+      const ok = player!.command(action, position)
+      if (ok) changed()
+      return ok
+    }
   }
   win.deskweb = api
+  /** Manda o contexto de novo, como o app faz quando algo muda. */
+  const changed = () => {
+    if (player && extras.music) api.nowPlaying = player.snapshot()
+    win.dispatchEvent(new CustomEvent('deskweb:change', { detail: api }))
+  }
 
   const timer = win.setInterval(() => {
     api.system = mockSnapshot(alert)
     win.dispatchEvent(new CustomEvent('deskweb:system', { detail: api.system }))
+    // A faixa acabou e o player passou para a próxima: avisa a página.
+    if (player && extras.music && player.snapshot().title !== api.nowPlaying?.title) changed()
   }, interval)
   return () => win.clearInterval(timer)
 }

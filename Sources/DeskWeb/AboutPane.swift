@@ -4,6 +4,9 @@ import SwiftUI
 struct AboutPane: View {
     @ObservedObject var updates: UpdateChecker
     @ObservedObject var model: SettingsModel
+    @ObservedObject var lab: LabServer
+    @State private var taps = SecretTaps()
+    @State private var developerUnlocked = false
     @State private var opensAtLogin = LoginItem.isEnabled
     @State private var loginError: String?
 
@@ -17,6 +20,15 @@ struct AboutPane: View {
         VStack(spacing: 20) {
             VStack(spacing: 10) {
                 AppIcon(size: 72)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        // Easter egg: 4 cliques seguidos liberam a seção Desenvolvedor (Lab local).
+                        if taps.tap(), !lab.developerMode {
+                            withAnimation { lab.developerMode = true }
+                            NSSound(named: "Glass")?.play()
+                            developerUnlocked = true
+                        }
+                    }
                 Text("DeskWeb").font(.title2.bold())
                 Text("Versão \(AppInfo.version) · \(AppInfo.bundleID)").foregroundStyle(.secondary)
                 HStack(spacing: 4) {
@@ -98,11 +110,21 @@ struct AboutPane: View {
             }
             .frame(maxWidth: 520)
 
+            if lab.developerMode {
+                DeveloperSection(lab: lab)
+                    .transition(.opacity)
+            }
+
             Link(destination: URL(string: "https://github.com/\(UpdateChecker.repository)")!) {
                 Label("github.com/\(UpdateChecker.repository)", systemImage: "arrow.up.right.square")
             }
         }
         .frame(maxWidth: .infinity)
+        .alert("Modo desenvolvedor ligado", isPresented: $developerUnlocked) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("A seção Desenvolvedor apareceu no fim desta página, com o Lab local. Para tirá-la, use Esconder.")
+        }
     }
 
     private var updatesRow: some View {

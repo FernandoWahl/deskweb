@@ -23,13 +23,18 @@ import { compareSearch, frameSrc } from './compare'
 const DEFAULT_LOCATION = { lat: -23.55, lon: -46.63, city: 'São Paulo' }
 
 // ---- Ponte falsa do app (dados do Mac que mudam a cada 2 s) ----
-const alert = ref(new URLSearchParams(location.search).get('demo') === 'alert')
-let stopMock = installMock(window, 2000, alert.value)
+const startParams = new URLSearchParams(location.search)
+const alert = ref(startParams.get('demo') === 'alert')
+/** Música tocando no Mac (o player responde aos controles dos widgets) e agentes de IA na mesa. */
+const music = ref(startParams.get('music') === '1')
+const agents = ref(startParams.get('agents') === '1')
+let stopMock = installMock(window, 2000, alert.value, { music: music.value, agents: agents.value })
 const desk = createDeskweb(window)
-watch(alert, (value) => {
+watch([alert, music, agents], ([a, m, g]) => {
   stopMock()
-  stopMock = installMock(window, 2000, value)
+  stopMock = installMock(window, 2000, a, { music: m, agents: g })
   window.dispatchEvent(new CustomEvent('deskweb:system', { detail: window.deskweb!.system }))
+  window.dispatchEvent(new CustomEvent('deskweb:change', { detail: window.deskweb! }))
 })
 onBeforeUnmount(() => {
   stopMock()
@@ -85,7 +90,8 @@ const compareClimate = ref(params.get('cmpWeather') ?? 'storm')
 const compareTime = ref(params.get('cmpAt') ?? '')
 const climateChoices = CLIMATES.map((id) => ({ id, label: CLIMATE_TITLES[id] }))
 const frames = computed(() => {
-  const base = `?tab=wallpaper&wallpaper=${encodeURIComponent(wallpaperId.value)}${alert.value ? '&demo=alert' : ''}`
+  // As duas metades simulam o mesmo Mac (carga, música e agentes).
+  const base = `?tab=wallpaper&wallpaper=${encodeURIComponent(wallpaperId.value)}${alert.value ? '&demo=alert' : ''}${music.value ? '&music=1' : ''}${agents.value ? '&agents=1' : ''}`
   return {
     a: frameSrc(base, skySearch.value),
     b: frameSrc(base, compareSearch(skySearch.value, { climate: compareClimate.value, time: compareTime.value })),
@@ -135,13 +141,15 @@ async function record(seconds = 10) {
   }, 1000)
 }
 
-watch([tab, wallpaperId, widgetId, alert, plainBackground, skySearch, lockScreen, comparing, compareClimate, compareTime], () => {
+watch([tab, wallpaperId, widgetId, alert, music, agents, plainBackground, skySearch, lockScreen, comparing, compareClimate, compareTime], () => {
   if (embedded) return
   const next = new URLSearchParams()
   next.set('tab', tab.value)
   if (wallpaperId.value) next.set('wallpaper', wallpaperId.value)
   if (widgetId.value) next.set('widget', widgetId.value)
   if (alert.value) next.set('demo', 'alert')
+  if (music.value) next.set('music', '1')
+  if (agents.value) next.set('agents', '1')
   if (plainBackground.value) next.set('bg', 'plain')
   if (skySearch.value) next.set('sky', skySearch.value)
   if (lockScreen.value) next.set('lock', '1')
@@ -462,6 +470,8 @@ function toggleChoice(key: string, value: string, on: boolean) {
       <section class="block">
         <h4>Simulação</h4>
         <label class="row"><input v-model="alert" type="checkbox" /> Mac sob carga (CPU alta, bateria fraca)</label>
+        <label class="row" title="Faixa inventada com capa e minutagem; os controles dos widgets tocam, pausam, avançam e pulam"><input v-model="music" type="checkbox" /> Tocando música</label>
+        <label class="row" title="Um agente esperando resposta, um trabalhando e um pronto"><input v-model="agents" type="checkbox" /> Agentes de IA</label>
         <label class="row"><input v-model="reducedMotion" type="checkbox" /> Reduzir movimento</label>
         <label class="row"><input v-model="meetingCalm" type="checkbox" /> Em reunião (menos movimento)</label>
         <label v-if="tab === 'wallpaper'" class="row" :title="lockScreenReady ? '' : 'Este papel de parede não tem lockScreen no manifesto'">

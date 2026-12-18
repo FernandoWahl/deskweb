@@ -110,6 +110,10 @@ npm --prefix web run dev
 open http://localhost:5173/lab.html
 ```
 
+The app can also run the Lab by itself: 4 clicks on the icon in Settings › General and About unlock the **Developer** section, with **Keep the Lab running** and **Open the Lab** (also in the menu bar). The project folder comes from `scripts/build-app.sh`; the release build (`--universal`) carries none of this.
+
+The **Simulação** section has a complete made-up Mac: weather with a 7-day forecast (turn on **Clima ao vivo** in a sky), calendar, reminders and inbox, plus **Tocando música** (the widgets' controls play, pause, skip and seek) and **Agentes de IA**.
+
 For skies, the **Scene Debug** panel controls the time (with shortcuts for dawn, day, sunset, night and New Year's Eve), time speed, weather, season, place, moon and rare events. The **Simulation** section turns on Mac under load, reduced motion, meeting mode and lock screen.
 
 ![Lab: the mountain Sky at sunset, with the scene debug panel beside it](docs/images/lab-ceu.png)

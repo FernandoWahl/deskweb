@@ -148,6 +148,10 @@ if (r.ok) console.log((await r.json()).data)
 
 No modo interação os widgets recebem clique (0.29). Um `<a href="https://..." target="_blank">` abre no navegador, nunca dentro do papel de parede. No script, `window.deskweb.open(url)` abre um link (esquemas `http`, `https`, `mailto`, `tel`, `x-apple.systempreferences`, `ical`, `x-apple-reminderkit` e `message`) e `window.deskweb.openApp('com.apple.Calendar')` abre um app pelo id. Os dois só funcionam na página padrão. Para o widget inteiro abrir algo, use `open` no bloco `<widget>`.
 
+### Tocando agora: `deskweb.media`
+
+`window.deskweb.media(acao, posicao)` controla o que está tocando (precisa de Ajustes › Monitoramento › Tocando agora): `'play'`, `'pause'`, `'toggle'`, `'next'`, `'previous'` ou `'seek'` com a posição em segundos (`deskweb.media('seek', 90)`). O app tocando responde, e o novo estado chega em `context.nowPlaying`. Só na página padrão e no modo interação, como os cliques.
+
 ## Props: o que o widget recebe
 
 Declare as props com `defineProps(['size', 'options', 'system', 'context', 'format'])`. Tudo é reativo: o widget se atualiza sozinho a cada coleta do Monitoramento, ao mudar de tamanho e ao salvar as Opções.
@@ -199,6 +203,7 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `accounts` | Endereço de cada conta de Ajustes › Contas, por id: `{ "<id>": "https://empresa.kanbanize.com" }`. Só o endereço, nunca a chave; serve para montar links (o card, o MR) quando o widget usa uma conta. Também em `window.deskweb.accounts`. Só na página padrão; ausente em versões antigas. |
 | `reminders` | Lembretes por fazer, com prazo primeiro: `{ access, items: [{ id, title, due, dueTime, priority, list, color }] }`. `due` em ms ou `null`; `dueTime` diz se o prazo tem hora. `priority` segue o macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa. Mesmas regras de `calendar`. |
 | `inbox` | Avisos (cards) mandados ao DeskWeb por scripts, n8n e agentes, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
+| `nowPlaying` | Música ou vídeo tocando em qualquer app (Música, Spotify, YouTube no navegador…): `{ app: { name, bundleId }, title, artist, album, kind, playing, rate, duration, elapsed, elapsedAt, artwork, artworkWidth, artworkHeight }`. `kind` é `music` ou `video` (dedução pelo app e pela capa). `artwork` é a capa em `data:image/jpeg;base64,…` (até 320 px), pronta para `<img :src>`. A posição não chega a cada segundo: calcule com `elapsed + (Date.now() - elapsedAt) / 1000 * rate` enquanto `playing`, sem passar de `duration`. Precisa de Ajustes › Monitoramento › Tocando agora ligado; `null` sem nada tocando, desligado ou fora da página padrão; ausente em versões antigas. |
 
 ### `props.format`
 

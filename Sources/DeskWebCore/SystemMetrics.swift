@@ -259,13 +259,16 @@ public struct SystemSettings: Codable, Equatable {
     public var interval: Double       // segundos
     public var calendar: Bool
     public var reminders: Bool
+    /// "Tocando agora": música ou vídeo de qualquer app, com capa e controles. Desligado até a pessoa ligar.
+    public var nowPlaying: Bool
 
     public init(groups: Set<MetricGroup> = Set(MetricGroup.allCases), interval: Double = 2,
-                calendar: Bool = false, reminders: Bool = false) {
+                calendar: Bool = false, reminders: Bool = false, nowPlaying: Bool = false) {
         self.groups = groups
         self.interval = Self.intervals.contains(interval) ? interval : 2
         self.calendar = calendar
         self.reminders = reminders
+        self.nowPlaying = nowPlaying
     }
 
     public init(from decoder: Decoder) throws {
@@ -274,7 +277,8 @@ public struct SystemSettings: Codable, Equatable {
         let groups = names.map { Set($0.compactMap(MetricGroup.init(rawValue:))) } ?? Set(MetricGroup.allCases)
         self.init(groups: groups, interval: try c.decodeIfPresent(Double.self, forKey: .interval) ?? 2,
                   calendar: try c.decodeIfPresent(Bool.self, forKey: .calendar) ?? false,
-                  reminders: try c.decodeIfPresent(Bool.self, forKey: .reminders) ?? false)
+                  reminders: try c.decodeIfPresent(Bool.self, forKey: .reminders) ?? false,
+                  nowPlaying: try c.decodeIfPresent(Bool.self, forKey: .nowPlaying) ?? false)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -283,9 +287,10 @@ public struct SystemSettings: Codable, Equatable {
         try c.encode(interval, forKey: .interval)
         try c.encode(calendar, forKey: .calendar)
         try c.encode(reminders, forKey: .reminders)
+        try c.encode(nowPlaying, forKey: .nowPlaying)
     }
 
-    private enum CodingKeys: String, CodingKey { case groups, interval, calendar, reminders }
+    private enum CodingKeys: String, CodingKey { case groups, interval, calendar, reminders, nowPlaying }
 }
 
 // MARK: - Cálculos a partir de contadores

@@ -33,6 +33,11 @@ const context = {
   screen: { id: 'a', name: 'Tela', index: 0 },
   settings: { city: 'São Paulo', latitude: -23.55, longitude: -46.63 },
   weather: { temperature: 24.4, apparent: 26, code: 2, windSpeed: 12, windGusts: 20, isDay: true, rainRecently: false, updatedAt: '' },
+  interactive: true,
+  nowPlaying: {
+    app: { name: 'Música', bundleId: 'com.apple.Music' }, title: 'Canção de teste', artist: 'Banda', album: 'Disco', kind: 'music',
+    playing: true, rate: 1, duration: 240, elapsed: 60, elapsedAt: Date.now(), artwork: 'data:image/jpeg;base64,AAAA', artworkWidth: 320, artworkHeight: 320,
+  },
 }
 
 describe('galeria', () => {

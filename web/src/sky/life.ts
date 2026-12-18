@@ -18,11 +18,7 @@ export function seasonFor(date: Date, latitude: number): Season {
   return flip[north]
 }
 
-/** Fogos: de 31/12 às 23h50 até 1/1 às 0h40, na hora local. */
-export function isNewYear(date: Date): boolean {
-  const [m, d, h, min] = [date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()]
-  return (m === 11 && d === 31 && h === 23 && min >= 50) || (m === 0 && d === 1 && h === 0 && min < 40)
-}
+export { isNewYear } from './holidays'
 
 export interface Moments {
   /** Sol acima do horizonte. */
@@ -184,8 +180,12 @@ export function agentActivity(agents: readonly { state: string }[] | null | unde
 
 /** A cada quantos segundos de noite ativa acontece um sorteio. */
 export const UFO_CHECK_SECONDS = 600
-/** Chance por sorteio: 2,5% a cada 10 min ≈ 1 aparição a cada ~6h40 de noite ativa (1 ou 2 por semana). */
-export const UFO_CHANCE = 0.025
+/**
+ * Chance por sorteio: 0,4% a cada 10 min ≈ 1 aparição a cada ~42 h de noite fechada, ou seja, a cada 4 ou 5 noites
+ * inteiras com o Mac ligado (1 ou 2 por semana). Com 2,5% saía quase toda noite, e o círculo no trigo (30 h depois
+ * de cada visita) ficava sempre lá.
+ */
+export const UFO_CHANCE = 0.004
 
 export function shouldSpawnUfo(rand: () => number = Math.random): boolean {
   return rand() < UFO_CHANCE
@@ -226,14 +226,15 @@ export interface Burst {
 
 const FIREWORK_COLORS = ['#ffd36e', '#ff6b6b', '#7ee0ff', '#b48bff', '#8dff9a', '#ffffff']
 
-export function makeBurst(id: number, width: number, height: number, rand = Math.random): Burst {
+/** `far`: fogos ao longe (fora da cidade), menores e mais perto do horizonte. */
+export function makeBurst(id: number, width: number, height: number, rand = Math.random, far = false): Burst {
   const count = 18 + Math.floor(rand() * 10)
   return {
     id,
-    x: width * (0.15 + rand() * 0.7),
-    y: height * (0.12 + rand() * 0.3),
+    x: width * (0.1 + rand() * 0.8),
+    y: height * (far ? 0.24 + rand() * 0.2 : 0.12 + rand() * 0.3),
     color: FIREWORK_COLORS[Math.floor(rand() * FIREWORK_COLORS.length)]!,
-    radius: 60 + rand() * 70,
+    radius: far ? 34 + rand() * 40 : 60 + rand() * 70,
     sparks: Array.from({ length: count }, (_, k) => (360 / count) * k + rand() * 6),
   }
 }
@@ -312,6 +313,11 @@ export function makeHillFields(rand: () => number = seeded(31)): FieldPatch[] {
 
 /** Onde fica a fazenda: celeiro e casa na crista da colina do meio, no fim da estrada. */
 export const HILL_FARM_X = 900
+
+/** Casa de campo rústica no Campo: na camada do meio, à esquerda, atrás da cerca. */
+export const FIELD_HOUSE_X = 470
+/** Escala do desenho da casa (o clique usa a mesma caixa). */
+export const FIELD_HOUSE_SCALE = 1.9
 
 /** Estrada de terra subindo a encosta do meio até a fazenda: desce da crista aos poucos para a frente. */
 export function hillRoadPoints(from = 540, to = HILL_FARM_X - 18, depth = 44): { x: number; y: number }[] {

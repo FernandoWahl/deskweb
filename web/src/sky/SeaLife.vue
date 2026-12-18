@@ -5,6 +5,11 @@
 // `front` (bioluminescência nas ondas e espuma de arrebentação).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasTree from './XmasTree.vue'
+import XmasWreath from './XmasWreath.vue'
 import { seeded } from './geometry'
 import type { RareEventTrigger } from './debug'
 import type { CityAgentState, Moments, Season } from './life'
@@ -30,6 +35,10 @@ const props = defineProps<{
   traffic?: number
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
 }>()
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
@@ -323,6 +332,7 @@ watch(
       </defs>
       <!-- Halo quente suave envolvendo a casa à noite -->
       <ellipse v-if="night > 0.22" cx="0" cy="-4.5" rx="28" ry="18" :fill="`url(#house-glow-${uid})`" :opacity="Math.min(1, (night - 0.22) * 1.5)" />
+      <MusicNotes v-if="music" :night="night" :x="-4" :y="-14" :scale="1.6" :seed="5" />
       <rect x="-9.5" y="-9.5" width="19" height="9.5" :fill="houseWall" />
       <rect x="4.8" y="-16" width="2.6" height="6" :fill="houseWall" />
       <path d="M-11.2 -9.5 L0 -16.8 L11.2 -9.5 Z" :fill="houseRoof" />
@@ -340,6 +350,13 @@ watch(
         <path d="M-7.2 -3.2 L-3.4 -3.2 L-1.8 4.5 L-9.5 4.5 Z" :fill="`url(#win-spill-${uid})`" />
         <path d="M3.4 -3.2 L7.2 -3.2 L9.5 4.5 L1.8 4.5 Z" :fill="`url(#win-spill-${uid})`" />
       </g>
+      <!-- Natal: árvore na janela, luzinhas no telhado e guirlanda na porta -->
+      <template v-if="festive?.christmas">
+        <XmasTree :x="-5.3" :y="-3.3" :h="3.2" :night="night" />
+        <XmasLights :night="night" :x1="-11.2" :y1="-9.5" :x2="0" :y2="-16.8" :sag="0.3" :count="5" :r="0.42" />
+        <XmasLights :night="night" :x1="0" :y1="-16.8" :x2="11.2" :y2="-9.5" :sag="0.3" :count="5" :r="0.42" :seed="2" />
+        <XmasWreath :x="0" :y="-4" :r="0.9" />
+      </template>
       <g v-if="keeperSmoke" transform="translate(6.1 -16.8)" opacity="0.45">
         <circle
           v-for="k in 3"

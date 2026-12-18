@@ -26,6 +26,7 @@ export function skyOverrides(search: string): Record<string, unknown> {
   if (has('traffic')) out.trafficOverride = debug.traffic
   if (has('agents')) out.agentsOverride = debug.agents
   if (has('moon')) out.moonPhaseOverride = debug.moonPhase
+  if (has('holiday')) out.holidayOverride = debug.holiday
   if (has('landscape')) out.landscape = options.landscape
   if (has('season')) out.season = options.season
   if (has('weather')) out.weather = options.weather

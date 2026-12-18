@@ -18,6 +18,11 @@ import {
 import { litByCpu, type CityAgentState, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasWreath from './XmasWreath.vue'
+import { musicSpots } from './music'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -34,6 +39,10 @@ const props = defineProps<{
   traffic?: number
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
   bulletSignal?: number
   metroSignal?: number
   freightSignal?: number
@@ -135,6 +144,8 @@ const backWindows = computed(() =>
   stationData.windows.filter((w) => (props.cpu == null ? w.lit : litByCpu(w.rank, props.cpu)) || w.period > 0),
 )
 const windowsOpacity = computed(() => Math.min(1, props.night * 1.6))
+/** Prédios do fundo de onde saem notas quando toca música. */
+const musicWindows = musicSpots(stationData.windows, 3)
 
 const bullet = ref<RailRun | null>(null)
 let runId = 0
@@ -174,8 +185,8 @@ useRecurring(
   },
   () => {
     if (!metro.value) {
-      // No inverno à noite, pequena chance do Trem de Natal iluminado passar!
-      const xmas = wintry.value && props.night > 0.45 && Math.random() < 0.25
+      // No inverno ou na temporada de Natal (no Brasil é verão), à noite: chance do Trem de Natal iluminado passar!
+      const xmas = (wintry.value || props.festive?.christmas === true) && props.night > 0.45 && Math.random() < (props.festive?.christmas ? 0.45 : 0.25)
       spawnMetro(xmas ? 'christmas' : 'metro')
     }
   },
@@ -296,6 +307,10 @@ const controlTowerColor = computed(() => mixHex(props.colors[2], '#5a4a42', 0.58
 <template>
   <!-- ========== BACK (Janelas dos prédios + Viaduto Alto + Trem-Bala) ========== -->
   <template v-if="part === 'back'">
+    <!-- Música tocando no Mac: notas saindo da janela mais alta de alguns prédios -->
+    <template v-if="music">
+      <MusicNotes v-for="(spot, i) in musicWindows" :key="`mn-${i}`" :night="night" :x="spot.x" :y="spot.y" :sx="sx" :scale="1.6" :dir="i % 2 ? -1 : 1" :seed="i + 8" />
+    </template>
     <!-- Janelas acesas dos prédios de fundo (reagem à CPU) -->
     <g v-if="windowsOpacity > 0" class="station-back-windows" :opacity="windowsOpacity * 0.65">
       <rect
@@ -470,6 +485,11 @@ const controlTowerColor = computed(() => mixHex(props.colors[2], '#5a4a42', 0.58
       <!-- Frontão central com relógio da estação -->
       <path d="M-22 -34 Q0 -48 22 -34 L18 -26 L-18 -26 Z" :fill="stationSteel" />
       <circle cx="0" cy="-35" r="5.2" :fill="night > 0.22 ? '#fff4cf' : '#edf2fa'" :stroke="colors[2]" stroke-width="0.9" />
+      <!-- Natal: guirlanda em volta do relógio e luzinhas pelo arco de aço -->
+      <template v-if="festive?.christmas">
+        <XmasWreath :x="0" :y="-35" :r="6.6" />
+        <XmasLights :night="night" :x1="-130" :y1="-23" :x2="130" :y2="-23" :sag="-13.5" :count="28" :r="1" />
+      </template>
       <line x1="0" y1="-35" x2="0" y2="-38.2" stroke="#1e2430" stroke-width="0.8" stroke-linecap="round" />
       <line x1="0" y1="-35" x2="2.6" y2="-34" stroke="#1e2430" stroke-width="0.7" stroke-linecap="round" />
       <!-- Letreiro luminoso da estação -->

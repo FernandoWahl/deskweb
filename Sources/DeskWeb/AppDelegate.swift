@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         whatsNew.showIfUpdated()
         manager.gallery.start()
         manager.agents.start()
+        manager.lab.startIfWanted()
         MoveToApplications.offerIfNeeded()
 
         registerShortcuts()
@@ -65,6 +66,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .interactive: manager.toggleInteractive()
         case .settings: settings.show()
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        manager.lab.shutdown()
     }
 
     @objc private func screensChanged() {

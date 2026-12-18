@@ -16,6 +16,11 @@ import {
 import type { CityAgentState, Moments, Season } from './life'
 import { useRecurring } from './recurring'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasTree from './XmasTree.vue'
+import XmasWreath from './XmasWreath.vue'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -43,6 +48,10 @@ const props = defineProps<{
   /** Agentes IA: 'working' acende holofote verde-ciano na torre; 'waiting' pulsa sinalizador e lanterna em âmbar. */
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
 }>()
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
@@ -497,6 +506,14 @@ const fireflies = computed(() => {
         <circle cx="8.6" cy="-7.6" r="6.5" :fill="`url(#fporch-${uid})`" />
         <circle cx="8.6" cy="-7.6" r="1.15" :fill="porchLampColor" />
       </g>
+      <MusicNotes v-if="music" :night="night" :x="-4" :y="-16" :scale="1.3" :dir="-1" :seed="4" />
+      <!-- Natal: árvore na janela, luzinhas no telhado e guirlanda na porta -->
+      <template v-if="festive?.christmas">
+        <XmasTree :x="-4.3" :y="-3.4" :h="3.8" :night="night" />
+        <XmasLights :night="night" :x1="-13.5" :y1="-10.5" :x2="0" :y2="-19.5" :sag="0.3" :count="6" :r="0.45" />
+        <XmasLights :night="night" :x1="0" :y1="-19.5" :x2="13.5" :y2="-10.5" :sag="0.3" :count="6" :r="0.45" :seed="2" />
+        <XmasWreath :x="5.2" :y="-4.6" :r="1" />
+      </template>
     </g>
 
     <!-- Fogueira na clareira (reage diretamente à CPU) -->

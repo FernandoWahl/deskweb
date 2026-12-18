@@ -110,6 +110,10 @@ npm --prefix web run dev
 open http://localhost:5173/lab.html
 ```
 
+O app também roda o Lab sozinho: 4 cliques no ícone em Ajustes › Geral e Sobre liberam a seção **Desenvolvedor**, com **Manter o Lab ativo** e **Abrir o Lab** (que também aparece no menu da barra). A pasta do projeto vem do `scripts/build-app.sh`; o build do release (`--universal`) não leva nada disso.
+
+A seção **Simulação** tem um Mac inventado completo: clima com previsão de 7 dias (ligue **Clima ao vivo** no céu), agenda, lembretes e caixa de entrada, mais **Tocando música** (os controles dos widgets tocam, pausam, avançam e pulam) e **Agentes de IA**.
+
 Nos céus, o painel **Debug da Cena** controla a hora (com atalhos para aurora, dia, pôr do sol, noite e Réveillon), a velocidade do tempo, o clima, a estação, o lugar, a lua e os eventos raros. A seção **Simulação** liga Mac sob carga, menos movimento, modo reunião e tela de bloqueio.
 
 ![Lab: Céu das montanhas no pôr do sol, com o painel de debug da cena ao lado](docs/images/lab-ceu.png)

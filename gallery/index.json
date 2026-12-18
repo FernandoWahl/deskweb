@@ -1275,6 +1275,114 @@
         }
       },
       "preview": "previews/caixa-de-entrada.png"
+    },
+    {
+      "id": "tocando-agora",
+      "name": "Tocando agora",
+      "description": "Música ou vídeo tocando no Mac, com capa, tempo e controles",
+      "category": "mac",
+      "version": "1.0",
+      "file": "tocando-agora.widget.vue",
+      "icon": "play.circle",
+      "size": [
+        3,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Now Playing",
+          "description": "Music or video playing on the Mac, with artwork, time and controls"
+        },
+        "es": {
+          "name": "Reproduciendo",
+          "description": "Música o video que suena en el Mac, con portada, tiempo y controles"
+        }
+      },
+      "preview": "previews/tocando-agora.png"
+    },
+    {
+      "id": "capa",
+      "name": "Capa",
+      "description": "A capa do que está tocando ocupando o widget; no modo interação, título e controles por cima",
+      "category": "mac",
+      "version": "1.0",
+      "file": "capa.widget.vue",
+      "icon": "photo",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Artwork",
+          "description": "The artwork of what's playing filling the widget; in interaction mode, title and controls on top"
+        },
+        "es": {
+          "name": "Portada",
+          "description": "La portada de lo que suena ocupando el widget; en el modo interacción, título y controles encima"
+        }
+      },
+      "preview": "previews/capa.png"
+    },
+    {
+      "id": "mini-player",
+      "name": "Mini player",
+      "description": "Uma faixa fina com o que está tocando, o progresso e o botão de tocar e pausar",
+      "category": "mac",
+      "version": "1.0",
+      "file": "mini-player.widget.vue",
+      "icon": "music.note",
+      "size": [
+        4,
+        1
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Mini player",
+          "description": "A thin strip with what's playing, the progress and the play/pause button"
+        },
+        "es": {
+          "name": "Mini reproductor",
+          "description": "Una franja fina con lo que suena, el progreso y el botón de reproducir y pausar"
+        }
+      },
+      "preview": "previews/mini-player.png"
+    },
+    {
+      "id": "vinil",
+      "name": "Vinil",
+      "description": "A capa num disco que gira enquanto toca; arraste a agulha para pular",
+      "category": "mac",
+      "version": "1.0",
+      "file": "vinil.widget.vue",
+      "icon": "opticaldisc",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Vinyl",
+          "description": "The artwork on a record that spins while playing; drag the needle to skip"
+        },
+        "es": {
+          "name": "Vinilo",
+          "description": "La portada en un disco que gira mientras suena; arrastra la aguja para saltar"
+        }
+      },
+      "preview": "previews/vinil.png"
     }
   ]
 }

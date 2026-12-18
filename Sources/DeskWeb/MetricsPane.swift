@@ -6,6 +6,7 @@ struct MetricsPane: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var monitor: SystemMonitor
     @ObservedObject var agenda: AgendaMonitor
+    @ObservedObject var nowPlaying: NowPlayingMonitor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -76,7 +77,80 @@ struct MetricsPane: View {
             }
 
             AgendaSection(model: model, agenda: agenda)
+            NowPlayingSection(model: model, monitor: nowPlaying)
         }
+    }
+}
+
+/// Música ou vídeo tocando em qualquer app, com capa, minutagem e controles. Desligado por padrão: é pessoal.
+private struct NowPlayingSection: View {
+    @ObservedObject var model: SettingsModel
+    @ObservedObject var monitor: NowPlayingMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "Tocando agora")
+            Card {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "play.circle")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 26)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Tocando agora").fontWeight(.semibold)
+                        Text("Música ou vídeo de qualquer app (Música, Spotify, YouTube no navegador…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        status
+                    }
+                    Spacer()
+                    Toggle(isOn: $model.metrics.nowPlaying) { Text("Tocando agora") }
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+                .padding(14)
+            }
+            Label("Vai para a página padrão em window.deskweb.nowPlaying, com a mesma regra da agenda. O macOS não oferece isso a outros apps: o DeskWeb lê pelo perl do sistema, e uma atualização do macOS pode impedir.", systemImage: "lock")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        switch monitor.status {
+        case .off:
+            if model.metrics.nowPlaying {
+                Text("Clique em Salvar para começar.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        case .starting:
+            Text("Iniciando…")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        case .running:
+            Text(verbatim: summary)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.tertiary)
+        case .unavailable(let message):
+            Text(verbatim: message)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var summary: String {
+        guard let playing = monitor.latest, let title = playing.title else {
+            return String(localized: "agora: nada tocando", bundle: .ui)
+        }
+        let who = [playing.artist, playing.app?.name].compactMap { $0 }.joined(separator: " · ")
+        let state = playing.playing ? String(localized: "tocando", bundle: .ui) : String(localized: "em pausa", bundle: .ui)
+        return String(localized: "agora: \(title) — \(who) (\(state))", bundle: .ui)
     }
 }
 

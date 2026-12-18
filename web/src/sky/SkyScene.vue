@@ -9,7 +9,7 @@ import { forcedMoonTime, moonPlacement, sunPlacement, tracePath, tracePoints } f
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
-import { moonVisibility } from './moonlight'
+import { moonVisibility, moonlightLevel, moonlit } from './moonlight'
 import ShootingStars from './ShootingStars.vue'
 import SkyLandscape, { type Reflection } from './SkyLandscape.vue'
 import { DEFAULT_LANDSCAPE, silhouettes, type Landscape } from './landscapes'
@@ -18,6 +18,7 @@ import { moonIlluminationForAngle, type RareEventTrigger } from './debug'
 import { mixHex } from './scene'
 import LandLife from './LandLife.vue'
 import SkyLife from './SkyLife.vue'
+import { festiveFor, type HolidayOverride } from './holidays'
 import SkyWeather from './SkyWeather.vue'
 import ValleyMist from './ValleyMist.vue'
 import { valleyMist } from './mist'
@@ -33,7 +34,7 @@ import AuroraSky from './AuroraSky.vue'
 import { auroraIntensity, auroraVisibility, useAurora } from './aurora'
 import DesertSky from './DesertSky.vue'
 import { desertCover, desertSky, desertWeather } from './desert'
-import { FIREFLIES_BY_SEASON, agentActivity, isNewYear, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
+import { FIREFLIES_BY_SEASON, agentActivity, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
 import { classifyWeather, weatherSummary } from './weather'
 import ForecastTimeline from './ForecastTimeline.vue'
 import { snapshotAt, timelineDays, timelineHours } from './forecast'
@@ -73,6 +74,10 @@ const props = withDefaults(
     agentsOverride?: CityAgentState | null
     moonPhaseOverride?: number | null
     rareEvent?: RareEventTrigger | null
+    /** Datas comemorativas (Natal, Réveillon...): opção do papel de parede, ligada por padrão. */
+    holidays?: boolean
+    /** Debug da Cena (`?holiday=`): força uma data ou nenhuma. */
+    holidayOverride?: HolidayOverride | null
     /** No modo interação, troca a nota do rodapé por um botão que abre a régua da previsão de 7 dias. */
     forecastTimeline?: boolean
   }>(),
@@ -96,6 +101,8 @@ const props = withDefaults(
     agentsOverride: null,
     moonPhaseOverride: null,
     rareEvent: null,
+    holidays: true,
+    holidayOverride: null,
     forecastTimeline: false,
   },
 )
@@ -152,6 +159,8 @@ onBeforeUnmount(() => {
 })
 
 const { context, system } = useDeskweb()
+/** Música ou vídeo tocando no Mac (Ajustes › Monitoramento › Tocando agora): notas saem das casas e dos prédios. */
+const music = computed(() => context.value?.nowPlaying?.playing === true)
 
 // ——— Previsão na régua (só onde o papel de parede pede, e só no modo interação) ———
 const forecastHours = computed(() =>
@@ -194,6 +203,8 @@ const trainSignal = ref(0)
 const bulletSignal = ref(0)
 const metroSignal = ref(0)
 const freightSignal = ref(0)
+/** Cliques na casa do Campo (cada um avança as luzes: automático, todas acesas, apagadas). */
+const fieldHouseSignal = ref(0)
 
 const stars = makeStars()
 /**
@@ -241,6 +252,8 @@ const moonPoint = computed(() => moonPlace.value.point)
 const moonSeen = computed(() => moonVisibility(sky.value.sunAltitude, moonIllumination.value))
 const moonOpacity = computed(() => moonSeen.value.night * veil.value * moonPlace.value.visible)
 const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value * moonPlace.value.visible)
+/** Luar (0 a 1): lua cheia no alto clareia a paisagem e abre o caminho de luz na água. */
+const moonLight = computed(() => moonlightLevel(moonOpacity.value, moonIllumination.value, moonSky.value.moon.altitude))
 
 // ——— Clima ———
 const weatherScene = computed(() => {
@@ -308,8 +321,9 @@ const groundCover = computed(() => {
   if (desert.value) return desert.value.frost ? 'frost' : null
   return effects.value?.snow ? 'snow' : effects.value?.frost ? 'frost' : null
 })
-/** Céu carregado escurece a paisagem (de dia; à noite ela já é escura). */
-const landColors = computed(() => {
+/** Céu carregado escurece a paisagem (de dia; à noite ela já é escura); o luar clareia de noite. */
+const landColors = computed(() => moonlit(baseLandColors.value, moonLight.value))
+const baseLandColors = computed(() => {
   if (desert.value) return desertLand(colors.value.mountains, desert.value)
   const dim = (effects.value?.overcast ?? 0) * 0.35 * (1 - nightLevel.value)
   const base = dim > 0 ? (colors.value.mountains.map((c) => mixHex(c, '#4b525e', dim)) as [string, string, string]) : colors.value.mountains
@@ -365,7 +379,8 @@ const weatherText = computed(() => (props.weatherInfo && weatherScene.value ? we
 // ——— Vida nos biomas ———
 const season = computed(() => props.season ?? seasonFor(now.value, props.location.lat))
 const moments = computed(() => momentsFor(sky.value.sunAltitude, sky.value.morning))
-const newYear = computed(() => isNewYear(now.value))
+const festive = computed(() => festiveFor(now.value, props.holidays, props.holidayOverride ?? 'auto'))
+const newYear = computed(() => festive.value.newYear)
 /** Sem clima, uma brisa leve balança o capim e gira o moinho. */
 const wind = computed(() => effects.value?.wind ?? 0.15)
 /** Rajada: uma para a cena toda (chuva, folhas, capim, árvores e moinho juntos). */
@@ -405,6 +420,8 @@ const sunX = computed(() => (sunPoint.value && sky.value.sunAltitude > -2 ? (sun
 const layers = computed(() => silhouettes(props.landscape))
 const sunForWeather = computed(() => (sunPoint.value ? { x: sunPoint.value.x, y: sunPoint.value.y, altitude: sky.value.sunAltitude } : null))
 const lifeProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   landscape: props.landscape,
   layers: layers.value,
   colors: landColors.value,
@@ -427,6 +444,8 @@ const lifeProps = computed(() => ({
   puddles: !!effects.value && (effects.value.rain > 0 || effects.value.rainbow || afterRain.value),
 }))
 const dunesProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   layers: layers.value,
   colors: landColors.value,
   night: nightLevel.value,
@@ -444,6 +463,8 @@ const dunesProps = computed(() => ({
   sunX: sunX.value,
 }))
 const seaProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -461,6 +482,8 @@ const seaProps = computed(() => ({
   rareEvent: props.rareEvent,
 }))
 const forestProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -481,6 +504,8 @@ const forestProps = computed(() => ({
   rareEvent: props.rareEvent,
 }))
 const lakeProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -498,6 +523,8 @@ const lakeProps = computed(() => ({
   rareEvent: props.rareEvent,
 }))
 const fieldProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -512,6 +539,8 @@ const fieldProps = computed(() => ({
   traffic: traffic.value,
   agentState: agentState.value,
   rareEvent: props.rareEvent,
+  hour: now.value.getHours(),
+  houseSignal: fieldHouseSignal.value,
 }))
 // Aurora boreal (só no Glaciar): rara, com a noite fechada; o menu de debug chama uma na hora.
 const aurora = useAurora({
@@ -526,6 +555,8 @@ const auroraLevel = computed(() =>
     : 0,
 )
 const glacierProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -542,6 +573,8 @@ const glacierProps = computed(() => ({
   rareEvent: props.rareEvent,
 }))
 const stationProps = computed(() => ({
+  music: music.value && !paused.value,
+  festive: festive.value,
   colors: landColors.value,
   night: nightLevel.value,
   moments: moments.value,
@@ -568,7 +601,8 @@ const reflection = computed<Reflection | null>(() => {
   }
   if (moonPoint.value && moonOpacity.value > 0) {
     const light = Math.max(0.2, moonIllumination.value)
-    return { x: moonPoint.value.x / w, color: '#dfe6ff', strength: 0.45 * light * moonOpacity.value }
+    // Lua cheia no alto: o caminho de luz fica forte; lua fina ou baixa, só um rastro fraco.
+    return { x: moonPoint.value.x / w, color: '#dfe6ff', strength: (0.45 + 0.45 * moonLight.value) * light * moonOpacity.value, moon: true }
   }
   return null
 })
@@ -707,6 +741,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
 
     <SkyLandscape
       :landscape="landscape"
+      :music="music && !paused"
+      :festive="festive"
+      :moonlight="moonLight"
       :colors="landColors"
       :night="colors.stars"
       :reflection="reflection"
@@ -725,6 +762,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       @call-bullet="bulletSignal++"
       @call-metro="metroSignal++"
       @call-freight="freightSignal++"
+      @touch-house="fieldHouseSignal++"
     >
       <template #back><ValleyMist part="back" :level="mist" :night="nightLevel" :sun-altitude="sky.sunAltitude" /><LandLife part="back" v-bind="lifeProps" /><DunesLife v-if="desert" part="back" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="back" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="back" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="back" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="back" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="back" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="back" v-bind="glacierProps" /></template>
       <template #mid><ValleyMist part="mid" :level="mist" :night="nightLevel" :sun-altitude="sky.sunAltitude" /><LandLife part="mid" v-bind="lifeProps" /><DunesLife v-if="desert" part="mid" v-bind="dunesProps" /><SeaLife v-if="landscape === 'sea'" part="mid" v-bind="seaProps" /><ForestLife v-if="landscape === 'forest'" part="mid" v-bind="forestProps" /><LakeLife v-if="landscape === 'lake'" part="mid" v-bind="lakeProps" /><FieldLife v-if="landscape === 'field'" part="mid" v-bind="fieldProps" /><StationLife v-if="landscape === 'station'" part="mid" v-bind="stationProps" /><GlacierLife v-if="landscape === 'glacier'" part="mid" v-bind="glacierProps" /></template>
@@ -738,6 +776,9 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
       :night="nightLevel"
       :season="season"
       :new-year="newYear"
+      :festive="festive"
+      :now="now"
+      :moon="moonPoint && moonDiscOpacity > 0.2 ? moonPoint : null"
       :wet="wet"
       :gust="gust"
       :hour="now.getHours()"
@@ -769,6 +810,8 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
 
     <header v-if="showClock || showDate || showPlace || contextLabel" class="head">
       <p v-if="showClock" class="time">{{ time.time }}<small v-if="time.period" class="period">{{ time.period }}</small></p>
+      <p v-if="festive.countdown !== null" class="countdown" aria-live="polite">{{ festive.countdown }}</p>
+      <p v-else-if="festive.happyNewYear" class="countdown happy">{{ t('Feliz Ano Novo!') }}</p>
       <p v-if="showDate" class="date">{{ date }}</p>
       <p v-if="showPlace" class="place">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -936,6 +979,28 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
   font-weight: 200;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
+}
+/* Contagem regressiva do último minuto do ano e "Feliz Ano Novo!" logo depois da meia-noite. */
+.countdown {
+  margin: 0.1em 0 0.2em;
+  font-size: clamp(32px, 5vw, 72px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ffe7a0;
+  text-shadow: 0 0 18px rgba(255, 200, 90, 0.65);
+  animation: countdown-pulse 1s ease-out infinite;
+}
+.countdown.happy {
+  font-size: clamp(24px, 3.4vw, 48px);
+  animation: none;
+}
+@keyframes countdown-pulse {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 .date {
   margin-top: 10px !important;

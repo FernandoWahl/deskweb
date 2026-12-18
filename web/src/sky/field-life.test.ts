@@ -18,12 +18,15 @@ function mountField(
     cpu?: number | null
     traffic?: number
     agentState?: CityAgentState
+    hour?: number
+    music?: boolean
   } = {},
 ) {
   const cpu = ref<number | null>(opts.cpu ?? null)
   const traffic = ref<number>(opts.traffic ?? 0.25)
   const agentState = ref<CityAgentState>(opts.agentState ?? 'idle')
   const rareEvent = ref<RareEventTrigger | null>(null)
+  const houseSignal = ref(0)
   const el = document.createElement('div')
   const app = createApp({
     render: () =>
@@ -42,11 +45,14 @@ function mountField(
           traffic: traffic.value,
           agentState: agentState.value,
           rareEvent: rareEvent.value,
+          hour: opts.hour ?? 20,
+          houseSignal: houseSignal.value,
+          music: opts.music ?? false,
         }),
       ]),
   })
   app.mount(el)
-  return { el, cpu, traffic, agentState, rareEvent, unmount: () => app.unmount() }
+  return { el, cpu, traffic, agentState, rareEvent, houseSignal, unmount: () => app.unmount() }
 }
 
 describe('Campo (FieldLife)', () => {
@@ -114,5 +120,45 @@ describe('Campo (FieldLife)', () => {
     expect(el.querySelector('.field-dandelions')).not.toBeNull()
 
     unmount()
+  })
+
+  it('casa de campo: janelas pela hora, clique alterna as luzes e lampião sinaliza agente esperando', async () => {
+    const lit = (el: HTMLElement) => [...el.querySelectorAll('.field-house rect, .field-house circle')].filter((n) => ['#ffe194', '#ffd98a'].includes(n.getAttribute('fill') ?? '')).length
+    const { el, houseSignal, agentState, unmount } = mountField('mid', { night: 1, moments: NIGHT, hour: 20 })
+    expect(el.querySelector('.field-house')).not.toBeNull()
+    expect(lit(el)).toBe(3) // sala, quarto e sótão no começo da noite
+
+    houseSignal.value++ // todas acesas
+    await nextTick()
+    expect(lit(el)).toBe(3)
+    houseSignal.value++ // apagadas
+    await nextTick()
+    expect(lit(el)).toBe(0)
+    expect(el.querySelector('.field-house .porch-lamp')).toBeNull()
+
+    agentState.value = 'waiting'
+    await nextTick()
+    expect(el.querySelector('.field-house .porch-lamp.waiting')).not.toBeNull()
+
+    houseSignal.value++ // volta ao automático
+    await nextTick()
+    expect(lit(el)).toBe(3)
+    unmount()
+  })
+
+  it('casa de campo: tarde da noite só a janela da sala fica acesa', () => {
+    const { el, unmount } = mountField('mid', { night: 1, moments: NIGHT, hour: 23 })
+    const lit = [...el.querySelectorAll('.field-house rect, .field-house circle')].filter((n) => ['#ffe194', '#ffd98a'].includes(n.getAttribute('fill') ?? ''))
+    expect(lit).toHaveLength(1)
+    unmount()
+  })
+
+  it('notas musicais saem da casa só enquanto toca música', () => {
+    const quiet = mountField('mid')
+    expect(quiet.el.querySelector('.field-house .music-notes')).toBeNull()
+    quiet.unmount()
+    const playing = mountField('mid', { music: true })
+    expect(playing.el.querySelectorAll('.field-house .music-notes .mn-note')).toHaveLength(4)
+    playing.unmount()
   })
 })

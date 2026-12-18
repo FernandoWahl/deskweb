@@ -501,11 +501,44 @@ export interface DeskContext {
   wallpaper?: WallpaperPageDefinition | null
   /** Endereço de cada conta de Ajustes › Contas, por id, sem a chave. Só na página padrão; versões antigas não mandam. */
   accounts?: Record<string, string> | null
+  /** Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora). null desligado, sem nada tocando ou fora da página padrão. */
+  nowPlaying?: NowPlaying | null
 }
+
+/**
+ * O que está tocando no Mac, de qualquer app. A posição não chega a cada segundo: calcule com
+ * `nowPlayingPosition(np)` (ou `elapsed + (Date.now() - elapsedAt) / 1000 * rate` enquanto `playing`).
+ */
+export interface NowPlaying {
+  app?: { name: string; bundleId?: string | null } | null
+  title?: string | null
+  artist?: string | null
+  album?: string | null
+  /** Dedução pelo app e pelo formato da capa: o macOS não diz. */
+  kind: 'music' | 'video'
+  playing: boolean
+  /** 1 tocando, 0 em pausa. */
+  rate: number
+  /** Segundos; ausente em transmissão ao vivo. */
+  duration?: number | null
+  /** Posição em segundos no momento `elapsedAt`. */
+  elapsed?: number | null
+  /** Milissegundos desde 1970, como `Date.now()`. */
+  elapsedAt?: number | null
+  /** `data:image/jpeg;base64,...`, até 320 px. */
+  artwork?: string | null
+  artworkWidth?: number | null
+  artworkHeight?: number | null
+}
+
+/** `deskweb.media`: comandos para o que está tocando. `seek` leva a posição em segundos. */
+export type MediaAction = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'seek'
 
 export interface DeskwebAPI extends DeskContext {
   version: string
   system: SystemSnapshot
+  /** Controla o que está tocando; false fora do DeskWeb. Versões antigas não têm. */
+  media?: (action: MediaAction, position?: number) => boolean
 }
 
 declare global {
