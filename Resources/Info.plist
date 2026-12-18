@@ -7,7 +7,7 @@
     <key>CFBundleIdentifier</key><string>me.fwahl.deskweb</string>
     <key>CFBundleExecutable</key><string>DeskWeb</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.27.0</string>
+    <key>CFBundleShortVersionString</key><string>0.30.0</string>
     <key>CFBundleVersion</key><string>13</string>
     <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
     <key>CFBundleLocalizations</key>
