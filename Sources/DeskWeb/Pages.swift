@@ -65,6 +65,16 @@ enum Pages {
             enumerable: false,
             value: function (id) { return post({ type: 'openApp', id: String(id || '') }); }
           });
+          // deskweb.media(acao, posicao): controla o que está tocando (Ajustes › Monitoramento › Tocando agora).
+          // acao: 'play', 'pause', 'toggle', 'next', 'previous' ou 'seek' (com a posição em segundos).
+          Object.defineProperty(api, 'media', {
+            enumerable: false,
+            value: function (action, position) {
+              var message = { type: 'media', action: String(action || '') };
+              if (typeof position === 'number' && isFinite(position)) message.position = position;
+              return post(message);
+            }
+          });
           window.deskweb = api;
         })();
         """

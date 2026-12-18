@@ -109,6 +109,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        if manager.lab.developerMode {
+            menu.addItem(ActionItem(String(localized: "Abrir o Lab", bundle: .ui)) { [weak self] in self?.manager.lab.open() })
+        }
         menu.addItem(ActionItem(String(localized: "Ajustes…", bundle: .ui), shortcut: .settings) { [weak self] in self?.openSettings(nil) })
         menu.addItem(ActionItem(String(localized: "O que há de novo…", bundle: .ui)) { [weak self] in self?.whatsNew() })
         menu.addItem(ActionItem(String(localized: "Sair do DeskWeb", bundle: .ui), key: "q") { NSApp.terminate(nil) })

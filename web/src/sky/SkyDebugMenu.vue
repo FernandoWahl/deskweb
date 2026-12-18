@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MoonPhase } from 'astronomy-engine'
 import { phaseName } from './astro'
-import { RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, TEST_PLACES, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
+import { HOLIDAY_OVERRIDES } from './holidays'
+import { FESTIVE_EVENTS, RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, TEST_PLACES, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
 import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
 import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
 import MoonDisc from './MoonDisc.vue'
@@ -28,7 +29,7 @@ const activeLandscape = computed<Landscape>(
   () => props.landscape ?? parseLandscape(params.value.get('landscape')) ?? DEFAULT_LANDSCAPE,
 )
 /** Efeitos da cena (qualquer paisagem) e depois os eventos raros da paisagem. */
-const rareEvents = computed(() => [...SCENE_EFFECTS, ...RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value]])
+const rareEvents = computed(() => [...SCENE_EFFECTS, ...FESTIVE_EVENTS, ...RARE_EVENTS_BY_LANDSCAPE[activeLandscape.value]])
 const activeClimate = computed(() => parseClimate(params.value.get('weather')) ?? '')
 /** Lugar de teste escolhido (pela latitude na URL); vazio = o lugar do app. */
 const activePlace = computed(() => TEST_PLACES.find((p) => String(p.lat) === params.value.get('lat'))?.id ?? '')
@@ -90,7 +91,7 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyear') {
+function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyear' | 'christmas') {
   const day = todayISO()
   switch (kind) {
     case 'now':
@@ -109,7 +110,11 @@ function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyea
       apply({ at: `${day}T21:30` })
       break
     case 'newyear':
-      apply({ at: `${new Date().getFullYear()}-12-31T23:55` })
+      apply({ at: `${new Date().getFullYear()}-12-31T23:58:30`, speed: '1' }) // o relógio anda: contagem e fogos
+      break
+    case 'christmas':
+      // Noite de Natal perto da meia-noite: o Papai Noel passa com certeza.
+      apply({ at: `${new Date().getFullYear()}-12-24T23:35`, speed: '1' })
       break
   }
 }
@@ -284,6 +289,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <button type="button" class="chip-btn" @click="setTimePreset('dusk')">Pôr do sol</button>
           <button type="button" class="chip-btn" @click="setTimePreset('night')">Noite</button>
           <button type="button" class="chip-btn" @click="setTimePreset('newyear')">Réveillon</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('christmas')">Natal</button>
         </div>
         <div class="row-inline">
           <span class="sub-label">Velocidade</span>
@@ -319,6 +325,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <select id="sky-debug-place" class="select" :value="activePlace" @change="setPlace(($event.target as HTMLSelectElement).value)">
           <option value="">Lugar do app</option>
           <option v-for="p in TEST_PLACES" :key="p.id" :value="p.id">{{ p.city }} ({{ p.lat > 0 ? `${p.lat}° N` : `${-p.lat}° S` }})</option>
+        </select>
+        <label class="sr-only" for="sky-debug-holiday">Data comemorativa</label>
+        <select
+          id="sky-debug-holiday"
+          class="select"
+          :value="overrides.holiday === 'auto' ? '' : overrides.holiday"
+          @change="apply({ holiday: ($event.target as HTMLSelectElement).value || null })"
+        >
+          <option value="">Datas pela data real</option>
+          <option v-for="h in HOLIDAY_OVERRIDES" :key="h.id" :value="h.id">{{ h.label }}</option>
         </select>
         <div class="grid-5">
           <button

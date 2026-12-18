@@ -3,10 +3,10 @@
   "name": "Painel do Mac",
   "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.",
   "category": "system",
-  "version": "1.2",
+  "version": "1.3",
   "icon": "gauge.with.dots.needle.67percent",
   "capabilities": ["system", "network"],
-  "interactive": false,
+  "interactive": true,
   "options": {
     "groups": {
       "type": "multiselect",
@@ -22,7 +22,8 @@
         { "value": "gpu", "label": "GPU" },
         { "value": "system", "label": "Sistema" },
         { "value": "activity", "label": "Uso" },
-        { "value": "docker", "label": "Docker" }
+        { "value": "docker", "label": "Docker" },
+        { "value": "music", "label": "Tocando agora" }
       ]
     },
     "header": {
@@ -97,7 +98,7 @@ const props = defineProps({
   format: { type: Object, default: null },
 })
 
-const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity', 'docker']
+const PANEL_GROUPS = ['cpu', 'memory', 'network', 'disk', 'power', 'gpu', 'system', 'activity', 'docker', 'music']
 /** O que um clique no cartão abre (no modo interação): um app pelo id ou um painel dos Ajustes do Sistema. */
 const GROUP_OPEN = {
   cpu: 'app:com.apple.ActivityMonitor',
@@ -111,8 +112,14 @@ const GROUP_OPEN = {
   docker: 'app:com.docker.docker',
 }
 function openGroup(group) {
-  const target = GROUP_OPEN[group]
   const api = window.deskweb
+  // Tocando agora: abre o app que está tocando.
+  if (group === 'music') {
+    const id = nowPlaying.value?.app?.bundleId
+    if (id && api && typeof api.openApp === 'function') api.openApp(id)
+    return
+  }
+  const target = GROUP_OPEN[group]
   if (!target || !api || typeof api.open !== 'function') return
   if (target.startsWith('app:')) api.openApp(target.slice(4))
   else api.open(target)
@@ -127,6 +134,7 @@ const GROUP_TITLES = {
   system: 'Sistema',
   activity: 'Uso',
   docker: 'Docker',
+  music: 'Tocando agora',
 }
 const GROUP_TINTS = {
   cpu: '#0a84ff',
@@ -138,6 +146,7 @@ const GROUP_TINTS = {
   system: '#99999e',
   activity: '#ffd60a',
   docker: '#5e5ce6',
+  music: '#ff6482',
 }
 const PRESSURE = { normal: 'Pressão normal', warning: 'Sob pressão', critical: 'Pressão crítica' }
 const THERMAL = { nominal: 'Normal', fair: 'Morno', serious: 'Quente', critical: 'Muito quente' }
@@ -399,6 +408,53 @@ const dockerMemory = computed(() => {
   if (!d) return ''
   return d.memoryTotal ? t('{used} de {total}', { used: formatBytes(d.memory), total: formatBytes(d.memoryTotal, 0) }) : formatBytes(d.memory)
 })
+// ——— Tocando agora (context.nowPlaying; Ajustes › Monitoramento › Tocando agora) ———
+
+/** undefined: app antigo; null: desligado ou nada tocando. */
+const nowPlaying = computed(() => props.context?.nowPlaying)
+/** A posição não chega a cada segundo: anda com o relógio do painel enquanto toca. */
+const musicPosition = computed(() => {
+  const n = nowPlaying.value
+  if (!n || n.elapsed == null) return null
+  const since = n.playing && n.elapsedAt ? Math.max(0, (now.value.getTime() - n.elapsedAt) / 1000) * (n.rate || 1) : 0
+  const position = n.elapsed + since
+  return n.duration ? Math.min(position, n.duration) : position
+})
+const musicFraction = computed(() => {
+  const n = nowPlaying.value
+  return n?.duration && musicPosition.value != null ? (musicPosition.value / n.duration) * 100 : 0
+})
+function clockLabel(seconds) {
+  const s = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const rest = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
+}
+const musicElapsed = computed(() => (musicPosition.value != null ? clockLabel(musicPosition.value) : ''))
+const musicRemaining = computed(() => {
+  const n = nowPlaying.value
+  if (!n) return ''
+  if (!n.duration) return n.elapsed != null ? t('ao vivo') : ''
+  return `-${clockLabel(n.duration - (musicPosition.value ?? 0))}`
+})
+const musicSubtitle = computed(() => {
+  const n = nowPlaying.value
+  if (!n) return ''
+  return [n.artist, n.kind === 'music' ? n.album : null].filter(Boolean).join(' — ')
+})
+function media(action, position) {
+  const api = window.deskweb
+  if (api && typeof api.media === 'function') api.media(action, position)
+}
+/** Clique na barra: vai para aquele ponto. */
+function seekMusic(event) {
+  const n = nowPlaying.value
+  if (!n?.duration) return
+  const box = event.currentTarget.getBoundingClientRect()
+  media('seek', Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * n.duration)
+}
+
 const volumeLabel = computed(() => {
   const a = activity.value
   if (a?.volume == null) return ''
@@ -467,7 +523,7 @@ const volumeLabel = computed(() => {
             <span v-if="alerts[group]" class="badge">{{ alerts[group] }}</span>
           </header>
 
-          <p v-if="!system || system[group] == null" class="empty">
+          <p v-if="group !== 'music' && (!system || system[group] == null)" class="empty">
             {{ t(received ? 'Coleta desligada no Monitoramento' : 'Aguardando dados…') }}
           </p>
 
@@ -584,6 +640,36 @@ const volumeLabel = computed(() => {
             <div class="big name">{{ activity.frontApp ?? '—' }}</div>
             <div class="sub">{{ idleLabel }}</div>
             <div v-if="volumeLabel" class="meta">{{ volumeLabel }}</div>
+          </template>
+
+          <template v-else-if="group === 'music'">
+            <template v-if="nowPlaying">
+              <div class="np">
+                <div class="np-art" :class="{ video: nowPlaying.kind === 'video' }">
+                  <img v-if="nowPlaying.artwork" :src="nowPlaying.artwork" alt="" />
+                  <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm11-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" /></svg>
+                </div>
+                <div class="np-text">
+                  <div class="np-title">{{ nowPlaying.title || t('Sem título') }}</div>
+                  <div v-if="musicSubtitle" class="sub"><span class="ellipsis">{{ musicSubtitle }}</span></div>
+                  <div v-if="nowPlaying.app && !compactCards" class="meta ellipsis">{{ nowPlaying.app.name }}</div>
+                </div>
+              </div>
+              <div class="np-seek" :class="{ live: !nowPlaying.duration }" @click.stop="seekMusic">
+                <div class="bar"><span :style="{ width: `${musicFraction}%` }" /></div>
+              </div>
+              <div class="kv"><span>{{ musicElapsed }}</span><b>{{ musicRemaining }}</b></div>
+              <div class="np-controls">
+                <button :title="t('Anterior')" @click.stop="media('previous')"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z" /></svg></button>
+                <button class="main" :title="nowPlaying.playing ? t('Pausar') : t('Tocar')" @click.stop="media('toggle')">
+                  <svg viewBox="0 0 24 24"><path v-if="nowPlaying.playing" d="M7 5h4v14H7zM13 5h4v14h-4z" /><path v-else d="M8 5v14l11-7z" /></svg>
+                </button>
+                <button :title="t('Próxima')" @click.stop="media('next')"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM14.5 12 5 19V5z" /></svg></button>
+              </div>
+            </template>
+            <p v-else class="empty">
+              {{ nowPlaying === undefined ? t('Atualize o DeskWeb para ver o que está tocando.') : t('Nada tocando agora.') }}
+            </p>
           </template>
 
           <template v-else-if="group === 'docker' && docker">
@@ -864,4 +950,24 @@ header {
 }
 .battery span { display: block; height: 100%; border-radius: 3px; background: var(--tint); }
 .battery.low span { background: #ff453a; }
+.np { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 2px 0 4px; }
+.np-art { flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: rgba(var(--ink), 0.08); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+.np-art.video { width: 96px; height: 54px; }
+.card.compact .np-art { width: 48px; height: 48px; border-radius: 8px; }
+.card.compact .np-art.video { width: 72px; height: 40px; }
+.np-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-art svg { width: 46%; height: 46%; fill: none; stroke: rgba(var(--ink), 0.5); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.np-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.np-title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.compact .np-title { font-size: 15px; }
+.np-text .sub { min-width: 0; }
+.np-seek { padding: 5px 0; margin: -5px 0; }
+.np-seek:not(.live) { cursor: pointer; }
+.np-seek .bar span { transition: width 1s linear; }
+.np-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: auto; }
+.np-controls button { all: unset; cursor: pointer; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--fg); opacity: 0.85; }
+.np-controls button:hover { opacity: 1; background: rgba(var(--ink), 0.1); }
+.np-controls button.main { width: 36px; height: 36px; background: rgba(var(--ink), 0.12); }
+.np-controls svg { width: 16px; height: 16px; fill: currentColor; }
+.np-controls .main svg { width: 18px; height: 18px; }
 </style>

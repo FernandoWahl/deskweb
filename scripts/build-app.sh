@@ -24,6 +24,9 @@ cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp "$ROOT/LICENSE.md" "$APP/Contents/Resources/LICENSE.md"
 # Número do build: data e hora (sempre crescente).
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M)" "$APP/Contents/Info.plist"
+# Pasta do projeto, para o Lab da seção Desenvolvedor (Ajustes › Geral e Sobre). Fica fora do release (--universal):
+# lá o caminho seria o da máquina de quem gerou.
+[[ "${1:-}" = "--universal" ]] || /usr/libexec/PlistBuddy -c "Add :DeskWebSourceRoot string $ROOT" "$APP/Contents/Info.plist"
 # Ícone do app (Resources/AppIcon.icns, gerado por scripts/make-icon.sh).
 if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
   cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
@@ -32,6 +35,13 @@ fi
 cp "$ROOT/web/dist/index.html" "$APP/Contents/Resources/templates/sky/index.html"
 # Widgets de arquivo (.widget.vue): o compilador (Vue no JavaScriptCore) e os modelos de "Novo widget".
 cp "$ROOT/web/dist-compiler/widget-compiler.js" "$APP/Contents/Resources/widget-compiler.js"
+# Ajudante do "Tocando agora": biblioteca que o /usr/bin/perl do sistema carrega (arm64e porque o perl é arm64e).
+# Assinada à parte: o --deep do fim não entra em Resources.
+NOW_PLAYING_ARCHS=(-arch arm64 -arch arm64e)
+[[ "${1:-}" = "--universal" ]] && NOW_PLAYING_ARCHS+=(-arch x86_64)
+xcrun clang -fobjc-arc -dynamiclib -O2 -mmacosx-version-min=13.0 "${NOW_PLAYING_ARCHS[@]}" \
+  -framework Foundation -framework AppKit -framework ImageIO \
+  "$ROOT/Helpers/NowPlaying/NowPlayingBridge.m" -o "$APP/Contents/Resources/NowPlayingBridge.dylib"
 mkdir -p "$APP/Contents/Resources/widget-templates"
 cp "$ROOT"/web/widget-templates/*.widget.vue "$APP/Contents/Resources/widget-templates/"
 # Relógio e CPU deixaram de ser embutidos (0.16): o app leva os arquivos da galeria para quem já usava.
@@ -62,9 +72,11 @@ done
 # Quem baixar ainda libera o app uma vez em Privacidade e Segurança (não há notarização).
 IDENTITY="${DESKWEB_SIGN_IDENTITY:-DeskWeb Self-Signed}"
 if [[ "$IDENTITY" != "-" ]] && security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
+  codesign --force --sign "$IDENTITY" "$APP/Contents/Resources/NowPlayingBridge.dylib"
   codesign --force --deep --sign "$IDENTITY" "$APP"
 else
   [[ "$IDENTITY" == "-" ]] || echo "AVISO: certificado \"$IDENTITY\" não está no Keychain; assinatura ad-hoc (o macOS vai pedir as permissões de novo)." >&2
+  codesign --force --sign - "$APP/Contents/Resources/NowPlayingBridge.dylib"
   codesign --force --deep --sign - "$APP"
 fi
 

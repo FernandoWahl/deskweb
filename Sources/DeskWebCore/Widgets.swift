@@ -379,6 +379,8 @@ public enum PageMessage: Equatable {
     case openApp(String)
     /// Clique num atalho de app, pasta ou arquivo (id da instância).
     case openShortcut(String)
+    /// Comando para o que está tocando (`deskweb.media(acao, posicao)`).
+    case media(NowPlayingCommand)
 
     /// `{type: "layout", items: [...]}`, `{type: "doneEditing"}`, `{type: "openOptions", id}`, `{type: "removeWidget", id}`
     /// ou `{type: "addWidget", x?, y?}`; qualquer outra coisa é ignorada.
@@ -408,6 +410,9 @@ public enum PageMessage: Equatable {
             return id.flatMap(ExternalLink.bundleID).map(PageMessage.openApp)
         case "openShortcut":
             return id.map(PageMessage.openShortcut)
+        case "media":
+            let position = (object["position"] as? NSNumber)?.doubleValue
+            return (object["action"] as? String).flatMap { NowPlayingCommand(action: $0, position: position) }.map(PageMessage.media)
         default:
             return nil
         }

@@ -7,6 +7,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { gustLean } from './gust'
 import { seeded } from './geometry'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
 import { groundY, type CityAgentState, type Moments } from './life'
 import { duneCrests, duneShadeFaces, type DesertWeather } from './desert'
 import type { RareEventTrigger } from './debug'
@@ -29,6 +32,10 @@ const props = defineProps<{
   /** 'working' acende a fogueira do acampamento; 'waiting' acende o lampião em âmbar. */
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
   desert: DesertWeather
   /** Posição do sol na caixa (0 a 1440); null com o sol abaixo do horizonte. */
   sunX: number | null
@@ -499,6 +506,14 @@ onBeforeUnmount(() => fennecTimers.forEach(clearTimeout))
         <path d="M-18 -4 L18 -4" :stroke="tentStripe" stroke-width="0.8" />
         <path d="M-6 0 L-4 -9 L4 -9 L6 0 Z" :fill="fireLevel > 0 && night > 0.4 ? '#7a3c18' : mixHex(tentColor, '#000000', 0.45)" />
         <path d="M-24 0 L-27 -6 M24 0 L27 -6" :stroke="tentColor" stroke-width="0.8" />
+        <MusicNotes v-if="music" :night="night" :x="0" :y="-12" :scale="1.6" :seed="7" />
+        <!-- Natal: fio de luzinhas pelas cumeeiras da tenda -->
+        <template v-if="festive?.christmas">
+          <XmasLights :night="night" :x1="-21" :y1="-9" :x2="-12" :y2="-13" :sag="0.4" :count="4" :r="0.6" />
+          <XmasLights :night="night" :x1="-12" :y1="-13" :x2="0" :y2="-11" :sag="0.6" :count="5" :r="0.6" :seed="2" />
+          <XmasLights :night="night" :x1="0" :y1="-11" :x2="12" :y2="-14" :sag="0.6" :count="5" :r="0.6" :seed="4" />
+          <XmasLights :night="night" :x1="12" :y1="-14" :x2="21" :y2="-9" :sag="0.4" :count="4" :r="0.6" :seed="1" />
+        </template>
         <g v-if="waiting || night > 0.5" class="lantern" :class="{ 'lantern-wait': waiting }" transform="translate(9 -10)">
           <circle r="7" :fill="`url(#dglow-${uid})`" :opacity="waiting ? 0.9 : 0.5" />
           <rect x="-1.2" y="-1.6" width="2.4" height="3.2" rx="0.5" :fill="waiting ? '#ffb02e' : '#ffd27a'" />

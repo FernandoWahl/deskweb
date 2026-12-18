@@ -11,6 +11,9 @@ import { LAKE_SHORE } from './landscapes'
 import type { CityAgentState, Moments, Season } from './life'
 import { useRecurring } from './recurring'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
 
 const props = defineProps<{
   part: 'back' | 'mid' | 'front'
@@ -34,6 +37,10 @@ const props = defineProps<{
   /** Agentes IA: 'working' acende o lampião do deck em amarelo quente; 'waiting' pulsa em âmbar. */
   agentState?: CityAgentState
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas vêm da casa fora da tela, onde o píer nasce. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
 }>()
 
 const sx = computed(() => 1440 / Math.max(1, props.width))
@@ -362,6 +369,11 @@ const fireflies = computed(() => {
     <!-- Deck / píer de madeira saindo da margem direita + barco amarrado + lampião (Agentes IA) -->
     <g class="lake-dock" :transform="`translate(${dock.x} ${dock.y}) scale(${sx} 1)`">
       <defs>
+        <radialGradient :id="`dock-house-${uid}`">
+          <stop offset="0" stop-color="#ffcf7a" stop-opacity="0.6" />
+          <stop offset="0.5" stop-color="#ffcf7a" stop-opacity="0.18" />
+          <stop offset="1" stop-color="#ffcf7a" stop-opacity="0" />
+        </radialGradient>
         <radialGradient :id="`dock-glow-${uid}`">
           <stop offset="0" :stop-color="dockLampColor" stop-opacity="0.76" />
           <stop offset="0.55" :stop-color="dockLampColor" stop-opacity="0.22" />
@@ -372,6 +384,14 @@ const fireflies = computed(() => {
       <!-- Ponta de terra/margem direita onde o píer nasce -->
       <path d="M2 -18 Q-36 -14 -56 2 Q-48 16 -24 22 L2 24 Z" :fill="dockBankColor" />
       <path d="M2 -10 Q-28 -6 -44 4 L2 14 Z" :fill="mixHex(dockBankColor, '#261d16', 0.35)" opacity="0.65" />
+      <!-- Casa logo fora da tela, onde o píer nasce: à noite a luz das janelas chega na margem -->
+      <ellipse v-if="night > 0.3" cx="0" cy="-14" rx="30" ry="20" :fill="`url(#dock-house-${uid})`" :opacity="Math.min(1, (night - 0.3) * 1.6)" />
+      <MusicNotes v-if="music" :night="night" :x="-6" :y="-12" :scale="1.8" :dir="-1" :seed="9" />
+      <!-- Natal: fio de luzinhas vindo da casa fora da tela até uma estaca na margem -->
+      <template v-if="festive?.christmas">
+        <line x1="-42" y1="-10" x2="-42" y2="2" :stroke="dockDark" stroke-width="1.2" />
+        <XmasLights :night="night" :x1="6" :y1="-26" :x2="-42" :y2="-10" :sag="2.2" :count="9" :r="0.8" />
+      </template>
 
       <!-- Estacas do píer entrando na água -->
       <rect x="-126" y="1" width="2.8" height="14" :fill="dockDark" />

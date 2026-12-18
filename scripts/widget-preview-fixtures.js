@@ -29,6 +29,14 @@
   d.settings = { ...d.settings, city: 'São Paulo', latitude: -23.55, longitude: -46.63 }
   d.weather = { temperature: 24, apparent: 25, code: 2, windSpeed: 11, windGusts: 19, isDay: true, rainRecently: false, updatedAt: iso(now - 10 * min) }
 
+  // Tocando agora: faixa inventada, com uma capa desenhada aqui (degradê com um círculo), parada aos 1:24 de 3:52.
+  const capa = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset="0.55" stop-color="#c0397a"/><stop offset="1" stop-color="#3b2a7a"/></linearGradient></defs><rect width="320" height="320" fill="url(#g)"/><circle cx="200" cy="130" r="70" fill="#ffd27a" opacity="0.85"/><path d="M0 250 Q80 200 160 240 T320 220 V320 H0Z" fill="#1d1640" opacity="0.8"/></svg>`
+  d.nowPlaying = {
+    app: { name: 'Música', bundleId: 'com.apple.Music' }, title: 'Luz de Fim de Tarde', artist: 'Os Exemplares', album: 'Horizonte', kind: 'music',
+    playing: true, rate: 1, duration: 232, elapsed: 84, elapsedAt: now,
+    artwork: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(capa)}`, artworkWidth: 320, artworkHeight: 320,
+  }
+
   // Previsão de 7 dias (Open-Meteo) sem rede.
   const fetchReal = window.fetch.bind(window)
   window.fetch = (url, init) => {

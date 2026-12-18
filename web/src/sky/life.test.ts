@@ -137,10 +137,13 @@ describe('cidade e fogos', () => {
     }
   })
 
-  it('OVNI: sorteio raro tem média entre 4 e 8 horas de noite ativa e paira acima da paisagem', () => {
+  it('OVNI: sorteio raro (1 ou 2 por semana com o Mac ligado à noite) e paira acima da paisagem', () => {
     const meanHours = UFO_CHECK_SECONDS / 3600 / UFO_CHANCE
-    expect(meanHours).toBeGreaterThanOrEqual(4)
-    expect(meanHours).toBeLessThanOrEqual(8)
+    // Uma noite fechada tem umas 9 h: a média fica entre 3 e 7 noites inteiras.
+    expect(meanHours).toBeGreaterThanOrEqual(3 * 9)
+    expect(meanHours).toBeLessThanOrEqual(7 * 9)
+    const perNight = 1 - (1 - UFO_CHANCE) ** ((9 * 3600) / UFO_CHECK_SECONDS)
+    expect(perNight).toBeLessThan(0.3)
 
     expect(shouldSpawnUfo(() => UFO_CHANCE * 0.5)).toBe(true)
     expect(shouldSpawnUfo(() => UFO_CHANCE + 0.01)).toBe(false)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
-import { litByCpu } from './life'
+import { FIELD_HOUSE_SCALE, FIELD_HOUSE_X, groundY, litByCpu } from './life'
 import { reduceMotion } from './recurring'
 import { mixHex } from './scene'
 import {
@@ -20,6 +20,11 @@ import {
   type Landscape,
 } from './landscapes'
 import SkyPlane from './SkyPlane.vue'
+import MusicNotes from './MusicNotes.vue'
+import { XMAS_BULBS, type Festive } from './holidays'
+import FireworkGlints from './FireworkGlints.vue'
+import XmasTree from './XmasTree.vue'
+import { musicSpots } from './music'
 
 export interface Reflection {
   /** Posição horizontal do sol ou da lua, de 0 a 1. */
@@ -27,10 +32,18 @@ export interface Reflection {
   color: string
   /** 0 a 1. */
   strength: number
+  /** Reflexo da lua (à noite): com luar forte, abre o caminho de luz prateado na água. */
+  moon?: boolean
 }
 
 const props = defineProps<{
   landscape: Landscape
+  /** Música tocando no Mac: na cidade, notas saem da janela mais alta de alguns prédios. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
+  /** Luar de 0 a 1 (lua cheia no alto): clareia a água à noite. */
+  moonlight?: number
   colors: readonly [string, string, string]
   /** 0 de dia, 1 com a noite fechada (janelas acesas, vagalumes, avião). */
   night: number
@@ -54,7 +67,7 @@ const props = defineProps<{
   rareEvent?: RareEventTrigger | null
 }>()
 
-const emit = defineEmits<{ callTrain: []; callBullet: []; callMetro: []; callFreight: [] }>()
+const emit = defineEmits<{ callTrain: []; callBullet: []; callMetro: []; callFreight: []; touchHouse: [] }>()
 defineSlots<{ back?: () => unknown; mid?: () => unknown; front?: () => unknown }>()
 
 const layers = computed(() => silhouettes(props.landscape))
@@ -91,10 +104,23 @@ const allFireflies = makeFireflies(40)
 // Reativo: trocar a paisagem nos Ajustes vale sem recarregar.
 const fireflies = computed(() => (props.landscape === 'hills' ? allFireflies.slice(0, props.fireflyCount ?? 22) : []))
 
-// Interação ao clicar: ondinhas na água do lago; na cidade, chama o trem na estação/viaduto ou alterna luzes e levanta pássaros nos prédios.
+// Interação ao clicar: ondinhas na água do lago; no campo, luzes da casa; na cidade, chama o trem na estação/viaduto ou alterna luzes e levanta pássaros nos prédios.
 const ripples = ref<{ id: number; x: number; y: number }[]>([])
 let rippleCount = 0
 const sx = computed(() => BOX.width / Math.max(1, props.width))
+/** Prédios da frente de onde saem notas quando toca música. */
+/** Natal na cidade: algumas janelas com pisca-pisca colorido e uma árvore no alto do prédio mais alto da frente. */
+const xmasWindows = computed(() =>
+  props.festive?.christmas && city.value
+    ? (cityWindows.value[1] ?? []).filter((_, i) => i % 7 === 3).map((w, i) => ({ ...w, color: XMAS_BULBS[i % XMAS_BULBS.length]!, phase: i % 3 }))
+    : [],
+)
+const xmasTreeSpot = computed(() => {
+  if (!props.festive?.christmas || !city.value) return null
+  const tops = musicSpots(city.value.windows.filter((w) => w.layer === 2), 12)
+  return tops.reduce<{ x: number; y: number } | null>((best, t) => (!best || t.y < best.y ? t : best), null)
+})
+const cityMusic = computed(() => (city.value ? musicSpots(city.value.windows.filter((w) => w.layer === 2), 4) : []))
 
 function touchLandscape(event: MouseEvent) {
   const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
@@ -106,6 +132,14 @@ function touchLandscape(event: MouseEvent) {
   if (props.landscape === 'lake') {
     if (y < LAKE_SHORE + 4) return
     ripples.value = [...ripples.value.slice(-5), { id: ++rippleCount, x, y }]
+    return
+  }
+
+  // Campo: clique na casa alterna as luzes (automático → todas acesas → apagadas).
+  if (props.landscape === 'field') {
+    const ground = groundY('field', 1, FIELD_HOUSE_X) ?? 0
+    const half = 22 * FIELD_HOUSE_SCALE * sx.value
+    if (Math.abs(x - FIELD_HOUSE_X) <= half && y >= ground - 32 * FIELD_HOUSE_SCALE && y <= ground + 6) emit('touchHouse')
     return
   }
 
@@ -203,15 +237,41 @@ const lakeWaterColors = computed(() => {
 
   // Superfície reflete o tom do céu/sol/lua; bem mais clara e aquática que a montanha encostada na margem
   const topDay = mixHex(surfaceBase, refColor, 0.28)
-  const topNight = mixHex(props.colors[0], '#1c3352', 0.65)
-  const midNight = mixHex(props.colors[1], '#12243d', 0.7)
-  const deepNight = mixHex(props.colors[2], '#0a1426', 0.72)
+  // Com luar, a superfície pega um prateado azulado (mais em cima, onde reflete o céu).
+  const ml = props.moonlight ?? 0
+  const topNight = mixHex(mixHex(props.colors[0], '#1c3352', 0.65), '#7d93bd', ml * 0.42)
+  const midNight = mixHex(mixHex(props.colors[1], '#12243d', 0.7), '#4f6690', ml * 0.3)
+  const deepNight = mixHex(mixHex(props.colors[2], '#0a1426', 0.72), '#2e4066', ml * 0.2)
 
   return {
     top: mixHex(topNight, topDay, day),
     mid: mixHex(midNight, midBase, day),
     deep: mixHex(deepNight, deepBase, day),
   }
+})
+/** Caminho da lua: faixa de luz prateada e suave descendo da linha d'água até perto de quem olha. */
+const moonPath = computed(() => {
+  const r = props.reflection
+  if (!r?.moon || water.value === null || r.strength < 0.25) return null
+  const depth = BOX.height - water.value
+  return { cx: r.x * BOX.width, cy: water.value + depth * 0.5, rx: 30 + depth * 0.22, ry: depth * 0.55, opacity: Math.min(0.75, r.strength * 0.7) }
+})
+/** Brilhos do luar por cima das ondas: a trilha continua até perto de quem olha, alargando e piscando. */
+const moonSparkles = computed(() => {
+  const p = moonPath.value
+  if (!p || water.value === null) return []
+  const depth = BOX.height - water.value
+  return Array.from({ length: 14 }, (_, k) => {
+    const w = 8 + k * 3.2
+    const jitter = (((k * 37) % 11) - 5) * (0.8 + k * 0.35)
+    return {
+      x: p.cx - w / 2 + jitter,
+      y: water.value! + depth * 0.18 + k * depth * 0.058,
+      w,
+      opacity: Math.min(0.9, p.opacity * 1.2) * (1 - k / 18),
+      delay: ((k * 0.43) % 2.2).toFixed(2),
+    }
+  })
 })
 const lakeRipples = [208, 219, 232, 248, 267, 289, 312]
 
@@ -264,13 +324,18 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
 <template>
   <svg
     class="land"
-    :class="{ paused, touchable: landscape === 'lake' || landscape === 'city' || landscape === 'station' }"
+    :class="{ paused, touchable: landscape === 'lake' || landscape === 'city' || landscape === 'station' || landscape === 'field' }"
     aria-hidden="true"
     :viewBox="`0 0 ${BOX.width} ${BOX.height}`"
     preserveAspectRatio="none"
     @click="touchLandscape"
   >
     <defs>
+      <radialGradient :id="`moonpath-${id}`" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#e6ecff" stop-opacity="0.55" />
+        <stop offset="0.45" stop-color="#c9d6f5" stop-opacity="0.22" />
+        <stop offset="1" stop-color="#c9d6f5" stop-opacity="0" />
+      </radialGradient>
       <linearGradient :id="`water-${id}`" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" :stop-color="colors[0]" />
         <stop offset="1" :stop-color="colors[2]" />
@@ -363,6 +428,9 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
           </g>
         </g>
       </g>
+      <g v-if="xmasWindows.length && windowsOpacity > 0" class="xmas-windows" :opacity="windowsOpacity">
+        <rect v-for="(w, i) in xmasWindows" :key="`xw-${i}`" :class="`xw xw${w.phase}`" :x="w.x" :y="w.y" :width="w.width" :height="w.height" :fill="w.color" />
+      </g>
       <slot name="mid" />
       <path :d="layers[2]" :fill="colors[2]" />
       <path v-if="cover" :d="layers[2]" :fill="`url(#cover-${id})`" :opacity="1 - night * 0.5" />
@@ -379,7 +447,13 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
           :style="windowStyle(w)"
         />
       </g>
+      <g v-if="xmasTreeSpot" :transform="`translate(${xmasTreeSpot.x} ${xmasTreeSpot.y - 4}) scale(${sx} 1)`">
+        <XmasTree :x="0" :y="0" :h="24" :night="night" />
+      </g>
       <slot name="front" />
+      <template v-if="music && city">
+        <MusicNotes v-for="(spot, i) in cityMusic" :key="`mn-${i}`" :night="night" :x="spot.x" :y="spot.y" :sx="sx" :scale="1.6" :dir="i % 2 ? -1 : 1" :seed="i + 12" />
+      </template>
       <!-- Pássaros que levantam voo ao clicar num prédio -->
       <g
         v-for="fl in cityFlocks"
@@ -429,6 +503,8 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         :fill="reflection!.color"
         :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
       />
+      <ellipse v-if="moonPath" :cx="moonPath.cx" :cy="moonPath.cy" :rx="moonPath.rx" :ry="moonPath.ry" :fill="`url(#moonpath-${id})`" :opacity="moonPath.opacity" />
+      <FireworkGlints v-if="festive?.newYear" :water="SEA_HORIZON" />
       <slot name="back" />
       <g class="waves slow" :style="{ animationDuration: waveMidDuration }">
         <path :d="waveMid" :fill="colors[1]" fill-opacity="0.92" />
@@ -439,6 +515,18 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         <path :d="waveFront" :fill="colors[2]" />
         <path class="wave-foam" :d="waveFront" fill="none" stroke="#eef6ff" stroke-width="1.8" :stroke-opacity="waveFoamOpacity" />
       </g>
+      <rect
+        v-for="(g, i) in moonSparkles"
+        :key="`ms-${i}`"
+        class="glint"
+        :x="g.x"
+        :y="g.y"
+        :width="g.w"
+        height="1.6"
+        rx="0.8"
+        fill="#eef2ff"
+        :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
+      />
       <slot name="front" />
     </template>
 
@@ -486,12 +574,26 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         :fill="reflection!.color"
         :style="{ '--o': g.opacity * 0.9, animationDelay: `-${g.delay}s` }"
       />
+      <ellipse v-if="moonPath" :cx="moonPath.cx" :cy="moonPath.cy" :rx="moonPath.rx" :ry="moonPath.ry" :fill="`url(#moonpath-${id})`" :opacity="moonPath.opacity" />
+      <FireworkGlints v-if="festive?.newYear" :water="LAKE_SHORE" />
       <!-- Linha nítida de encontro da água com a margem -->
       <rect x="0" :y="LAKE_SHORE" :width="BOX.width" height="2" fill="#e6f5ff" :fill-opacity="0.26 * (1 - night * 0.55)" />
       <slot name="mid" />
       <g v-for="r in ripples" :key="r.id" :transform="`translate(${r.x} ${r.y}) scale(${sx} 1)`">
         <ellipse v-for="k in 3" :key="k" class="ripple" :style="{ animationDelay: `${(k - 1) * 0.35}s` }" rx="16" ry="3.5" fill="none" stroke="#ffffff" stroke-width="1" @animationend="k === 3 && dropRipple(r.id)" />
       </g>
+      <rect
+        v-for="(g, i) in moonSparkles"
+        :key="`ms-${i}`"
+        class="glint"
+        :x="g.x"
+        :y="g.y"
+        :width="g.w"
+        height="1.6"
+        rx="0.8"
+        fill="#eef2ff"
+        :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
+      />
       <slot name="front" />
     </template>
   </svg>
@@ -530,6 +632,32 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
   bottom: 0;
   width: 100%;
   height: 340px;
+}
+/* Natal: pisca-pisca colorido em algumas janelas, em 3 tempos. */
+.xw {
+  animation: xw-blink 2.1s steps(1, end) infinite;
+}
+.xw1 {
+  animation-delay: -0.7s;
+}
+.xw2 {
+  animation-delay: -1.4s;
+}
+@keyframes xw-blink {
+  0% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xw {
+    animation: none;
+  }
+}
+:root.deskweb-reduce-motion .xw {
+  animation: none;
 }
 .window {
   fill: #ffd98a;

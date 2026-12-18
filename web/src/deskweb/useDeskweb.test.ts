@@ -52,4 +52,17 @@ describe('createDeskweb', () => {
     state.stop()
     stopMock()
   })
+
+  it('repassa o que está tocando aos widgets', () => {
+    const stopMock = installMock(window, 60_000)
+    const nowPlaying = { title: 'Canção', artist: 'Banda', kind: 'music' as const, playing: true, rate: 1, duration: 200, elapsed: 10, elapsedAt: 1 }
+    window.deskweb = { ...window.deskweb!, nowPlaying }
+    const state = createDeskweb(window)
+    expect(state.context.value?.nowPlaying).toEqual(nowPlaying)
+
+    window.dispatchEvent(new CustomEvent('deskweb:change', { detail: { ...window.deskweb!, nowPlaying: null } }))
+    expect(state.context.value?.nowPlaying).toBeNull()
+    state.stop()
+    stopMock()
+  })
 })

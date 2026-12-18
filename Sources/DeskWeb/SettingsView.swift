@@ -136,14 +136,14 @@ struct SettingsView: View {
                         case .widgets: WidgetsPane(model: model)
                         case .gallery: GalleryPane(model: model, gallery: model.gallery)
                         case .widgetGuide: WidgetGuidePane(model: model)
-                        case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda)
+                        case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda, nowPlaying: model.nowPlaying)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
                         case .agents: AgentsPane(agents: model.agents)
                         case .accounts: AccountsPane(model: model)
                         case .profiles: ProfilesPane(model: model)
                         case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)
-                        case .about: AboutPane(updates: model.updates, model: model)
+                        case .about: AboutPane(updates: model.updates, model: model, lab: model.lab)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

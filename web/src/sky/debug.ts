@@ -1,4 +1,5 @@
 import type { Landscape } from './landscapes'
+import { parseHolidayOverride, type HolidayOverride } from './holidays'
 import type { CityAgentState } from './life'
 
 export type RareEventId =
@@ -66,6 +67,7 @@ export type RareEventId =
   | 'gust'
   | 'lightning'
   | 'mist'
+  | 'santa'
 
 export interface RareEventTrigger {
   seq: number
@@ -81,12 +83,17 @@ export const SCENE_EFFECTS: readonly { id: RareEventId; label: string }[] = [
   { id: 'mist', label: 'Neblina no vale' },
 ]
 
+/** Datas comemorativas: valem em qualquer paisagem (o Papai Noel só aparece de noite; os fogos, a qualquer hora). */
+export const FESTIVE_EVENTS: readonly { id: RareEventId; label: string }[] = [
+  { id: 'santa', label: 'Papai Noel 🎅' },
+  { id: 'fireworks', label: 'Fogos' },
+]
+
 export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEventId; label: string }[]> = {
   city: [
     { id: 'helicopter', label: 'Helicóptero' },
     { id: 'train', label: 'Trem aéreo' },
     { id: 'plane', label: 'Avião' },
-    { id: 'fireworks', label: 'Fogos' },
     { id: 'meteor', label: 'Meteoro' },
     UFO,
   ],
@@ -191,6 +198,8 @@ export interface DebugOverrides {
   agents: CityAgentState | null
   moonPhase: number | null
   meteorsOften: boolean
+  /** `?holiday=`: força uma data comemorativa (ou nenhuma). */
+  holiday: HolidayOverride
   /** `?analemma=1`: desenha o 8 do sol nesta hora do relógio. */
   analemma: boolean
 }
@@ -226,6 +235,7 @@ export function parseDebugOverrides(search: string): DebugOverrides {
     agents: agentsRaw === 'working' || agentsRaw === 'waiting' || agentsRaw === 'idle' ? agentsRaw : null,
     moonPhase: Number.isFinite(moonRaw) ? ((moonRaw % 360) + 360) % 360 : null,
     meteorsOften: params.get('meteors') === 'often',
+    holiday: parseHolidayOverride(params.get('holiday')),
     analemma: params.get('analemma') === '1',
   }
 }

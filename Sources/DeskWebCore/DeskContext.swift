@@ -96,12 +96,15 @@ public struct DeskContext: Codable, Equatable {
     /// Endereço de cada conta de Ajustes › Contas, por id, sem a chave: os widgets montam links com ele.
     /// Só na página padrão.
     public var accounts: [String: String]?
+    /// Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora). Só na página padrão, com a regra da agenda.
+    public var nowPlaying: NowPlaying?
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
                 weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
                 reducedMotion: Bool = false, calm: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil,
                 calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil,
-                wallpaper: WallpaperPageDefinition? = nil, accounts: [String: String]? = nil) {
+                wallpaper: WallpaperPageDefinition? = nil, accounts: [String: String]? = nil,
+                nowPlaying: NowPlaying? = nil) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -117,6 +120,7 @@ public struct DeskContext: Codable, Equatable {
         self.reminders = reminders
         self.wallpaper = wallpaper
         self.accounts = accounts
+        self.nowPlaying = nowPlaying
     }
 
     public var queryItems: [URLQueryItem] {
@@ -148,7 +152,7 @@ public struct DeskContext: Codable, Equatable {
         // Sem clima, widgets, agenda ou papel de parede, manda `null` para a página apagar o anterior (o `assign` da ponte só sobrescreve chaves).
         let missing = [("weather", weather == nil), ("widgets", widgets == nil),
                        ("calendar", calendar == nil), ("reminders", reminders == nil),
-                       ("wallpaper", wallpaper == nil)]
+                       ("wallpaper", wallpaper == nil), ("nowPlaying", nowPlaying == nil)]
         for (key, missing) in missing where missing && text.hasSuffix("}") {
             text.removeLast()
             text += ",\"\(key)\":null}"

@@ -6,6 +6,11 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { gustLean } from './gust'
 import { mixHex } from './scene'
+import MusicNotes from './MusicNotes.vue'
+import type { Festive } from './holidays'
+import XmasLights from './XmasLights.vue'
+import XmasTree from './XmasTree.vue'
+import XmasWreath from './XmasWreath.vue'
 import { CITY_STATION_X, LAYER_POINTS, makeCity, mountainShadePath, type Landscape } from './landscapes'
 import type { RareEventTrigger } from './debug'
 import {
@@ -56,6 +61,10 @@ const props = defineProps<{
   trainSignal?: number
   /** Disparo manual de evento raro vindo do menu de debug. */
   rareEvent?: RareEventTrigger | null
+  /** Música tocando no Mac: notas saem da casa. */
+  music?: boolean
+  /** Datas comemorativas (enfeites de Natal na temporada, brilho dos fogos no Réveillon). */
+  festive?: Festive
   /** Hora local (0 a 23): as janelas da fazenda apagam tarde da noite. */
   hour?: number
   /** Cobertura de nuvens (0 a 1): sombras de nuvem passando nas colinas em dias parcialmente nublados. */
@@ -646,6 +655,8 @@ const cars = computed(() => {
   <!-- Teleférico entre dois picos do fundo -->
   <g v-if="is('mountains', 'back')" class="cablecar">
     <path :d="CABLE_PATH" fill="none" :stroke="colors[1]" stroke-width="0.8" stroke-opacity="0.9" />
+    <!-- Natal: luzinhas penduradas no cabo (mesma curva do CABLE_PATH) -->
+    <XmasLights v-if="festive?.christmas" :night="night" :x1="420" :y1="44" :x2="700" :y2="62" :sag="9.5" :count="16" :r="1.1" :seed="1" />
     <rect v-for="x in [420, 700]" :key="x" :x="x - 4 * sx" :y="x === 420 ? 42 : 60" :width="8 * sx" height="5" :fill="colors[1]" />
     <g
       v-for="(phase, i) in cableCars"
@@ -712,6 +723,14 @@ const cars = computed(() => {
     <path v-if="wintry" d="M-11.5 -9.5 L0 -18 L11.5 -9.5 L10 -9.5 L0 -16.6 L-10 -9.5 Z" fill="#f4f7ff" :opacity="1 - night * 0.4" />
     <rect x="4" y="-6.5" width="3.4" height="6.5" :fill="cabinRoof" />
     <rect x="-5" y="-7" width="5" height="4" :fill="night > 0.3 ? '#ffd98a' : '#cfe3f2'" :opacity="Math.max(0.55, dark)" />
+    <MusicNotes v-if="music" :night="night" :x="-3" :y="-14" :scale="1.15" :dir="-1" :seed="3" />
+    <!-- Natal: árvore na janela, luzinhas no telhado e guirlanda na porta -->
+    <template v-if="festive?.christmas">
+      <XmasTree :x="-2.5" :y="-3.2" :h="3.4" :night="night" />
+      <XmasLights :night="night" :x1="-11.5" :y1="-9.5" :x2="0" :y2="-18" :sag="0.3" :count="5" :r="0.45" />
+      <XmasLights :night="night" :x1="0" :y1="-18" :x2="11.5" :y2="-9.5" :sag="0.3" :count="5" :r="0.45" :seed="2" />
+      <XmasWreath :x="5.7" :y="-4.2" :r="0.9" />
+    </template>
     <line x1="-2.5" y1="-7" x2="-2.5" y2="-3" :stroke="cabinRoof" stroke-width="0.4" />
   </g>
 
@@ -894,6 +913,11 @@ const cars = computed(() => {
       <rect x="-7" y="-7" width="14" height="7" :fill="whitewash(1)" />
       <path d="M-8.5 -6.5 L0 -12.5 L8.5 -6.5 Z" :fill="farmRoof" />
       <rect v-for="(on, i) in houseWindows" :key="i" :x="-5.5 + i * 4" y="-5" width="2.4" height="2.4" :fill="on ? '#ffd98a' : mixHex(colors[1], '#1d2433', 0.5)" />
+      <MusicNotes v-if="music" :night="night" :x="-1" :y="-12.5" :scale="1.5" :seed="2" />
+      <template v-if="festive?.christmas">
+        <XmasLights :night="night" :x1="-8.5" :y1="-6.5" :x2="0" :y2="-12.5" :sag="0.2" :count="4" :r="0.42" />
+        <XmasLights :night="night" :x1="0" :y1="-12.5" :x2="8.5" :y2="-6.5" :sag="0.2" :count="4" :r="0.42" :seed="1" />
+      </template>
     </g>
     <g :transform="`translate(${farm.barn.x} ${farm.barn.y + 1.5}) scale(${sx} 1)`">
       <path d="M-9 0 L-9 -9 L-6.5 -14 L0 -17 L6.5 -14 L9 -9 L9 0 Z" :fill="barnRed" />
@@ -917,6 +941,12 @@ const cars = computed(() => {
         <path d="M0.4 -4.4 L0.8 -5.3 L1.3 -4.6" fill="#d8402e" />
         <path class="crow" d="M2.4 -4.4 Q3.6 -3.8 2.4 -3" fill="none" stroke="#fff4d6" stroke-width="0.4" />
       </g>
+      <!-- Natal: luzinhas no beiral do celeiro e guirlanda na porta -->
+      <template v-if="festive?.christmas">
+        <XmasLights :night="night" :x1="-10" :y1="-8.6" :x2="0" :y2="-17.8" :sag="0.3" :count="6" :r="0.5" :seed="3" />
+        <XmasLights :night="night" :x1="0" :y1="-17.8" :x2="10" :y2="-8.6" :sag="0.3" :count="6" :r="0.5" :seed="4" />
+        <XmasWreath :x="0" :y="-3.8" :r="1.4" />
+      </template>
     </g>
   </g>
 
@@ -926,6 +956,7 @@ const cars = computed(() => {
     <path d="M-6.5 -33 Q0 -41 6.5 -33 Z" :fill="farmRoof" />
     <rect x="-2.2" y="-7" width="4.4" height="7" rx="2" :fill="farmRoof" />
     <rect x="-1.5" y="-22" width="3" height="3.6" rx="1.4" :fill="millWindow ? '#ffd98a' : farmRoof" />
+    <XmasWreath v-if="festive?.christmas" :x="0" :y="-10" :r="1.6" />
     <g transform="translate(0 -35)">
       <g ref="millEl" class="spin">
         <g v-for="a in [0, 90, 180, 270]" :key="a" :transform="`rotate(${a})`">
