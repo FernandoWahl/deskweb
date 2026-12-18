@@ -78,6 +78,45 @@ export interface WeatherSnapshot {
   rainRecently: boolean
   /** ISO 8601 */
   updatedAt: string
+  /** Previsão hora a hora, da hora em curso até 7 dias à frente (168 horas). */
+  hourly?: WeatherHour[] | null
+  /** Previsão dos próximos 7 dias, começando por hoje. */
+  daily?: WeatherDay[] | null
+}
+
+/** Uma hora da previsão. Campo que a Open-Meteo não mandou vem nulo. */
+export interface WeatherHour {
+  /** Hora local, "aaaa-mm-ddThh:mm" */
+  time: string
+  /** °C */
+  temperature?: number | null
+  apparent?: number | null
+  /** Código WMO */
+  code?: number | null
+  /** Chance de chuva, % */
+  precipitationProbability?: number | null
+  /** mm */
+  precipitation?: number | null
+  /** km/h */
+  windSpeed?: number | null
+  isDay?: boolean | null
+}
+
+/** Um dia da previsão. */
+export interface WeatherDay {
+  /** Data local, "aaaa-mm-dd" */
+  date: string
+  code?: number | null
+  /** Máxima e mínima, °C */
+  max?: number | null
+  min?: number | null
+  /** Maior chance de chuva do dia, % */
+  precipitationProbability?: number | null
+  /** Chuva somada no dia, mm */
+  precipitation?: number | null
+  /** Hora local, "aaaa-mm-ddThh:mm" */
+  sunrise?: string | null
+  sunset?: string | null
 }
 
 export interface CPUMetrics {
