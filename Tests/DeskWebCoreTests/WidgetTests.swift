@@ -2,9 +2,9 @@ import XCTest
 @testable import DeskWebCore
 
 final class WidgetTests: XCTestCase {
-    // 1440 × 900: área útil 1376 × 812; automático = 6 linhas; quadro (812 − 5 × 12) / 6 = 125,33;
+    // 1440 × 900 com 6 linhas: área útil 1376 × 812; quadro (812 − 5 × 12) / 6 = 125,33;
     // colunas = (1376 + 12) / 137,33 = 10; reserva de 2 para os testes de área reservada.
-    private let grid = WidgetGrid(width: 1440, height: 900, iconColumns: 1, iconRows: 2)
+    private let grid = WidgetGrid(width: 1440, height: 900, rows: 6, iconColumns: 1, iconRows: 2)
 
     private func item(_ id: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int, widget: String = "clock") -> WidgetPlacement {
         WidgetPlacement(id: id, widget: widget, x: x, y: y, w: w, h: h)
@@ -16,24 +16,80 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(grid.cell, (812 - 60) / 6, accuracy: 0.001)
         // Fecha exatamente as duas bordas: altura e largura úteis.
         XCTAssertEqual(Double(grid.rows) * grid.cell + Double(grid.rows - 1) * grid.gapY, 812, accuracy: 0.001)
-        XCTAssertEqual(Double(grid.columns) * grid.cell + Double(grid.columns - 1) * grid.gapX, 1376, accuracy: 0.001)
-        XCTAssertGreaterThanOrEqual(grid.gapX, grid.gapY)
+        // Mesmo espaço entre colunas e entre linhas; a grade ocupa a largura útil inteira, sem sobra nas laterais.
+        XCTAssertEqual(grid.gapX, grid.gapY)
+        XCTAssertEqual(Double(grid.columns) * grid.cellWidth + Double(grid.columns - 1) * grid.gapX, 1376, accuracy: 0.001)
+        XCTAssertEqual(grid.cellWidth, (1376 - 108) / 10, accuracy: 0.001) // 126,8: quase quadrado
         XCTAssertEqual(grid.originX, 32)
         XCTAssertEqual(grid.originY, 56)
     }
 
+    func testAutomaticSquaresStayBetweenTheLimits() {
+        // Padrão 80...112, meio 96: (812 + 12) / 108 = 7,6 → 8 linhas de 91; (1376 + 12) / 103 = 13,5 → 13 colunas de 94,8.
+        let auto = WidgetGrid(width: 1440, height: 900)
+        XCTAssertEqual(auto.rows, 8)
+        XCTAssertEqual(auto.cell, (812 - 84) / 8, accuracy: 0.001)
+        XCTAssertEqual(auto.columns, 13)
+        XCTAssertEqual(auto.cellWidth, (1376 - 144) / 13, accuracy: 0.001)
+        for screen in [(1440.0, 900.0), (1920, 1080), (2560, 1440), (3440, 1440), (1512, 982)] {
+            let g = WidgetGrid(width: screen.0, height: screen.1)
+            XCTAssertTrue((80...112).contains(g.cell), "\(screen) altura \(g.cell)")
+            XCTAssertTrue((80...112).contains(g.cellWidth), "\(screen) largura \(g.cellWidth)")
+            XCTAssertEqual(Double(g.columns) * g.cellWidth + Double(g.columns - 1) * g.gapX, screen.0 - 64, accuracy: 0.001)
+            XCTAssertEqual(Double(g.rows) * g.cell + Double(g.rows - 1) * g.gapY, screen.1 - 88, accuracy: 0.001)
+        }
+        // Faixa escolhida: quadros maiores, menos linhas.
+        let big = WidgetGrid(width: 1440, height: 900, layer: ScreenWidgets(cellMin: 150, cellMax: 200))
+        XCTAssertTrue((150...200).contains(big.cell))
+        XCTAssertTrue((150...200).contains(big.cellWidth))
+        // Mínimo acima do máximo: vale a faixa invertida.
+        XCTAssertEqual(ScreenWidgets(cellMin: 140, cellMax: 100).cellLimits, 100...140)
+        XCTAssertEqual(ScreenWidgets(cellMin: 10, cellMax: 999).cellLimits, 60...240)
+    }
+
+    func testCellLimitsAreSavedOnlyWhenChosen() throws {
+        let plain = String(data: try JSONEncoder().encode(ScreenWidgets()), encoding: .utf8)!
+        XCTAssertFalse(plain.contains("cellMin"))
+        let chosen = ScreenWidgets(cellMin: 90, cellMax: 130)
+        let decoded = try JSONDecoder().decode(ScreenWidgets.self, from: JSONEncoder().encode(chosen))
+        XCTAssertEqual(decoded.cellLimits, 90...130)
+    }
+
+    func testCellAndItemUnderAPoint() {
+        let grid = self.grid
+        let step = grid.cell + grid.gapY
+        let stepX = grid.cellWidth + grid.gapX
+        let point = { (x: Int, y: Int) in (grid.originX + Double(x) * stepX + 1, grid.originY + Double(y) * step + 1) }
+        XCTAssertTrue(grid.cell(atX: point(3, 2).0, y: point(3, 2).1)! == (3, 2))
+        XCTAssertNil(grid.cell(atX: grid.originX - 1, y: grid.originY + 1))           // margem
+        XCTAssertNil(grid.cell(atX: grid.originX + grid.cellWidth + 2, y: grid.originY + 1)) // espaço entre quadros
+        XCTAssertNil(grid.cell(atX: 1439, y: 899))                                          // margem
+        let a = item("a", 1, 1, 2, 2)
+        XCTAssertEqual(grid.item(atX: grid.originX + 2 * stepX - 4, y: grid.originY + step + 1, among: [a]), a) // espaço dentro dele
+        XCTAssertNil(grid.item(atX: point(0, 0).0, y: point(0, 0).1, among: [a]))
+    }
+
+    func testSizesThatFitFromTheSameCorner() {
+        let a = item("a", 0, 0, 1, 1)
+        let wall = item("b", 2, 0, 1, 1)
+        let sizes = grid.sizes(for: a, min: WidgetSize(w: 1, h: 1), max: WidgetSize(w: 3, h: 2), among: [a, wall])
+        XCTAssertEqual(sizes, [WidgetSize(w: 1, h: 1), WidgetSize(w: 2, h: 1), WidgetSize(w: 1, h: 2), WidgetSize(w: 2, h: 2)])
+    }
+
     func testBiggerScreensGetMoreSquares() {
+        let small = WidgetGrid(width: 1440, height: 900)
         let big = WidgetGrid(width: 2560, height: 1440)
-        XCTAssertGreaterThan(big.columns, grid.columns)
-        XCTAssertGreaterThan(big.rows, grid.rows)
-        XCTAssertEqual(big.cell, grid.cell, accuracy: 15) // proporcionais: quadros de tamanho parecido
+        XCTAssertGreaterThan(big.columns, small.columns)
+        XCTAssertGreaterThan(big.rows, small.rows)
+        XCTAssertEqual(big.cell, small.cell, accuracy: 15) // proporcionais: quadros de tamanho parecido
     }
 
     func testChosenRowsDecideTheSquareSize() {
         let four = WidgetGrid(width: 1440, height: 900, rows: 4)
+        XCTAssertEqual(four.gapX, 12)
         XCTAssertEqual(four.rows, 4)
         XCTAssertEqual(four.cell, (812 - 36) / 4, accuracy: 0.001)
-        XCTAssertEqual(four.columns, Int((1376 + 12) / (four.cell + 12)))
+        XCTAssertEqual(four.columns, Int(((1376 + 12) / (four.cell + 12)).rounded()))
     }
 
     func testTinyScreenHasNoGrid() {
@@ -50,23 +106,23 @@ final class WidgetTests: XCTestCase {
         XCTAssertFalse(grid.fits(item("a", 8, 0, 2, 1), among: []))
         XCTAssertFalse(grid.fits(item("a", 9, 1, 1, 1), among: []))
         XCTAssertTrue(grid.fits(item("a", 9, 2, 1, 1), among: []))
-        XCTAssertEqual(WidgetGrid(width: 1440, height: 900).reserved?.h, 1) // padrão: 1 quadro
-        XCTAssertNil(WidgetGrid(width: 1440, height: 900, iconColumns: 0).reserved)
+        XCTAssertEqual(WidgetGrid(width: 1440, height: 900, rows: 6).reserved?.h, 1) // padrão: 1 quadro
+        XCTAssertNil(WidgetGrid(width: 1440, height: 900, rows: 6, iconColumns: 0).reserved)
     }
 
     func testIconAreaColumnsAndFullHeight() {
-        let wide = WidgetGrid(width: 1440, height: 900, iconColumns: 3, iconRows: nil)
+        let wide = WidgetGrid(width: 1440, height: 900, rows: 6, iconColumns: 3, iconRows: nil)
         XCTAssertEqual(wide.reserved, WidgetPlacement(id: "reserved", widget: "reserved", x: 7, y: 0, w: 3, h: 6))
         XCTAssertFalse(wide.fits(item("a", 7, 5, 1, 1), among: []))
         XCTAssertTrue(wide.fits(item("a", 6, 5, 1, 1), among: []))
         // Mais que a grade: limita às colunas e linhas que existem.
-        let all = WidgetGrid(width: 1440, height: 900, iconColumns: 99, iconRows: 99)
+        let all = WidgetGrid(width: 1440, height: 900, rows: 6, iconColumns: 99, iconRows: 99)
         XCTAssertEqual(all.reserved?.w, 10)
         XCTAssertEqual(all.reserved?.h, 6)
     }
 
     func testHiddenDesktopIconsReserveNothing() {
-        let layer = ScreenWidgets(iconColumns: 2, iconRows: nil)
+        let layer = ScreenWidgets(rows: 6, iconColumns: 2, iconRows: nil)
         XCTAssertEqual(WidgetGrid(width: 1440, height: 900, layer: layer).reserved?.w, 2)
         XCTAssertNil(WidgetGrid(width: 1440, height: 900, layer: layer, iconsVisible: false).reserved)
     }

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         assert(SettingsPane.unlisted.isEmpty, "Seção fora do menu dos Ajustes: \(SettingsPane.unlisted)")
         AppLanguagePreference.activate(store.pageSettings.formats) // antes de qualquer texto na tela
         NSApp.mainMenu = EditMenu.make()
+        BackgroundCursor.enable() // mãozinha nos widgets também com o DeskWeb atrás do app em uso
         NotificationCenter.default.addObserver(forName: AppLocalization.didChange, object: nil, queue: .main) { _ in
             NSApp.mainMenu = EditMenu.make() // o menu Editar (Copiar, Colar) também troca de idioma
         }

@@ -22,7 +22,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .profiles: return String(localized: "Perfis", bundle: .ui)
         case .energy: return String(localized: "Energia", bundle: .ui)
         case .language: return String(localized: "Idioma e formatos", bundle: .ui)
-        case .about: return String(localized: "Sobre", bundle: .ui)
+        case .about: return String(localized: "Geral e Sobre", bundle: .ui)
         }
     }
 
@@ -143,7 +143,7 @@ struct SettingsView: View {
                         case .profiles: ProfilesPane(model: model)
                         case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)
-                        case .about: AboutPane(updates: model.updates)
+                        case .about: AboutPane(updates: model.updates, model: model)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -6,7 +6,7 @@ Como o DeskWeb funciona por dentro, como gerar o app e como lançar uma versão.
 - Uma janela sem borda por tela, no nível `desktopWindow`: abaixo dos ícones do Finder e de todas as janelas.
 - Cada monitor é identificado pelo UUID do display (`CGDisplayCreateUUIDFromDisplayID`), estável entre reconexões.
 - Tela nova usa a **URL padrão**. A URL própria de cada tela fica gravada em `UserDefaults` (`me.fwahl.deskweb`) e volta quando ela é reconectada.
-- **Modo interação** (`⌃⌥⌘I` ou menu): sobe as janelas para acima dos ícones e libera mouse e teclado. Repita o atalho para voltar.
+- **Modo interação** (`⌃⌥⌘I` ou menu): sobe as janelas para acima dos ícones e libera mouse e teclado. Repita o atalho para voltar. Com **Manter o modo interação sempre ligado** (Ajustes › Geral e Sobre, `interactionPinned`), fica assim sempre, os ícones do Finder saem da mesa e as pausas de Energia continuam valendo (um clique na tela pausada retoma). O botão direito troca o menu do WebKit pelo menu da mesa (`DesktopMenu.swift`, via `willOpenMenu`); se a página tratar o `contextmenu` com `preventDefault`, nenhum menu aparece.
 
 ## Menu, atalhos e ajustes
 - Barra de menu: **Desativar/Ativar**, **Ajustes…**, **Modo interação**, **Recarregar todas** (`⌘R` com o menu aberto) e **Sair**.

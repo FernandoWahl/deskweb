@@ -244,8 +244,10 @@ public enum AgentHookScript {
     query="source=$source"
     [ -n "$event" ] && query="$query&event=$event"
     cwd="${PWD//[$'\r\n']/}"
+    # O app em que o agente roda (iTerm, Terminal, VS Code...): um clique na sessão, na mesa, traz ele para a frente.
+    app="${__CFBundleIdentifier//[^A-Za-z0-9._-]/}"
     printf '%s' "$payload" | /usr/bin/curl -s -o /dev/null --connect-timeout 1 -m 3 \
-      -H @<(printf 'Authorization: Bearer %s\nX-DeskWeb-Cwd: %s\n' "$token" "$cwd") -H "Content-Type: application/json" \
+      -H @<(printf 'Authorization: Bearer %s\nX-DeskWeb-Cwd: %s\nX-DeskWeb-App: %s\n' "$token" "$cwd" "$app") -H "Content-Type: application/json" \
       --data-binary @- "http://127.0.0.1:$port/v1/agents/events?$query" >/dev/null 2>&1
     exit 0
     """#

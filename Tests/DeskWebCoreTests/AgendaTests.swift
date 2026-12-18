@@ -81,3 +81,35 @@ final class AgendaTests: XCTestCase {
         XCTAssertEqual((calendar["events"] as? [[String: Any]])?.first?["title"] as? String, "Daily")
     }
 }
+
+final class MeetingLinkTests: XCTestCase {
+    func testFindsTheCallLinkInUrlLocationOrNotes() {
+        XCTAssertEqual(Agenda.meetingLink(url: URL(string: "https://meet.google.com/abc-defg-hij"), location: nil, notes: nil),
+                       "https://meet.google.com/abc-defg-hij")
+        XCTAssertEqual(Agenda.meetingLink(url: nil, location: "Sala 3 · https://empresa.zoom.us/j/123?pwd=x", notes: nil),
+                       "https://empresa.zoom.us/j/123?pwd=x")
+        XCTAssertEqual(Agenda.meetingLink(url: URL(string: "https://example.com/pauta"), location: nil,
+                                          notes: "Entrar: https://teams.microsoft.com/l/meetup-join/19%3a"),
+                       "https://teams.microsoft.com/l/meetup-join/19%3a")
+    }
+
+    func testIgnoresOtherLinks() {
+        XCTAssertNil(Agenda.meetingLink(url: URL(string: "https://example.com"), location: "Sala 3", notes: "veja https://docs.example.com"))
+        XCTAssertNil(Agenda.meetingLink(url: URL(string: "https://zoom.us.example.com/j/1"), location: nil, notes: nil))
+        XCTAssertNil(Agenda.meetingLink(url: nil, location: nil, notes: nil))
+    }
+}
+
+final class InboxLinkTests: XCTestCase {
+    func testCardKeepsOnlySafeLinks() throws {
+        let ok = try InboxCardInput.parse(["title": "Deploy", "url": "https://ci.example.com/run/1"]).get()
+        XCTAssertEqual(ok.url, "https://ci.example.com/run/1")
+        let bad = try InboxCardInput.parse(["title": "Deploy", "url": "javascript:alert(1)"]).get()
+        XCTAssertNil(bad.url)
+        var store = InboxStore()
+        store.upsert(ok)
+        XCTAssertEqual(store.cards.first?.url, "https://ci.example.com/run/1")
+        store.upsert(InboxCardInput(id: store.cards.first?.id, title: "Deploy 2"))
+        XCTAssertEqual(store.cards.first?.url, "https://ci.example.com/run/1") // atualizar sem url mantém o link
+    }
+}

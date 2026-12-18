@@ -283,13 +283,17 @@ export interface WidgetPageDefinition {
   defaults: Record<string, WidgetOptionValue>
   /** "Linha 18: ..." */
   error?: string
+  /** O que abre ao clicar no widget: link ou `app:<id do app>` (0.29) */
+  open?: string
 }
 
-/** Grade da tela, em px CSS: quadros quadrados de lado `cell` que encaixam na tela. */
+/** Grade da tela, em px CSS: ocupa a área útil inteira; quadros de altura `cell` e largura `cellWidth` (quase quadrados). */
 export interface WidgetGrid {
   columns: number
   rows: number
   cell: number
+  /** Largura do quadro; ausente (app antigo) = `cell`. */
+  cellWidth?: number
   /** Espaço entre colunas (esticado para fechar a largura) e entre linhas */
   gapX: number
   gapY: number
@@ -306,6 +310,17 @@ export interface WidgetLayer {
   editing: boolean
   /** Widgets de arquivo usados nesta tela, por id (`user:...`, `example:...`) */
   definitions?: Record<string, WidgetPageDefinition>
+  /** Atalhos de app, pasta e arquivo (`deskweb.app`, `deskweb.folder`, `deskweb.file`), pelo id da instância (0.29) */
+  shortcuts?: Record<string, ShortcutTile>
+}
+
+/** Atalho na mesa: o app manda o nome e o ícone do Finder; um clique pede para o app abrir. */
+export interface ShortcutTile {
+  kind: 'app' | 'folder' | 'file'
+  name: string
+  /** `data:image/png;base64,...`; ausente se o caminho não existe mais */
+  icon?: string
+  missing: boolean
 }
 
 /** Idioma e formatos escolhidos no app (Ajustes › Idioma e formatos), já resolvidos. */
@@ -344,6 +359,8 @@ export interface AgentSession {
   since: number
   /** Último evento (ms desde 1970) */
   updated: number
+  /** Id do app em que o agente roda (com.googlecode.iterm2), quando o script dos hooks manda */
+  app?: string
 }
 
 export interface InboxCard {
@@ -358,6 +375,8 @@ export interface InboxCard {
   updated: number
   /** Quando some sozinho (ms desde 1970); ausente = fica */
   expires?: number
+  /** Link aberto ao clicar no card (0.29) */
+  url?: string
 }
 
 /** Papel de parede da Galeria (*.wallpaper.vue) já compilado pelo app. */
@@ -387,6 +406,8 @@ export interface CalendarEvent {
   calendar: string
   color?: string
   location?: string
+  /** Link da chamada (Meet, Zoom, Teams...) achado no evento (0.29) */
+  meeting?: string
 }
 
 /** `context.calendar`: as listas só vêm com `granted`. */
@@ -439,6 +460,8 @@ export interface DeskContext {
   reminders?: RemindersFeed | null
   /** Papel de parede da Galeria compilado para a página padrão; null quando nenhum está ativo/instalado. */
   wallpaper?: WallpaperPageDefinition | null
+  /** Endereço de cada conta de Ajustes › Contas, por id, sem a chave. Só na página padrão; versões antigas não mandam. */
+  accounts?: Record<string, string> | null
 }
 
 export interface DeskwebAPI extends DeskContext {

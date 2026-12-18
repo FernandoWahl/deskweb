@@ -3,7 +3,7 @@ import DeskWebCore
 import WebKit
 
 /// Uma janela + WKWebView ocupando uma tela, no nível do papel de parede.
-final class ScreenWallpaper: NSObject, WKNavigationDelegate {
+final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Abaixo da camada de ícones do Finder: só visual.
     private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
     /// Logo acima dos ícones e abaixo das janelas normais: recebe cliques.
@@ -15,15 +15,30 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
     private(set) var context: DeskContext
     private(set) var system: SystemSnapshot?
     private let window: WallpaperWindow
-    private let webView: WKWebView
+    private let webView: DesktopWebView
     /// Última imagem da página, mostrada no lugar dela enquanto estiver pausada.
-    private let frozen = NSImageView()
+    private let frozen = FrozenView()
     /// Mensagens da página padrão (disposição dos widgets, fim da edição).
     var onMessage: ((PageMessage) -> Void)?
     /// `deskweb.fetch` dos widgets: chamada com a chave de uma conta. Responde `{ status, body, headers }` ou `{ error, message }`.
     var onAccountRequest: ((AccountsClient.Call, @escaping ([String: Any]) -> Void) -> Void)?
     /// A mesa desta tela ficou coberta (true) ou apareceu (false).
     var onCoveredChange: ((Bool) -> Void)?
+    /// Clique na imagem da página pausada (só chega no modo interação): retomar.
+    var onPausedClick: (() -> Void)? {
+        get { frozen.onClick }
+        set { frozen.onClick = newValue }
+    }
+    /// Arquivos soltos na página (do Finder ou do Dock) num ponto dela; true = tratados (vira atalho na mesa).
+    var onFileDrop: (([URL], CGPoint) -> Bool)? {
+        get { webView.fileDrop }
+        set { webView.fileDrop = newValue }
+    }
+    /// Itens do botão direito no ponto da página (em pontos, do canto superior esquerdo); nil = menu do WebKit.
+    var contextMenu: ((CGPoint) -> [NSMenuItem]?)? {
+        get { webView.contextMenu }
+        set { webView.contextMenu = newValue; frozen.contextMenu = newValue }
+    }
     private(set) var isCovered = false
     private(set) var isPaused = false
     private var pendingPause: DispatchWorkItem?
@@ -35,7 +50,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
 
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = [] // vídeo com autoplay
-        webView = WKWebView(frame: screen.frame, configuration: config)
+        webView = DesktopWebView(frame: screen.frame, configuration: config)
         if #available(macOS 13.3, *) { webView.isInspectable = true }
 
         window = WallpaperWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -52,6 +67,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         config.userContentController.add(MessageProxy(owner: self), name: "deskweb")
         config.userContentController.addScriptMessageHandler(AccountProxy(owner: self), contentWorld: .page, name: "deskwebAccount")
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         let container = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
         container.autoresizesSubviews = true
         for view in [webView, frozen] as [NSView] {
@@ -189,6 +205,15 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         load(currentURL)
     }
 
+    /// Imagem da página como está agora (pausada: a última imagem dela).
+    func snapshot(_ completion: @escaping (NSImage?) -> Void) {
+        if isPaused, let image = frozen.image { return completion(image) }
+        webView.takeSnapshot(with: nil) { image, error in
+            if let error { NSLog("DeskWeb: sem imagem da página: \(error.localizedDescription)") }
+            completion(image)
+        }
+    }
+
     func update(screen: NSScreen) {
         window.setFrame(screen.frame, display: true)
     }
@@ -213,6 +238,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
         if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
         webView.stopLoading()
         webView.navigationDelegate = nil
+        webView.uiDelegate = nil
         webView.configuration.userContentController.removeAllUserScripts()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "deskweb")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "deskwebAccount", contentWorld: .page)
@@ -238,6 +264,37 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate {
             return
         }
         onAccountRequest(call, reply)
+    }
+
+    // MARK: - Links
+
+    /// Na página padrão, um link clicado abre no navegador em vez de trocar o papel de parede.
+    /// Sites configurados por URL navegam como sempre (só `target="_blank"` vai para o navegador).
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let isDefaultPage = currentURL == nil
+        if isDefaultPage, navigationAction.navigationType == .linkActivated,
+           navigationAction.targetFrame?.isMainFrame ?? true,
+           let url = navigationAction.request.url {
+            openExternally(url)
+            return decisionHandler(.cancel)
+        }
+        decisionHandler(.allow)
+    }
+
+    /// `target="_blank"`, `window.open` e "Abrir link no navegador": nunca uma janela nova do WebKit.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url { openExternally(url) }
+        return nil
+    }
+
+    private func openExternally(_ url: URL) {
+        guard let allowed = ExternalLink.url(url.absoluteString) else {
+            NSLog("DeskWeb: link não aberto (esquema não permitido): \(url.scheme ?? "-")")
+            return
+        }
+        NSWorkspace.shared.open(allowed)
     }
 
     // MARK: - WKNavigationDelegate
@@ -286,5 +343,87 @@ private final class MessageProxy: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         owner?.receive(message)
+    }
+}
+
+/// WKWebView cujo botão direito mostra o menu da mesa no lugar do menu do WebKit (Recarregar).
+/// Se a página tratar o clique direito (`preventDefault` no `contextmenu`), o WebKit não abre menu nenhum.
+final class DesktopWebView: WKWebView {
+    var contextMenu: ((CGPoint) -> [NSMenuItem]?)?
+    var fileDrop: (([URL], CGPoint) -> Bool)?
+
+    /// Itens do WebKit que ficam no topo do menu: link (abrir no navegador, copiar), texto e imagem (copiar, colar).
+    private static let kept: [String: String?] = [
+        "WKMenuItemIdentifierOpenLinkInNewWindow": String(localized: "Abrir link no navegador", bundle: .ui),
+        "WKMenuItemIdentifierCopyLink": nil,
+        "WKMenuItemIdentifierCopy": nil,
+        "WKMenuItemIdentifierCopyImage": nil,
+        "WKMenuItemIdentifierPaste": nil,
+        "WKMenuItemIdentifierLookUp": nil,
+    ]
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        let point = pagePoint(event.locationInWindow)
+        guard let items = contextMenu?(point), !items.isEmpty else {
+            super.willOpenMenu(menu, with: event)
+            return
+        }
+        let webKit = menu.items.filter { item in
+            guard let id = item.identifier?.rawValue, let title = Self.kept[id] else { return false }
+            if let title { item.title = title }
+            return true
+        }
+        menu.removeAllItems()
+        menu.autoenablesItems = false // respeita isEnabled dos itens (títulos cinza)
+        webKit.forEach(menu.addItem)
+        if !webKit.isEmpty { menu.addItem(.separator()) }
+        items.forEach(menu.addItem)
+    }
+
+    private func pagePoint(_ inWindow: NSPoint) -> CGPoint {
+        let local = convert(inWindow, from: nil)
+        return CGPoint(x: local.x, y: isFlipped ? local.y : bounds.height - local.y)
+    }
+
+    // MARK: Arrastar do Finder
+
+    private func fileURLs(_ info: NSDraggingInfo) -> [URL] {
+        (info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        fileDrop != nil && !fileURLs(sender).isEmpty ? .link : super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        fileDrop != nil && !fileURLs(sender).isEmpty ? .link : super.draggingUpdated(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = fileURLs(sender)
+        if !urls.isEmpty, let fileDrop, fileDrop(urls, pagePoint(sender.draggingLocation)) { return true }
+        return super.performDragOperation(sender)
+    }
+}
+
+/// Imagem da página pausada; no modo interação, um clique nela retoma a animação.
+final class FrozenView: NSImageView {
+    var onClick: (() -> Void)?
+    /// O mesmo menu da mesa, também com a página pausada.
+    var contextMenu: ((CGPoint) -> [NSMenuItem]?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let local = convert(event.locationInWindow, from: nil)
+        let point = CGPoint(x: local.x, y: isFlipped ? local.y : bounds.height - local.y)
+        guard let items = contextMenu?(point), !items.isEmpty else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        items.forEach(menu.addItem)
+        return menu
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let onClick else { return super.mouseDown(with: event) }
+        onClick()
     }
 }

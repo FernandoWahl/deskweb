@@ -79,6 +79,14 @@ public struct Account: Codable, Equatable, Identifiable {
         return url
     }
 
+    /// Endereço de cada conta, por id, para os widgets montarem links (abrir o card, o MR...). Só o endereço:
+    /// a chave nunca sai do app. Contas sem endereço válido ficam de fora.
+    public static func webLinks(_ accounts: [Account]) -> [String: String] {
+        var links: [String: String] = [:]
+        for account in accounts { if let url = account.baseURL { links[account.id] = url.absoluteString } }
+        return links
+    }
+
     /// Nome padrão: "GitHub · github.com".
     public static func suggestedName(service: AccountService, url: String) -> String {
         let host = Account(service: service, name: "", url: url, key: "").baseURL?.host ?? ""

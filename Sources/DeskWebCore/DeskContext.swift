@@ -93,12 +93,15 @@ public struct DeskContext: Codable, Equatable {
     public var reminders: RemindersFeed?
     /// Papel de parede da Galeria compilado para a página padrão; nil quando nenhum está ativo/instalado.
     public var wallpaper: WallpaperPageDefinition?
+    /// Endereço de cada conta de Ajustes › Contas, por id, sem a chave: os widgets montam links com ele.
+    /// Só na página padrão.
+    public var accounts: [String: String]?
 
     public init(screen: Screen, space: Space?, interactive: Bool, settings: PageSettings = PageSettings(),
                 weather: WeatherSnapshot? = nil, widgets: WidgetLayer? = nil, format: ResolvedFormat = .fallback,
                 reducedMotion: Bool = false, calm: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil,
                 calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil,
-                wallpaper: WallpaperPageDefinition? = nil) {
+                wallpaper: WallpaperPageDefinition? = nil, accounts: [String: String]? = nil) {
         self.screen = screen
         self.space = space
         self.interactive = interactive
@@ -113,6 +116,7 @@ public struct DeskContext: Codable, Equatable {
         self.calendar = calendar
         self.reminders = reminders
         self.wallpaper = wallpaper
+        self.accounts = accounts
     }
 
     public var queryItems: [URLQueryItem] {

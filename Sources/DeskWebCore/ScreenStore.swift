@@ -33,6 +33,7 @@ public final class ScreenStore {
         static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
         static let schedule = "profileSchedule"      // Ajustes › Perfis › Agendar
         static let followsLocation = "followsLocation" // Página padrão › Localização › Usar a localização do Mac
+        static let interactionPinned = "interactionPinned" // Geral e Sobre › Manter o modo interação sempre ligado
     }
 
     private let defaults: UserDefaults
@@ -46,6 +47,12 @@ public final class ScreenStore {
     public var isEnabled: Bool {
         get { defaults.object(forKey: Key.enabled) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.enabled) }
+    }
+
+    /// Modo interação fixo: a página fica sempre por cima dos ícones e recebe cliques (vale para todos os perfis). Padrão: não.
+    public var interactionPinned: Bool {
+        get { defaults.object(forKey: Key.interactionPinned) as? Bool ?? false }
+        set { defaults.set(newValue, forKey: Key.interactionPinned) }
     }
 
     /// Cidade da página e dos papéis de parede segue a Localização do Mac (vale para todos os perfis). Padrão: não.

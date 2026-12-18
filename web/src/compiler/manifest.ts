@@ -62,6 +62,19 @@ export interface WidgetManifest {
   author?: string
   /** Usuário do GitHub de quem fez ("FernandoWahl"); o app mostra o link do perfil. */
   github?: string
+  /** O que abre ao clicar no widget (fora de um link dele): um link (`https:`, `x-apple.systempreferences:`...)
+   *  ou um app pelo id (`app:com.apple.ActivityMonitor`). */
+  open?: string
+}
+
+const OPEN_SCHEMES = ['http', 'https', 'mailto', 'tel', 'x-apple.systempreferences', 'ical', 'x-apple-reminderkit', 'message']
+const BUNDLE_ID = /^[A-Za-z0-9._-]{3,200}$/
+
+/** `app:<id>` ou link com um esquema que o app abre (ExternalLink.swift). */
+export function validOpen(value: string): boolean {
+  if (value.startsWith('app:')) return BUNDLE_ID.test(value.slice(4)) && value.slice(4).includes('.')
+  const scheme = /^([a-z][a-z0-9.+-]*):/i.exec(value)?.[1]?.toLowerCase()
+  return !!scheme && OPEN_SCHEMES.includes(scheme) && value.length <= 4096
 }
 
 export const MAX_CELLS = 12
@@ -237,6 +250,8 @@ export function parseManifest(source: string): WidgetManifest {
   const author = raw.author === undefined ? undefined : text(raw.author, 'author') || undefined
   if (author && author.length > 60) fail('"author" pode ter até 60 caracteres')
   const github = raw.github === undefined ? undefined : githubUser(text(raw.github, 'github'))
+  const open = raw.open === undefined ? undefined : text(raw.open, 'open').trim() || undefined
+  if (open && !validOpen(open)) fail('"open" precisa ser um link (https:, mailto:, x-apple.systempreferences:...) ou "app:<id do app>"')
   return {
     name,
     description: text(raw.description, 'description', ''),
@@ -246,6 +261,7 @@ export function parseManifest(source: string): WidgetManifest {
     network: raw.network === true,
     ...(author ? { author } : {}),
     ...(github ? { github } : {}),
+    ...(open ? { open } : {}),
   }
 }
 
