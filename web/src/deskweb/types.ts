@@ -503,6 +503,8 @@ export interface DeskContext {
   accounts?: Record<string, string> | null
   /** Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora). null desligado, sem nada tocando ou fora da página padrão. */
   nowPlaying?: NowPlaying | null
+  /** Órbita da ISS (TLE do Celestrak) para os Céus mostrarem as passagens; null sem rede ou fora dos Céus. */
+  iss?: { name: string; line1: string; line2: string; fetched: string } | null
 }
 
 /**

@@ -1,8 +1,11 @@
 import type { Landscape } from './landscapes'
 import { parseHolidayOverride, type HolidayOverride } from './holidays'
+import { SHOWERS } from './showers'
+import { CONSTELLATION_MODES, type ConstellationMode } from './starfield'
 import type { CityAgentState } from './life'
 
 export type RareEventId =
+  | 'bats'
   | 'helicopter'
   | 'train'
   | 'plane'
@@ -87,6 +90,7 @@ export const SCENE_EFFECTS: readonly { id: RareEventId; label: string }[] = [
 export const FESTIVE_EVENTS: readonly { id: RareEventId; label: string }[] = [
   { id: 'santa', label: 'Papai Noel 🎅' },
   { id: 'fireworks', label: 'Fogos' },
+  { id: 'bats', label: 'Morcegos 🦇' },
 ]
 
 export const RARE_EVENTS_BY_LANDSCAPE: Record<Landscape, readonly { id: RareEventId; label: string }[]> = {
@@ -200,6 +204,16 @@ export interface DebugOverrides {
   meteorsOften: boolean
   /** `?holiday=`: força uma data comemorativa (ou nenhuma). */
   holiday: HolidayOverride
+  /** `?constellations=never|interaction|always`: força as linhas das constelações; null segue a opção. */
+  constellations: ConstellationMode | null
+  /** `?eclipse=solar|lunar`: eclipse total agora, onde estiver o sol ou a lua. */
+  eclipse: 'solar' | 'lunar' | null
+  /** `?shower=perseids` (id de SHOWERS): chuva de meteoros no pico. */
+  shower: string | null
+  /** `?supermoon=1`: lua no perigeu (disco maior). */
+  supermoon: boolean
+  /** `?iss=1`: uma passagem de mentira da ISS a cada 90 s. */
+  iss: boolean
   /** `?analemma=1`: desenha o 8 do sol nesta hora do relógio. */
   analemma: boolean
 }
@@ -236,6 +250,11 @@ export function parseDebugOverrides(search: string): DebugOverrides {
     moonPhase: Number.isFinite(moonRaw) ? ((moonRaw % 360) + 360) % 360 : null,
     meteorsOften: params.get('meteors') === 'often',
     holiday: parseHolidayOverride(params.get('holiday')),
+    constellations: CONSTELLATION_MODES.find((m) => m === params.get('constellations')) ?? null,
+    eclipse: params.get('eclipse') === 'solar' || params.get('eclipse') === 'lunar' ? (params.get('eclipse') as 'solar' | 'lunar') : null,
+    shower: SHOWERS.find((s) => s.id === params.get('shower'))?.id ?? null,
+    supermoon: params.get('supermoon') === '1',
+    iss: params.get('iss') === '1',
     analemma: params.get('analemma') === '1',
   }
 }

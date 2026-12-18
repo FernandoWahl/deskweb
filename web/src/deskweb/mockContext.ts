@@ -228,3 +228,16 @@ export interface MockContextOptions {
   /** Agentes de IA na mesa (um esperando, um trabalhando, um pronto). */
   agents?: boolean
 }
+
+/**
+ * Órbita da ISS para o Lab: a TLE real de 18/12/2026, marcada como buscada agora (com o tempo a posição
+ * prevista se afasta da real, mas as passagens continuam com a cara certa).
+ */
+export function mockIss(now = new Date()) {
+  return {
+    name: 'ISS (ZARYA)',
+    line1: '1 25544U 98067A   26352.22342163  .00003658  00000+0  72265-4 0  9998',
+    line2: '2 25544  51.6314 109.2370 0006957 140.9633 219.1859 15.49913420600286',
+    fetched: now.toISOString(),
+  }
+}

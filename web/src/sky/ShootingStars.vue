@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
-import { makeMeteor, nextMeteorDelay, type Meteor } from './meteors'
+import { makeMeteor, makeShowerMeteor, nextMeteorDelay, type Meteor } from './meteors'
 import { useRecurring } from './recurring'
 
 const props = defineProps<{
@@ -14,15 +14,24 @@ const props = defineProps<{
   /** `?meteors=often` na URL: uma a cada poucos segundos, para ver o efeito. */
   often?: boolean
   rareEvent?: RareEventTrigger | null
+  /** Chuva de meteoros ativa: `rate` vezes mais frequentes, a maioria saindo do radiante (px). */
+  shower?: { rate: number; radiant: { x: number; y: number } } | null
 }>()
+
+function nextMeteor() {
+  const s = props.shower
+  // Numa chuva ainda passam meteoros esporádicos: a fração (rate − 1) / rate vem do radiante.
+  if (s && Math.random() < (s.rate - 1) / s.rate) return makeShowerMeteor(props.width, props.height, s.radiant)
+  return makeMeteor(props.width, props.height)
+}
 
 const meteor = ref<(Meteor & { id: number }) | null>(null)
 let count = 0
 
 useRecurring(
   () => props.active && !props.paused,
-  (first) => (props.often ? 2 + Math.random() * 3 : nextMeteorDelay(Math.random, first)),
-  () => (meteor.value = { ...makeMeteor(props.width, props.height), id: ++count }),
+  (first) => (props.often ? 2 + Math.random() * 3 : nextMeteorDelay(Math.random, first) / (props.shower?.rate ?? 1)),
+  () => (meteor.value = { ...nextMeteor(), id: ++count }),
 )
 
 watch(

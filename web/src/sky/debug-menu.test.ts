@@ -29,6 +29,11 @@ describe('modo debug e menu colapsável', () => {
       agents: 'working',
       moonPhase: 180,
       holiday: 'auto',
+      constellations: null,
+      eclipse: null,
+      shower: null,
+      supermoon: false,
+      iss: false,
       meteorsOften: true,
       analemma: false,
     })

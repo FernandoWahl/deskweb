@@ -27,6 +27,11 @@ export function skyOverrides(search: string): Record<string, unknown> {
   if (has('agents')) out.agentsOverride = debug.agents
   if (has('moon')) out.moonPhaseOverride = debug.moonPhase
   if (has('holiday')) out.holidayOverride = debug.holiday
+  if (debug.constellations) out.constellations = debug.constellations
+  if (has('eclipse')) out.eclipseOverride = debug.eclipse
+  if (has('shower')) out.showerOverride = debug.shower
+  if (has('supermoon')) out.supermoonOverride = debug.supermoon
+  if (has('iss')) out.issDemo = debug.iss
   if (has('landscape')) out.landscape = options.landscape
   if (has('season')) out.season = options.season
   if (has('weather')) out.weather = options.weather

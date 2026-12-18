@@ -204,6 +204,7 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `reminders` | Lembretes por fazer, com prazo primeiro: `{ access, items: [{ id, title, due, dueTime, priority, list, color }] }`. `due` em ms ou `null`; `dueTime` diz se o prazo tem hora. `priority` segue o macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa. Mesmas regras de `calendar`. |
 | `inbox` | Avisos (cards) mandados ao DeskWeb por scripts, n8n e agentes, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
 | `nowPlaying` | Música ou vídeo tocando em qualquer app (Música, Spotify, YouTube no navegador…): `{ app: { name, bundleId }, title, artist, album, kind, playing, rate, duration, elapsed, elapsedAt, artwork, artworkWidth, artworkHeight }`. `kind` é `music` ou `video` (dedução pelo app e pela capa). `artwork` é a capa em `data:image/jpeg;base64,…` (até 320 px), pronta para `<img :src>`. A posição não chega a cada segundo: calcule com `elapsed + (Date.now() - elapsedAt) / 1000 * rate` enquanto `playing`, sem passar de `duration`. Precisa de Ajustes › Monitoramento › Tocando agora ligado; `null` sem nada tocando, desligado ou fora da página padrão; ausente em versões antigas. |
+| `iss` | Órbita da ISS (TLE do Celestrak), para os Céus calcularem as passagens: `{ name, line1, line2, fetched }`. O app busca 2 vezes por dia só com um Céu ativo; `null` antes da primeira busca, sem rede há dias ou sem Céu; ausente em versões antigas. |
 
 ### `props.format`
 

@@ -26,6 +26,15 @@ import FireworkGlints from './FireworkGlints.vue'
 import XmasTree from './XmasTree.vue'
 import { musicSpots } from './music'
 
+export interface StarGlint {
+  x: number
+  y: number
+  /** Largura do traço de luz na água. */
+  w: number
+  opacity: number
+  color: string
+}
+
 export interface Reflection {
   /** Posição horizontal do sol ou da lua, de 0 a 1. */
   x: number
@@ -44,6 +53,8 @@ const props = defineProps<{
   festive?: Festive
   /** Luar de 0 a 1 (lua cheia no alto): clareia a água à noite. */
   moonlight?: number
+  /** Reflexo das estrelas e planetas mais brilhantes na água (Mar e Lago), em coordenadas da caixa. */
+  starGlints?: StarGlint[]
   colors: readonly [string, string, string]
   /** 0 de dia, 1 com a noite fechada (janelas acesas, vagalumes, avião). */
   night: number
@@ -527,6 +538,18 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         fill="#eef2ff"
         :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
       />
+      <rect
+        v-for="(g, i) in starGlints ?? []"
+        :key="`sg-${i}`"
+        class="glint"
+        :x="g.x - g.w / 2"
+        :y="g.y"
+        :width="g.w"
+        height="1.1"
+        rx="0.55"
+        :fill="g.color"
+        :style="{ '--o': g.opacity, animationDelay: `-${(i * 0.37) % 2.2}s` }"
+      />
       <slot name="front" />
     </template>
 
@@ -593,6 +616,18 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
         rx="0.8"
         fill="#eef2ff"
         :style="{ '--o': g.opacity, animationDelay: `-${g.delay}s` }"
+      />
+      <rect
+        v-for="(g, i) in starGlints ?? []"
+        :key="`sg-${i}`"
+        class="glint"
+        :x="g.x - g.w / 2"
+        :y="g.y"
+        :width="g.w"
+        height="1.1"
+        rx="0.55"
+        :fill="g.color"
+        :style="{ '--o': g.opacity, animationDelay: `-${(i * 0.37) % 2.2}s` }"
       />
       <slot name="front" />
     </template>

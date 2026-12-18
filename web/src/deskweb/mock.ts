@@ -1,4 +1,4 @@
-import { MockPlayer, mockAgents, mockCalendar, mockInbox, mockReminders, mockWeather, type MockContextOptions } from './mockContext'
+import { MockPlayer, mockAgents, mockCalendar, mockInbox, mockIss, mockReminders, mockWeather, type MockContextOptions } from './mockContext'
 import type { DeskwebAPI, DockerContainer, DockerMetrics, SystemSnapshot } from './types'
 
 /** Um player só para a página: trocar a simulação (Mac sob carga, música) não volta a faixa para o começo. */
@@ -118,6 +118,7 @@ export function installMock(win: Window = window, interval = 2000, alert = false
     inbox: mockInbox(),
     agents: extras.agents ? mockAgents() : [],
     nowPlaying: null,
+    iss: mockIss(),
   }
   if (extras.music) {
     player ??= new MockPlayer()

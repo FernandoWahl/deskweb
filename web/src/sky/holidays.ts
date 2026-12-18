@@ -2,17 +2,19 @@
 // Hora local do lugar (a mesma do relógio da cena). O Debug da Cena força uma data com `?holiday=`.
 
 /** O que o Debug da Cena pode forçar: uma data, nenhuma (`none`) ou a data real (`auto`). */
-export type HolidayOverride = 'auto' | 'none' | 'christmas' | 'christmaseve' | 'newyear'
+export type HolidayOverride = 'auto' | 'none' | 'christmas' | 'christmaseve' | 'newyear' | 'halloween' | 'junina'
 
 export const HOLIDAY_OVERRIDES: readonly { id: Exclude<HolidayOverride, 'auto'>; label: string }[] = [
   { id: 'christmas', label: 'Temporada de Natal' },
   { id: 'christmaseve', label: 'Véspera de Natal (Papai Noel)' },
   { id: 'newyear', label: 'Réveillon (fogos)' },
+  { id: 'halloween', label: 'Halloween (abóboras e morcegos)' },
+  { id: 'junina', label: 'Festa junina (bandeirinhas e fogueira)' },
   { id: 'none', label: 'Sem datas' },
 ]
 
 export function parseHolidayOverride(value: string | null | undefined): HolidayOverride {
-  return value === 'none' || value === 'christmas' || value === 'christmaseve' || value === 'newyear' ? value : 'auto'
+  return HOLIDAY_OVERRIDES.some((h) => h.id === value) ? (value as HolidayOverride) : 'auto'
 }
 
 export interface Festive {
@@ -26,9 +28,56 @@ export interface Festive {
   countdown: number | null
   /** "Feliz Ano Novo!" nos primeiros 10 minutos do ano. */
   happyNewYear: boolean
+  /** Semana do Halloween (24 a 31/10): abóboras acesas nas portas e morcegos à noite. */
+  halloween: boolean
+  /** Festa junina (junho, só em lugar do Brasil): bandeirinhas e fogueira. */
+  junina: boolean
 }
 
-export const NO_FESTIVE: Festive = { christmas: false, christmasEve: false, newYear: false, countdown: null, happyNewYear: false }
+export const NO_FESTIVE: Festive = {
+  christmas: false,
+  christmasEve: false,
+  newYear: false,
+  countdown: null,
+  happyNewYear: false,
+  halloween: false,
+  junina: false,
+}
+
+/** Semana do Halloween: 24 a 31/10. */
+export function isHalloween(date: Date): boolean {
+  return date.getMonth() === 9 && date.getDate() >= 24
+}
+
+/** Festa junina: o mês de junho inteiro. */
+export function isJunina(date: Date): boolean {
+  return date.getMonth() === 5
+}
+
+/**
+ * Contorno simplificado do Brasil (longitude, latitude), a partir do Oiapoque. O litoral fica um pouco mar
+ * adentro (lá não há vizinho para confundir); nas fronteiras erra por algumas dezenas de km: basta para saber se a festa junina faz sentido no lugar da cena.
+ */
+const BRAZIL: readonly (readonly [number, number])[] = [
+  [-51.0, 4.8], [-49.5, 2.0], [-47.5, -0.3], [-44.0, -1.8], [-39.5, -2.3], [-34.6, -4.8], [-34.2, -7.5],
+  [-34.8, -9.9], [-36.8, -12.0], [-38.4, -14.0], [-38.5, -17.9], [-40.3, -22.4], [-42.0, -23.4], [-44.5, -23.8],
+  [-47.8, -26.3], [-48.2, -28.8], [-50.0, -31.4], [-53.2, -34.1], [-53.6, -32.5], [-55.6, -30.9], [-57.6, -30.2], [-55.9, -28.0],
+  [-54.6, -25.6], [-54.3, -24.0], [-55.4, -24.0], [-55.7, -22.3], [-57.8, -22.1], [-58.2, -20.1], [-57.6, -17.6],
+  [-60.2, -16.3], [-60.0, -13.5], [-61.9, -13.4], [-65.2, -11.0], [-69.6, -11.0], [-72.4, -10.0], [-73.8, -7.4],
+  [-72.9, -5.3], [-70.0, -4.2], [-69.4, -1.1], [-70.0, 0.6], [-67.0, 2.0], [-64.0, 1.0], [-62.0, 4.1],
+  [-60.0, 5.2], [-57.2, 2.0], [-54.0, 2.2],
+]
+
+/** O ponto está no Brasil? (raio cruzando o contorno) */
+export function inBrazil(lat: number, lon: number): boolean {
+  let inside = false
+  for (let i = 0, j = BRAZIL.length - 1; i < BRAZIL.length; j = i++) {
+    const [xi, yi] = BRAZIL[i]!
+    const [xj, yj] = BRAZIL[j]!
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
 
 /** Temporada de Natal: 15/12 até 6/1. */
 export function isChristmasSeason(date: Date): boolean {
@@ -60,10 +109,12 @@ function isHappyNewYear(date: Date): boolean {
 }
 
 /** As datas valendo agora. `enabled` é a opção "Datas comemorativas" do papel de parede. */
-export function festiveFor(date: Date, enabled = true, override: HolidayOverride = 'auto'): Festive {
+export function festiveFor(date: Date, enabled = true, override: HolidayOverride = 'auto', brazil = false): Festive {
   if (override === 'none') return NO_FESTIVE
   if (override === 'christmas') return { ...NO_FESTIVE, christmas: true }
   if (override === 'christmaseve') return { ...NO_FESTIVE, christmas: true, christmasEve: true }
+  if (override === 'halloween') return { ...NO_FESTIVE, halloween: true }
+  if (override === 'junina') return { ...NO_FESTIVE, junina: true }
   if (override === 'newyear') return { ...NO_FESTIVE, christmas: true, newYear: true, countdown: newYearCountdown(date), happyNewYear: isHappyNewYear(date) }
   if (!enabled) return NO_FESTIVE
   return {
@@ -72,6 +123,8 @@ export function festiveFor(date: Date, enabled = true, override: HolidayOverride
     newYear: isNewYear(date),
     countdown: newYearCountdown(date),
     happyNewYear: isHappyNewYear(date),
+    halloween: isHalloween(date),
+    junina: brazil && isJunina(date),
   }
 }
 

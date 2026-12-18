@@ -38,6 +38,7 @@ final class WallpaperManager {
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
     let weather = WeatherMonitor()
+    let satellites = SatelliteMonitor()
     /// Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora).
     let nowPlaying = NowPlayingMonitor()
     /// Lab local da seção Desenvolvedor (Ajustes › Geral e Sobre).
@@ -105,6 +106,9 @@ final class WallpaperManager {
         nowPlaying.onUpdate = { [weak self] _ in
             self?.refreshContexts() // `deskweb:change` com o novo `nowPlaying`
         }
+        satellites.onUpdate = { [weak self] _ in
+            self?.refreshContexts() // `deskweb:change` com a órbita nova da ISS
+        }
         location.onChange = { [weak self] in
             self?.applySystemSettings() // clima e foto da tela de bloqueio na nova cidade
             self?.refreshContexts()     // `deskweb:change` com a nova cidade, sem recarregar
@@ -163,8 +167,11 @@ final class WallpaperManager {
             weather.apply(enabled: isEnabled && weatherOn,
                           latitude: city?.lat ?? page.latitude,
                           longitude: city?.lon ?? page.longitude)
+            // Os Céus mostram a ISS passando: a órbita só é buscada com um deles ativo.
+            satellites.apply(enabled: isEnabled && manifest.category == .sky)
         } else {
             weather.apply(enabled: false, latitude: page.latitude, longitude: page.longitude)
+            satellites.apply(enabled: false)
         }
         lockScreen.settings = page.lockScreen
         lockScreenContentMaybeChanged()
@@ -825,7 +832,8 @@ final class WallpaperManager {
             wallpaper: activeWallpaper,
             accounts: layer == nil ? nil : Account.webLinks(store.accounts),
             // O que você ouve e assiste também é pessoal: mesma regra da agenda.
-            nowPlaying: layer == nil || !store.systemSettings.nowPlaying ? nil : nowPlaying.latest
+            nowPlaying: layer == nil || !store.systemSettings.nowPlaying ? nil : nowPlaying.latest,
+            iss: satellites.latest
         )
     }
 

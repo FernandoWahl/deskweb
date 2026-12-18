@@ -61,7 +61,7 @@
       "name": "Céu · Montanhas",
       "description": "Cordilheira ao vivo com neve sazonal, teleférico, cabana reagindo à CPU e águia.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-montanhas.wallpaper.vue",
       "icon": "mountain.2",
       "network": false,
@@ -79,22 +79,22 @@
         "en": {
           "name": "Sky · Mountains",
           "description": "Live mountain range with seasonal snow, a cable car, a cabin that reacts to the CPU and an eagle.",
-          "changes": "Christmas: lights, a wreath and a tree in the cabin window. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Montañas",
           "description": "Cordillera en vivo con nieve estacional, teleférico, cabaña que reacciona a la CPU y águila.",
-          "changes": "Navidad: luces, corona y árbol en la ventana de la cabaña. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: luzinhas, guirlanda e árvore na janela da cabana. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-colinas",
       "name": "Céu · Colinas",
       "description": "Colinas com lavouras sazonais, moinho movido pela CPU, estrada pela rede, trem a vapor e balões.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-colinas.wallpaper.vue",
       "icon": "wind",
       "network": false,
@@ -113,22 +113,22 @@
         "en": {
           "name": "Sky · Hills",
           "description": "Hills with seasonal crops, a CPU-driven windmill, a road that follows the network, a steam train and balloons.",
-          "changes": "Christmas: lights on the house and barn, wreaths on the barn and windmill. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Colinas",
           "description": "Colinas con cultivos estacionales, molino movido por la CPU, carretera según la red, tren de vapor y globos.",
-          "changes": "Navidad: luces en la casa y el granero, coronas en el granero y el molino. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: luzinhas na casa e no celeiro, guirlandas no celeiro e no moinho. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-dunas",
       "name": "Céu · Dunas",
       "description": "Deserto ao vivo com clima árido, caravana de camelos, oásis, acampamento e miragens.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-dunas.wallpaper.vue",
       "icon": "sun.dust",
       "network": false,
@@ -146,22 +146,22 @@
         "en": {
           "name": "Sky · Dunes",
           "description": "Live desert with arid weather, a camel caravan, an oasis, a camp and mirages.",
-          "changes": "Christmas: lights along the tent ridges. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Dunas",
           "description": "Desierto en vivo con clima árido, caravana de camellos, oasis, campamento y espejismos.",
-          "changes": "Navidad: luces por las cumbreras de la tienda. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: luzinhas pelas cumeeiras da tenda. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-mar",
       "name": "Céu · Mar",
       "description": "Oceano com ondas ao vento, farol reagindo à CPU, píer com agentes, baleia, golfinhos e navios.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-mar.wallpaper.vue",
       "icon": "water.waves",
       "network": false,
@@ -180,22 +180,22 @@
         "en": {
           "name": "Sky · Sea",
           "description": "Ocean with wind-driven waves, a lighthouse that reacts to the CPU, a pier with agents, a whale, dolphins and ships.",
-          "changes": "Christmas: lights, a wreath and a tree in the keeper's house window. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape. The stars and moonlight reflect on the water."
         },
         "es": {
           "name": "Cielo · Mar",
           "description": "Océano con olas al viento, faro que reacciona a la CPU, muelle con agentes, ballena, delfines y barcos.",
-          "changes": "Navidad: luces, corona y árbol en la ventana de la casa del farero. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje. Las estrellas y la luz de la luna se reflejan en el agua."
         }
       },
-      "changes": "Natal: luzinhas, guirlanda e árvore na janela da casa do faroleiro. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem. No mar e no lago, as estrelas e o luar refletem na água."
     },
     {
       "id": "ceu-cidade",
       "name": "Céu · Cidade",
       "description": "Horizonte urbano com janelas pela CPU, avenida pela rede, metrô aéreo, helicóptero e cliques.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-cidade.wallpaper.vue",
       "icon": "building.2",
       "network": false,
@@ -215,22 +215,22 @@
         "en": {
           "name": "Sky · City",
           "description": "City skyline with windows lit by the CPU, an avenue driven by the network, an elevated metro, a helicopter and clicks.",
-          "changes": "Christmas: twinkling windows and a lit tree on top of a building. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Ciudad",
           "description": "Horizonte urbano con ventanas según la CPU, avenida según la red, metro elevado, helicóptero y clics.",
-          "changes": "Navidad: ventanas con luces de colores y un árbol iluminado en lo alto de un edificio. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: pisca-pisca nas janelas e árvore iluminada no alto de um prédio. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-floresta",
       "name": "Céu · Floresta",
       "description": "Floresta com raios de sol, torre de rádio, cabana com fogueira ligada à CPU e fauna silvestre.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-floresta.wallpaper.vue",
       "icon": "tree",
       "network": false,
@@ -248,22 +248,22 @@
         "en": {
           "name": "Sky · Forest",
           "description": "Forest with sunbeams, a radio tower, a cabin with a campfire tied to the CPU and wildlife.",
-          "changes": "Christmas: lights, a wreath and a tree in the cabin window. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Bosque",
           "description": "Bosque con rayos de sol, torre de radio, cabaña con fogata ligada a la CPU y fauna silvestre.",
-          "changes": "Navidad: luces, corona y árbol en la ventana de la cabaña. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: luzinhas, guirlanda e árvore na janela da cabana. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-lago",
       "name": "Céu · Lago",
       "description": "Lago nas 4 estações com píer na margem, cisne, garça, peixe e ondinhas ao clicar.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-lago.wallpaper.vue",
       "icon": "drop",
       "network": false,
@@ -281,22 +281,22 @@
         "en": {
           "name": "Sky · Lake",
           "description": "Lake through the 4 seasons with a pier on the shore, a swan, a heron, a fish and ripples when you click.",
-          "changes": "Christmas: a string of lights from the house to the shore. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape. The stars and moonlight reflect on the water."
         },
         "es": {
           "name": "Cielo · Lago",
           "description": "Lago en las 4 estaciones con muelle en la orilla, cisne, garza, pez y ondas al hacer clic.",
-          "changes": "Navidad: una guirnalda de luces de la casa a la orilla. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje. Las estrellas y la luz de la luna se reflejan en el agua."
         }
       },
-      "changes": "Natal: fio de luzinhas vindo da casa até a margem. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem. No mar e no lago, as estrelas e o luar refletem na água."
     },
     {
       "id": "ceu-campo",
       "name": "Céu · Campo",
       "description": "Pradaria com casa de campo rústica, árvore solitária e balanço, cerca de madeira, catavento pela CPU, cavalo e vaga-lumes.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-campo.wallpaper.vue",
       "icon": "leaf",
       "network": false,
@@ -314,22 +314,22 @@
         "en": {
           "name": "Sky · Countryside",
           "description": "Prairie with a rustic country house, a lone tree and swing, a wooden fence, a CPU-driven windmill, a horse and fireflies.",
-          "changes": "Rustic country house on the hill: chimney smoke follows the CPU, windows light up at dusk, the porch lantern follows the agents and, in interaction mode, clicking the house toggles its lights. Christmas: lights on the house, porch and swing tree, a wreath and a tree in the window. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Campo",
           "description": "Pradera con casa de campo rústica, árbol solitario y columpio, cerca de madera, molinete según la CPU, caballo y luciérnagas.",
-          "changes": "Casa de campo rústica en lo alto del campo: el humo de la chimenea sigue a la CPU, las ventanas se encienden al anochecer, el farol del porche sigue a los agentes y, en el modo interacción, un clic en la casa alterna las luces. Navidad: luces en la casa, el porche y el árbol del columpio, corona y árbol en la ventana. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Casa de campo rústica no alto do campo: fumaça da chaminé pela CPU, janelas que acendem no anoitecer, lampião da varanda pelos agentes e, no modo interação, um clique na casa alterna as luzes. Natal: luzinhas na casa, na varanda e na árvore do balanço, guirlanda e árvore na janela. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-estacao",
       "name": "Céu · Estação Central",
       "description": "Estação em 3 níveis com trem-bala, metrô, trem de carga, Maria-Fumaça e passagem de nível.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-estacao.wallpaper.vue",
       "icon": "tram.fill",
       "network": false,
@@ -349,22 +349,22 @@
         "en": {
           "name": "Sky · Central Station",
           "description": "Three-level station with a bullet train, metro, freight train, steam locomotive and a level crossing.",
-          "changes": "Christmas: a wreath on the clock, lights on the arch and the Christmas Train all season, summer included. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Estación Central",
           "description": "Estación de 3 niveles con tren bala, metro, tren de carga, locomotora de vapor y paso a nivel.",
-          "changes": "Navidad: corona en el reloj, luces en el arco y el Tren de Navidad toda la temporada, también en verano. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: guirlanda no relógio, luzinhas no arco e o Trem de Natal na temporada, também no verão. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     },
     {
       "id": "ceu-glaciar",
       "name": "Céu · Glaciar",
       "description": "Picos de gelo, glaciar com fendas e seracs, base de pesquisa, urso-polar, raposa-do-ártico e aurora boreal nas noites limpas.",
       "category": "sky",
-      "version": "1.3",
+      "version": "1.4",
       "file": "ceu-glaciar.wallpaper.vue",
       "icon": "snowflake",
       "network": false,
@@ -383,15 +383,15 @@
         "en": {
           "name": "Sky · Glacier",
           "description": "Ice peaks, a glacier with crevasses and seracs, a research station, a polar bear, an arctic fox and the northern lights on clear nights.",
-          "changes": "Christmas: lights on the base roof and a wreath on the door. In every sky: Santa's sleigh on Christmas Eve and New Year's fireworks with a countdown. New option: Holidays."
+          "changes": "A real starry sky: stars, planets and the Milky Way where they really are (fewer stars in the city, more in the desert and on the ice), plus the new Constellations option. Solar and lunar eclipses, meteor showers, supermoons and the ISS passing over. Halloween and Festa Junina (in Brazil). Moonlight brightens the landscape."
         },
         "es": {
           "name": "Cielo · Glaciar",
           "description": "Picos de hielo, un glaciar con grietas y seracs, una base de investigación, un oso polar, un zorro ártico y la aurora boreal en las noches despejadas.",
-          "changes": "Navidad: luces en el techo de la base y corona en la puerta. En todos los cielos: Papá Noel en trineo en Nochebuena y fuegos artificiales en Año Nuevo, con cuenta regresiva. Nueva opción: Fechas festivas."
+          "changes": "Un cielo estrellado de verdad: estrellas, planetas y la Vía Láctea en su posición real (menos estrellas en la ciudad, más en el desierto y el hielo) y la nueva opción Constelaciones. Eclipses solares y lunares, lluvias de meteoros, superlunas y la ISS pasando. Halloween y Festa Junina (en Brasil). La luz de la luna ilumina el paisaje."
         }
       },
-      "changes": "Natal: luzinhas no teto da base e guirlanda na porta. Em todos os céus: Papai Noel de trenó na noite de 24 e fogos no Réveillon, com contagem regressiva. Nova opção Datas comemorativas."
+      "changes": "Céu estrelado de verdade: estrelas, planetas e Via Láctea na posição real (menos estrelas na cidade, mais no deserto e no gelo) e a nova opção Constelações. Eclipses solar e lunar, chuvas de meteoros, superlua e a ISS passando. Halloween e festa junina (no Brasil). O luar clareia a paisagem."
     }
   ]
 }

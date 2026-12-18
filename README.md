@@ -114,7 +114,7 @@ O app também roda o Lab sozinho: 4 cliques no ícone em Ajustes › Geral e Sob
 
 A seção **Simulação** tem um Mac inventado completo: clima com previsão de 7 dias (ligue **Clima ao vivo** no céu), agenda, lembretes e caixa de entrada, mais **Tocando música** (os controles dos widgets tocam, pausam, avançam e pulam) e **Agentes de IA**.
 
-Nos céus, o painel **Debug da Cena** controla a hora (com atalhos para aurora, dia, pôr do sol, noite e Réveillon), a velocidade do tempo, o clima, a estação, o lugar, a lua e os eventos raros. A seção **Simulação** liga Mac sob carga, menos movimento, modo reunião e tela de bloqueio.
+Nos céus, o painel **Debug da Cena** controla a hora (com atalhos para aurora, dia, pôr do sol, noite, Natal, Réveillon e constelações conhecidas), a velocidade do tempo, o clima, a estação, o lugar, a lua, as datas comemorativas, as constelações, eclipses, chuvas de meteoros, superlua, a ISS e os eventos raros. A seção **Simulação** liga Mac sob carga, menos movimento, modo reunião e tela de bloqueio.
 
 ![Lab: Céu das montanhas no pôr do sol, com o painel de debug da cena ao lado](docs/images/lab-ceu.png)
 

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { MoonPhase } from 'astronomy-engine'
 import { phaseName } from './astro'
 import { HOLIDAY_OVERRIDES } from './holidays'
+import { SHOWERS } from './showers'
 import { FESTIVE_EVENTS, RARE_EVENTS_BY_LANDSCAPE, SCENE_EFFECTS, TEST_PLACES, moonIlluminationForAngle, patchSearch, parseDebugOverrides, type RareEventId } from './debug'
 import { DEFAULT_LANDSCAPE, LANDSCAPES, LANDSCAPE_TITLES, parseLandscape, type Landscape } from './landscapes'
 import { SEASONS, parseSeason, type CityAgentState, type Season } from './life'
@@ -91,7 +92,7 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyear' | 'christmas') {
+function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyear' | 'christmas' | 'orion' | 'crux' | 'scorpius') {
   const day = todayISO()
   switch (kind) {
     case 'now':
@@ -111,6 +112,16 @@ function setTimePreset(kind: 'now' | 'dawn' | 'day' | 'dusk' | 'night' | 'newyea
       break
     case 'newyear':
       apply({ at: `${new Date().getFullYear()}-12-31T23:58:30`, speed: '1' }) // o relógio anda: contagem e fogos
+      break
+    // Céu estrelado: noites de lua nova com uma constelação conhecida bem alta (São Paulo), linhas à mostra.
+    case 'orion':
+      apply({ at: '2027-01-07T23:30', moon: '0', constellations: 'always' })
+      break
+    case 'crux':
+      apply({ at: '2027-05-06T21:00', moon: '0', constellations: 'always' })
+      break
+    case 'scorpius':
+      apply({ at: '2027-07-04T22:00', moon: '0', constellations: 'always' })
       break
     case 'christmas':
       // Noite de Natal perto da meia-noite: o Papai Noel passa com certeza.
@@ -336,6 +347,70 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <option value="">Datas pela data real</option>
           <option v-for="h in HOLIDAY_OVERRIDES" :key="h.id" :value="h.id">{{ h.label }}</option>
         </select>
+        <label class="sr-only" for="sky-debug-constellations">Constelações</label>
+        <select
+          id="sky-debug-constellations"
+          class="select"
+          :value="overrides.constellations ?? ''"
+          @change="apply({ constellations: ($event.target as HTMLSelectElement).value || null })"
+        >
+          <option value="">Constelações pela opção</option>
+          <option value="never">Constelações: nunca</option>
+          <option value="interaction">Constelações: no modo interação</option>
+          <option value="always">Constelações: sempre</option>
+        </select>
+        <div class="grid-3">
+          <button type="button" class="chip-btn" @click="setTimePreset('orion')">Órion</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('crux')">Cruzeiro do Sul</button>
+          <button type="button" class="chip-btn" @click="setTimePreset('scorpius')">Escorpião</button>
+        </div>
+        <div class="grid-3">
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: overrides.eclipse === 'solar' }"
+            @click="apply(overrides.eclipse === 'solar' ? { eclipse: null } : { eclipse: 'solar', at: `${todayISO()}T12:00`, moon: null })"
+          >
+            Eclipse solar
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: overrides.eclipse === 'lunar' }"
+            @click="apply(overrides.eclipse === 'lunar' ? { eclipse: null } : { eclipse: 'lunar', at: `${todayISO()}T23:00`, moon: '180' })"
+          >
+            Eclipse lunar
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: overrides.supermoon }"
+            @click="apply(overrides.supermoon ? { supermoon: null } : { supermoon: '1', at: `${todayISO()}T23:00`, moon: '180' })"
+          >
+            Superlua
+          </button>
+          <button
+            type="button"
+            class="chip-btn"
+            :class="{ active: overrides.iss }"
+            @click="apply(overrides.iss ? { iss: null } : { iss: '1', at: `${todayISO()}T19:40` })"
+          >
+            ISS passando
+          </button>
+        </div>
+        <label class="sr-only" for="sky-debug-shower">Chuva de meteoros</label>
+        <select
+          id="sky-debug-shower"
+          class="select"
+          :value="overrides.shower ?? ''"
+          @change="apply({ shower: ($event.target as HTMLSelectElement).value || null, at: `${todayISO()}T23:30`, moon: '0' })"
+        >
+          <option value="">Chuva de meteoros pela data real</option>
+          <option v-for="sh in SHOWERS" :key="sh.id" :value="sh.id">Chuva: {{ sh.name.pt }}</option>
+        </select>
+        <button type="button" class="chip-btn" @click="apply({ at: '2027-02-06T13:21', eclipse: null, moon: null })">
+          Eclipse real de 06/02/2027 (78% em São Paulo)
+        </button>
         <div class="grid-5">
           <button
             type="button"
