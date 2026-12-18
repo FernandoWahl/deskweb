@@ -352,6 +352,27 @@ final class DesktopWebView: WKWebView {
     var contextMenu: ((CGPoint) -> [NSMenuItem]?)?
     var fileDrop: (([URL], CGPoint) -> Bool)?
 
+    /// O WebKit só acompanha o mouse na janela ativa. No modo interação sempre ligado o DeskWeb fica atrás do
+    /// app em uso: sem esta área, a página não via o mouse passar (sem :hover e sem a mãozinha nos widgets).
+    private lazy var backgroundTracking = NSTrackingArea(
+        rect: .zero, options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect], owner: self, userInfo: nil)
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        installBackgroundTracking()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        installBackgroundTracking()
+    }
+
+    private func installBackgroundTracking() {
+        guard window != nil, !trackingAreas.contains(backgroundTracking) else { return }
+        addTrackingArea(backgroundTracking)
+    }
+
+
     /// Itens do WebKit que ficam no topo do menu: link (abrir no navegador, copiar), texto e imagem (copiar, colar).
     private static let kept: [String: String?] = [
         "WKMenuItemIdentifierOpenLinkInNewWindow": String(localized: "Abrir link no navegador", bundle: .ui),
