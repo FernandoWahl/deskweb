@@ -3,7 +3,7 @@
   "name": "Céu · Cidade",
   "description": "Horizonte urbano com janelas pela CPU, avenida pela rede, metrô aéreo, helicóptero e cliques.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "building.2",
   "capabilities": ["location", "weather", "system", "network", "agents"],
   "interactive": true,
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

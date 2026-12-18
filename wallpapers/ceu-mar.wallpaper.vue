@@ -3,10 +3,10 @@
   "name": "Céu · Mar",
   "description": "Oceano com ondas ao vento, farol reagindo à CPU, píer com agentes, baleia, golfinhos e navios.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "water.waves",
   "capabilities": ["location", "weather", "system", "agents"],
-  "interactive": false,
+  "interactive": true,
   "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

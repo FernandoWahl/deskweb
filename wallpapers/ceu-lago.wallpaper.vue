@@ -3,7 +3,7 @@
   "name": "Céu · Lago",
   "description": "Lago nas 4 estações com píer na margem, cisne, garça, peixe e ondinhas ao clicar.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "drop",
   "capabilities": ["location", "weather", "system"],
   "interactive": true,
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

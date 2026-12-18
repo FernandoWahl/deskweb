@@ -3,10 +3,10 @@
   "name": "Céu · Campo",
   "description": "Pradaria com árvore solitária e balanço, cerca de madeira, catavento pela CPU, cavalo e vaga-lumes.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "leaf",
   "capabilities": ["location", "weather", "system"],
-  "interactive": false,
+  "interactive": true,
   "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

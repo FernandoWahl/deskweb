@@ -3,7 +3,7 @@
   "name": "Céu · Estação Central",
   "description": "Estação em 3 níveis com trem-bala, metrô, trem de carga, Maria-Fumaça e passagem de nível.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "tram.fill",
   "capabilities": ["location", "weather", "system", "network", "agents"],
   "interactive": true,
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

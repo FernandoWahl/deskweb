@@ -3,10 +3,10 @@
   "name": "Céu · Montanhas",
   "description": "Cordilheira ao vivo com neve sazonal, teleférico, cabana reagindo à CPU e águia.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "mountain.2",
   "capabilities": ["location", "weather", "system"],
-  "interactive": false,
+  "interactive": true,
   "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

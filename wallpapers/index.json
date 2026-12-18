@@ -61,11 +61,11 @@
       "name": "Céu · Montanhas",
       "description": "Cordilheira ao vivo com neve sazonal, teleférico, cabana reagindo à CPU e águia.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-montanhas.wallpaper.vue",
       "icon": "mountain.2",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -79,26 +79,26 @@
         "en": {
           "name": "Sky · Mountains",
           "description": "Live mountain range with seasonal snow, a cable car, a cabin that reacts to the CPU and an eagle.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Montañas",
           "description": "Cordillera en vivo con nieve estacional, teleférico, cabaña que reacciona a la CPU y águila.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-colinas",
       "name": "Céu · Colinas",
       "description": "Colinas com lavouras sazonais, moinho movido pela CPU, estrada pela rede, trem a vapor e balões.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-colinas.wallpaper.vue",
       "icon": "wind",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -113,26 +113,26 @@
         "en": {
           "name": "Sky · Hills",
           "description": "Hills with seasonal crops, a CPU-driven windmill, a road that follows the network, a steam train and balloons.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Colinas",
           "description": "Colinas con cultivos estacionales, molino movido por la CPU, carretera según la red, tren de vapor y globos.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-dunas",
       "name": "Céu · Dunas",
       "description": "Deserto ao vivo com clima árido, caravana de camelos, oásis, acampamento e miragens.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-dunas.wallpaper.vue",
       "icon": "sun.dust",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -146,26 +146,26 @@
         "en": {
           "name": "Sky · Dunes",
           "description": "Live desert with arid weather, a camel caravan, an oasis, a camp and mirages.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Dunas",
           "description": "Desierto en vivo con clima árido, caravana de camellos, oasis, campamento y espejismos.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-mar",
       "name": "Céu · Mar",
       "description": "Oceano com ondas ao vento, farol reagindo à CPU, píer com agentes, baleia, golfinhos e navios.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-mar.wallpaper.vue",
       "icon": "water.waves",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -180,22 +180,22 @@
         "en": {
           "name": "Sky · Sea",
           "description": "Ocean with wind-driven waves, a lighthouse that reacts to the CPU, a pier with agents, a whale, dolphins and ships.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Mar",
           "description": "Océano con olas al viento, faro que reacciona a la CPU, muelle con agentes, ballena, delfines y barcos.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-cidade",
       "name": "Céu · Cidade",
       "description": "Horizonte urbano com janelas pela CPU, avenida pela rede, metrô aéreo, helicóptero e cliques.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-cidade.wallpaper.vue",
       "icon": "building.2",
       "network": false,
@@ -215,26 +215,26 @@
         "en": {
           "name": "Sky · City",
           "description": "City skyline with windows lit by the CPU, an avenue driven by the network, an elevated metro, a helicopter and clicks.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Ciudad",
           "description": "Horizonte urbano con ventanas según la CPU, avenida según la red, metro elevado, helicóptero y clics.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-floresta",
       "name": "Céu · Floresta",
       "description": "Floresta com raios de sol, torre de rádio, cabana com fogueira ligada à CPU e fauna silvestre.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-floresta.wallpaper.vue",
       "icon": "tree",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -248,22 +248,22 @@
         "en": {
           "name": "Sky · Forest",
           "description": "Forest with sunbeams, a radio tower, a cabin with a campfire tied to the CPU and wildlife.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Bosque",
           "description": "Bosque con rayos de sol, torre de radio, cabaña con fogata ligada a la CPU y fauna silvestre.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-lago",
       "name": "Céu · Lago",
       "description": "Lago nas 4 estações com píer na margem, cisne, garça, peixe e ondinhas ao clicar.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-lago.wallpaper.vue",
       "icon": "drop",
       "network": false,
@@ -281,26 +281,26 @@
         "en": {
           "name": "Sky · Lake",
           "description": "Lake through the 4 seasons with a pier on the shore, a swan, a heron, a fish and ripples when you click.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Lago",
           "description": "Lago en las 4 estaciones con muelle en la orilla, cisne, garza, pez y ondas al hacer clic.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-campo",
       "name": "Céu · Campo",
       "description": "Pradaria com árvore solitária e balanço, cerca de madeira, catavento pela CPU, cavalo e vaga-lumes.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-campo.wallpaper.vue",
       "icon": "leaf",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -314,22 +314,22 @@
         "en": {
           "name": "Sky · Countryside",
           "description": "Prairie with a lone tree and swing, a wooden fence, a CPU-driven windmill, a horse and fireflies.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Campo",
           "description": "Pradera con árbol solitario y columpio, cerca de madera, molinete según la CPU, caballo y luciérnagas.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-estacao",
       "name": "Céu · Estação Central",
       "description": "Estação em 3 níveis com trem-bala, metrô, trem de carga, Maria-Fumaça e passagem de nível.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-estacao.wallpaper.vue",
       "icon": "tram.fill",
       "network": false,
@@ -349,26 +349,26 @@
         "en": {
           "name": "Sky · Central Station",
           "description": "Three-level station with a bullet train, metro, freight train, steam locomotive and a level crossing.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Estación Central",
           "description": "Estación de 3 niveles con tren bala, metro, tren de carga, locomotora de vapor y paso a nivel.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     },
     {
       "id": "ceu-glaciar",
       "name": "Céu · Glaciar",
       "description": "Picos de gelo, glaciar com fendas e seracs, base de pesquisa, urso-polar, raposa-do-ártico e aurora boreal nas noites limpas.",
       "category": "sky",
-      "version": "1.1",
+      "version": "1.2",
       "file": "ceu-glaciar.wallpaper.vue",
       "icon": "snowflake",
       "network": false,
-      "interactive": false,
+      "interactive": true,
       "capabilities": [
         "location",
         "weather",
@@ -383,15 +383,15 @@
         "en": {
           "name": "Sky · Glacier",
           "description": "Ice peaks, a glacier with crevasses and seracs, a research station, a polar bear, an arctic fox and the northern lights on clear nights.",
-          "changes": "Can be shown on the macOS lock screen, as a still picture without the clock."
+          "changes": "In interaction mode, the button at the end of the info bar opens the 7-day forecast: drag along the bar and the sky shows the weather for each hour (needs Live weather)."
         },
         "es": {
           "name": "Cielo · Glaciar",
           "description": "Picos de hielo, un glaciar con grietas y seracs, una base de investigación, un oso polar, un zorro ártico y la aurora boreal en las noches despejadas.",
-          "changes": "Puede aparecer en la pantalla de bloqueo de macOS, como foto fija y sin reloj."
+          "changes": "En el modo interacción, el botón al final de la franja abre el pronóstico de 7 días: arrastra por la barra y el cielo muestra el tiempo de cada hora (requiere el Clima en vivo)."
         }
       },
-      "changes": "Pode aparecer na tela de bloqueio do macOS, como foto parada e sem relógio."
+      "changes": "No modo interação, o botão no canto da faixa abre a previsão de 7 dias: arraste pela régua e o céu mostra o tempo de cada hora (precisa do Clima ao vivo)."
     }
   ]
 }
