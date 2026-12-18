@@ -299,7 +299,7 @@ function selo(p) {
     <template v-else>
       <template v-for="s in visiveis" :key="s.nome">
       <span v-if="comSecoes" class="secao">{{ s.nome }}</span>
-      <div v-for="p in s.itens" :key="p.id" class="pr">
+      <a v-for="p in s.itens" :key="p.id" class="pr" :href="p.id" target="_blank" :title="p.titulo">
         <svg v-if="p.checks" class="estado" :class="p.checks" viewBox="0 0 24 24" role="img" :aria-label="`checks: ${NOMES_ESTADO[p.checks]}`"><circle cx="12" cy="12" r="9" /><path v-if="MARCAS[p.checks]" :d="MARCAS[p.checks]" /></svg>
         <svg v-else class="estado sem" viewBox="0 0 24 24" role="img" aria-label="sem checks"><circle cx="12" cy="12" r="9" /></svg>
         <div class="texto">
@@ -307,7 +307,7 @@ function selo(p) {
           <small>{{ p.repositorio }} · #{{ p.numero }} · {{ ha(p.quando) }}</small>
         </div>
         <span v-if="largo && selo(p)" class="selo" :class="selo(p).tipo">{{ selo(p).texto }}</span>
-      </div>
+      </a>
       </template>
     </template>
     <small v-if="dados && escondidos > 0" class="mais">+{{ escondidos }} {{ escondidos === 1 ? 'outro' : 'outros' }}</small>
@@ -322,7 +322,8 @@ header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12
 .quando { font-size: 11px; opacity: 0.55; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quando.aviso { color: #ff9f0a; opacity: 1; }
 .secao { flex: none; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.45; }
-.pr { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; }
+.pr { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; color: inherit; text-decoration: none; border-radius: 8px; margin: 0 -4px; padding: 0 4px; }
+.pr:hover { background: rgba(255, 255, 255, 0.08); }
 .texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 small { font-size: 11px; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -3,6 +3,7 @@
   "name": "Lembretes",
   "description": "Lembretes por fazer do app Lembretes, com os atrasados primeiro",
   "icon": "checklist",
+  "open": "app:com.apple.reminders",
   "size": { "default": [3, 3], "min": [2, 2], "max": [4, 6] },
   "options": {
     "mostrar": { "type": "choice", "label": "Mostrar", "default": "todos", "choices": [

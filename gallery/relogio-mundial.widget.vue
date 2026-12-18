@@ -3,6 +3,7 @@
   "name": "Relógio mundial",
   "description": "Até quatro cidades, com dia e noite e a diferença de horas",
   "icon": "globe.americas",
+  "open": "app:com.apple.clock",
   "size": { "default": [2, 2], "min": [2, 1], "max": [4, 2] },
   "options": {
     "cidade1": { "type": "choice", "label": "Cidade 1", "default": "America/New_York", "choices": [

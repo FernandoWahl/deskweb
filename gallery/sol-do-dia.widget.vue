@@ -3,6 +3,7 @@
   "name": "Sol do dia",
   "description": "Nascer, pôr e quanto falta de luz hoje",
   "icon": "sunrise",
+  "open": "app:com.apple.weather",
   "size": { "default": [2, 1], "min": [2, 1], "max": [4, 2] },
   "options": {},
   "network": false,

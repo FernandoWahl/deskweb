@@ -215,8 +215,17 @@ async function ultimaExecucao(nome) {
     ref: run.head_branch || '',
     quem: run.actor ? run.actor.login : '',
     quando: run.updated_at || run.created_at,
+    link: run.html_url || '',
   }
 }
+
+/** Execução no GitHub; sem ela (ou em dados guardados antes da 1.x), as Actions do repositório. */
+// Endereço para os links: o da conta escolhida (Ajustes › Contas, só o endereço) ou o das opções.
+const web = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return semBarraNoFim(String((conta() && contas && contas[conta()]) || base()))
+}
+const linkDe = (r) => r.link || `${web()}/${r.caminho}/actions`
 
 async function buscar() {
   const nomes = await repositorios()
@@ -285,14 +294,14 @@ function detalhe(r) {
     <p v-else-if="!linhas.length" class="vazio">Nenhuma execução das Actions nesses repositórios.</p>
 
     <template v-else>
-      <div v-for="r in visiveis" :key="r.id" class="run">
+      <a v-for="r in visiveis" :key="r.id" class="run" :href="linkDe(r)" target="_blank">
         <svg v-if="!r.erro" class="estado" :class="r.estado" viewBox="0 0 24 24" role="img" :aria-label="NOMES_ESTADO[r.estado]"><circle cx="12" cy="12" r="9" /><path v-if="MARCAS[r.estado]" :d="MARCAS[r.estado]" /></svg>
         <svg v-else class="estado sem" viewBox="0 0 24 24" role="img" aria-label="sem acesso"><circle cx="12" cy="12" r="9" /></svg>
         <div class="texto">
           <span class="nome">{{ r.repositorio }}<span v-if="largo && r.titulo" class="sub"> · {{ r.titulo }}</span></span>
           <small>{{ detalhe(r) }}</small>
         </div>
-      </div>
+      </a>
     </template>
     <small v-if="dados && escondidos > 0" class="mais">+{{ escondidos }} {{ escondidos === 1 ? 'outro' : 'outros' }}</small>
   </div>
@@ -305,7 +314,8 @@ header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12
 .titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; }
 .quando { font-size: 11px; opacity: 0.55; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quando.aviso { color: #ff9f0a; opacity: 1; }
-.run { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; }
+.run { display: flex; align-items: center; gap: 9px; min-width: 0; flex: none; color: inherit; text-decoration: none; border-radius: 8px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
+a.run:hover { background: rgba(255, 255, 255, 0.08); }
 .texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub { opacity: 0.6; }

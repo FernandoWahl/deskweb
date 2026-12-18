@@ -11,6 +11,8 @@
       "help": "Sem conta: um proxy com os mesmos caminhos /api/v2 (direto no Kanbanize o navegador bloqueia, por CORS)." },
     "chave": { "type": "text", "label": "Chave de API", "secret": true, "group": "Conexão",
       "help": "Sem conta. Fica só neste widget. Vazio: a chave fica no proxy." },
+    "abrir": { "type": "text", "label": "Abrir o board em", "placeholder": "https://empresa.kanbanize.com", "group": "Conexão",
+      "help": "Endereço do Kanbanize no navegador: um clique no widget abre o board lá. Vazio: o endereço da conta escolhida; sem conta, o widget não abre nada." },
     "board": { "type": "text", "label": "Board", "placeholder": "42", "group": "Conexão",
       "help": "O número no endereço do board: …/ctrl_board/42. Vazio: os seus cards de todos os boards." },
     "intervalo": { "type": "choice", "label": "Atualizar a cada", "default": "5", "group": "Exibição", "choices": [
@@ -276,10 +278,30 @@ const bloqueados = computed(() => ativos.value.filter((c) => c.bloqueado).length
 const atrasados = computed(() => ativos.value.filter((c) => atrasado(c)).length)
 const pequeno = computed(() => props.size.cols < 2)
 
+// Endereço da conta escolhida (Ajustes › Contas); o app manda só o endereço, nunca a chave.
+const webDaConta = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return (config('conta') && contas && contas[config('conta')]) || ''
+}
+function linkDoBoard(b) {
+  const raiz = semBarraNoFim(config('abrir') || webDaConta())
+  if (!raiz || !/^https?:\/\//i.test(raiz)) return undefined
+  return b ? `${raiz}/ctrl_board/${encodeURIComponent(b)}` : raiz
+}
+// Abre um link no navegador pelo app (só no modo interação, que é quando a página recebe cliques).
+function abrir(url) {
+  const api = window.deskweb
+  if (url && api && typeof api.open === 'function') api.open(url)
+}
+// Sem board escolhido, abre o board dos seus cards quando são todos do mesmo; senão, o Kanbanize.
+const link = computed(() => {
+  const boards = [...new Set(ativos.value.map((c) => c.board).filter(Boolean))]
+  return linkDoBoard(board() || (boards.length === 1 ? String(boards[0]) : ''))
+})
 </script>
 
 <template>
-  <div class="card">
+  <div class="card" :class="{ link }" @click="abrir(link)">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16M15 4v16" /></svg>
       <span class="titulo">{{ pequeno ? 'Cards' : 'Kanban' }}</span>
@@ -303,6 +325,7 @@ const pequeno = computed(() => props.size.cols < 2)
 </template>
 
 <style>
+.card.link { cursor: pointer; }
 .card { display: flex; flex-direction: column; gap: 8px; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }

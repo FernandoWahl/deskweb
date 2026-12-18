@@ -3,6 +3,7 @@
   "name": "Relógio",
   "description": "Hora e data, no formato escolhido em Ajustes › Idioma",
   "icon": "clock",
+  "open": "app:com.apple.clock",
   "size": { "default": [2, 1], "min": [2, 1], "max": [6, 3] },
   "options": {
     "segundos": { "type": "toggle", "label": "Mostrar os segundos", "default": false },

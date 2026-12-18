@@ -203,3 +203,46 @@ describe('widgets do GitLab', () => {
 function el(m: { el: HTMLElement }) {
   return m.el
 }
+
+describe('links dos widgets do GitLab', () => {
+  let open: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    localStorage.clear()
+    open = vi.fn()
+    vi.stubGlobal('deskweb', { open })
+  })
+  afterEach(() => {
+    while (montados.length) montados.pop()!.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('andamento: o clique abre a pipeline pelo número; as outras abrem a sua', async () => {
+    const comId = (id: number, p: ReturnType<typeof pipeline>) => ({ id: `gid://gitlab/Ci::Pipeline/${id}`, ...p })
+    const resposta = {
+      data: {
+        currentUser: { username: 'eu' },
+        recentes: {
+          nodes: [
+            { name: 'checkout', fullPath: 'acme/checkout', pipelines: { nodes: [comId(901, pipeline('RUNNING', 'feature/cache', 'eu', [['build', 'running']], 2))] } },
+            { name: 'site', fullPath: 'acme/site', pipelines: { nodes: [comId(55, pipeline('PENDING', 'main', 'eu', [['build', 'created']], 5))] } },
+          ],
+        },
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => ok(resposta)))
+    const { el } = await mount('gitlab-andamento.widget.vue', { token: 't' })
+    ;(el.querySelector('.outra') as HTMLElement).click()
+    expect(open).toHaveBeenLastCalledWith('https://gitlab.com/acme/site/-/pipelines/55')
+    expect(open).toHaveBeenCalledTimes(1)
+    ;(el.querySelector('.card') as HTMLElement).click()
+    expect(open).toHaveBeenLastCalledWith('https://gitlab.com/acme/checkout/-/pipelines/901')
+  })
+
+  it('resumo: o clique abre os MRs que esperam a sua revisão', async () => {
+    const resposta = { data: { currentUser: { username: 'eu', revisao: { count: 2 }, meus: { count: 1 } }, recentes: { nodes: [] } } }
+    vi.stubGlobal('fetch', vi.fn(async () => ok(resposta)))
+    const { el } = await mount('gitlab-resumo.widget.vue', { token: 't', url: 'https://git.empresa.com/' })
+    ;(el.querySelector('.card') as HTMLElement).click()
+    expect(open).toHaveBeenCalledWith('https://git.empresa.com/dashboard/merge_requests?reviewer_username=eu')
+  })
+})

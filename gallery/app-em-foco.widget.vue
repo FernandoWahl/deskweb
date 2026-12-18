@@ -15,6 +15,7 @@
       "help": "Depois desse tempo sem teclado e mouse, o widget mostra que você saiu."
     }
   },
+  "open": "app:com.apple.ActivityMonitor",
   "network": false,
   "author": "Fernando Wahl",
   "github": "FernandoWahl"
@@ -45,6 +46,14 @@ const estado = computed(() => {
   if (a.idle < 60) return 'Em uso agora'
   return ausente.value ? `Ausente há ${duracao(a.idle)}` : `Parado há ${duracao(a.idle)}`
 })
+// Um clique traz o app de volta para a frente; sem saber qual, vale o "open" (Monitor de Atividade).
+function abrirApp(evento) {
+  const id = activity.value && activity.value.frontAppId
+  const api = window.deskweb
+  if (!id || id === 'me.fwahl.deskweb' || !api || typeof api.openApp !== 'function') return
+  evento.stopPropagation()
+  api.openApp(id)
+}
 const inicial = computed(() => {
   const nome = (activity.value && activity.value.frontApp) || ''
   return nome.trim().charAt(0).toUpperCase() || '?'
@@ -52,7 +61,7 @@ const inicial = computed(() => {
 </script>
 
 <template>
-  <div class="card" :class="{ ausente, alto: size.rows > 1 }">
+  <div class="card" :class="{ ausente, alto: size.rows > 1 }" @click="abrirApp">
     <template v-if="activity">
       <div class="linha">
         <span class="icone">{{ inicial }}</span>

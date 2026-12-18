@@ -3,6 +3,7 @@
   "name": "Térmico e carga",
   "description": "Estado térmico do Mac e a carga média de 1, 5 e 15 minutos comparada aos núcleos",
   "icon": "thermometer.medium",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 1], "min": [1, 1], "max": [3, 2] },
   "options": {},
   "network": false,

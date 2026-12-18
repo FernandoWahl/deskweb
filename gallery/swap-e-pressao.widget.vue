@@ -3,6 +3,7 @@
   "name": "Swap e pressão",
   "description": "Pressão de memória com o swap usado e a memória comprimida, para ver quando o Mac começa a engasgar",
   "icon": "gauge.with.needle",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 1], "min": [1, 1], "max": [3, 2] },
   "options": {},
   "network": false,

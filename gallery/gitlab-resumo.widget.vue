@@ -211,6 +211,7 @@ async function buscar() {
     .filter(Boolean)
   const eu = d.currentUser
   return {
+    eu: eu.username,
     revisar: eu.revisao ? eu.revisao.count : 0,
     meus: eu.meus ? eu.meus.count : 0,
     falhas: ultimas.filter((e) => e === 'fail').length,
@@ -223,11 +224,26 @@ const rodape = computed(() => {
   return em.value ? ha(em.value) : ''
 })
 const pequeno = computed(() => props.size.cols < 2)
+// Endereço para os links: o da conta escolhida (Ajustes › Contas, só o endereço) ou o das opções.
+const web = () => {
+  const contas = window.deskweb && window.deskweb.accounts
+  return semBarraNoFim(String((conta() && contas && contas[conta()]) || base()))
+}
+// Os MRs que esperam a sua revisão, no painel do GitLab.
+const link = computed(() => {
+  const eu = dados.value && dados.value.eu
+  return `${web()}/dashboard/merge_requests${eu ? `?reviewer_username=${encodeURIComponent(eu)}` : ''}`
+})
 
+// Abre um link no navegador pelo app (só no modo interação, que é quando a página recebe cliques).
+function abrir(url) {
+  const api = window.deskweb
+  if (url && api && typeof api.open === 'function') api.open(url)
+}
 </script>
 
 <template>
-  <div class="card">
+  <div class="card link" @click="abrir(link)">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.4" /><circle cx="6" cy="18" r="2.4" /><circle cx="18" cy="18" r="2.4" /><path d="M6 8.4v7.2M18 15.6V11a4 4 0 0 0-4-4h-3.5M12.5 4.5L10 7l2.5 2.5" /></svg>
       <span class="titulo">{{ pequeno ? 'Revisar' : 'GitLab' }}</span>
@@ -252,6 +268,7 @@ const pequeno = computed(() => props.size.cols < 2)
 
 <style>
 .card { display: flex; flex-direction: column; gap: 8px; }
+.card.link { cursor: pointer; }
 header { display: flex; align-items: center; gap: 7px; flex: none; font-size: 12px; min-width: 0; }
 .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .titulo { flex: 1; font-weight: 600; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

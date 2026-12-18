@@ -3,6 +3,7 @@
   "name": "Rede",
   "description": "Download e upload com gráfico, tipo de conexão, VPN, sinal do Wi-Fi e IP local",
   "icon": "arrow.up.arrow.down",
+  "open": "x-apple.systempreferences:com.apple.Network-Settings.extension",
   "size": { "default": [2, 1], "min": [1, 1], "max": [4, 4] },
   "options": {
     "unidade": {

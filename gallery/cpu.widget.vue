@@ -3,6 +3,7 @@
   "name": "CPU",
   "description": "Uso da CPU agora e o gráfico do último minuto",
   "icon": "cpu",
+  "open": "app:com.apple.ActivityMonitor",
   "size": { "default": [2, 2], "min": [2, 1], "max": [4, 3] },
   "options": {
     "grafico": { "type": "toggle", "label": "Mostrar o gráfico", "default": true,

@@ -3,6 +3,7 @@
   "name": "Clima agora",
   "description": "Temperatura, sensação, vento e o céu do seu lugar",
   "icon": "cloud.sun",
+  "open": "app:com.apple.weather",
   "size": { "default": [2, 2], "min": [2, 1], "max": [3, 3] },
   "options": {},
   "network": false,
