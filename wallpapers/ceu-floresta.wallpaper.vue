@@ -3,10 +3,10 @@
   "name": "Céu · Floresta",
   "description": "Floresta com raios de sol, torre de rádio, cabana com fogueira ligada à CPU e fauna silvestre.",
   "category": "sky",
-  "version": "1.1",
+  "version": "1.2",
   "icon": "tree",
   "capabilities": ["location", "weather", "system"],
-  "interactive": false,
+  "interactive": true,
   "lockScreen": { "options": { "clock": false, "date": false, "place": false, "context": false, "info": false } },
   "options": {
     "city": {
@@ -91,5 +91,6 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :context-label="contextLabel"
+    forecast-timeline
   />
 </template>

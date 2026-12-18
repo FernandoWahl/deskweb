@@ -35,6 +35,8 @@ import DesertSky from './DesertSky.vue'
 import { desertCover, desertSky, desertWeather } from './desert'
 import { FIREFLIES_BY_SEASON, agentActivity, isNewYear, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from './life'
 import { classifyWeather, weatherSummary } from './weather'
+import ForecastTimeline from './ForecastTimeline.vue'
+import { snapshotAt, timelineDays, timelineHours } from './forecast'
 import type { WeatherSnapshot } from '../deskweb/types'
 
 const props = withDefaults(
@@ -71,6 +73,8 @@ const props = withDefaults(
     agentsOverride?: CityAgentState | null
     moonPhaseOverride?: number | null
     rareEvent?: RareEventTrigger | null
+    /** No modo interação, troca a nota do rodapé por um botão que abre a régua da previsão de 7 dias. */
+    forecastTimeline?: boolean
   }>(),
   {
     info: true,
@@ -92,6 +96,7 @@ const props = withDefaults(
     agentsOverride: null,
     moonPhaseOverride: null,
     rareEvent: null,
+    forecastTimeline: false,
   },
 )
 
@@ -111,7 +116,7 @@ function startTimer() {
   timer = window.setInterval(() => {
     now.value = clock()
     if (fast || Date.now() - lastSky >= SKY_INTERVAL) {
-      sky.value = computeSky(now.value, props.location)
+      sky.value = computeSky(sceneTime(), props.location)
       lastSky = Date.now()
     }
   }, fast ? 200 : 1000)
@@ -126,7 +131,7 @@ watch(
   () => {
     clock = createClock(props.simulation)
     now.value = clock()
-    sky.value = computeSky(now.value, props.location)
+    sky.value = computeSky(sceneTime(), props.location)
     lastSky = Date.now()
     startTimer()
   },
@@ -134,7 +139,7 @@ watch(
 watch(
   [() => props.location.lat, () => props.location.lon],
   () => {
-    sky.value = computeSky(now.value, props.location)
+    sky.value = computeSky(sceneTime(), props.location)
     lastSky = Date.now()
   },
 )
@@ -147,6 +152,41 @@ onBeforeUnmount(() => {
 })
 
 const { context, system } = useDeskweb()
+
+// ——— Previsão na régua (só onde o papel de parede pede, e só no modo interação) ———
+const forecastHours = computed(() =>
+  props.forecastTimeline && props.weather && !props.weather.forced ? timelineHours(props.weather.snapshot) : [],
+)
+const forecastDays = computed(() => timelineDays(forecastHours.value, props.weather?.snapshot.daily))
+const canForecast = computed(() => context.value?.interactive === true && props.info && forecastHours.value.length > 1)
+const timelineOpen = ref(false)
+/** Hora escolhida na régua; 0 é a hora em curso, que vale como "agora". */
+const forecastIndex = ref(0)
+const previewHour = computed(() =>
+  timelineOpen.value && forecastIndex.value > 0 ? (forecastHours.value[forecastIndex.value] ?? null) : null,
+)
+/** Hora que a cena desenha: a escolhida na régua ou a do relógio. */
+function sceneTime(): Date {
+  return previewHour.value?.date ?? now.value
+}
+function toggleTimeline() {
+  timelineOpen.value = !timelineOpen.value
+  if (!timelineOpen.value) forecastIndex.value = 0
+}
+// Saiu do modo interação (ou a previsão sumiu): fecha a régua e a cena volta para agora.
+watch(canForecast, (ok) => {
+  if (!ok) {
+    timelineOpen.value = false
+    forecastIndex.value = 0
+  }
+})
+watch(
+  () => previewHour.value?.time ?? null,
+  () => {
+    sky.value = computeSky(sceneTime(), props.location)
+    lastSky = Date.now()
+  },
+)
 const paused = computed(() => system.value.power?.lowPowerMode === true)
 /** Em reunião com "Menos movimento": sem raios, rajadas, estrelas cadentes e OVNI, e o vento vira brisa. */
 const calm = computed(() => context.value?.calm === true)
@@ -203,11 +243,13 @@ const moonOpacity = computed(() => moonSeen.value.night * veil.value * moonPlace
 const moonDiscOpacity = computed(() => moonSeen.value.disc * veil.value * moonPlace.value.visible)
 
 // ——— Clima ———
-const weatherScene = computed(() =>
-  props.weather
-    ? classifyWeather(props.weather.snapshot, { sunAltitude: sky.value.sunAltitude, hour: now.value.getHours() }, props.weather.forced)
-    : null,
-)
+const weatherScene = computed(() => {
+  if (!props.weather) return null
+  const preview = previewHour.value
+  const snapshot = preview ? snapshotAt(props.weather.snapshot, preview) : props.weather.snapshot
+  const hour = (preview?.date ?? now.value).getHours()
+  return classifyWeather(snapshot, { sunAltitude: sky.value.sunAltitude, hour }, props.weather.forced)
+})
 /** Efeitos na cena: só com o clima e a opção ligados. */
 const effects = computed(() => {
   const scene = props.weatherEffects ? weatherScene.value : null
@@ -761,11 +803,31 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         </span>
       </div>
       <div v-if="weatherText" class="item">
-        <span class="label">{{ t('Tempo') }}</span>
+        <span class="label">{{ previewHour ? t('Previsão') : t('Tempo') }}</span>
         <span class="value">{{ weatherText }}</span>
       </div>
-      <div class="note">{{ note }}</div>
+      <button
+        v-if="canForecast"
+        type="button"
+        class="note forecast-toggle"
+        :aria-expanded="timelineOpen"
+        @click="toggleTimeline"
+      >
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17l5-6 4 4 5-7 4 5" />
+          <path d="M3 21h18" />
+        </svg>
+        {{ timelineOpen ? t('Fechar previsão') : t('Previsão de 7 dias') }}
+      </button>
+      <div v-else class="note">{{ note }}</div>
     </footer>
+    <ForecastTimeline
+      v-if="info && canForecast && timelineOpen"
+      v-model:index="forecastIndex"
+      :hours="forecastHours"
+      :days="forecastDays"
+      :style="{ bottom: `${infoBottom + 72}px` }"
+    />
   </div>
 </template>
 
@@ -937,6 +999,29 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
   font-size: 13px;
   font-weight: 400;
   opacity: 0.75;
+}
+/* Mesmo lugar da nota, só no modo interação: abre a régua da previsão. */
+.forecast-toggle {
+  font: inherit;
+  font-size: 13px;
+  color: #fff;
+  opacity: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  text-shadow: none;
+}
+.forecast-toggle:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.forecast-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 /* AM/PM do relógio de 12 h: menor, ao lado da hora. */
 .period { font-size: 0.32em; margin-left: 0.18em; letter-spacing: 0.02em; font-weight: 400; opacity: 0.8; }
