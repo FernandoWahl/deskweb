@@ -21,7 +21,7 @@ import {
 } from './landscapes'
 import SkyPlane from './SkyPlane.vue'
 import MusicNotes from './MusicNotes.vue'
-import { XMAS_BULBS, type Festive } from './holidays'
+import { XMAS_BULBS, CARNIVAL_COLORS, type Festive } from './holidays'
 import FireworkGlints from './FireworkGlints.vue'
 import XmasTree from './XmasTree.vue'
 import { musicSpots } from './music'
@@ -121,11 +121,15 @@ let rippleCount = 0
 const sx = computed(() => BOX.width / Math.max(1, props.width))
 /** Prédios da frente de onde saem notas quando toca música. */
 /** Natal na cidade: algumas janelas com pisca-pisca colorido e uma árvore no alto do prédio mais alto da frente. */
-const xmasWindows = computed(() =>
-  props.festive?.christmas && city.value
-    ? (cityWindows.value[1] ?? []).filter((_, i) => i % 7 === 3).map((w, i) => ({ ...w, color: XMAS_BULBS[i % XMAS_BULBS.length]!, phase: i % 3 }))
-    : [],
-)
+/** No Carnaval, mais janelas piscando com as cores da festa. */
+const xmasWindows = computed(() => {
+  if (!city.value) return []
+  const carnaval = props.festive?.carnaval === true
+  if (!props.festive?.christmas && !carnaval) return []
+  const palette = carnaval ? CARNIVAL_COLORS : XMAS_BULBS
+  const every = carnaval ? 3 : 7
+  return (cityWindows.value[1] ?? []).filter((_, i) => i % every === (carnaval ? 1 : 3)).map((w, i) => ({ ...w, color: palette[i % palette.length]!, phase: i % 3 }))
+})
 const xmasTreeSpot = computed(() => {
   if (!props.festive?.christmas || !city.value) return null
   const tops = musicSpots(city.value.windows.filter((w) => w.layer === 2), 12)

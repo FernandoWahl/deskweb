@@ -11,6 +11,8 @@ import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
 import Bunting from './Bunting.vue'
+import EasterEggs from './EasterEggs.vue'
+import Serpentine from './Serpentine.vue'
 import Pumpkin from './Pumpkin.vue'
 import { groundY, type CityAgentState, type Moments } from './life'
 import { duneCrests, duneShadeFaces, type DesertWeather } from './desert'
@@ -520,11 +522,21 @@ onBeforeUnmount(() => fennecTimers.forEach(clearTimeout))
           <Pumpkin :x="-18" :y="0" :s="0.8" :night="night" />
           <Pumpkin :x="18" :y="0" :s="0.7" :night="night" />
         </template>
+        <template v-if="festive?.easter">
+          <EasterEggs :x="-18" :y="0" :s="0.8" :night="night" :seed="0" />
+          <EasterEggs :x="18" :y="0" :s="0.7" :night="night" :seed="1" />
+        </template>
         <template v-if="festive?.junina">
           <Bunting :night="night" :x1="-21" :y1="-9" :x2="-12" :y2="-13" :sag="0.4" :count="3" :r="0.6" />
           <Bunting :night="night" :x1="-12" :y1="-13" :x2="0" :y2="-11" :sag="0.6" :count="4" :r="0.6" :seed="2" />
           <Bunting :night="night" :x1="0" :y1="-11" :x2="12" :y2="-14" :sag="0.6" :count="4" :r="0.6" :seed="4" />
           <Bunting :night="night" :x1="12" :y1="-14" :x2="21" :y2="-9" :sag="0.4" :count="3" :r="0.6" :seed="1" />
+        </template>
+        <template v-if="festive?.carnaval">
+          <Serpentine :night="night" :x1="-21" :y1="-9" :x2="-12" :y2="-13" :sag="0.4" :count="3" :r="0.6" />
+          <Serpentine :night="night" :x1="-12" :y1="-13" :x2="0" :y2="-11" :sag="0.6" :count="4" :r="0.6" :seed="2" />
+          <Serpentine :night="night" :x1="0" :y1="-11" :x2="12" :y2="-14" :sag="0.6" :count="4" :r="0.6" :seed="4" />
+          <Serpentine :night="night" :x1="12" :y1="-14" :x2="21" :y2="-9" :sag="0.4" :count="3" :r="0.6" :seed="1" />
         </template>
         <g v-if="waiting || night > 0.5" class="lantern" :class="{ 'lantern-wait': waiting }" transform="translate(9 -10)">
           <circle r="7" :fill="`url(#dglow-${uid})`" :opacity="waiting ? 0.9 : 0.5" />

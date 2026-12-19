@@ -20,6 +20,9 @@ import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
 import Bunting from './Bunting.vue'
+import EasterEggs from './EasterEggs.vue'
+import EasterBunny from './EasterBunny.vue'
+import Serpentine from './Serpentine.vue'
 import Pumpkin from './Pumpkin.vue'
 import XmasTree from './XmasTree.vue'
 import XmasWreath from './XmasWreath.vue'
@@ -520,9 +523,18 @@ const fireflies = computed(() => {
         <Pumpkin :x="-9" :y="0" :s="0.8" :night="night" />
         <Pumpkin :x="9" :y="0" :s="0.7" :night="night" />
       </template>
+      <template v-if="festive?.easter">
+        <EasterEggs :x="-9" :y="0" :s="0.8" :night="night" :seed="0" />
+        <EasterEggs :x="9" :y="0" :s="0.7" :night="night" :seed="1" />
+        <EasterBunny :x="22" :y="0" :s="0.8" :range="7" :night="night" :paused="paused" :delay="5" />
+      </template>
       <template v-if="festive?.junina">
         <Bunting :night="night" :x1="-13.5" :y1="-10.5" :x2="0" :y2="-19.5" :sag="0.3" :count="5" :r="0.45" />
         <Bunting :night="night" :x1="0" :y1="-19.5" :x2="13.5" :y2="-10.5" :sag="0.3" :count="5" :r="0.45" :seed="2" />
+      </template>
+      <template v-if="festive?.carnaval">
+        <Serpentine :night="night" :x1="-13.5" :y1="-10.5" :x2="0" :y2="-19.5" :sag="0.3" :count="5" :r="0.45" />
+        <Serpentine :night="night" :x1="0" :y1="-19.5" :x2="13.5" :y2="-10.5" :sag="0.3" :count="5" :r="0.45" :seed="2" />
       </template>
     </g>
 

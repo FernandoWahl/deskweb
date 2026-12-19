@@ -3,7 +3,7 @@
   "name": "Céu · Glaciar",
   "description": "Picos de gelo, glaciar com fendas e seracs, base de pesquisa, urso-polar, raposa-do-ártico e aurora boreal nas noites limpas.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "snowflake",
   "capabilities": ["location", "weather", "system", "agents"],
   "interactive": true,

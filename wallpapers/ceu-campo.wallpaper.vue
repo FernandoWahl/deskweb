@@ -3,7 +3,7 @@
   "name": "Céu · Campo",
   "description": "Pradaria com casa de campo rústica, árvore solitária e balanço, cerca de madeira, catavento pela CPU, cavalo e vaga-lumes.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "leaf",
   "capabilities": ["location", "weather", "system"],
   "interactive": true,

@@ -3,7 +3,7 @@
   "name": "Céu · Lago",
   "description": "Lago nas 4 estações com píer na margem, cisne, garça, peixe e ondinhas ao clicar.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "drop",
   "capabilities": ["location", "weather", "system"],
   "interactive": true,

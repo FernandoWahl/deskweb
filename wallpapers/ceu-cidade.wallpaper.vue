@@ -3,7 +3,7 @@
   "name": "Céu · Cidade",
   "description": "Horizonte urbano com janelas pela CPU, avenida pela rede, metrô aéreo, helicóptero e cliques.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "building.2",
   "capabilities": ["location", "weather", "system", "network", "agents"],
   "interactive": true,

@@ -3,7 +3,7 @@
   "name": "Céu · Estação Central",
   "description": "Estação em 3 níveis com trem-bala, metrô, trem de carga, Maria-Fumaça e passagem de nível.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "tram.fill",
   "capabilities": ["location", "weather", "system", "network", "agents"],
   "interactive": true,

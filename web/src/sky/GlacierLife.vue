@@ -16,6 +16,8 @@ import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
 import Bunting from './Bunting.vue'
+import EasterEggs from './EasterEggs.vue'
+import Serpentine from './Serpentine.vue'
 import Pumpkin from './Pumpkin.vue'
 import XmasWreath from './XmasWreath.vue'
 import { seeded } from './geometry'
@@ -521,10 +523,19 @@ const snowLine = computed(() => mixHex('#f4f8fc', props.colors[2], 0.35 + props.
         <Pumpkin :x="-14" :y="0" :s="0.9" :night="night" />
         <Pumpkin :x="-10.5" :y="0" :s="0.7" :night="night" />
       </template>
+      <template v-if="festive?.easter">
+        <EasterEggs :x="-14" :y="0" :s="0.9" :night="night" :seed="0" />
+        <EasterEggs :x="-10.5" :y="0" :s="0.7" :night="night" :seed="1" />
+      </template>
       <template v-if="festive?.junina">
         <Bunting :night="night" :x1="-18" :y1="-9" :x2="-7" :y2="-16.8" :sag="-0.6" :count="4" :r="0.55" />
         <Bunting :night="night" :x1="-7" :y1="-17" :x2="10" :y2="-17" :sag="0.5" :count="6" :r="0.55" :seed="2" />
         <Bunting :night="night" :x1="10" :y1="-16.8" :x2="20" :y2="-9" :sag="-0.6" :count="4" :r="0.55" :seed="4" />
+      </template>
+      <template v-if="festive?.carnaval">
+        <Serpentine :night="night" :x1="-18" :y1="-9" :x2="-7" :y2="-16.8" :sag="-0.6" :count="4" :r="0.55" />
+        <Serpentine :night="night" :x1="-7" :y1="-17" :x2="10" :y2="-17" :sag="0.5" :count="6" :r="0.55" :seed="2" />
+        <Serpentine :night="night" :x1="10" :y1="-16.8" :x2="20" :y2="-9" :sag="-0.6" :count="4" :r="0.55" :seed="4" />
       </template>
       <!-- Antena com farol (Agentes) e ondas de rádio (Rede) -->
       <path d="M26 0 L28 -34 L30 0 M26.8 -12 L29.2 -12 M27.4 -24 L28.6 -24" :stroke="metal" stroke-width="0.9" fill="none" />

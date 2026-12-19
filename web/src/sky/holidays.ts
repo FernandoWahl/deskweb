@@ -2,7 +2,7 @@
 // Hora local do lugar (a mesma do relógio da cena). O Debug da Cena força uma data com `?holiday=`.
 
 /** O que o Debug da Cena pode forçar: uma data, nenhuma (`none`) ou a data real (`auto`). */
-export type HolidayOverride = 'auto' | 'none' | 'christmas' | 'christmaseve' | 'newyear' | 'halloween' | 'junina'
+export type HolidayOverride = 'auto' | 'none' | 'christmas' | 'christmaseve' | 'newyear' | 'halloween' | 'junina' | 'easter' | 'carnaval'
 
 export const HOLIDAY_OVERRIDES: readonly { id: Exclude<HolidayOverride, 'auto'>; label: string }[] = [
   { id: 'christmas', label: 'Temporada de Natal' },
@@ -10,6 +10,8 @@ export const HOLIDAY_OVERRIDES: readonly { id: Exclude<HolidayOverride, 'auto'>;
   { id: 'newyear', label: 'Réveillon (fogos)' },
   { id: 'halloween', label: 'Halloween (abóboras e morcegos)' },
   { id: 'junina', label: 'Festa junina (bandeirinhas e fogueira)' },
+  { id: 'easter', label: 'Páscoa (ovos e coelhos)' },
+  { id: 'carnaval', label: 'Carnaval (serpentina e confete)' },
   { id: 'none', label: 'Sem datas' },
 ]
 
@@ -32,6 +34,10 @@ export interface Festive {
   halloween: boolean
   /** Festa junina (junho, só em lugar do Brasil): bandeirinhas e fogueira. */
   junina: boolean
+  /** Semana Santa (Domingo de Ramos ao Domingo de Páscoa): ovos coloridos perto das casas e coelhos de dia. */
+  easter: boolean
+  /** Carnaval (sábado a terça, só em lugar do Brasil): serpentina e confete nas casas, janelas coloridas na Cidade. */
+  carnaval: boolean
 }
 
 export const NO_FESTIVE: Festive = {
@@ -42,6 +48,8 @@ export const NO_FESTIVE: Festive = {
   happyNewYear: false,
   halloween: false,
   junina: false,
+  easter: false,
+  carnaval: false,
 }
 
 /** Semana do Halloween: 24 a 31/10. */
@@ -52,6 +60,44 @@ export function isHalloween(date: Date): boolean {
 /** Festa junina: o mês de junho inteiro. */
 export function isJunina(date: Date): boolean {
   return date.getMonth() === 5
+}
+
+/** Domingo de Páscoa do ano (cômputo gregoriano anônimo), à meia-noite local. */
+export function easterSunday(year: number): Date {
+  const a = year % 19
+  const b = Math.floor(year / 100)
+  const c = year % 100
+  const d = Math.floor(b / 4)
+  const e = b % 4
+  const f = Math.floor((b + 8) / 25)
+  const g = Math.floor((b - f + 1) / 3)
+  const h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4)
+  const k = c % 4
+  const l = (32 + 2 * e + 2 * i - h - k) % 7
+  const m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const month = Math.floor((h + l - 7 * m + 114) / 31)
+  const day = ((h + l - 7 * m + 114) % 31) + 1
+  return new Date(year, month - 1, day)
+}
+
+/** Dias de calendário entre a data e o Domingo de Páscoa do mesmo ano (negativo = antes). */
+function daysFromEaster(date: Date): number {
+  const easter = easterSunday(date.getFullYear())
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  return Math.round((day.getTime() - easter.getTime()) / 86_400_000)
+}
+
+/** Semana Santa: do Domingo de Ramos (Páscoa − 7) ao Domingo de Páscoa. */
+export function isEasterSeason(date: Date): boolean {
+  const d = daysFromEaster(date)
+  return d >= -7 && d <= 0
+}
+
+/** Carnaval: do sábado (Páscoa − 50) à terça-feira gorda (Páscoa − 47). */
+export function isCarnaval(date: Date): boolean {
+  const d = daysFromEaster(date)
+  return d >= -50 && d <= -47
 }
 
 /**
@@ -115,6 +161,8 @@ export function festiveFor(date: Date, enabled = true, override: HolidayOverride
   if (override === 'christmaseve') return { ...NO_FESTIVE, christmas: true, christmasEve: true }
   if (override === 'halloween') return { ...NO_FESTIVE, halloween: true }
   if (override === 'junina') return { ...NO_FESTIVE, junina: true }
+  if (override === 'easter') return { ...NO_FESTIVE, easter: true }
+  if (override === 'carnaval') return { ...NO_FESTIVE, carnaval: true }
   if (override === 'newyear') return { ...NO_FESTIVE, christmas: true, newYear: true, countdown: newYearCountdown(date), happyNewYear: isHappyNewYear(date) }
   if (!enabled) return NO_FESTIVE
   return {
@@ -125,6 +173,8 @@ export function festiveFor(date: Date, enabled = true, override: HolidayOverride
     happyNewYear: isHappyNewYear(date),
     halloween: isHalloween(date),
     junina: brazil && isJunina(date),
+    easter: isEasterSeason(date),
+    carnaval: brazil && isCarnaval(date),
   }
 }
 
@@ -145,3 +195,6 @@ export function shouldSpawnSanta(festive: Festive, date: Date, flewAtMidnight: b
 
 /** Cores das luzinhas de Natal, na ordem do fio. */
 export const XMAS_BULBS = ['#ff4d4d', '#ffd84d', '#4dd2ff', '#7dff6b', '#ff8bd8'] as const
+
+/** Cores do Carnaval: serpentina, confete e janelas da Cidade. */
+export const CARNIVAL_COLORS = ['#ff3d8b', '#ffd23f', '#2ec4f1', '#7be04a', '#b46cff', '#ff7a2f'] as const

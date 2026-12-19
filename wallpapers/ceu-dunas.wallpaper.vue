@@ -3,7 +3,7 @@
   "name": "Céu · Dunas",
   "description": "Deserto ao vivo com clima árido, caravana de camelos, oásis, acampamento e miragens.",
   "category": "sky",
-  "version": "1.4",
+  "version": "1.5",
   "icon": "sun.dust",
   "capabilities": ["location", "weather", "system"],
   "interactive": true,

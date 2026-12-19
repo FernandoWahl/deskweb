@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NO_FESTIVE,
+  easterSunday,
   festiveFor,
   inBrazil,
   isChristmasEve,
@@ -55,7 +56,7 @@ describe('datas comemorativas', () => {
     expect(festiveFor(at('2026-07-10T21:00'), true, 'newyear')).toMatchObject({ newYear: true, christmas: true })
     expect(festiveFor(xmas, true, 'none')).toEqual(NO_FESTIVE)
     expect(parseHolidayOverride('christmaseve')).toBe('christmaseve')
-    expect(parseHolidayOverride('carnaval')).toBe('auto')
+    expect(parseHolidayOverride('hanami')).toBe('auto')
     expect(parseDebugOverrides('?holiday=newyear').holiday).toBe('newyear')
   })
 
@@ -92,5 +93,33 @@ describe('Halloween e festa junina', () => {
     const out = [[-34.6, -58.4], [-34.9, -56.2], [-25.3, -57.6], [-16.5, -68.15], [-12.05, -77.05], [4.7, -74.1], [10.5, -66.9], [38.7, -9.1], [40.7, -74.0]]
     for (const [lat, lon] of br) expect(inBrazil(lat!, lon!), `${lat},${lon}`).toBe(true)
     for (const [lat, lon] of out) expect(inBrazil(lat!, lon!), `${lat},${lon}`).toBe(false)
+  })
+})
+
+describe('Páscoa e Carnaval', () => {
+  it('calcula o Domingo de Páscoa', () => {
+    const iso = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+    expect(iso(easterSunday(2026))).toBe('2026-4-5')
+    expect(iso(easterSunday(2027))).toBe('2027-3-28')
+    expect(iso(easterSunday(2028))).toBe('2028-4-16')
+    expect(iso(easterSunday(2038))).toBe('2038-4-25')
+  })
+
+  it('Páscoa do Domingo de Ramos ao Domingo de Páscoa, em qualquer lugar', () => {
+    expect(festiveFor(new Date(2027, 2, 21, 10)).easter).toBe(true)
+    expect(festiveFor(new Date(2027, 2, 28, 23)).easter).toBe(true)
+    expect(festiveFor(new Date(2027, 2, 20, 10)).easter).toBe(false)
+    expect(festiveFor(new Date(2027, 2, 29, 10)).easter).toBe(false)
+    expect(festiveFor(new Date(2027, 2, 28), false).easter).toBe(false)
+  })
+
+  it('Carnaval de sábado a terça, só no Brasil', () => {
+    expect(festiveFor(new Date(2027, 1, 6, 20), true, 'auto', true).carnaval).toBe(true)
+    expect(festiveFor(new Date(2027, 1, 9, 23), true, 'auto', true).carnaval).toBe(true)
+    expect(festiveFor(new Date(2027, 1, 10, 10), true, 'auto', true).carnaval).toBe(false)
+    expect(festiveFor(new Date(2027, 1, 5, 20), true, 'auto', true).carnaval).toBe(false)
+    expect(festiveFor(new Date(2027, 1, 7, 20), true, 'auto', false).carnaval).toBe(false)
+    expect(festiveFor(new Date(2027, 6, 1), true, 'carnaval').carnaval).toBe(true)
+    expect(parseHolidayOverride('easter')).toBe('easter')
   })
 })

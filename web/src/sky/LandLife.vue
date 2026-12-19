@@ -10,6 +10,9 @@ import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
 import XmasLights from './XmasLights.vue'
 import Bunting from './Bunting.vue'
+import EasterEggs from './EasterEggs.vue'
+import EasterBunny from './EasterBunny.vue'
+import Serpentine from './Serpentine.vue'
 import Pumpkin from './Pumpkin.vue'
 import XmasTree from './XmasTree.vue'
 import XmasWreath from './XmasWreath.vue'
@@ -443,6 +446,8 @@ const hayBales = [520, 546, 574, 1236, 1262].map((x, i) => ({
   y: groundY('hills', 2, x)! + 12 + (i % 2) * 6,
 }))
 const scarecrow = { x: 1010, y: groundY('hills', 2, 1010)! + 20 }
+/** Páscoa nas Colinas: coelho e ovos no primeiro plano, entre os fardos e o espantalho. */
+const easterHill = { x: 820, y: groundY('hills', 2, 820)! + 16 }
 const scarecrowUp = computed(() => props.season !== 'winter' && !props.snowy)
 /**
  * Corvos no espantalho: pousados nos braços, no chapéu e no chão, ciscando; o espantalho dá um tranco
@@ -737,9 +742,17 @@ const cars = computed(() => {
       <Pumpkin :x="-8" :y="0" :s="0.8" :night="night" />
       <Pumpkin :x="8.5" :y="0" :s="0.7" :night="night" />
     </template>
+    <template v-if="festive?.easter">
+      <EasterEggs :x="-8" :y="0" :s="0.8" :night="night" :seed="0" />
+      <EasterEggs :x="8.5" :y="0" :s="0.7" :night="night" :seed="1" />
+    </template>
     <template v-if="festive?.junina">
       <Bunting :night="night" :x1="-11.5" :y1="-9.5" :x2="0" :y2="-18" :sag="0.3" :count="4" :r="0.45" />
       <Bunting :night="night" :x1="0" :y1="-18" :x2="11.5" :y2="-9.5" :sag="0.3" :count="4" :r="0.45" :seed="2" />
+    </template>
+    <template v-if="festive?.carnaval">
+      <Serpentine :night="night" :x1="-11.5" :y1="-9.5" :x2="0" :y2="-18" :sag="0.3" :count="4" :r="0.45" />
+      <Serpentine :night="night" :x1="0" :y1="-18" :x2="11.5" :y2="-9.5" :sag="0.3" :count="4" :r="0.45" :seed="2" />
     </template>
     <line x1="-2.5" y1="-7" x2="-2.5" y2="-3" :stroke="cabinRoof" stroke-width="0.4" />
   </g>
@@ -931,9 +944,16 @@ const cars = computed(() => {
       <template v-if="festive?.halloween">
         <Pumpkin :x="-6" :y="0" :s="0.7" :night="night" />
       </template>
+      <template v-if="festive?.easter">
+        <EasterEggs :x="-6" :y="0" :s="0.7" :night="night" :seed="0" />
+      </template>
       <template v-if="festive?.junina">
         <Bunting :night="night" :x1="-8.5" :y1="-6.5" :x2="0" :y2="-12.5" :sag="0.2" :count="3" :r="0.42" />
         <Bunting :night="night" :x1="0" :y1="-12.5" :x2="8.5" :y2="-6.5" :sag="0.2" :count="3" :r="0.42" :seed="1" />
+      </template>
+      <template v-if="festive?.carnaval">
+        <Serpentine :night="night" :x1="-8.5" :y1="-6.5" :x2="0" :y2="-12.5" :sag="0.2" :count="3" :r="0.42" />
+        <Serpentine :night="night" :x1="0" :y1="-12.5" :x2="8.5" :y2="-6.5" :sag="0.2" :count="3" :r="0.42" :seed="1" />
       </template>
     </g>
     <g :transform="`translate(${farm.barn.x} ${farm.barn.y + 1.5}) scale(${sx} 1)`">
@@ -967,6 +987,10 @@ const cars = computed(() => {
       <template v-if="festive?.junina">
         <Bunting :night="night" :x1="-10" :y1="-8.6" :x2="0" :y2="-17.8" :sag="0.3" :count="5" :r="0.5" :seed="3" />
         <Bunting :night="night" :x1="0" :y1="-17.8" :x2="10" :y2="-8.6" :sag="0.3" :count="5" :r="0.5" :seed="4" />
+      </template>
+      <template v-if="festive?.carnaval">
+        <Serpentine :night="night" :x1="-10" :y1="-8.6" :x2="0" :y2="-17.8" :sag="0.3" :count="5" :r="0.5" :seed="3" />
+        <Serpentine :night="night" :x1="0" :y1="-17.8" :x2="10" :y2="-8.6" :sag="0.3" :count="5" :r="0.5" :seed="4" />
       </template>
     </g>
   </g>
@@ -1115,6 +1139,11 @@ const cars = computed(() => {
     </g>
   </g>
 
+  <g v-if="is('hills', 'front') && festive?.easter" :transform="`translate(${easterHill.x} ${easterHill.y}) scale(${sx} 1)`">
+    <EasterEggs :x="-40" :y="0" :s="2" :night="night" :seed="2" />
+    <EasterEggs :x="46" :y="2" :s="1.8" :night="night" :seed="4" />
+    <EasterBunny :x="0" :y="0" :s="2.1" :range="26" :night="night" :paused="paused" :delay="3" />
+  </g>
   <!-- Fardos de feno no verão e no outono; espantalho fora do inverno -->
   <g v-if="is('hills', 'front') && harvest">
     <g v-for="(b, i) in hayBales" :key="i" :transform="`translate(${b.x} ${b.y}) scale(${sx} 1)`">
