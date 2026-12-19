@@ -39,6 +39,7 @@ final class LockScreenController: ObservableObject {
 
     init() {
         observeLocking()
+        observeSpaces()
     }
 
     deinit {
@@ -81,6 +82,7 @@ final class LockScreenController: ObservableObject {
             return
         }
         if settings.enabled && !old.enabled {
+            store.forgetOriginals() // o que o macOS mostra agora é o papel de parede de antes
             store.clean(keeping: Set(screens().keys))
             refresh(.changed)
         }
@@ -115,6 +117,40 @@ final class LockScreenController: ObservableObject {
             observers.append((workspace, workspace.addObserver(forName: name, object: nil, queue: .main) { _ in locking() }))
         }
     }
+
+    /// O macOS só troca o papel de parede da mesa (Space) ativa de cada tela: as outras mesas ficam com a foto
+    /// antiga, que `write` já apagou. Ao entrar numa mesa, ela recebe a foto atual (ou, com a função desligada,
+    /// volta o papel de parede de antes se ainda estiver com uma foto nossa).
+    private func observeSpaces() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers.append((workspace, workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncActiveSpace()
+        }))
+    }
+
+    private func syncActiveSpace() {
+        guard settings.enabled else {
+            restoreOriginals()
+            return
+        }
+        let workspace = NSWorkspace.shared
+        for (id, screen) in screens() where appliedScreens.contains(id) {
+            guard let current = store.current(screen: id) else { continue }
+            let showing = workspace.desktopImageURL(for: screen)
+            guard showing?.lastPathComponent != current.lastPathComponent else { continue }
+            store.rememberOriginal(showing, screen: id)
+            do {
+                try workspace.setDesktopImageURL(current, for: screen, options: Self.imageOptions)
+            } catch {
+                NSLog("DeskWeb: tela de bloqueio: não atualizou a mesa: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private static let imageOptions: [NSWorkspace.DesktopImageOptionKey: Any] = [
+        .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
+        .allowClipping: true,
+    ]
 
     // MARK: - Foto
 
@@ -155,10 +191,7 @@ final class LockScreenController: ObservableObject {
         do {
             store.rememberOriginal(showing, screen: job.screenID)
             let url = try store.write(data, screen: job.screenID)
-            try workspace.setDesktopImageURL(url, for: job.screen, options: [
-                .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
-                .allowClipping: true,
-            ])
+            try workspace.setDesktopImageURL(url, for: job.screen, options: Self.imageOptions)
             thumbnails[job.screenID] = thumbnail
             appliedScreens.insert(job.screenID)
             lastUpdate = Date()
@@ -173,23 +206,30 @@ final class LockScreenController: ObservableObject {
     private func disable() {
         renderers.values.forEach { $0.cancel() }
         renderers.removeAll()
+        restoreOriginals()
+        thumbnails.removeAll()
+        appliedScreens.removeAll()
+        lastUpdate = nil
+        lastError = nil
+    }
+
+    /// Volta o papel de parede de antes nas telas cuja mesa ativa ainda mostra uma foto nossa e apaga as fotos
+    /// que nenhuma tela mostra mais. Os originais ficam guardados enquanto alguma mesa ainda pode estar com a
+    /// foto: só somem quando a função for ligada de novo (`rememberOriginal` não troca um original já guardado).
+    private func restoreOriginals() {
+        let workspace = NSWorkspace.shared
         let originals = store.originals()
-        for (id, screen) in screens() where store.isOurs(NSWorkspace.shared.desktopImageURL(for: screen)) {
+        for (id, screen) in screens() where store.isOurs(workspace.desktopImageURL(for: screen)) {
             guard let original = originals[id] else { continue }
             do {
-                try NSWorkspace.shared.setDesktopImageURL(original, for: screen, options: NSWorkspace.shared.desktopImageOptions(for: screen) ?? [:])
+                try workspace.setDesktopImageURL(original, for: screen, options: workspace.desktopImageOptions(for: screen) ?? [:])
             } catch {
                 NSLog("DeskWeb: não voltou o papel de parede de antes: \(error.localizedDescription)")
             }
         }
         // Só apaga as fotos que nenhuma tela mostra mais (uma tela sem o original guardado fica com a foto).
-        let inUse = Set(screens().compactMap { id, screen in store.isOurs(NSWorkspace.shared.desktopImageURL(for: screen)) ? id : nil })
+        let inUse = Set(screens().compactMap { id, screen in store.isOurs(workspace.desktopImageURL(for: screen)) ? id : nil })
         store.clean(keeping: inUse)
-        if inUse.isEmpty { store.forgetOriginals() }
-        thumbnails.removeAll()
-        appliedScreens.removeAll()
-        lastUpdate = nil
-        lastError = nil
     }
 }
 
