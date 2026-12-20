@@ -3,7 +3,7 @@
   "name": "Céu · Floresta",
   "description": "Floresta com raios de sol, torre de rádio, cabana com fogueira ligada à CPU e fauna silvestre.",
   "category": "sky",
-  "version": "1.5",
+  "version": "1.6",
   "icon": "tree",
   "capabilities": ["location", "weather", "system"],
   "interactive": true,
@@ -27,6 +27,7 @@
       "default": "interaction",
       "choices": [
         { "value": "never", "label": "Nunca" },
+        { "value": "sometimes", "label": "De vez em quando" },
         { "value": "interaction", "label": "No modo interação" },
         { "value": "always", "label": "Sempre" }
       ],
@@ -103,7 +104,7 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :holidays="options.holidays !== false"
-    :constellations="options.constellations === 'never' || options.constellations === 'always' ? options.constellations : 'interaction'"
+    :constellations="['never', 'sometimes', 'always'].includes(options.constellations) ? options.constellations : 'interaction'"
     :context-label="contextLabel"
     forecast-timeline
   />

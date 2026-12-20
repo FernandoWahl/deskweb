@@ -3,7 +3,7 @@
   "name": "Céu · Glaciar",
   "description": "Picos de gelo, glaciar com fendas e seracs, base de pesquisa, urso-polar, raposa-do-ártico e aurora boreal nas noites limpas.",
   "category": "sky",
-  "version": "1.5",
+  "version": "1.6",
   "icon": "snowflake",
   "capabilities": ["location", "weather", "system", "agents"],
   "interactive": true,
@@ -27,6 +27,7 @@
       "default": "interaction",
       "choices": [
         { "value": "never", "label": "Nunca" },
+        { "value": "sometimes", "label": "De vez em quando" },
         { "value": "interaction", "label": "No modo interação" },
         { "value": "always", "label": "Sempre" }
       ],
@@ -103,7 +104,7 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :holidays="options.holidays !== false"
-    :constellations="options.constellations === 'never' || options.constellations === 'always' ? options.constellations : 'interaction'"
+    :constellations="['never', 'sometimes', 'always'].includes(options.constellations) ? options.constellations : 'interaction'"
     :context-label="contextLabel"
     forecast-timeline
   />

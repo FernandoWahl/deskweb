@@ -13,6 +13,8 @@ import {
   projectPlanets,
   projectStars,
   showConstellations,
+  pickSpotlight,
+  spotlightDelaySeconds,
   starArc,
   starLook,
   toHorizon,
@@ -119,5 +121,31 @@ describe('constelações e planetas', () => {
     expect(showConstellations('interaction', true)).toBe(true)
     expect(showConstellations('always', false)).toBe(true)
     expect(showConstellations('never', true)).toBe(false)
+    expect(parseConstellationMode('sometimes')).toBe('sometimes')
+    expect(showConstellations('sometimes', false)).toBe(false)
+    expect(showConstellations('sometimes', true)).toBe(true)
+  })
+})
+
+describe('constelação de vez em quando', () => {
+  it('escolhe uma com nome à vista, sem repetir a anterior', () => {
+    const shapes = [
+      { id: 'Ori', label: { x: 1, y: 1 } },
+      { id: 'Ori', label: null },
+      { id: 'Tau', label: { x: 2, y: 2 } },
+      { id: 'Lep', label: null },
+    ]
+    expect(pickSpotlight(shapes, 'Ori', () => 0)).toBe('Tau')
+    expect(pickSpotlight(shapes, null, () => 0.99)).toBe('Tau')
+    expect(pickSpotlight([{ id: 'Ori', label: { x: 0, y: 0 } }], 'Ori', () => 0.5)).toBe('Ori')
+    expect(pickSpotlight([{ id: 'Lep', label: null }], null)).toBeNull()
+    const size = { width: 1000, height: 800 }
+    expect(pickSpotlight([{ id: 'Eri', label: { x: 980, y: 300 } }, { id: 'Ori', label: { x: 500, y: 300 } }], null, () => 0, size)).toBe('Ori')
+    expect(pickSpotlight([{ id: 'Eri', label: { x: 980, y: 300 } }], null, () => 0, size)).toBeNull()
+  })
+
+  it('espera de 2 a 6 minutos entre uma e outra', () => {
+    expect(spotlightDelaySeconds(() => 0)).toBe(120)
+    expect(spotlightDelaySeconds(() => 1)).toBe(360)
   })
 })

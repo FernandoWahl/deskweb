@@ -299,13 +299,37 @@ export function projectMilkyWaySpecks(date: Date, location: Location, arc: Arc):
 
 // ——— Modo das constelações ———
 
-export type ConstellationMode = 'never' | 'interaction' | 'always'
-export const CONSTELLATION_MODES: readonly ConstellationMode[] = ['never', 'interaction', 'always']
+/** `sometimes`: uma constelação acende sozinha de vez em quando (e todas no modo interação). */
+export type ConstellationMode = 'never' | 'sometimes' | 'interaction' | 'always'
+export const CONSTELLATION_MODES: readonly ConstellationMode[] = ['never', 'sometimes', 'interaction', 'always']
 
 export function parseConstellationMode(value: unknown, fallback: ConstellationMode = 'interaction'): ConstellationMode {
   return CONSTELLATION_MODES.includes(value as ConstellationMode) ? (value as ConstellationMode) : fallback
 }
 
 export function showConstellations(mode: ConstellationMode, interactive: boolean): boolean {
-  return mode === 'always' || (mode === 'interaction' && interactive)
+  return mode === 'always' || ((mode === 'interaction' || mode === 'sometimes') && interactive)
+}
+
+/** Modo "de vez em quando": quanto tempo a constelação fica acesa e a espera até a próxima (2 a 6 min). */
+export const SPOTLIGHT_SECONDS = 30
+export function spotlightDelaySeconds(rand: () => number = Math.random): number {
+  return 120 + rand() * 240
+}
+
+/**
+ * Escolhe uma constelação com nome à vista (bem acima do horizonte), sem repetir a anterior quando há outra.
+ * Com `size`, só as que têm o nome longe das bordas da tela (para não acender uma cortada).
+ */
+export function pickSpotlight(
+  shapes: readonly { id: string; label: { x: number; y: number } | null }[],
+  previous: string | null,
+  rand: () => number = Math.random,
+  size?: { width: number; height: number },
+): string | null {
+  const inside = (l: { x: number; y: number }) => !size || (l.x > size.width * 0.12 && l.x < size.width * 0.88 && l.y > size.height * 0.1)
+  const ids = [...new Set(shapes.filter((s) => s.label && inside(s.label)).map((s) => s.id))]
+  const choices = ids.length > 1 ? ids.filter((id) => id !== previous) : ids
+  if (!choices.length) return null
+  return choices[Math.min(choices.length - 1, Math.floor(rand() * choices.length))]!
 }

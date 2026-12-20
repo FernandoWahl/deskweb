@@ -356,6 +356,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         >
           <option value="">Constelações pela opção</option>
           <option value="never">Constelações: nunca</option>
+          <option value="sometimes">Constelações: de vez em quando</option>
           <option value="interaction">Constelações: no modo interação</option>
           <option value="always">Constelações: sempre</option>
         </select>

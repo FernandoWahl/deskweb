@@ -1,13 +1,17 @@
 <script setup lang="ts">
 // Céu estrelado de verdade (ver starfield.ts). As estrelas fracas e a Via Láctea vão num canvas, redesenhado
 // só quando o céu é recalculado (a cada 10 s); as mais brilhantes piscam em <span> com animação na GPU, e os
-// planetas brilham firmes. As linhas das constelações aparecem conforme a opção (padrão: no modo interação).
-import { computed, onMounted, ref, watch } from 'vue'
+// planetas brilham firmes. As linhas das constelações aparecem conforme a opção (padrão: no modo interação);
+// no modo "de vez em quando" (`occasional`), uma constelação acende sozinha por alguns segundos e apaga devagar.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Location } from './astro'
 import type { Arc } from './geometry'
 import { currentFormat } from '../i18n/format'
 import {
   constellationName,
+  pickSpotlight,
+  SPOTLIGHT_SECONDS,
+  spotlightDelaySeconds,
   projectConstellations,
   projectMilkyWay,
   projectMilkyWaySpecks,
@@ -27,6 +31,8 @@ const props = defineProps<{
   /** 0–1. */
   milkyWay: number
   lines: boolean
+  /** Modo "de vez em quando": acende uma constelação por vez, de tempos em tempos (ignorado com `lines`). */
+  occasional?: boolean
   paused: boolean
 }>()
 
@@ -43,6 +49,50 @@ const milkyWay = computed(() =>
     ? { blobs: projectMilkyWay(props.time, props.location, sky.value), specks: projectMilkyWaySpecks(props.time, props.location, sky.value) }
     : null,
 )
+
+// ——— De vez em quando: uma constelação acende sozinha ———
+/** Com menos estrelas que isto à vista (dia, crepúsculo, céu muito claro), espera a próxima chance. */
+const SPOTLIGHT_MIN_STARS = 40
+/** Primeira constelação logo depois de ligar o modo, para dar para ver que funciona. */
+const FIRST_SPOTLIGHT_SECONDS = 30
+const RETRY_SECONDS = 60
+
+const spotlight = ref<string | null>(null)
+let lastSpotlight: string | null = null
+let spotlightTimer: ReturnType<typeof setTimeout> | undefined
+const occasionalOn = computed(() => props.occasional === true && !props.lines)
+const allShapes = computed(() => (occasionalOn.value ? projectConstellations(props.time, props.location, sky.value) : []))
+const spotlightShapes = computed(() => (spotlight.value ? allShapes.value.filter((c) => c.id === spotlight.value) : []))
+
+function scheduleSpotlight(seconds: number) {
+  clearTimeout(spotlightTimer)
+  spotlightTimer = setTimeout(spotlightTick, seconds * 1000)
+}
+
+function spotlightTick() {
+  if (spotlight.value) {
+    spotlight.value = null
+    scheduleSpotlight(spotlightDelaySeconds())
+    return
+  }
+  if (!occasionalOn.value) return
+  const id = !props.paused && stars.value.length >= SPOTLIGHT_MIN_STARS ? pickSpotlight(allShapes.value, lastSpotlight, Math.random, { width: props.width, height: props.height }) : null
+  if (!id) return scheduleSpotlight(RETRY_SECONDS)
+  spotlight.value = id
+  lastSpotlight = id
+  scheduleSpotlight(SPOTLIGHT_SECONDS)
+}
+
+watch(
+  occasionalOn,
+  (on) => {
+    clearTimeout(spotlightTimer)
+    spotlight.value = null
+    if (on) scheduleSpotlight(FIRST_SPOTLIGHT_SECONDS)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => clearTimeout(spotlightTimer))
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -107,6 +157,14 @@ function glow(color: string, r: number): string {
       <text v-if="c.label" :x="c.label.x" :y="c.label.y">{{ constellationName(c.name, language) }}</text>
     </template>
   </svg>
+  <Transition name="spotlight">
+    <svg v-if="spotlightShapes.length" :key="spotlight ?? ''" class="field lines spotlight" :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`">
+      <path v-for="(c, i) in spotlightShapes" :key="`s-${i}`" :d="c.path" />
+      <template v-for="(c, i) in spotlightShapes" :key="`sn-${i}`">
+        <text v-if="c.label" :x="c.label.x" :y="c.label.y">{{ constellationName(c.name, language) }}</text>
+      </template>
+    </svg>
+  </Transition>
 
   <span
     v-for="(s, i) in twinkles"
@@ -154,6 +212,17 @@ function glow(color: string, r: number): string {
   stroke-width: 0.9;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+.spotlight path {
+  stroke-opacity: 0.4;
+}
+.spotlight-enter-active,
+.spotlight-leave-active {
+  transition: opacity 3.5s ease-in-out;
+}
+.spotlight-enter-from,
+.spotlight-leave-to {
+  opacity: 0;
 }
 .lines text {
   fill: #d6e0ff;

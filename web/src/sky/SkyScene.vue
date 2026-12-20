@@ -761,6 +761,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
         :limit="starLimit"
         :milky-way="milkyWay"
         :lines="constellationLines"
+        :occasional="constellations === 'sometimes'"
         :paused="paused"
       />
     </div>

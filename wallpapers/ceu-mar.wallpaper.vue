@@ -3,7 +3,7 @@
   "name": "Céu · Mar",
   "description": "Oceano com ondas ao vento, farol reagindo à CPU, píer com agentes, baleia, golfinhos e navios.",
   "category": "sky",
-  "version": "1.5",
+  "version": "1.6",
   "icon": "water.waves",
   "capabilities": ["location", "weather", "system", "agents"],
   "interactive": true,
@@ -27,6 +27,7 @@
       "default": "interaction",
       "choices": [
         { "value": "never", "label": "Nunca" },
+        { "value": "sometimes", "label": "De vez em quando" },
         { "value": "interaction", "label": "No modo interação" },
         { "value": "always", "label": "Sempre" }
       ],
@@ -103,7 +104,7 @@ const contextLabel = computed(() => {
     :weather-effects="options.weatherEffects !== false"
     :weather-info="options.weatherInfo !== false"
     :holidays="options.holidays !== false"
-    :constellations="options.constellations === 'never' || options.constellations === 'always' ? options.constellations : 'interaction'"
+    :constellations="['never', 'sometimes', 'always'].includes(options.constellations) ? options.constellations : 'interaction'"
     :context-label="contextLabel"
     forecast-timeline
   />

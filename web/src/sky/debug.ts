@@ -204,7 +204,7 @@ export interface DebugOverrides {
   meteorsOften: boolean
   /** `?holiday=`: força uma data comemorativa (ou nenhuma). */
   holiday: HolidayOverride
-  /** `?constellations=never|interaction|always`: força as linhas das constelações; null segue a opção. */
+  /** `?constellations=never|sometimes|interaction|always`: força as linhas das constelações; null segue a opção. */
   constellations: ConstellationMode | null
   /** `?eclipse=solar|lunar`: eclipse total agora, onde estiver o sol ou a lua. */
   eclipse: 'solar' | 'lunar' | null
