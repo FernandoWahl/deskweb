@@ -33,6 +33,17 @@ The Sky has 10 landscapes, and each one changes with the time, weather, season a
 
 ![Four Sky scenes: city at night, dunes at sunset, glacier at dawn and station in the rain at noon](docs/images/cenas.png)
 
+A full day on each wallpaper, from before dawn to the next night:
+
+<table>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-montanhas.gif" width="400" alt="Sky · Mountains"><br><sub>Sky · Mountains</sub></td><td align="center"><img src="docs/images/gifs/ceu-colinas.gif" width="400" alt="Sky · Hills"><br><sub>Sky · Hills</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-dunas.gif" width="400" alt="Sky · Dunes"><br><sub>Sky · Dunes</sub></td><td align="center"><img src="docs/images/gifs/ceu-mar.gif" width="400" alt="Sky · Sea"><br><sub>Sky · Sea</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-cidade.gif" width="400" alt="Sky · City"><br><sub>Sky · City</sub></td><td align="center"><img src="docs/images/gifs/ceu-floresta.gif" width="400" alt="Sky · Forest"><br><sub>Sky · Forest</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-lago.gif" width="400" alt="Sky · Lake"><br><sub>Sky · Lake</sub></td><td align="center"><img src="docs/images/gifs/ceu-campo.gif" width="400" alt="Sky · Countryside"><br><sub>Sky · Countryside</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-estacao.gif" width="400" alt="Sky · Central Station"><br><sub>Sky · Central Station</sub></td><td align="center"><img src="docs/images/gifs/ceu-glaciar.gif" width="400" alt="Sky · Glacier"><br><sub>Sky · Glacier</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/relogio-classico.gif" width="400" alt="Classic Clock"><br><sub>Classic Clock</sub></td><td align="center"><img src="docs/images/gifs/painel-mac.gif" width="400" alt="Mac Dashboard"><br><sub>Mac Dashboard</sub></td></tr>
+</table>
+
 ![Mac Panel: CPU, memory, network, disk, power and system cards](docs/images/painel.png)
 
 ## Widgets

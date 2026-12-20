@@ -33,6 +33,17 @@ O Céu tem 10 paisagens, e cada uma muda com a hora, o tempo, a estação e a lu
 
 ![Quatro cenas do Céu: cidade à noite, dunas no pôr do sol, glaciar ao amanhecer e estação sob chuva ao meio-dia](docs/images/cenas.png)
 
+Um dia inteiro em cada papel de parede, da madrugada à noite seguinte:
+
+<table>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-montanhas.gif" width="400" alt="Céu · Montanhas"><br><sub>Céu · Montanhas</sub></td><td align="center"><img src="docs/images/gifs/ceu-colinas.gif" width="400" alt="Céu · Colinas"><br><sub>Céu · Colinas</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-dunas.gif" width="400" alt="Céu · Dunas"><br><sub>Céu · Dunas</sub></td><td align="center"><img src="docs/images/gifs/ceu-mar.gif" width="400" alt="Céu · Mar"><br><sub>Céu · Mar</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-cidade.gif" width="400" alt="Céu · Cidade"><br><sub>Céu · Cidade</sub></td><td align="center"><img src="docs/images/gifs/ceu-floresta.gif" width="400" alt="Céu · Floresta"><br><sub>Céu · Floresta</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-lago.gif" width="400" alt="Céu · Lago"><br><sub>Céu · Lago</sub></td><td align="center"><img src="docs/images/gifs/ceu-campo.gif" width="400" alt="Céu · Campo"><br><sub>Céu · Campo</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/ceu-estacao.gif" width="400" alt="Céu · Estação Central"><br><sub>Céu · Estação Central</sub></td><td align="center"><img src="docs/images/gifs/ceu-glaciar.gif" width="400" alt="Céu · Glaciar"><br><sub>Céu · Glaciar</sub></td></tr>
+  <tr><td align="center"><img src="docs/images/gifs/relogio-classico.gif" width="400" alt="Relógio clássico"><br><sub>Relógio clássico</sub></td><td align="center"><img src="docs/images/gifs/painel-mac.gif" width="400" alt="Painel do Mac"><br><sub>Painel do Mac</sub></td></tr>
+</table>
+
 ![Painel do Mac: cartões de CPU, memória, rede, disco, energia e sistema](docs/images/painel.png)
 
 ## Widgets
