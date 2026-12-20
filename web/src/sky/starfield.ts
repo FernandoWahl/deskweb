@@ -299,7 +299,7 @@ export function projectMilkyWaySpecks(date: Date, location: Location, arc: Arc):
 
 // ——— Modo das constelações ———
 
-/** `sometimes`: uma constelação acende sozinha de vez em quando (e todas no modo interação). */
+/** `sometimes`: uma constelação acende sozinha de vez em quando, também no modo interação (que pode ficar fixo). */
 export type ConstellationMode = 'never' | 'sometimes' | 'interaction' | 'always'
 export const CONSTELLATION_MODES: readonly ConstellationMode[] = ['never', 'sometimes', 'interaction', 'always']
 
@@ -308,7 +308,7 @@ export function parseConstellationMode(value: unknown, fallback: ConstellationMo
 }
 
 export function showConstellations(mode: ConstellationMode, interactive: boolean): boolean {
-  return mode === 'always' || ((mode === 'interaction' || mode === 'sometimes') && interactive)
+  return mode === 'always' || (mode === 'interaction' && interactive)
 }
 
 /** Modo "de vez em quando": quanto tempo a constelação fica acesa e a espera até a próxima (2 a 6 min). */

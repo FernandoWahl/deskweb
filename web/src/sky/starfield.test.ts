@@ -123,7 +123,7 @@ describe('constelações e planetas', () => {
     expect(showConstellations('never', true)).toBe(false)
     expect(parseConstellationMode('sometimes')).toBe('sometimes')
     expect(showConstellations('sometimes', false)).toBe(false)
-    expect(showConstellations('sometimes', true)).toBe(true)
+    expect(showConstellations('sometimes', true)).toBe(false)
   })
 })
 
