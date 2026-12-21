@@ -1,7 +1,7 @@
 <widget>
 {
   "name": "Avisos na mesa",
-  "description": "Avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb (não lê e-mail)",
+  "description": "Avisos que seus scripts, o n8n, o ntfy e agentes de IA mandam ao DeskWeb (não lê e-mail)",
   "icon": "bell.badge",
   "size": { "default": [4, 3], "min": [2, 2], "max": [6, 8] },
   "options": {
@@ -58,7 +58,7 @@ function hora(ms) {
       <span v-if="cards.length" class="quando">{{ cards.length }} {{ cards.length === 1 ? 'aviso' : 'avisos' }}</span>
     </header>
 
-    <p v-if="!ligado" class="vazio">Mostra avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb. Não é e-mail. Para receber, ligue a conexão local em Ajustes › Agentes de IA.</p>
+    <p v-if="!ligado" class="vazio">Mostra avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb. Não é e-mail. Para receber, ligue a conexão local em Ajustes › Agentes de IA ou assine tópicos do ntfy em Ajustes › Contas.</p>
     <p v-else-if="!cards.length" class="vazio">Nenhum aviso agora.</p>
 
     <ul v-else>

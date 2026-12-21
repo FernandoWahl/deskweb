@@ -55,7 +55,7 @@ struct WidgetGuidePane: View {
                 Text("Cada opção vira um campo em Opções…, por tela. O valor escolhido chega em props.options.chave; sem escolha, vale o default. As chaves usam letras, números e _.")
                     .guideText()
                 FieldTable(rows: [
-                    ("text", "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\" ou \"kanbanize\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\"."),
+                    ("text", "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\", \"kanbanize\" ou \"ntfy\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\"."),
                     ("number", "Número com setas. Extras: min, max, step, unit (unidade ao lado). Padrão: min ou 0."),
                     ("toggle", "Liga/desliga (true ou false). Padrão false."),
                     ("choice", "Menu. Extras: choices, lista de textos ou { \"value\", \"label\" }. Padrão: o primeiro."),

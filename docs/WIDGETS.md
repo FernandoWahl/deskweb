@@ -112,7 +112,7 @@ Extras que deixam a tela de Opções mais clara (todos opcionais; versões antig
 | `multiline` | `text` | Texto de várias linhas; o valor guarda as quebras como `\n`. |
 | `format: "time"` | `text` | Seletor de hora; o valor é `"HH:MM"`. |
 | `unit` | `number` | Unidade ao lado do campo (`"min"`, `"%"`, `"dias"`). |
-| `account` | `text` | `"github"`, `"gitlab"` ou `"kanbanize"`: escolhe uma conta de Ajustes › Contas. O valor é o id da conta; use com `deskweb.fetch` (abaixo). Não combina com `secret`, `multiline` nem `format`. |
+| `account` | `text` | `"github"`, `"gitlab"`, `"kanbanize"` ou `"ntfy"`: escolhe uma conta de Ajustes › Contas. O valor é o id da conta; use com `deskweb.fetch` (abaixo). Não combina com `secret`, `multiline` nem `format`. |
 
 ```json
 "chave": { "type": "text", "label": "Chave de API", "secret": true, "required": true,
@@ -138,6 +138,7 @@ if (r.ok) console.log((await r.json()).data)
 | `github` | API REST (`/user/repos`, `/repos/dono/repo/actions/runs`) ou `/graphql`. No github.com vai para api.github.com; no GitHub Enterprise, para `/api/v3` e `/api/graphql` do endereço da conta. |
 | `gitlab` | Começando com `/api/` (`/api/v4/...`, `/api/graphql`). |
 | `kanbanize` | Começando com `/api/` (`/api/v2/...`). Funciona também com uma conta que aponta para um proxy. |
+| `ntfy` | Qualquer caminho do servidor (`/<tópico>/json?poll=1&since=1h`, `/v1/account`). Para receber os avisos na mesa, basta pôr os tópicos na conta; não precisa de widget. |
 
 - `init` aceita `method` (`GET` ou `POST`), `headers` (só `content-type` e `accept`) e `body` (texto, até 256 KB). A chave não pode ser trocada pelo widget.
 - O caminho não sai do endereço da conta: `..`, `//` e outros servidores são recusados.

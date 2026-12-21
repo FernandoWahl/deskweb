@@ -114,6 +114,24 @@ curl -s http://127.0.0.1:47823/v1/cards \
 - `level`: `info`, `ok`, `warning` ou `error` (também aceita `alerta` e `erro`). `ttl` em segundos; sem `ttl`, fica até ser tirado.
 - `GET /v1/cards`, `DELETE /v1/cards/<id>`, `DELETE /v1/cards` (todos). No máximo 50 cards; os mais antigos saem.
 
+### ntfy
+Mensagens do [ntfy](https://ntfy.sh) também viram cards, de dois jeitos:
+
+**Assinando tópicos** (não precisa da conexão local): em Ajustes › Contas, adicione uma conta do **ntfy** com o endereço (`https://ntfy.sh`, o seu servidor ou um ntfy na sua rede, como `http://localhost:8080`), a chave se o servidor pedir login (token `tk_…` ou `usuário:senha`), os **tópicos** separados por vírgula e o **tempo na mesa** de cada card. O app abre uma conexão por conta (`GET /<tópicos>/json`) e, quando ela cai, reconecta pedindo o que perdeu.
+
+**Publicando direto no DeskWeb**, no formato do ntfy, sem servidor ntfy nenhum:
+```zsh
+curl -s http://127.0.0.1:47823/v1/ntfy/backup \
+  -H "Authorization: Bearer $DESKWEB_TOKEN" \
+  -H "Title: Backup atrasado" -H "Priority: high" -H "Tags: warning" \
+  -d "Último há 3 dias"
+```
+- `POST` ou `PUT /v1/ntfy/<tópico>`: o corpo é o texto; `Title`/`X-Title`/`t`, `Priority`/`X-Priority`/`p`, `Tags`/`X-Tags`/`ta`, `Click`/`X-Click` e `Message`/`X-Message`/`m` vêm nos cabeçalhos ou na query. `POST /v1/ntfy` aceita o JSON do ntfy (`{"topic", "message", "title", "tags", "priority", "click"}`).
+- O token também vale como senha de Basic (`curl -u :$DESKWEB_TOKEN`), para clientes do ntfy que só mandam usuário e senha.
+- Extra do DeskWeb: `X-DeskWeb-TTL` ou `?ttl=` em segundos; sem ele, o card fica até ser tirado.
+
+Nos dois casos: o título é o `title` (sem ele, o tópico), o texto é a mensagem, o `click` vira o link do card e a origem é `ntfy · <tópico>`. O nível vem das tags (`white_check_mark`, `tada`, `ok` → ok; `warning`, `exclamation` → alerta; `rotating_light`, `x`, `fire`, `error` → erro) ou, sem elas, da prioridade (5 → erro, 4 → alerta, o resto → info).
+
 ### MCP
 `POST /mcp` fala MCP (Streamable HTTP, respostas em JSON). No Claude Code:
 ```zsh

@@ -3,8 +3,8 @@
 
 export type OptionType = 'text' | 'number' | 'toggle' | 'choice' | 'date' | 'color'
 /** Serviços com conta em Ajustes › Contas. */
-export type AccountService = 'github' | 'gitlab' | 'kanbanize'
-export const ACCOUNT_SERVICES: AccountService[] = ['github', 'gitlab', 'kanbanize']
+export type AccountService = 'github' | 'gitlab' | 'kanbanize' | 'ntfy'
+export const ACCOUNT_SERVICES: AccountService[] = ['github', 'gitlab', 'kanbanize', 'ntfy']
 export type OptionValue = string | number | boolean
 
 export interface Choice {

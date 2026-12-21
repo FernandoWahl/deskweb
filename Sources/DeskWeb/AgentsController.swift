@@ -291,9 +291,9 @@ final class AgentsController: ObservableObject {
         cards = inbox.sorted
     }
 
-    /// O que vai para as páginas: vazio com a conexão desligada.
+    /// O que vai para as páginas: vazio com a conexão desligada. Os cards também chegam pelo ntfy, que não depende dela.
     var contextAgents: [AgentSession] { settings.enabled ? agentStore.sorted : [] }
-    var contextInbox: [InboxCard] { settings.enabled ? inbox.sorted : [] }
+    var contextInbox: [InboxCard] { settings.enabled || manager?.ntfy.isActive == true ? inbox.sorted : [] }
 
     private struct SavedState: Codable {
         var agents: AgentStore

@@ -310,6 +310,46 @@ final class LocalAPITests: XCTestCase {
         XCTAssertTrue(AgentHookScript.source.contains("__CFBundleIdentifier//[^A-Za-z0-9._-]/"))
     }
 
+    private func raw(_ method: String, _ path: String, body: String, query: [String: String] = [:],
+                     headers: [String: String] = [:]) -> HTTPResponse {
+        var all = ["host": "127.0.0.1:47823", "authorization": "Bearer segredo"]
+        all.merge(headers) { $1 }
+        return api.handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: Data(body.utf8)))
+    }
+
+    func testNtfyPublishBecomesCard() {
+        let response = raw("POST", "/v1/ntfy/backup", body: "Último há 3 dias",
+                           headers: ["x-title": "Backup atrasado", "x-priority": "4", "x-click": "https://x.com"])
+        XCTAssertEqual(response.status, 200)
+        XCTAssertEqual(object(response)["topic"] as? String, "backup")
+        let card = desk.cards.first
+        XCTAssertEqual(card?.title, "Backup atrasado")
+        XCTAssertEqual(card?.text, "Último há 3 dias")
+        XCTAssertEqual(card?.level, .warning)
+        XCTAssertEqual(card?.source, "ntfy · backup")
+        XCTAssertEqual(card?.url, "https://x.com")
+        XCTAssertNil(card?.expires)
+    }
+
+    func testNtfyPublishJSONTTLAndErrors() {
+        XCTAssertEqual(raw("POST", "/v1/ntfy", body: #"{"topic":"ci","message":"verde","tags":["white_check_mark"]}"#,
+                           query: ["ttl": "60"]).status, 200)
+        XCTAssertEqual(desk.cards.first?.level, .ok)
+        XCTAssertNotNil(desk.cards.first?.expires)
+        XCTAssertEqual(raw("PUT", "/v1/ntfy/ci", body: "x").status, 200)
+        XCTAssertEqual(raw("POST", "/v1/ntfy/a/b", body: "x").status, 400)
+        XCTAssertEqual(raw("POST", "/v1/ntfy", body: "não é json").status, 400)
+        XCTAssertEqual(raw("GET", "/v1/ntfy/ci", body: "").status, 405)
+    }
+
+    func testNtfyClientsCanSendTheTokenAsBasicPassword() {
+        let basic = "Basic " + Data(":segredo".utf8).base64EncodedString()
+        XCTAssertEqual(raw("POST", "/v1/ntfy/ci", body: "x", headers: ["authorization": basic]).status, 200)
+        let wrong = "Basic " + Data("eu:errado".utf8).base64EncodedString()
+        XCTAssertEqual(raw("POST", "/v1/ntfy/ci", body: "x", headers: ["authorization": wrong]).status, 401)
+        XCTAssertEqual(raw("POST", "/v1/ntfy/ci", body: "x", headers: ["authorization": "Basic %%%"]).status, 401)
+    }
+
     func testEmptyTokenNeverAuthorizes() {
         api.token = ""
         XCTAssertEqual(request("GET", "/v1/cards", token: "").status, 401)

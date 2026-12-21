@@ -1,8 +1,9 @@
 import DeskWebCore
 import SwiftUI
 
-/// Ajustes › Contas: endereço e chave de GitHub, GitLab e Kanbanize, cadastrados uma vez e escolhidos nas
-/// opções de cada widget. O app faz as chamadas; os widgets nunca recebem a chave.
+/// Ajustes › Contas: endereço e chave de GitHub, GitLab, Kanbanize e ntfy, cadastrados uma vez e escolhidos nas
+/// opções de cada widget. O app faz as chamadas; os widgets nunca recebem a chave. Contas do ntfy também
+/// assinam tópicos, e cada mensagem vira um card em Avisos na mesa.
 struct AccountsPane: View {
     @ObservedObject var model: SettingsModel
     @State private var editing: Account?
@@ -31,7 +32,7 @@ struct AccountsPane: View {
                 }
                 Card {
                     if model.accounts.isEmpty {
-                        Text("Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab e Kanbanize.")
+                        Text("Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab e Kanbanize, ou do ntfy para receber avisos na mesa.")
                             .foregroundStyle(.secondary)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,7 +75,7 @@ struct AccountsPane: View {
     private func row(_ account: Account) -> some View {
         AccountRow(account: account, uses: model.accountUsage(account), testing: testing.contains(account.id),
                    result: results[account.id], onTest: { test(account) }, onEdit: { editing = account },
-                   onRemove: { pendingRemoval = account })
+                   onRemove: { pendingRemoval = account }, ntfy: model.ntfy)
     }
 
     private func test(_ account: Account) {
@@ -90,6 +91,7 @@ struct AccountsPane: View {
         case .github: return "arrow.triangle.pull"
         case .gitlab: return "arrow.triangle.merge"
         case .kanbanize: return "rectangle.split.3x1"
+        case .ntfy: return "bell.badge"
         }
     }
 }
@@ -103,6 +105,7 @@ struct AccountRow: View {
     let onTest: () -> Void
     let onEdit: () -> Void
     let onRemove: () -> Void
+    var ntfy: NtfyController?
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -118,6 +121,9 @@ struct AccountRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if account.service == .ntfy, let ntfy {
+                    NtfyFeedStatus(account: account, ntfy: ntfy)
+                }
                 if testing {
                     Text("Testando…").font(.caption).foregroundStyle(.secondary)
                 } else if let result {
@@ -164,6 +170,47 @@ struct AccountTestLabel: View {
     }
 }
 
+/// Acompanha a conexão do ntfy de uma conta.
+struct NtfyFeedStatus: View {
+    let account: Account
+    @ObservedObject var ntfy: NtfyController
+
+    var body: some View { NtfyFeedLabel(account: account, status: ntfy.status[account.id]) }
+}
+
+/// Tópicos assinados de uma conta do ntfy e a situação da conexão.
+struct NtfyFeedLabel: View {
+    let account: Account
+    let status: NtfyController.Status?
+
+    var body: some View {
+        let topics = account.ntfyTopics
+        if topics.isEmpty {
+            Text("Sem tópicos: só para widgets").font(.caption).foregroundStyle(.secondary)
+        } else {
+            HStack(spacing: 4) {
+                switch status {
+                case .connected:
+                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
+                case .failed:
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                default:
+                    ProgressView().controlSize(.mini)
+                }
+                Text(verbatim: topics.joined(separator: ", "))
+                    .font(.system(.caption, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if case .failed(let message) = status {
+                    Text(verbatim: "· \(message)").lineLimit(1)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// Nova conta ou edição: serviço, nome, endereço e chave, com o botão Testar.
 struct AccountEditorSheet: View {
     @State private var account: Account
@@ -188,6 +235,7 @@ struct AccountEditorSheet: View {
         case .github: return String(localized: "Token pessoal: clássico com o escopo repo, ou fine-grained com leitura de Pull requests, Actions e Metadata.", bundle: .ui)
         case .gitlab: return String(localized: "Token pessoal com o escopo read_api.", bundle: .ui)
         case .kanbanize: return String(localized: "Chave de API do Kanbanize (Meu perfil › API). Vazio se o endereço for um proxy que já põe a chave.", bundle: .ui)
+        case .ntfy: return String(localized: "Token de acesso (tk_…) ou usuário:senha. Vazio se o servidor não pede login.", bundle: .ui)
         }
     }
 
@@ -196,6 +244,7 @@ struct AccountEditorSheet: View {
         case .github: return String(localized: "github.com ou o endereço do seu GitHub Enterprise Server.", bundle: .ui)
         case .gitlab: return String(localized: "gitlab.com ou o endereço do seu GitLab.", bundle: .ui)
         case .kanbanize: return String(localized: "O endereço da sua empresa no Kanbanize, ou o de um proxy que repita os caminhos /api/v2.", bundle: .ui)
+        case .ntfy: return String(localized: "ntfy.sh, o endereço do seu servidor ou um ntfy na sua rede (http://localhost:8080).", bundle: .ui)
         }
     }
 
@@ -241,6 +290,9 @@ struct AccountEditorSheet: View {
                         .help(revealed ? String(localized: "Esconder", bundle: .ui) : String(localized: "Mostrar", bundle: .ui))
                     }
                 }
+                if account.service == .ntfy {
+                    ntfyFields
+                }
                 HStack(spacing: 10) {
                     Button("Testar") { test() }
                         .disabled(!canSave || testing)
@@ -272,6 +324,35 @@ struct AccountEditorSheet: View {
         .frame(width: 500)
     }
 
+    /// Tópicos e tempo na mesa, só nas contas do ntfy.
+    @ViewBuilder private var ntfyFields: some View {
+        field(String(localized: "Tópicos", bundle: .ui),
+              help: String(localized: "Separados por vírgula. Cada mensagem vira um card em Avisos na mesa, mesmo com a conexão local desligada. Vazio: a conta serve só para widgets.", bundle: .ui)) {
+            TextField("", text: Binding(get: { account.topics ?? "" }, set: { account.topics = $0 }),
+                      prompt: Text(verbatim: "alertas, backup"))
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.body, design: .monospaced))
+        }
+        field(String(localized: "Tempo na mesa", bundle: .ui),
+              help: String(localized: "Quanto tempo cada card fica antes de sumir sozinho.", bundle: .ui)) {
+            Picker("", selection: Binding(get: { account.cardMinutes ?? Account.defaultCardMinutes },
+                                          set: { account.cardMinutes = $0 })) {
+                Text("10 minutos").tag(10)
+                Text("1 hora").tag(60)
+                Text("1 dia").tag(24 * 60)
+                Text("Até eu tirar").tag(0)
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        if account.baseURL?.host?.lowercased() == "ntfy.sh" {
+            Label("No ntfy.sh, quem souber o nome do tópico pode ler e publicar nele. Use nomes difíceis de adivinhar ou um token com acesso reservado.", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func field<Content: View>(_ title: String, help: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).fontWeight(.medium)
@@ -287,6 +368,10 @@ struct AccountEditorSheet: View {
         var copy = account
         copy.url = copy.baseURL?.absoluteString ?? copy.url.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.key = copy.key.trimmingCharacters(in: .whitespacesAndNewlines)
+        if copy.service == .ntfy {
+            let topics = NtfyMessage.topics(from: copy.topics)
+            copy.topics = topics.isEmpty ? nil : topics.joined(separator: ", ")
+        }
         let name = copy.name.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.name = name.isEmpty ? Account.suggestedName(service: copy.service, url: copy.url) : name
         return copy

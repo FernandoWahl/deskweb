@@ -15,6 +15,7 @@ public protocol LocalAPIHandler: AnyObject {
 /// - `POST /v1/agents/events?source=claude|codex|cursor|agy[&event=...]` — evento de agente (o JSON do hook, como veio)
 /// - `GET /v1/agents` — sessões
 /// - `POST /v1/cards`, `GET /v1/cards`, `DELETE /v1/cards/{id}`, `DELETE /v1/cards` — caixa de entrada
+/// - `POST|PUT /v1/ntfy/{tópico}`, `POST /v1/ntfy` (JSON) — publicação no formato do ntfy, vira card
 /// - `POST /mcp` — MCP (JSON-RPC)
 public final class LocalAPI {
     public var port: Int
@@ -74,6 +75,12 @@ public final class LocalAPI {
         case ("DELETE", let path) where path.hasPrefix("/v1/cards/"):
             let id = String(path.dropFirst("/v1/cards/".count))
             return handler.removeCard(id: id) ? .json(200, ["ok": true]) : .error(404, "No card with id \(id)")
+        case ("POST", "/v1/ntfy"), ("POST", "/v1/ntfy/"):
+            return publishNtfy(topic: nil, request, handler)
+        case ("POST", let path) where path.hasPrefix("/v1/ntfy/"), ("PUT", let path) where path.hasPrefix("/v1/ntfy/"):
+            return publishNtfy(topic: String(path.dropFirst("/v1/ntfy/".count)), request, handler)
+        case (_, let path) where path == "/v1/ntfy" || path.hasPrefix("/v1/ntfy/"):
+            return .error(405, "Method not allowed")
         case ("POST", "/mcp"):
             guard let reply = mcp.handle(request.body) else { return HTTPResponse(status: 202) }
             return HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: reply)
@@ -83,6 +90,22 @@ public final class LocalAPI {
             return .error(405, "Method not allowed")
         default:
             return .error(404, "Not found")
+        }
+    }
+
+    /// Publicação no formato do ntfy. O tempo na mesa é extra do DeskWeb: `X-DeskWeb-TTL` ou `?ttl=` em segundos.
+    private func publishNtfy(topic: String?, _ request: HTTPRequest, _ handler: LocalAPIHandler) -> HTTPResponse {
+        switch NtfyMessage.publish(topic: topic, headers: request.headers, query: request.query, body: request.body) {
+        case .success(let message):
+            let ttl = (request.headers["x-deskweb-ttl"] ?? request.query["ttl"]).flatMap(Double.init)
+            let card = handler.upsertCard(message.cardInput(ttl: ttl))
+            return .json(200, ["id": card.id, "event": "message", "topic": message.topic, "ok": true])
+        case .failure(.badTopic):
+            return .error(400, "Invalid topic (letters, digits, - and _, up to 64)")
+        case .failure(.badPriority(let raw)):
+            return .error(400, "Invalid priority: \(raw) (1-5, min, low, default, high, max)")
+        case .failure(.notJSON):
+            return .error(400, "Invalid JSON (POST /v1/ntfy expects {\"topic\", \"message\", ...})")
         }
     }
 
@@ -96,6 +119,11 @@ public final class LocalAPI {
         let given: String
         if let auth = headers["authorization"], auth.lowercased().hasPrefix("bearer ") {
             given = String(auth.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+        } else if let auth = headers["authorization"], auth.lowercased().hasPrefix("basic ") {
+            // Clientes do ntfy (`curl -u :<token>`, `ntfy publish -u`): o token vai como senha, com qualquer usuário.
+            let decoded = Data(base64Encoded: String(auth.dropFirst(6)).trimmingCharacters(in: .whitespaces))
+                .map { String(decoding: $0, as: UTF8.self) } ?? ""
+            given = decoded.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first.map(String.init) ?? ""
         } else {
             given = headers["x-deskweb-token"] ?? ""
         }

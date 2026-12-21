@@ -1249,9 +1249,9 @@
     {
       "id": "caixa-de-entrada",
       "name": "Avisos na mesa",
-      "description": "Avisos que seus scripts, o n8n e agentes de IA mandam ao DeskWeb (não lê e-mail)",
+      "description": "Avisos que seus scripts, o n8n, o ntfy e agentes de IA mandam ao DeskWeb (não lê e-mail)",
       "category": "productivity",
-      "version": "1.3",
+      "version": "1.4",
       "file": "caixa-de-entrada.widget.vue",
       "icon": "bell.badge",
       "size": [
@@ -1261,17 +1261,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Card com link (campo url no POST /v1/cards ou no post_card do MCP): um clique no título abre no navegador.",
+      "changes": "Recebe também as mensagens do ntfy: assine tópicos numa conta do ntfy em Ajustes › Contas, do ntfy.sh, de um servidor seu ou de um na sua rede.",
       "localized": {
         "en": {
           "name": "Desktop Notices",
-          "description": "Notices your scripts, n8n and AI agents send to DeskWeb (does not read email)",
-          "changes": "Cards with a link (url field in POST /v1/cards or the MCP post_card): clicking the title opens it in the browser."
+          "description": "Notices your scripts, n8n, ntfy and AI agents send to DeskWeb (does not read email)",
+          "changes": "Also gets ntfy messages: subscribe to topics in an ntfy account in Settings › Accounts, on ntfy.sh, your own server or one on your network."
         },
         "es": {
           "name": "Avisos en el escritorio",
-          "description": "Avisos que tus scripts, n8n y agentes de IA envían a DeskWeb (no lee correo)",
-          "changes": "Tarjetas con enlace (campo url en POST /v1/cards o en post_card del MCP): un clic en el título lo abre en el navegador."
+          "description": "Avisos que tus scripts, n8n, ntfy y agentes de IA envían a DeskWeb (no lee correo)",
+          "changes": "También recibe los mensajes de ntfy: suscríbete a temas en una cuenta de ntfy en Ajustes › Cuentas, de ntfy.sh, de un servidor tuyo o de uno en tu red."
         }
       },
       "preview": "previews/caixa-de-entrada.png"

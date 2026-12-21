@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         whatsNew.showIfUpdated()
         manager.gallery.start()
         manager.agents.start()
+        manager.ntfy.reload()
         manager.lab.startIfWanted()
         MoveToApplications.offerIfNeeded()
 

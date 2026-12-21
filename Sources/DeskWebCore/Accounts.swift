@@ -2,7 +2,7 @@ import Foundation
 
 /// Serviços com conta em Ajustes › Contas. Cada um sabe onde fica a API e como vai a chave.
 public enum AccountService: String, Codable, CaseIterable, Identifiable {
-    case github, gitlab, kanbanize
+    case github, gitlab, kanbanize, ntfy
 
     public var id: String { rawValue }
 
@@ -11,6 +11,7 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .github: return "GitHub"
         case .gitlab: return "GitLab"
         case .kanbanize: return "Kanbanize"
+        case .ntfy: return "ntfy"
         }
     }
 
@@ -20,6 +21,7 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .github: return "https://github.com"
         case .gitlab: return "https://gitlab.com"
         case .kanbanize: return ""
+        case .ntfy: return "https://ntfy.sh"
         }
     }
 
@@ -28,13 +30,21 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .github: return "https://github.com"
         case .gitlab: return "https://gitlab.com"
         case .kanbanize: return "https://empresa.kanbanize.com"
+        case .ntfy: return "https://ntfy.sh"
         }
     }
 
     /// Cabeçalho em que a chave vai.
     public var keyHeader: String { self == .kanbanize ? "apikey" : "Authorization" }
 
-    public func keyValue(_ key: String) -> String { self == .kanbanize ? key : "Bearer \(key)" }
+    /// No ntfy, `usuário:senha` vai como Basic; um token (`tk_…`), como Bearer.
+    public func keyValue(_ key: String) -> String {
+        switch self {
+        case .kanbanize: return key
+        case .ntfy where key.contains(":"): return "Basic " + Data(key.utf8).base64EncodedString()
+        default: return "Bearer \(key)"
+        }
+    }
 
     /// Caminho usado no botão Testar (a partir da API do serviço, como os widgets usam).
     public var testPath: String {
@@ -42,6 +52,7 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .github: return "/user"
         case .gitlab: return "/api/v4/user"
         case .kanbanize: return "/api/v2/me"
+        case .ntfy: return "/v1/account"
         }
     }
 }
@@ -54,13 +65,31 @@ public struct Account: Codable, Equatable, Identifiable {
     public var name: String
     public var url: String
     public var key: String
+    /// Só no ntfy: tópicos assinados ("alertas, backup"), cada mensagem vira card em Avisos na mesa.
+    public var topics: String?
+    /// Só no ntfy: minutos que o card fica na mesa; 0 = até ser tirado; nil = `defaultCardMinutes`.
+    public var cardMinutes: Int?
 
-    public init(id: String = UUID().uuidString, service: AccountService, name: String, url: String, key: String) {
+    public static let defaultCardMinutes = 60
+
+    public init(id: String = UUID().uuidString, service: AccountService, name: String, url: String, key: String,
+                topics: String? = nil, cardMinutes: Int? = nil) {
         self.id = id
         self.service = service
         self.name = name
         self.url = url
         self.key = key
+        self.topics = topics
+        self.cardMinutes = cardMinutes
+    }
+
+    /// Tópicos válidos de uma conta do ntfy (vazio nos outros serviços).
+    public var ntfyTopics: [String] { service == .ntfy ? NtfyMessage.topics(from: topics) : [] }
+
+    /// Segundos que o card de uma mensagem fica na mesa; nil = fica até ser tirado.
+    public var cardTTL: Double? {
+        let minutes = cardMinutes ?? Self.defaultCardMinutes
+        return minutes > 0 ? Double(minutes) * 60 : nil
     }
 
     /// "••••3f9a" para a lista; vazio sem chave.
@@ -131,6 +160,7 @@ public enum AccountRequest {
     /// - GitHub: caminhos da API REST (`/user/repos`) ou `/graphql`; no github.com vai para api.github.com,
     ///   no GitHub Enterprise para `<endereço>/api/v3` e `<endereço>/api/graphql`.
     /// - GitLab e Kanbanize: caminhos que começam com `/api/` (`/api/v4/...`, `/api/graphql`, `/api/v2/...`).
+    /// - ntfy: qualquer caminho do servidor (`/<tópico>/json?poll=1`, `/v1/account`).
     public static func url(for account: Account, path: String) throws -> URL {
         guard let base = account.baseURL, let host = base.host?.lowercased() else { throw AccountError.invalidAddress }
         try validate(path: path)
@@ -146,6 +176,8 @@ public enum AccountRequest {
             }
         case .gitlab, .kanbanize:
             guard pathOnly.hasPrefix("/api/") else { throw AccountError.invalidPath }
+            root = base.absoluteString
+        case .ntfy:
             root = base.absoluteString
         }
         guard let url = URL(string: root + path), let finalHost = url.host?.lowercased() else { throw AccountError.invalidPath }
@@ -200,7 +232,7 @@ public enum AccountRequest {
         let inner = object["data"] as? [String: Any]
         for source in [object, inner].compactMap({ $0 }) {
             for key in ["login", "username", "realname", "name", "email"] {
-                if let value = source[key] as? String, !value.isEmpty { return value }
+                if let value = source[key] as? String, !value.isEmpty, value != "*" { return value } // "*" = anônimo no ntfy
             }
         }
         return nil

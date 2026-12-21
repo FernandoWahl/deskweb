@@ -173,12 +173,14 @@ final class SettingsModel: ObservableObject {
     func saveAccount(_ account: Account) {
         store.saveAccount(account)
         reloadAccounts()
+        manager.ntfy.reload()
         manager.refreshContexts() // os widgets montam links com o endereço da conta
     }
 
     func removeAccount(_ account: Account) {
         store.removeAccount(id: account.id)
         reloadAccounts()
+        manager.ntfy.reload()
         manager.refreshContexts()
     }
 
@@ -196,6 +198,7 @@ final class SettingsModel: ObservableObject {
     var gallery: GalleryService { manager.gallery }
     var wallpaperGallery: WallpaperGalleryService { manager.wallpaperGallery }
     var agents: AgentsController { manager.agents }
+    var ntfy: NtfyController { manager.ntfy }
     /// Widget da galeria a abrir em detalhe (vindo da Biblioteca, "Ver na galeria").
     @Published var galleryFocus: String?
     /// Clima ligado nos ajustes salvos (o que o monitor está seguindo).
