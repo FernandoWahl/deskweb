@@ -22,7 +22,7 @@ afterEach(() => {
 const item = (id: string, widget: string, x: number): WidgetPlacement => ({ id, widget, x, y: 0, w: 2, h: 2 })
 const definition = (defaults: Record<string, string>) => ({ name: 'x', min: { w: 1, h: 1 }, max: { w: 4, h: 4 }, defaults })
 
-async function mount(editing: boolean) {
+async function mount(editing: boolean, context: unknown = null) {
   const layer: Layer = {
     grid: demoGrid(1440, 900, undefined, 0),
     items: [item('a', 'com-opcoes', 0), item('b', 'sem-opcoes', 3)],
@@ -31,7 +31,7 @@ async function mount(editing: boolean) {
   }
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp({ render: () => h(WidgetLayer, { layer, system: null as never, context: null }) })
+  const app = createApp({ render: () => h(WidgetLayer, { layer, system: null as never, context: context as never }) })
   app.mount(el)
   apps.push(app)
   await nextTick()
@@ -80,5 +80,19 @@ describe('camada de widgets no modo de edição', () => {
     const add = [...el.querySelectorAll<HTMLElement>('.toolbar button')].find((b) => b.classList.contains('secondary'))!
     add.click()
     expect(posted).toEqual([{ type: 'addWidget' }])
+  })
+})
+
+describe('opacidade dos widgets', () => {
+  const layerOpacity = (el: HTMLElement) => el.querySelector<HTMLElement>('.layer')!.style.getPropertyValue('--widget-opacity')
+
+  it('usa settings.widgetOpacity, limitada de 0,2 a 1', async () => {
+    expect(layerOpacity(await mount(false, { settings: { widgetOpacity: 0.5 } }))).toBe('0.5')
+    expect(layerOpacity(await mount(false, { settings: { widgetOpacity: 0.05 } }))).toBe('0.2')
+  })
+
+  it('sem o ajuste (app antigo ou sem contexto) fica inteira', async () => {
+    expect(layerOpacity(await mount(false, { settings: { opacity: 1 } }))).toBe('1')
+    expect(layerOpacity(await mount(false))).toBe('1')
   })
 })

@@ -25,6 +25,19 @@ final class PageSettingsTests: XCTestCase {
         XCTAssertEqual(ScreenStore(defaults: UserDefaults(suiteName: suite)!).pageSettings, PageSettings(opacity: 0.7, seconds: true))
     }
 
+    func testWidgetOpacityIsSeparateClampedAndDefaultsToFull() throws {
+        XCTAssertEqual(PageSettings().widgetOpacity, 1)
+        XCTAssertEqual(PageSettings(widgetOpacity: 0).widgetOpacity, PageSettings.minOpacity)
+        let s = PageSettings(opacity: 0.9, widgetOpacity: 0.6)
+        XCTAssertEqual(s.opacity, 0.9)
+        XCTAssertEqual(s.queryItems.first { $0.name == "deskweb_widget_opacity" }?.value, "0.60")
+        let saved = try JSONDecoder().decode(PageSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(saved.widgetOpacity, 0.6)
+        // Ajustes gravados por versões antigas não têm a chave: widgets inteiros.
+        let old = try JSONDecoder().decode(PageSettings.self, from: Data(#"{"opacity":0.8}"#.utf8))
+        XCTAssertEqual(old.widgetOpacity, 1)
+    }
+
     func testOpacityQueryUsesDotDecimal() {
         let value = PageSettings(opacity: 0.85).queryItems.first { $0.name == "deskweb_opacity" }?.value
         XCTAssertEqual(value, "0.85")

@@ -14,6 +14,7 @@ O que uma página aberta no DeskWeb recebe do app, e como escrever widgets. Vis�
 | `deskweb_space_count` | `6` | Total de mesas da tela |
 | `deskweb_reduced_motion` | `0` / `1` | Movimento reduzido pedido em Ajustes › Energia (sempre ou só na bateria) |
 | `deskweb_opacity` | `0.85` | Opacidade da janela (0.2 a 1) |
+| `deskweb_widget_opacity` | `0.8` | Opacidade só dos widgets da página padrão (0.2 a 1) |
 | `deskweb_clock` / `_seconds` / `_date` / `_context` | `1` / `0` | Relógio clássico |
 | `deskweb_template` | `sky` | Template da página padrão (`sky`, `classic` ou `panel`) |
 | `deskweb_city` / `_lat` / `_lon` | `Curitiba` / `-25.4191` / `-49.2655` | Céu: cidade e coordenadas |

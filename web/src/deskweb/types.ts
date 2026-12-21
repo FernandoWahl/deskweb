@@ -21,6 +21,8 @@ export interface DeskSpace {
 
 export interface PageSettings {
   opacity: number
+  /** Opacidade só da camada de widgets (0.2 a 1); ausente em versões antigas do app (= 1). */
+  widgetOpacity?: number
   /** Relógio clássico */
   clock: boolean
   seconds: boolean

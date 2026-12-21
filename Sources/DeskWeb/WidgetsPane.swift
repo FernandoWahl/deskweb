@@ -48,6 +48,29 @@ struct WidgetsPane: View {
         }
     }
 
+    // MARK: Opacidade
+
+    /// Vale para os widgets de todas as telas; a opacidade da página fica em Página.
+    private var opacityCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Opacidade dos widgets").fontWeight(.medium)
+                    Spacer()
+                    Text("\(Int((model.page.widgetOpacity * 100).rounded()))%")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: Binding(get: { model.page.widgetOpacity }, set: { model.setWidgetOpacity($0) }), in: PageSettings.minOpacity...1)
+                Text("Só os widgets, em todas as telas: a página por trás continua como está. Editando posições, eles aparecem inteiros.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+        }
+    }
+
     // MARK: Nas telas
 
     private var currentScreen: SettingsModel.ScreenRow? {
@@ -71,6 +94,7 @@ struct WidgetsPane: View {
             if let current = currentScreen {
                 screenCard(current)
                 gridCard(current)
+                opacityCard
             } else {
                 Text("Nenhuma tela conectada.").foregroundStyle(.secondary)
             }

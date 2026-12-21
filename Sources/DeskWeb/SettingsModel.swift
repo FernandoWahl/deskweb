@@ -126,6 +126,7 @@ final class SettingsModel: ObservableObject {
         store.setDefaultURL(defaultURL, in: editingProfile)
         for row in connected + saved { store.setURL(row.url, for: row.id, in: editingProfile) }
         page.opacity = (page.opacity * 100).rounded() / 100 // grava em passos de 1%
+        page.widgetOpacity = (page.widgetOpacity * 100).rounded() / 100
         store.setPageSettings(page, in: editingProfile)
         AppLanguagePreference.apply(page.formats) // troca o idioma de tudo na hora
         store.systemSettings = metrics
@@ -345,6 +346,17 @@ final class SettingsModel: ObservableObject {
         }
         widgetMessage = nil
         return store.widgets(for: id, in: editingProfile).widgets.first { $0.id == instance }
+    }
+
+    /// Opacidade dos widgets (Ajustes › Widgets, que não tem Salvar): grava na hora só esse ajuste, sem levar
+    /// junto o que estiver pendente em outras telas dos Ajustes.
+    func setWidgetOpacity(_ value: Double) {
+        let rounded = (value * 100).rounded() / 100
+        page.widgetOpacity = rounded
+        var saved = store.pageSettings(in: editingProfile)
+        guard saved.widgetOpacity != rounded else { return }
+        saved.widgetOpacity = rounded
+        store.setPageSettings(saved, in: editingProfile)
     }
 
     func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String) {

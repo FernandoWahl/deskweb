@@ -104,7 +104,7 @@ export function installMock(win: Window = window, interval = 2000, alert = false
     space: { index: 1, id: 1, count: 1, fullscreen: false },
     interactive: true,
     settings: {
-      opacity: 1, clock: true, seconds: true, date: true, context: true,
+      opacity: 1, widgetOpacity: 1, clock: true, seconds: true, date: true, context: true,
       template: 'sky', city: 'São Paulo', latitude: -23.5505, longitude: -46.6333,
       info: true, infoBottom: 90, skyContext: false, skyClock: true, skyDate: true, skyPlace: true, landscape: 'mountains',
       sunPath: true, weather: false, weatherEffects: true, weatherInfo: true,

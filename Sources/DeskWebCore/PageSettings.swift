@@ -92,6 +92,10 @@ public struct PageSettings: Codable, Equatable {
     public var opacity: Double {
         didSet { opacity = Self.clamp(opacity) }
     }
+    /// Opacidade só da camada de widgets da página padrão (0.2 a 1), por cima da opacidade da janela.
+    public var widgetOpacity: Double {
+        didSet { widgetOpacity = Self.clamp(widgetOpacity) }
+    }
 
     // Relógio clássico
     public var clock: Bool
@@ -154,7 +158,7 @@ public struct PageSettings: Codable, Equatable {
 
     public static let defaultPanelGroups: [MetricGroup] = [.cpu, .memory, .network, .disk, .power, .system]
 
-    public init(opacity: Double = 1, clock: Bool = true, seconds: Bool = false, date: Bool = true, context: Bool = true,
+    public init(opacity: Double = 1, widgetOpacity: Double = 1, clock: Bool = true, seconds: Bool = false, date: Bool = true, context: Bool = true,
                 template: PageTemplate = .sky, city: String = "São Paulo",
                 latitude: Double = -23.5505, longitude: Double = -46.6333,
                 info: Bool = true, infoBottom: Int = 90, skyContext: Bool = false,
@@ -167,6 +171,7 @@ public struct PageSettings: Codable, Equatable {
                 lockScreen: LockScreenSettings = LockScreenSettings(),
                 wallpaperId: String? = nil, wallpaperOptions: [String: WallpaperOptionValue]? = nil) {
         self.opacity = Self.clamp(opacity)
+        self.widgetOpacity = Self.clamp(widgetOpacity)
         self.clock = clock
         self.seconds = seconds
         self.date = date
@@ -208,6 +213,7 @@ public struct PageSettings: Codable, Equatable {
         let layoutName = try c.decodeIfPresent(String.self, forKey: .panelLayout)
         self.init(
             opacity: try c.decodeIfPresent(Double.self, forKey: .opacity) ?? base.opacity,
+            widgetOpacity: try c.decodeIfPresent(Double.self, forKey: .widgetOpacity) ?? base.widgetOpacity,
             clock: try c.decodeIfPresent(Bool.self, forKey: .clock) ?? base.clock,
             seconds: try c.decodeIfPresent(Bool.self, forKey: .seconds) ?? base.seconds,
             date: try c.decodeIfPresent(Bool.self, forKey: .date) ?? base.date,
@@ -245,6 +251,7 @@ public struct PageSettings: Codable, Equatable {
         let flag = { (value: Bool) in value ? "1" : "0" }
         return [
             URLQueryItem(name: "deskweb_opacity", value: String(format: "%.2f", locale: posix, opacity)),
+            URLQueryItem(name: "deskweb_widget_opacity", value: String(format: "%.2f", locale: posix, widgetOpacity)),
             URLQueryItem(name: "deskweb_clock", value: flag(clock)),
             URLQueryItem(name: "deskweb_seconds", value: flag(seconds)),
             URLQueryItem(name: "deskweb_date", value: flag(date)),

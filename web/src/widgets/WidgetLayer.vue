@@ -17,6 +17,11 @@ const emit = defineEmits<{ layout: [items: WidgetPlacement[]]; done: []; options
 const items = ref<WidgetPlacement[]>([...props.layer.items])
 const grid = computed(() => props.layer.grid)
 const editing = computed(() => props.layer.editing)
+/** Opacidade só dos widgets (Ajustes › Widgets). Editando posições, ficam inteiros. */
+const widgetOpacity = computed(() => {
+  const value = props.context?.settings?.widgetOpacity
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0.2, value)) : 1
+})
 
 interface Drag {
   id: string
@@ -178,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="layer" :class="{ editing }">
+  <div class="layer" :class="{ editing }" :style="{ '--widget-opacity': String(widgetOpacity) }">
     <template v-if="editing">
       <div
         v-for="cell in cells"
@@ -277,7 +282,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .target.invalid { border-color: #ff453a; background: rgba(255, 69, 58, 0.14); }
 /* Widgets e atalhos recebem clique (links, botões); a camada em volta, não. */
-.widget { position: absolute; pointer-events: auto; }
+.widget { position: absolute; pointer-events: auto; opacity: var(--widget-opacity, 1); transition: opacity 0.2s; }
+.editing .widget { opacity: 1; }
 .widget.clickable { cursor: pointer; }
 .editing .widget { cursor: grab; outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; border-radius: 18px; }
 .editing .widget.dragging { cursor: grabbing; opacity: 0.85; z-index: 2; transition: none; }

@@ -52,6 +52,7 @@ public enum ParamCatalog {
         ]),
         ParamSection(title: "Página padrão", symbol: "clock", group: nil, params: [
             base("settings.opacity", "deskweb_opacity", "0.85", "Opacidade da janela (0.2 a 1)"),
+            base("settings.widgetOpacity", "deskweb_widget_opacity", "0.8", "Opacidade só dos widgets (0.2 a 1)"),
             base("settings.clock", "deskweb_clock", "1", "Relógio ligado (1) ou não (0)"),
             base("settings.seconds", "deskweb_seconds", "0", "Mostrar segundos"),
             base("settings.date", "deskweb_date", "1", "Mostrar data"),
