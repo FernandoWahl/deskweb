@@ -34,6 +34,14 @@ public enum ReleaseNotes {
 
 /// Quando mostrar "O que há de novo": só depois de uma atualização (a versão que roda é maior que a última
 /// vista). Na primeira instalação não há o que comparar, e uma versão de desenvolvimento não tem release.
+/// Apresentação da primeira abertura: só numa instalação nova (quem atualiza já tem uma versão vista pelo
+/// "O que há de novo" e não vê). Começada e não fechada (o app saiu no meio), volta na abertura seguinte.
+public enum OnboardingPolicy {
+    public static func shouldShow(done: Bool, started: Bool, lastSeenVersion: String?) -> Bool {
+        !done && (started || lastSeenVersion == nil)
+    }
+}
+
 public enum WhatsNewPolicy {
     public static func shouldShow(lastSeen: String?, current: String) -> Bool {
         guard let lastSeen, let seen = AppVersion(lastSeen), let running = AppVersion(current) else { return false }

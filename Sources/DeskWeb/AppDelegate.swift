@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var manager = WallpaperManager(store: store)
     private let updates = UpdateChecker()
     private let whatsNew = WhatsNewController()
+    private lazy var onboarding = OnboardingController(manager: manager)
     private lazy var settings = SettingsWindowController(model: SettingsModel(store: store, manager: manager, updates: updates))
     private var statusMenu: StatusMenuController?
     private var hotKeys: [GlobalHotKey] = []
@@ -23,10 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         manager.migrateRetiredWidgets() // antes das telas: elas já abrem com os arquivos novos
         manager.syncScreens()
         manager.openSettings = { [weak self] pane in self?.settings.show(pane: pane) }
-        statusMenu = StatusMenuController(manager: manager, updates: updates, whatsNew: { [weak self] in self?.whatsNew.show() }) { [weak self] pane in
+        statusMenu = StatusMenuController(manager: manager, updates: updates, whatsNew: { [weak self] in self?.whatsNew.show() }, tour: { [weak self] in self?.onboarding.show() }) { [weak self] pane in
             self?.settings.show(pane: pane)
         }
         updates.start()
+        onboarding.showIfFirstRun() // antes do "O que há de novo", que grava a versão vista
         whatsNew.showIfUpdated()
         manager.gallery.start()
         manager.agents.start()

@@ -8,6 +8,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let updates: UpdateChecker
     private let openSettings: (SettingsPane?) -> Void
     private let whatsNew: () -> Void
+    private let tour: () -> Void
     private var updateSubscription: AnyCancellable?
     private var energySubscription: AnyCancellable?
     /// Ponto laranja no ícone enquanto a página estiver pausada (fora da tela bloqueada).
@@ -15,10 +16,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
 
-    init(manager: WallpaperManager, updates: UpdateChecker, whatsNew: @escaping () -> Void, openSettings: @escaping (SettingsPane?) -> Void) {
+    init(manager: WallpaperManager, updates: UpdateChecker, whatsNew: @escaping () -> Void, tour: @escaping () -> Void, openSettings: @escaping (SettingsPane?) -> Void) {
         self.manager = manager
         self.updates = updates
         self.whatsNew = whatsNew
+        self.tour = tour
         self.openSettings = openSettings
         super.init()
         updateSubscription = updates.$state.receive(on: RunLoop.main).sink { [weak self] _ in self?.refreshImage() }
@@ -114,6 +116,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         menu.addItem(ActionItem(String(localized: "Ajustes…", bundle: .ui), shortcut: .settings) { [weak self] in self?.openSettings(nil) })
         menu.addItem(ActionItem(String(localized: "O que há de novo…", bundle: .ui)) { [weak self] in self?.whatsNew() })
+        menu.addItem(ActionItem(String(localized: "Apresentação…", bundle: .ui)) { [weak self] in self?.tour() })
         menu.addItem(ActionItem(String(localized: "Sair do DeskWeb", bundle: .ui), key: "q") { NSApp.terminate(nil) })
     }
 

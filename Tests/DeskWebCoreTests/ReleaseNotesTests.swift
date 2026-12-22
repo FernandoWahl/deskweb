@@ -37,4 +37,11 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertFalse(WhatsNewPolicy.shouldShow(lastSeen: nil, current: "0.24.0"), "primeira instalação")
         XCTAssertFalse(WhatsNewPolicy.shouldShow(lastSeen: "0.23.0", current: "dev"))
     }
+
+    func testOnboardingShowsOnlyOnAFreshInstall() {
+        XCTAssertTrue(OnboardingPolicy.shouldShow(done: false, started: false, lastSeenVersion: nil), "instalação nova")
+        XCTAssertFalse(OnboardingPolicy.shouldShow(done: true, started: true, lastSeenVersion: nil), "já viu ou fechou")
+        XCTAssertFalse(OnboardingPolicy.shouldShow(done: false, started: false, lastSeenVersion: "0.31.5"), "atualizou de uma versão antiga")
+        XCTAssertTrue(OnboardingPolicy.shouldShow(done: false, started: true, lastSeenVersion: "0.31.5"), "o app saiu no meio da apresentação")
+    }
 }

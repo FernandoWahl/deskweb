@@ -18,6 +18,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Fernando Wahl</string>
     <key>DeskWebRepository</key><string>FernandoWahl/deskweb</string>
+    <key>NSAppleEventsUsageDescription</key><string>O DeskWeb lê os e-mails não lidos do Mail para o widget de e-mail, só quando você permite. Nada sai do seu Mac.</string>
     <key>NSCalendarsUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
     <key>NSLocationUsageDescription</key><string>O DeskWeb usa a Localização para duas coisas, só quando você liga: a cidade do céu e do clima seguir o Mac (Ajustes › Papéis de parede › Usar a localização do Mac) e ler o nome da rede Wi-Fi para trocar de perfil sozinho (Ajustes › Perfis). Só as coordenadas vão para o serviço de clima; nada mais sai do seu Mac.</string>

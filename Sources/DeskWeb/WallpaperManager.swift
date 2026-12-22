@@ -150,6 +150,21 @@ final class WallpaperManager {
         applySystemSettings()
     }
 
+    /// Apresentação: liga Calendários e/ou Lembretes; o pedido de permissão do macOS vem em seguida.
+    func enableAgenda(calendar: Bool, reminders: Bool) {
+        var system = store.systemSettings
+        if calendar { system.calendar = true }
+        if reminders { system.reminders = true }
+        store.systemSettings = system
+        applySystemSettings()
+    }
+
+    /// Apresentação: a cidade passa a seguir o Mac, o que pede a permissão de Localização.
+    func enableFollowLocation() {
+        store.followsLocation = true
+        applySystemSettings()
+    }
+
     /// Liga, desliga ou reconfigura a coleta de métricas conforme os ajustes e o estado do app.
     func applySystemSettings() {
         let system = store.systemSettings
