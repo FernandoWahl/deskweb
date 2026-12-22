@@ -91,7 +91,15 @@ final class OnboardingModel: ObservableObject {
         var id: String { rawValue }
     }
 
-    @Published var step = 0
+    /// Passos na ordem em que aparecem.
+    enum Step: Int, CaseIterable {
+        case welcome, features, interaction, permissions, scene
+
+        var next: Step? { Step(rawValue: rawValue + 1) }
+        var previous: Step? { Step(rawValue: rawValue - 1) }
+    }
+
+    @Published var step = Step.welcome
     @Published private(set) var states: [Permission: PermissionState] = [:]
     @Published var selectedWallpaper: String?
     @Published private(set) var installing = false
@@ -251,21 +259,22 @@ struct OnboardingView: View {
     var body: some View {
         HStack(spacing: 0) {
             OnboardingSky(step: model.step)
-                .frame(width: model.step == 2 ? 280 : 320)
+                .frame(width: model.step == .permissions ? 280 : 320)
                 .animation(.easeInOut(duration: 0.35), value: model.step)
             VStack(alignment: .leading, spacing: 0) {
                 Group {
                     switch model.step {
-                    case 0: welcome
-                    case 1: features
-                    case 2: permissions
-                    default: scene
+                    case .welcome: welcome
+                    case .features: features
+                    case .interaction: interaction
+                    case .permissions: permissions
+                    case .scene: scene
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 footer
             }
-            .padding(.horizontal, model.step == 2 ? 40 : 56)
+            .padding(.horizontal, model.step == .permissions ? 40 : 56)
             .padding(.top, 56)
             .padding(.bottom, 32)
         }
@@ -343,6 +352,38 @@ struct OnboardingView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var interaction: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Modo interação").font(.system(size: 28, weight: .bold))
+            Text("No dia a dia a mesa fica ao fundo e não recebe cliques. No modo interação ela vem para a frente e responde ao mouse e ao teclado.")
+                .font(.system(size: 14))
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+            HStack(spacing: 14) {
+                HStack(spacing: 5) {
+                    ForEach(Shortcut.interactive.display.map(String.init), id: \.self) { KeyCap(symbol: $0) }
+                }
+                .accessibilityElement()
+                .accessibilityLabel(Text("Control, Option, Command e I"))
+                Text("Liga e desliga em qualquer app. Também está no menu da barra.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 18)
+            VStack(spacing: 8) {
+                feature("hand.tap", String(localized: "Use os widgets", bundle: .ui),
+                        String(localized: "Clique nos botões e nos links, direto na mesa.", bundle: .ui))
+                feature("contextualmenu.and.cursorarrow", String(localized: "Menu da mesa", bundle: .ui),
+                        String(localized: "O botão direito adiciona, configura e remove widgets.", bundle: .ui))
+                feature("pin", String(localized: "Sempre ligado, se quiser", bundle: .ui),
+                        String(localized: "Em Ajustes › Geral e Sobre. Os ícones do Finder saem da mesa.", bundle: .ui))
+            }
+            .padding(.top, 18)
+        }
     }
 
     private var permissions: some View {
@@ -453,27 +494,27 @@ struct OnboardingView: View {
     private var footer: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
-                ForEach(0..<4) { index in
+                ForEach(OnboardingModel.Step.allCases, id: \.self) { step in
                     Capsule()
-                        .fill(index == model.step ? Palette.accent : Palette.dot)
-                        .frame(width: index == model.step ? 18 : 6, height: 6)
+                        .fill(step == model.step ? Palette.accent : Palette.dot)
+                        .frame(width: step == model.step ? 18 : 6, height: 6)
                 }
             }
             .accessibilityElement()
-            .accessibilityLabel(Text("Passo \(model.step + 1) de 4"))
+            .accessibilityLabel(Text("Passo \(model.step.rawValue + 1) de \(OnboardingModel.Step.allCases.count)"))
             Spacer()
-            if model.step == 0 {
-                Button("Pular apresentação") { model.step = 3 }
+            if model.step == .welcome {
+                Button("Pular apresentação") { model.step = .scene }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
             } else {
-                Button("Voltar") { model.step -= 1 }
+                Button("Voltar") { model.step = model.step.previous ?? .welcome }
                     .buttonStyle(.plain)
                     .foregroundStyle(Palette.secondary)
                     .disabled(model.installing)
             }
             Button {
-                if model.step < 3 { model.step += 1 } else { model.complete() }
+                if let next = model.step.next { model.step = next } else { model.complete() }
             } label: {
                 HStack(spacing: 8) {
                     if model.installing { ProgressView().controlSize(.small) }
@@ -490,8 +531,8 @@ struct OnboardingView: View {
 
     private var primaryTitle: LocalizedStringKey {
         switch model.step {
-        case 0: return "Começar"
-        case 3: return "Usar o DeskWeb"
+        case .welcome: return "Começar"
+        case .scene: return "Usar o DeskWeb"
         default: return "Continuar"
         }
     }
@@ -546,6 +587,19 @@ private struct SceneGrid: View {
     }
 }
 
+/// Tecla desenhada, para mostrar um atalho.
+private struct KeyCap: View {
+    let symbol: String
+
+    var body: some View {
+        Text(verbatim: symbol)
+            .font(.system(size: 16, weight: .semibold, design: .rounded))
+            .frame(width: 36, height: 36)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.dot, lineWidth: 1))
+    }
+}
+
 private struct FilledButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -574,9 +628,9 @@ private struct OutlineButtonStyle: ButtonStyle {
     }
 }
 
-/// O painel da esquerda: a mesma colina com a casa, do amanhecer (passo 1) à noite (passo 4).
+/// O painel da esquerda: a mesma colina com a casa, do amanhecer (primeiro passo) à noite (último).
 private struct OnboardingSky: View {
-    let step: Int
+    let step: OnboardingModel.Step
 
     private struct Look {
         let sky: [Color]
@@ -594,15 +648,19 @@ private struct OnboardingSky: View {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
+    private var isDaytime: Bool { step == .features || step == .interaction }
+
     private var look: Look {
         switch step {
-        case 0: return Look(sky: [0x262A66, 0x7A3D78, 0xE0705A, 0xFFD27A].map(Self.hex), body: Self.hex(0xFFE3A3),
+        case .welcome: return Look(sky: [0x262A66, 0x7A3D78, 0xE0705A, 0xFFD27A].map(Self.hex), body: Self.hex(0xFFE3A3),
                             bodyX: 0.62, bodyY: 0.71, radius: 46, back: Self.hex(0x4A2A52), front: Self.hex(0x2A1830), stars: true, moon: false)
-        case 1: return Look(sky: [0x3B78C9, 0x8EC1EE, 0xD6ECFA].map(Self.hex), body: Self.hex(0xFFF1C4),
+        case .features: return Look(sky: [0x3B78C9, 0x8EC1EE, 0xD6ECFA].map(Self.hex), body: Self.hex(0xFFF1C4),
                             bodyX: 0.74, bodyY: 0.2, radius: 34, back: Self.hex(0x6FAE5F), front: Self.hex(0x4E8C46), stars: false, moon: false)
-        case 2: return Look(sky: [0x3A3E7A, 0xC9636A, 0xF6B35E, 0xFFD27A].map(Self.hex), body: Self.hex(0xFFE7AE),
+        case .interaction: return Look(sky: [0x4A74B8, 0xA9BFDC, 0xF7DDA8].map(Self.hex), body: Self.hex(0xFFE9B0),
+                                       bodyX: 0.6, bodyY: 0.45, radius: 36, back: Self.hex(0x7E9A55), front: Self.hex(0x55753F), stars: false, moon: false)
+        case .permissions: return Look(sky: [0x3A3E7A, 0xC9636A, 0xF6B35E, 0xFFD27A].map(Self.hex), body: Self.hex(0xFFE7AE),
                             bodyX: 0.34, bodyY: 0.76, radius: 40, back: Self.hex(0x5A2F55), front: Self.hex(0x2A1830), stars: false, moon: false)
-        default: return Look(sky: [0x0B0C10, 0x1B1E44, 0x262A66].map(Self.hex), body: Self.hex(0xEDEBDF),
+        case .scene: return Look(sky: [0x0B0C10, 0x1B1E44, 0x262A66].map(Self.hex), body: Self.hex(0xEDEBDF),
                              bodyX: 0.74, bodyY: 0.21, radius: 26, back: Self.hex(0x15173A), front: Self.hex(0x0E0F22), stars: true, moon: true)
         }
     }
@@ -630,9 +688,9 @@ private struct OnboardingSky: View {
                 }
                 Hill(top: 0.745, mid: 0.69, end: 0.727).fill(look.back)
                 Hill(top: 0.833, mid: 0.78, end: 0.85).fill(look.front)
-                House(window: step == 1 ? Self.hex(0x3B78C9) : Self.hex(0xFFD27A),
-                      wall: step == 1 ? Self.hex(0xF2E6D0) : look.front,
-                      roof: step == 1 ? Self.hex(0xB5543E) : look.front)
+                House(window: isDaytime ? Self.hex(0x3B78C9) : Self.hex(0xFFD27A),
+                      wall: isDaytime ? Self.hex(0xF2E6D0) : look.front,
+                      roof: isDaytime ? Self.hex(0xB5543E) : look.front)
                     .frame(width: 34, height: 30)
                     .position(x: 0.26 * w, y: 0.79 * h)
             }
