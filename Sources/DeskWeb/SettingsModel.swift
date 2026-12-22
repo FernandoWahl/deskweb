@@ -32,6 +32,7 @@ final class SettingsModel: ObservableObject {
     private var wallpaperLibraryObserver: NSObjectProtocol?
     private var profilesObserver: NSObjectProtocol?
     private var pageObserver: NSObjectProtocol?
+    private var backupObserver: NSObjectProtocol?
     /// Perfil que as seções Página padrão, Widgets e Telas e URLs mostram e gravam (pode não ser o ativo).
     @Published private(set) var editingProfile: String
     @Published private(set) var profiles: [Profile] = []
@@ -44,11 +45,14 @@ final class SettingsModel: ObservableObject {
     private let manager: WallpaperManager
 
     let updates: UpdateChecker
+    /// Ajustes › Backup: criar e restaurar.
+    let backup: BackupController
 
     init(store: ScreenStore, manager: WallpaperManager, updates: UpdateChecker) {
         self.store = store
         self.manager = manager
         self.updates = updates
+        backup = BackupController(manager: manager)
         editingProfile = store.activeProfileID
         activeProfile = store.activeProfileID
         profiles = store.profiles
@@ -69,12 +73,15 @@ final class SettingsModel: ObservableObject {
         wallpaperLibraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWallpaperLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.refreshWallpaperLibrary()
         }
+        backupObserver = NotificationCenter.default.addObserver(forName: .deskwebBackupRestored, object: nil, queue: .main) { [weak self] _ in
+            self?.resetToActiveProfile()
+        }
         refreshLibrary()
         refreshWallpaperLibrary()
     }
 
     deinit {
-        for observer in [widgetObserver, libraryObserver, wallpaperLibraryObserver, profilesObserver, pageObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
+        for observer in [widgetObserver, libraryObserver, wallpaperLibraryObserver, profilesObserver, pageObserver, backupObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// Lê a configuração gravada, descartando o que não foi salvo.

@@ -11,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsWindowController(model: SettingsModel(store: store, manager: manager, updates: updates))
     private var statusMenu: StatusMenuController?
     private var hotKeys: [GlobalHotKey] = []
+    /// Backup aberto pelo Finder antes de o app terminar de iniciar.
+    private var pendingBackup: URL?
+    private var isReady = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         assert(SettingsPane.unlisted.isEmpty, "Seção fora do menu dos Ajustes: \(SettingsPane.unlisted)")
@@ -49,6 +52,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--settings") }) {
             settings.show(pane: arg.split(separator: "=").last.flatMap { SettingsPane(rawValue: String($0)) })
         }
+        isReady = true
+        if let pendingBackup { openBackup(pendingBackup) }
+    }
+
+    /// Dois cliques em um `.deskwebbackup` no Finder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let url = urls.first(where: { $0.pathExtension.lowercased() == BackupFile.fileExtension }) else { return }
+        openBackup(url)
+    }
+
+    private func openBackup(_ url: URL) {
+        guard isReady else {
+            pendingBackup = url
+            return
+        }
+        pendingBackup = nil
+        settings.show(pane: .backup)
+        settings.model.backup.open(url)
     }
 
     private func registerShortcuts() {

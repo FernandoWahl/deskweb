@@ -67,6 +67,15 @@ Assinatura: o build assina com o certificado autoassinado "DeskWeb Self-Signed" 
 
 Depuração da página: com o modo interação ativo, clique direito → Inspecionar Elemento.
 
+## Backup (`.deskwebbackup`)
+
+- `ZipArchive` (ZIP sem compressão, em memória), `Backup` (conteúdo) e `BackupFile` (formato e criptografia) ficam no `DeskWebCore`; `BackupController` cuida do andamento e `WallpaperManager.apply` troca os ajustes na hora.
+- Sem senha, o arquivo é um ZIP comum com outra extensão. Com senha, o ZIP vai em um envelope AES-256-GCM, com a chave derivada por PBKDF2-SHA256 (600 mil iterações): `DWBK`, versão, iterações, sal e conteúdo.
+- As contas só saem com senha. O token dos agentes, as permissões do macOS e o modo interação sempre ligado (que mexe no Finder) não vão no backup.
+- Antes de restaurar, o estado atual vai para `~/Library/Application Support/DeskWeb/antes-da-restauracao.deskwebbackup` (permissão 600, sem senha, como os próprios ajustes), usado pelo Desfazer.
+- Widgets e URLs são gravados pelo id do monitor: em outro Mac, cada tela nova recebe uma cópia do que estava em uma tela do backup, na mesma ordem.
+- Mudou o formato de um jeito que versões antigas não leem? Aumente `BackupFile.formatVersion`.
+
 ## Repositório no GitHub
 
 O aceite do [CLA](../CLA.md) é obrigatório em todo pull request de outra pessoa. Quem cobra é o workflow

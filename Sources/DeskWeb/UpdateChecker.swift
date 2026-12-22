@@ -21,8 +21,9 @@ final class UpdateChecker: ObservableObject {
     private let defaults: UserDefaults
     private let session: URLSession
     private var timer: Timer?
+    private var backupObserver: NSObjectProtocol?
 
-    private enum Keys {
+    enum Keys {
         static let automatic = "updates.automatic"
         static let lastCheck = "updates.lastCheck"
     }
@@ -43,6 +44,13 @@ final class UpdateChecker: ObservableObject {
         self.defaults = defaults
         self.session = session
         automatic = defaults.object(forKey: Keys.automatic) as? Bool ?? true
+        backupObserver = NotificationCenter.default.addObserver(forName: .deskwebBackupRestored, object: nil, queue: .main) { [weak self] _ in
+            self?.automatic = defaults.object(forKey: Keys.automatic) as? Bool ?? true
+        }
+    }
+
+    deinit {
+        if let backupObserver { NotificationCenter.default.removeObserver(backupObserver) }
     }
 
     /// Começa as consultas automáticas (a cada hora vê se já passou um dia desde a última).

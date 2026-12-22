@@ -180,6 +180,11 @@ public final class WallpaperGalleryInstalls {
         save(map)
     }
 
+    /// Restauração de backup: o registro passa a ser exatamente este.
+    public func replace(with installs: [GalleryInstall]) {
+        save(Dictionary(installs.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }))
+    }
+
     private func save(_ map: [String: GalleryInstall]) {
         if let data = try? JSONEncoder().encode(map) { defaults.set(data, forKey: key) }
     }

@@ -106,6 +106,8 @@ final class OnboardingModel: ObservableObject {
     @Published private(set) var message: String?
 
     let manager: WallpaperManager
+    /// Restauração de backup no último passo.
+    let backup: BackupController
     let permissions: [Permission]
     private let finish: () -> Void
     private var timer: Timer?
@@ -114,6 +116,7 @@ final class OnboardingModel: ObservableObject {
     init(manager: WallpaperManager, finish: @escaping () -> Void) {
         self.manager = manager
         self.finish = finish
+        backup = BackupController(manager: manager)
         permissions = Permission.allCases.filter { $0 != .mail || MailAutomation.isInstalled }
         selectedWallpaper = manager.activeWallpaperID
         refresh()
@@ -209,8 +212,9 @@ final class OnboardingModel: ObservableObject {
     }
 
     /// Último passo: instala a cena escolhida (se preciso), usa e fecha.
+    /// Depois de restaurar um backup, a cena é a que veio nele.
     func complete() {
-        guard let id = selectedWallpaper, id != manager.activeWallpaperID else {
+        guard backup.phase != .done, let id = selectedWallpaper, id != manager.activeWallpaperID else {
             finish()
             return
         }
@@ -241,7 +245,7 @@ final class OnboardingModel: ObservableObject {
 
 // MARK: - Visual
 
-private enum Palette {
+enum OnboardingPalette {
     static let window = Color(red: 0.086, green: 0.094, blue: 0.114)       // #16181D
     static let card = Color(red: 0.114, green: 0.125, blue: 0.149)         // #1D2026
     static let dot = Color(red: 0.227, green: 0.243, blue: 0.290)          // #3A3E4A
@@ -255,6 +259,13 @@ private enum Palette {
 struct OnboardingView: View {
     static let size = NSSize(width: 880, height: 600)
     @ObservedObject var model: OnboardingModel
+    @ObservedObject private var backup: BackupController
+    @State private var password = ""
+
+    init(model: OnboardingModel) {
+        self.model = model
+        backup = model.backup
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -268,7 +279,8 @@ struct OnboardingView: View {
                     case .features: features
                     case .interaction: interaction
                     case .permissions: permissions
-                    case .scene: scene
+                    case .scene:
+                        if backup.phase == .idle { scene } else { OnboardingRestore(backup: backup, password: $password) }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -279,11 +291,11 @@ struct OnboardingView: View {
             .padding(.bottom, 32)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Palette.window)
+        .background(OnboardingPalette.window)
         .ignoresSafeArea() // o céu sobe por trás da barra de título transparente
-        .foregroundStyle(Palette.text)
+        .foregroundStyle(OnboardingPalette.text)
         .preferredColorScheme(.dark)
-        .tint(Palette.accent)
+        .tint(OnboardingPalette.accent)
         .onAppear { model.startWatching() }
         .onDisappear { model.stopWatching() }
     }
@@ -301,13 +313,13 @@ struct OnboardingView: View {
                 .padding(.top, 28)
             Text("Papéis de parede vivos e widgets direto na sua mesa. Em um minuto você deixa tudo do seu jeito.")
                 .font(.system(size: 16))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(OnboardingPalette.secondary)
                 .lineSpacing(4)
                 .frame(maxWidth: 400, alignment: .leading)
                 .padding(.top, 14)
             Text("Nada é obrigatório: dá para pular qualquer passo e voltar a ele em Ajustes.")
                 .font(.system(size: 13))
-                .foregroundStyle(Palette.tertiary)
+                .foregroundStyle(OnboardingPalette.tertiary)
                 .frame(maxWidth: 400, alignment: .leading)
                 .padding(.top, 18)
         }
@@ -319,7 +331,7 @@ struct OnboardingView: View {
             Text("O que ele faz").font(.system(size: 28, weight: .bold))
             Text("Tudo roda no seu Mac e fica atrás das janelas, sem atrapalhar.")
                 .font(.system(size: 14))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(OnboardingPalette.secondary)
                 .padding(.top, 8)
             VStack(spacing: 8) {
                 feature("sun.max", String(localized: "Papéis de parede vivos", bundle: .ui),
@@ -339,19 +351,19 @@ struct OnboardingView: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(OnboardingPalette.accent)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title).font(.system(size: 15, weight: .semibold))
-                Text(verbatim: text).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                Text(verbatim: text).font(.system(size: 13)).foregroundStyle(OnboardingPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(OnboardingPalette.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var interaction: some View {
@@ -359,7 +371,7 @@ struct OnboardingView: View {
             Text("Modo interação").font(.system(size: 28, weight: .bold))
             Text("No dia a dia a mesa fica ao fundo e não recebe cliques. No modo interação ela vem para a frente e responde ao mouse e ao teclado.")
                 .font(.system(size: 14))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(OnboardingPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
             HStack(spacing: 14) {
@@ -370,7 +382,7 @@ struct OnboardingView: View {
                 .accessibilityLabel(Text("Control, Option, Command e I"))
                 Text("Liga e desliga em qualquer app. Também está no menu da barra.")
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.secondary)
+                    .foregroundStyle(OnboardingPalette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 18)
@@ -395,12 +407,12 @@ struct OnboardingView: View {
                     Button("Permitir todas") { model.allowAll() }
                         .buttonStyle(.plain)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(OnboardingPalette.accent)
                 }
             }
             Text("Todas são opcionais. O macOS só pergunta quando você clica em Permitir, e nada sai do seu Mac.")
                 .font(.system(size: 14))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(OnboardingPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
             VStack(spacing: 6) {
@@ -409,7 +421,7 @@ struct OnboardingView: View {
             .padding(.top, 16)
             Text("Dá para mudar tudo depois em Ajustes do Sistema › Privacidade e Segurança.")
                 .font(.system(size: 12.5))
-                .foregroundStyle(Palette.tertiary)
+                .foregroundStyle(OnboardingPalette.tertiary)
                 .padding(.top, 12)
         }
     }
@@ -419,34 +431,34 @@ struct OnboardingView: View {
         return HStack(spacing: 12) {
             Image(systemName: info.symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Palette.accent)
+                .foregroundStyle(OnboardingPalette.accent)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: info.name).font(.system(size: 14, weight: .semibold))
-                Text(verbatim: info.why).font(.system(size: 12.5)).foregroundStyle(Palette.secondary)
+                Text(verbatim: info.why).font(.system(size: 12.5)).foregroundStyle(OnboardingPalette.secondary)
             }
             Spacer(minLength: 8)
             switch model.states[permission] ?? .notAsked {
             case .granted:
                 Label("Permitido", systemImage: "checkmark")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.ok)
+                    .foregroundStyle(OnboardingPalette.ok)
             case .asking:
                 ProgressView().controlSize(.small)
             case .denied:
                 Button(permission == .login ? "Aprovar" : "Abrir Ajustes") { model.openSettings(permission) }
-                    .buttonStyle(OutlineButtonStyle(color: Palette.secondary))
+                    .buttonStyle(OnboardingOutlineButtonStyle(color: OnboardingPalette.secondary))
             case .notAsked:
                 Button("Permitir") { model.allow(permission) }
-                    .buttonStyle(OutlineButtonStyle(color: Palette.accent))
+                    .buttonStyle(OnboardingOutlineButtonStyle(color: OnboardingPalette.accent))
                     .accessibilityLabel(Text("Permitir \(info.name)"))
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 58)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(OnboardingPalette.card, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private static func info(_ permission: OnboardingModel.Permission) -> (symbol: String, name: String, why: String) {
@@ -469,21 +481,24 @@ struct OnboardingView: View {
             Text("Tudo pronto").font(.system(size: 30, weight: .bold))
             Text("O DeskWeb fica na barra de menus: por lá você troca de cena, arruma os widgets e abre os Ajustes.")
                 .font(.system(size: 15))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(OnboardingPalette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
+            OnboardingBackupOffer(backup: backup)
+                .padding(.top, 16)
             HStack(alignment: .firstTextBaseline) {
-                Text("Comece por uma cena").font(.system(size: 13, weight: .semibold))
+                Text("Ou comece por uma cena").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("Dá para trocar a qualquer hora").font(.system(size: 12)).foregroundStyle(Palette.tertiary)
+                Text("Dá para trocar a qualquer hora").font(.system(size: 12)).foregroundStyle(OnboardingPalette.tertiary)
             }
-            .padding(.top, 20)
+            .padding(.top, 16)
             SceneGrid(model: model, gallery: model.gallery)
                 .padding(.top, 10)
+                .padding(.bottom, 14)
             if let message = model.message {
                 Text(verbatim: message)
                     .font(.system(size: 12))
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(OnboardingPalette.accent)
                     .padding(.top, 8)
             }
         }
@@ -496,7 +511,7 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(OnboardingModel.Step.allCases, id: \.self) { step in
                     Capsule()
-                        .fill(step == model.step ? Palette.accent : Palette.dot)
+                        .fill(step == model.step ? OnboardingPalette.accent : OnboardingPalette.dot)
                         .frame(width: step == model.step ? 18 : 6, height: 6)
                 }
             }
@@ -506,30 +521,80 @@ struct OnboardingView: View {
             if model.step == .welcome {
                 Button("Pular apresentação") { model.step = .scene }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.secondary)
-            } else {
-                Button("Voltar") { model.step = model.step.previous ?? .welcome }
+                    .foregroundStyle(OnboardingPalette.secondary)
+            } else if isRestoring && backup.phase == .done {
+                Button("Rever permissões") { model.step = .permissions }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.secondary)
-                    .disabled(model.installing)
+                    .foregroundStyle(OnboardingPalette.secondary)
+            } else {
+                Button("Voltar", action: goBack)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(OnboardingPalette.secondary)
+                    .disabled(isBusy)
             }
-            Button {
-                if let next = model.step.next { model.step = next } else { model.complete() }
-            } label: {
+            Button(action: goForward) {
                 HStack(spacing: 8) {
-                    if model.installing { ProgressView().controlSize(.small) }
+                    if isBusy { ProgressView().controlSize(.small) }
                     Text(primaryTitle)
                 }
             }
             .buttonStyle(FilledButtonStyle())
             .keyboardShortcut(.defaultAction)
-            .disabled(model.installing)
+            .disabled(isBusy || !canContinue)
         }
         .font(.system(size: 14))
         .animation(.easeInOut(duration: 0.2), value: model.step)
     }
 
+    private var isRestoring: Bool { model.step == .scene && backup.phase != .idle }
+    private var isBusy: Bool { model.installing || (isRestoring && backup.phase == .working) }
+
+    private var canContinue: Bool {
+        guard isRestoring else { return true }
+        switch backup.phase {
+        case .password: return !password.isEmpty
+        case .choose: return !backup.selection.isEmpty
+        default: return true
+        }
+    }
+
+    private func goBack() {
+        if isRestoring {
+            password = ""
+            backup.reset()
+        } else {
+            model.step = model.step.previous ?? .welcome
+        }
+    }
+
+    private func goForward() {
+        if let next = model.step.next {
+            model.step = next
+            return
+        }
+        switch backup.phase {
+        case .password:
+            backup.unlock(password)
+            password = ""
+        case .choose(let content): backup.restore(content)
+        case .failed:
+            backup.reset()
+            backup.chooseFile()
+        case .working: break
+        case .idle, .done: model.complete()
+        }
+    }
+
     private var primaryTitle: LocalizedStringKey {
+        if isRestoring {
+            switch backup.phase {
+            case .password: return "Abrir backup"
+            case .choose: return "Restaurar"
+            case .failed: return "Escolher outro…"
+            case .working: return "Aguarde…"
+            case .idle, .done: break
+            }
+        }
         switch model.step {
         case .welcome: return "Começar"
         case .scene: return "Usar o DeskWeb"
@@ -551,7 +616,7 @@ private struct SceneGrid: View {
                 if gallery.loading { ProgressView().controlSize(.small) }
                 Text(gallery.loading ? "Carregando as cenas…" : "Sem conexão agora: escolha a cena depois, em Ajustes › Papéis de parede.")
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.secondary)
+                    .foregroundStyle(OnboardingPalette.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 120)
         } else {
@@ -578,8 +643,8 @@ private struct SceneGrid: View {
             }
             .padding(4)
             .padding(.bottom, 2)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Palette.accent : .clear, lineWidth: 2))
+            .background(OnboardingPalette.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? OnboardingPalette.accent : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -595,8 +660,8 @@ private struct KeyCap: View {
         Text(verbatim: symbol)
             .font(.system(size: 16, weight: .semibold, design: .rounded))
             .frame(width: 36, height: 36)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.dot, lineWidth: 1))
+            .background(OnboardingPalette.card, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(OnboardingPalette.dot, lineWidth: 1))
     }
 }
 
@@ -606,14 +671,14 @@ private struct FilledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Palette.window)
+            .foregroundStyle(OnboardingPalette.window)
             .padding(.horizontal, 22)
             .padding(.vertical, 11)
-            .background(Palette.accent.opacity(configuration.isPressed || !isEnabled ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 10))
+            .background(OnboardingPalette.accent.opacity(configuration.isPressed || !isEnabled ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
-private struct OutlineButtonStyle: ButtonStyle {
+struct OnboardingOutlineButtonStyle: ButtonStyle {
     let color: Color
 
     func makeBody(configuration: Configuration) -> some View {

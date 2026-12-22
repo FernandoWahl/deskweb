@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case wallpapers, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, energy, language, about
+    case wallpapers, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, backup, energy, language, about
 
     var id: String { rawValue }
 
@@ -20,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .agents: return String(localized: "Agentes de IA", bundle: .ui)
         case .accounts: return String(localized: "Contas", bundle: .ui)
         case .profiles: return String(localized: "Perfis", bundle: .ui)
+        case .backup: return String(localized: "Backup", bundle: .ui)
         case .energy: return String(localized: "Energia", bundle: .ui)
         case .language: return String(localized: "Idioma e formatos", bundle: .ui)
         case .about: return String(localized: "Geral e Sobre", bundle: .ui)
@@ -40,6 +41,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .agents: return "sparkles"
         case .accounts: return "person.badge.key"
         case .profiles: return "person.crop.rectangle.stack"
+        case .backup: return "archivebox"
         case .energy: return "leaf"
         case .language: return "globe"
         case .about: return "info.circle"
@@ -74,7 +76,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     /// Seções no rodapé do menu (fora dos grupos).
-    static let footer: [SettingsPane] = [.profiles, .energy, .language, .about]
+    static let footer: [SettingsPane] = [.profiles, .backup, .energy, .language, .about]
 
     /// Toda seção precisa estar num grupo ou no rodapé; senão some do menu (aconteceu com Contas na 0.17.0).
     static var unlisted: [SettingsPane] {
@@ -115,7 +117,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
             }
-            // Perfis, Energia, Idioma e formatos e Sobre valem para o app todo: ficam fora dos grupos, no pé da barra lateral.
+            // Perfis, Backup, Energia, Idioma e formatos e Sobre valem para o app todo: ficam fora dos grupos, no pé da barra lateral.
             .safeAreaInset(edge: .bottom) { FooterButtons(selection: $model.pane) }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
@@ -141,6 +143,7 @@ struct SettingsView: View {
                         case .agents: AgentsPane(agents: model.agents)
                         case .accounts: AccountsPane(model: model)
                         case .profiles: ProfilesPane(model: model)
+                        case .backup: BackupPane(backup: model.backup)
                         case .energy: EnergyPane(model: model, energy: model.energy)
                         case .language: LanguagePane(model: model)
                         case .about: AboutPane(updates: model.updates, model: model, lab: model.lab)

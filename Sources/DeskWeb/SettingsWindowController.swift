@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Janela única de ajustes; reaproveitada entre aberturas. O título acompanha a seção aberta.
 final class SettingsWindowController {
-    private let model: SettingsModel
+    let model: SettingsModel
     private var window: NSWindow?
     private var titleSubscription: AnyCancellable?
 

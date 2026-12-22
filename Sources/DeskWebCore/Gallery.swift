@@ -241,6 +241,11 @@ public final class GalleryInstalls {
         write(current)
     }
 
+    /// Restauração de backup: o registro passa a ser exatamente este.
+    public func replace(with installs: [GalleryInstall]) {
+        write(Dictionary(installs.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }))
+    }
+
     private func write(_ installs: [String: GalleryInstall]) {
         let list = installs.values.sorted { $0.id < $1.id }
         if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key) }

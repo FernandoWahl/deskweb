@@ -205,6 +205,25 @@ public final class ScreenStore {
         return true
     }
 
+    // MARK: - Backup
+
+    /// Perfis, agenda de troca e telas conhecidas (`connected` primeiro, na ordem das telas).
+    public func backupProfiles(connected: [BackupScreen]) -> BackupProfiles {
+        let ids = Set(connected.map(\.id))
+        let others = screenNames.filter { !ids.contains($0.key) }.map { BackupScreen(id: $0.key, name: $0.value) }
+        return BackupProfiles(profiles: profiles, active: activeProfileID, schedule: schedule,
+                              screens: connected + others.sorted { ($0.name, $0.id) < ($1.name, $1.id) })
+    }
+
+    /// Troca todos os perfis pelos do backup, já ajustados às telas conectadas.
+    public func restoreProfiles(_ backup: BackupProfiles, connected: [String]) {
+        let adapted = backup.adapted(to: connected)
+        profiles = adapted.profiles
+        schedule = adapted.schedule
+        activeProfileID = profile(adapted.active) == nil ? Profile.defaultID : adapted.active
+        for screen in adapted.screens { register(id: screen.id, name: screen.name) }
+    }
+
     // MARK: - Página padrão (do perfil) e o que é global
 
     /// Ajustes da página do perfil, com idioma e energia (que são do app todo) já preenchidos.

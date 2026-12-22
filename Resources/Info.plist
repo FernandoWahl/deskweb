@@ -25,6 +25,30 @@
     <key>NSLocationWhenInUseUsageDescription</key><string>O DeskWeb usa a Localização para duas coisas, só quando você liga: a cidade do céu e do clima seguir o Mac (Ajustes › Papéis de parede › Usar a localização do Mac) e ler o nome da rede Wi-Fi para trocar de perfil sozinho (Ajustes › Perfis). Só as coordenadas vão para o serviço de clima; nada mais sai do seu Mac.</string>
     <key>NSRemindersUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
     <key>NSRemindersFullAccessUsageDescription</key><string>O DeskWeb mostra seus lembretes por fazer no widget Lembretes, no papel de parede. Nada sai do seu Mac.</string>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>me.fwahl.deskweb.backup</string>
+            <key>UTTypeDescription</key><string>Backup do DeskWeb</string>
+            <key>UTTypeConformsTo</key>
+            <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array><string>deskwebbackup</string></array>
+            </dict>
+        </dict>
+    </array>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Backup do DeskWeb</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array><string>me.fwahl.deskweb.backup</string></array>
+        </dict>
+    </array>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key><true/>

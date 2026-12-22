@@ -19,6 +19,8 @@ extension Notification.Name {
     static let deskwebProfilesChanged = Notification.Name("deskwebProfilesChanged")
     /// Papel de parede do perfil ativo trocado fora dos Ajustes (menu da mesa).
     static let deskwebPageChanged = Notification.Name("deskwebPageChanged")
+    /// Um backup foi restaurado (ou desfeito): quem guarda cópia dos ajustes relê.
+    static let deskwebBackupRestored = Notification.Name("deskwebBackupRestored")
 }
 
 /// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
@@ -394,6 +396,67 @@ final class WallpaperManager {
         } else if isEditingWidgets {
             setInteractive(false) // também zera isEditingWidgets e avisa as páginas
         }
+    }
+
+    // MARK: - Backup
+
+    /// Tudo o que há neste Mac, para o backup e para o "Desfazer restauração".
+    func currentBackup() throws -> Backup {
+        let defaults = UserDefaults.standard
+        let screens = connected.map { BackupScreen(id: $0.id, name: $0.name) }
+        return Backup(
+            appVersion: AppInfo.version,
+            profiles: store.backupProfiles(connected: screens),
+            wallpapers: BackupFiles(files: try BackupFolder.read(wallpaperLibrary.folder, extension: WallpaperLibrary.fileExtension),
+                                    installs: Array(wallpaperGallery.installs.all.values)),
+            widgets: BackupFiles(files: try BackupFolder.read(library.folder, extension: WidgetLibrary.fileExtension),
+                                 installs: Array(gallery.installs.all.values)),
+            settings: BackupSettings(metrics: store.systemSettings, formats: store.formats, energy: store.energy, agents: agents.settings,
+                                     followsLocation: store.followsLocation,
+                                     checksUpdates: defaults.object(forKey: UpdateChecker.Keys.automatic) as? Bool ?? true,
+                                     updatesWallpapers: wallpaperGallery.autoUpdate),
+            accounts: store.accounts
+        )
+    }
+
+    /// Troca o que há neste Mac pelo que veio no backup (só as partes presentes) e atualiza tudo na hora.
+    /// Os arquivos vão primeiro: são a única parte que pode falhar.
+    func apply(_ backup: Backup) throws {
+        setEditingWidgets(false)
+        if let widgets = backup.widgets {
+            try BackupFolder.replace(library.folder, extension: WidgetLibrary.fileExtension, with: widgets.files)
+            gallery.installs.replace(with: widgets.installs)
+        }
+        if let wallpapers = backup.wallpapers {
+            try BackupFolder.replace(wallpaperLibrary.folder, extension: WallpaperLibrary.fileExtension, with: wallpapers.files)
+            wallpaperGallery.installs.replace(with: wallpapers.installs)
+        }
+        if let profiles = backup.profiles { store.restoreProfiles(profiles, connected: connected.map(\.id)) }
+        if let accounts = backup.accounts { store.accounts = accounts }
+        if let settings = backup.settings {
+            store.systemSettings = settings.metrics
+            store.formats = settings.formats
+            store.energy = settings.energy
+            store.followsLocation = settings.followsLocation
+            UserDefaults.standard.set(settings.checksUpdates, forKey: UpdateChecker.Keys.automatic)
+            wallpaperGallery.autoUpdate = settings.updatesWallpapers
+            agents.update { current in
+                let token = current.token // o token continua o deste Mac
+                current = settings.agents
+                current.token = token
+            }
+            AppLanguagePreference.apply(store.formats)
+        }
+        reloadLibrary()
+        reloadWallpaperLibrary()
+        applySystemSettings()
+        automation.configure()
+        ntfy.reload()
+        refreshContexts()
+        applyURLs()
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+        NotificationCenter.default.post(name: .deskwebWidgetsChanged, object: nil)
+        NotificationCenter.default.post(name: .deskwebBackupRestored, object: nil)
     }
 
     // MARK: - Perfis
