@@ -135,6 +135,10 @@ extension WeatherSnapshot {
 
 public enum WeatherError: Error, Equatable {
     case invalidResponse
+    /// HTTP 429: cota da Open-Meteo esgotada. É por IP, então VPN e rede de empresa dividem a mesma cota.
+    case rateLimited
+    /// Outro status de erro HTTP.
+    case unavailable
 }
 
 /// Monta o pedido e lê a resposta da Open-Meteo (https://open-meteo.com/en/docs).
@@ -143,6 +147,16 @@ public enum OpenMeteo {
     public static let refreshInterval: TimeInterval = 15 * 60
     /// Sem conseguir atualizar por mais que isso, o tempo antigo é descartado (a cena volta ao céu limpo).
     public static let staleAfter: TimeInterval = 3 * 60 * 60
+    /// Espera das buscas automáticas depois de um 429.
+    public static let rateLimitDelay: TimeInterval = 60 * 60
+
+    public static func validate(statusCode: Int) throws {
+        switch statusCode {
+        case 200..<300: return
+        case 429: throw WeatherError.rateLimited
+        default: throw WeatherError.unavailable
+        }
+    }
 
     public static func url(latitude: Double, longitude: Double) -> URL {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!

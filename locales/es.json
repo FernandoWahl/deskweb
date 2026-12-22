@@ -672,6 +672,7 @@
   "Não foi possível apagar: %@": "No se pudo eliminar: %@",
   "Não foi possível atualizar a lista: %@": "No se pudo actualizar la lista: %@",
   "Não foi possível baixar %@: %@": "No se pudo descargar %@: %@",
+  "Limite de pedidos da Open-Meteo atingido": "Límite de solicitudes de Open-Meteo alcanzado",
   "Não foi possível buscar o tempo": "No se pudo obtener el clima",
   "Não foi possível carregar": "No se pudo cargar",
   "Não foi possível configurar o Codex: %@": "No se pudo configurar Codex: %@",
