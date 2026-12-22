@@ -10,12 +10,13 @@ A primeira versão para Windows e Linux não precisa ter tudo: ver [Escopo da pr
 
 | Parte | Linhas | Linguagem | Roda fora do Mac? |
 |---|---|---|---|
-| `web/` (céus, widgets, Lab, compilador dos `.vue`) | ~24,6 mil | TypeScript + Vue | Sim |
-| `Sources/DeskWebCore` (ajustes, galeria, tempo, API local, MCP…) | ~7,4 mil | Swift + Foundation | Em parte: não usa AppKit, mas não há onde rodá-lo no Windows/Linux sem reescrever |
-| `Sources/DeskWeb` (janelas, ajustes em SwiftUI, menu, WebKit) | ~14,2 mil | Swift + AppKit/SwiftUI | Não |
+| `web/` (céus, widgets, Lab, compilador dos `.vue`) | ~24,9 mil | TypeScript + Vue | Sim |
+| `gallery/` e `wallpapers/` (widgets e papéis de parede da galeria) | ~9,9 mil | Vue | Sim |
+| `Sources/DeskWebCore` (ajustes, galeria, tempo, API local, MCP, ntfy…) | ~7,7 mil | Swift + Foundation | Em parte: não usa AppKit, mas não há onde rodá-lo no Windows/Linux sem reescrever |
+| `Sources/DeskWeb` (janelas, ajustes em SwiftUI, menu, WebKit) | ~14,5 mil | Swift + AppKit/SwiftUI | Não |
 | `locales/*.json` | — | JSON | Sim (já é comum ao app e à web) |
 
-Já há dois precedentes de código comum: as traduções em JSON e o compilador dos `.widget.vue`/`.wallpaper.vue`, escrito em TypeScript e rodado pelo app no JavaScriptCore (`WidgetLibrary.swift`).
+Já há dois precedentes de código comum: as traduções em JSON e o compilador dos `.widget.vue`/`.wallpaper.vue`, escrito em TypeScript e rodado pelo app no JavaScriptCore (`WidgetLibrary.swift` e `WallpaperLibrary.swift`).
 
 ## Decisão de linguagens
 
@@ -29,7 +30,7 @@ Três camadas, cada uma com uma linguagem:
 
 ### Por que essas
 
-- **TypeScript para as regras:** é a linguagem de 60% do projeto, já roda nos três sistemas (toda WebView roda JS) e o app do Mac já executa TS no JavaScriptCore. Regra escrita uma vez, testada uma vez (Vitest).
+- **TypeScript para as regras:** é a linguagem de ~60% do projeto (contando a galeria), já roda nos três sistemas (toda WebView roda JS) e o app do Mac já executa TS no JavaScriptCore. Regra escrita uma vez, testada uma vez (Vitest).
 - **Rust para os serviços:** o casco do Windows/Linux será Tauri, que é Rust, então os serviços em Rust não custam uma linguagem a mais lá. O Mac pode usá-los aos poucos pela UniFFI (a ponte que a Mozilla usa no Firefox para iOS) sem largar o Swift. O crate `sysinfo` já entrega CPU, memória, disco, rede e bateria nos três sistemas, o que elimina boa parte do `SystemMetrics`.
 - **Swift continua no Mac:** a interface em SwiftUI e as integrações (WebKit, EventKit, MediaRemote, papel de parede por mesa) funcionam e estão polidas. Trocar por Tauri no Mac seria reescrever ~14 mil linhas para ficar igual ou pior.
 
@@ -39,7 +40,7 @@ Três camadas, cada uma com uma linguagem:
 |---|---|
 | Tudo em Electron (Mac incluso) | ~150 MB e muita memória para um app que fica ligado o tempo todo; perde o acabamento nativo do Mac |
 | Núcleo em TypeScript rodando em Node/Bun ao lado do app | Mais um runtime para empacotar e manter vivo em segundo plano; o Tauri já traz Rust |
-| Swift no Windows/Linux | O compilador existe, mas não há interface, WebView nem bibliotecas maduras para o que o app precisa |
+| Swift no Windows/Linux | Dá para fazer (o Arc para Windows foi escrito em Swift, com `swift-winrt`), mas as ferramentas, a interface e a WebView ainda são imaturas fora do Mac, e no Linux quase não há o que usar |
 | Núcleo inteiro em Rust, inclusive as regras | Regras puras ficam mais simples e mais testadas no TS, perto de quem as usa (as páginas) |
 
 ## Arquitetura alvo
@@ -68,13 +69,15 @@ Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "nã
 |---|---|---|---|---|
 | Janela da página atrás dos ícones, por monitor | `NSWindow` no nível do papel de parede | WorkerW (como Lively e Wallpaper Engine) | X11: `_NET_WM_WINDOW_TYPE_DESKTOP`; Wayland: layer-shell (KDE, Sway, Hyprland) | Sim |
 | Monitores (lista, nome, mudanças) | `NSScreen` | `EnumDisplayMonitors` | X11 RandR / Wayland outputs | Sim |
-| Mesa atual (Space / desktop virtual) | `SpaceResolver` | API de desktops virtuais (não pública) | `_NET_CURRENT_DESKTOP` (X11) | Não |
+| Mesa atual (Space / desktop virtual) | `SpaceResolver` | `IVirtualDesktopManager` (documentada, mas só diz em que mesa está uma janela; mesa atual e aviso de troca dependem de interface não documentada) | `_NET_CURRENT_DESKTOP` (X11) | Não |
 | Métricas além do `sysinfo` (temperatura, Wi-Fi) | IOKit, CoreWLAN | WMI, WLAN API | `/sys`, NetworkManager | Básico |
 | Tocando agora | MediaRemote (helper atual) | Global System Media Transport Controls | MPRIS (D-Bus) | Não |
-| Tela de bloqueio | Papel de parede do macOS | API de tela de bloqueio do WinRT | Depende do ambiente | Não |
+| Tela de bloqueio | Papel de parede do macOS | `LockScreen.SetImageFileAsync` (WinRT); a verificar na prova de conceito se funciona num app desktop sem identidade de pacote (MSIX) | Depende do ambiente | Não |
 | Agenda e lembretes | EventKit | — (Outlook/Google por conta) | — | Não |
 | Localização | CoreLocation | `Windows.Devices.Geolocation` | GeoClue | Não (cidade digitada) |
 | Bandeja/menu e iniciar com o sistema | Barra de menu, `SMAppService` | Bandeja, registro | Bandeja (StatusNotifierItem), `.desktop` em autostart | Sim |
+| Atalhos globais e modo interação (página na frente, ⌃⌥⌘I) | `GlobalHotKey`, nível da janela | `RegisterHotKey`, trazer a janela do WorkerW para a frente | X11: `XGrabKey`; Wayland: depende do ambiente (portal de atalhos globais, quando houver) | Não |
+| Hooks dos agentes de IA (`deskweb-hook`) | Script de shell | Script em PowerShell ou executável pequeno | Script de shell | Não |
 
 ## Para onde vai cada parte do core atual
 
@@ -88,9 +91,10 @@ Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "nã
 | `WidgetLibrary`, `WallpaperLibrary`, `Widgets` | Núcleo (arquivos) + TS (compilar, já é) | |
 | `PageSettings`, `Profiles`, `ProfileAutomation`, `ScreenStore` | Núcleo | Formato em disco igual nos três |
 | `Energy`, `LockScreen` (regras) | Núcleo | O "aplicar" é nativo |
-| `SystemMetrics`, `Docker` | Núcleo (`sysinfo`, API do Docker) + nativo (extras) | |
+| `SystemMetrics`, `Docker` | Núcleo (`sysinfo`, API do Docker) + nativo (extras) | Docker no Windows fala por named pipe (`npipe:////./pipe/docker_engine`), não por socket |
 | `Updates` | Núcleo | Cada sistema com o seu instalador |
-| `LocalAPI`, `LocalHTTP`, `MCPServer`, `Agents`, `AgentIntegrations`, `Inbox`, `Accounts` | Núcleo | Depois da primeira versão |
+| `LocalAPI`, `LocalHTTP`, `MCPServer`, `Agents`, `Inbox`, `Accounts`, `GitHubProfile`, `Ntfy` | Núcleo | Depois da primeira versão. A assinatura do ntfy é só rede: das partes mais fáceis de levar |
+| `AgentIntegrations` | Núcleo (editar os arquivos de configuração) + nativo (o script do hook) | O `deskweb-hook` é shell e usa `__CFBundleIdentifier`; no Windows precisa de outra versão |
 | `NowPlaying`, `Agenda`, `CurrentLocation`, `SpaceResolver`, `DeskShortcut` | Modelo no contrato + fonte nativa | |
 | `Lab` | Continua no Mac | Ferramenta de desenvolvimento |
 
@@ -131,9 +135,9 @@ Cada fase deixa o Mac funcionando e publicável. Nada de "big bang".
 
 ## Escopo da primeira versão Windows e Linux
 
-**Entra:** os 10 céus, o Relógio e o Painel atrás dos ícones, por monitor; opções do papel de parede; tempo pelo Open-Meteo com cidade digitada; métricas básicas; bandeja (trocar papel de parede, pausar, sair); iniciar com o sistema.
+**Entra:** os 10 céus, o Relógio e o Painel atrás dos ícones, por monitor (o Painel, hoje `painel-mac`, ganha um nome neutro e esconde pelo `capabilities` as métricas que o sistema não dá); opções do papel de parede; tempo pelo Open-Meteo com cidade digitada; métricas básicas; bandeja (trocar papel de parede, pausar, sair); iniciar com o sistema.
 
-**Fica para depois:** widgets e galeria, tocando agora, tela de bloqueio, mesas, agenda, API local, MCP, perfis, contas, atualização automática.
+**Fica para depois:** widgets e galeria, modo interação, tocando agora, tela de bloqueio, mesas, agenda, API local, MCP, ntfy, perfis, contas, atualização automática.
 
 Versões: Mac segue a numeração atual até a 1.0.0. Windows e Linux saem como prévia (por exemplo, `-preview`) até cobrirem o principal.
 
