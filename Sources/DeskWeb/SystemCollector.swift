@@ -9,21 +9,21 @@ import IOKit.ps
 import Network
 
 /// Lê as métricas do macOS só com APIs públicas e sem permissões. Guarda as leituras anteriores
-/// para calcular taxas (rede, disco) e uso de CPU. Use sempre na thread principal.
+/// para calcular taxas (rede, disco) e uso de CPU. `readMain` roda na thread principal e `collect`, sempre numa
+/// mesma fila fora dela.
 final class SystemCollector {
     private var cpuTicks: [CPUTicks] = []
     private var download = RateMeter(), upload = RateMeter()
     private var diskRead = RateMeter(), diskWrite = RateMeter()
     private let pathMonitor = NWPathMonitor()
-    private var path: NWPath?
+    /// Espaço dos volumes: a parte mais lenta da leitura, e muda pouco.
+    private static let spaceInterval: TimeInterval = 30
+    private var space: (root: VolumeMetrics?, volumes: [VolumeMetrics], at: TimeInterval)?
     private lazy var staticInfo = StaticInfo.read()
     /// Fora da thread principal; aqui só entra a última leitura.
     let docker = DockerCollector()
 
     init() {
-        pathMonitor.pathUpdateHandler = { [weak self] path in
-            DispatchQueue.main.async { self?.path = path }
-        }
         pathMonitor.start(queue: DispatchQueue(label: "deskweb.network"))
     }
 
@@ -31,7 +31,26 @@ final class SystemCollector {
         pathMonitor.cancel()
     }
 
-    func collect(_ groups: Set<MetricGroup>) -> SystemSnapshot {
+    /// O que só a thread principal pode ler.
+    struct MainReading {
+        var dark = false
+        var frontApp: String?, frontAppId: String?
+        var docker: DockerMetrics?
+    }
+
+    func readMain(_ groups: Set<MetricGroup>) -> MainReading {
+        var reading = MainReading()
+        if groups.contains(.system) { reading.dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+        if groups.contains(.activity) {
+            let front = frontApp()
+            reading.frontApp = front?.localizedName
+            reading.frontAppId = front?.bundleIdentifier
+        }
+        if groups.contains(.docker) { reading.docker = docker.latest() }
+        return reading
+    }
+
+    func collect(_ groups: Set<MetricGroup>, main: MainReading) -> SystemSnapshot {
         var snapshot = SystemSnapshot()
         let now = ProcessInfo.processInfo.systemUptime
         if groups.contains(.cpu) { snapshot.cpu = cpu() }
@@ -40,9 +59,9 @@ final class SystemCollector {
         if groups.contains(.disk) { snapshot.disk = disk(now: now) }
         if groups.contains(.power) { snapshot.power = power() }
         if groups.contains(.gpu) { snapshot.gpu = GPUMetrics(usage: gpuUsage()) }
-        if groups.contains(.system) { snapshot.system = systemInfo() }
-        if groups.contains(.activity) { snapshot.activity = activity() }
-        if groups.contains(.docker) { snapshot.docker = docker.latest() }
+        if groups.contains(.system) { snapshot.system = systemInfo(dark: main.dark) }
+        if groups.contains(.activity) { snapshot.activity = activity(main) }
+        if groups.contains(.docker) { snapshot.docker = main.docker }
         snapshot.updatedAt = ISO8601DateFormatter().string(from: Date())
         return snapshot
     }
@@ -144,15 +163,16 @@ final class SystemCollector {
     // MARK: - Rede
 
     private func network(now: TimeInterval) -> NetworkMetrics {
+        let path = pathMonitor.currentPath
         let counters = Self.interfaceCounters()
         let interfaces = Self.ipv4Interfaces()
-        let primary = path?.availableInterfaces.first?.name
+        let primary = path.availableInterfaces.first?.name
 
         return NetworkMetrics(
-            online: path?.status == .satisfied,
+            online: path.status == .satisfied,
             type: Self.connectionType(path),
-            expensive: path?.isExpensive ?? false,
-            constrained: path?.isConstrained ?? false,
+            expensive: path.isExpensive,
+            constrained: path.isConstrained,
             vpn: interfaces.keys.contains { $0.hasPrefix("utun") || $0.hasPrefix("ipsec") || $0.hasPrefix("ppp") },
             localIP: primary.flatMap { interfaces[$0] } ?? interfaces.first { $0.key.hasPrefix("en") }?.value,
             download: download.rate(value: counters.received, time: now).rounded(),
@@ -162,8 +182,8 @@ final class SystemCollector {
         )
     }
 
-    private static func connectionType(_ path: NWPath?) -> String {
-        guard let path, path.status == .satisfied else { return "none" }
+    private static func connectionType(_ path: NWPath) -> String {
+        guard path.status == .satisfied else { return "none" }
         if path.usesInterfaceType(.wifi) { return "wifi" }
         if path.usesInterfaceType(.wiredEthernet) { return "ethernet" }
         if path.usesInterfaceType(.cellular) { return "cellular" }
@@ -227,8 +247,19 @@ final class SystemCollector {
     // MARK: - Disco
 
     private func disk(now: TimeInterval) -> DiskMetrics {
-        let root = Self.volume(URL(fileURLWithPath: "/"))
+        let (root, volumes) = volumeSpace(now: now)
         let io = Self.diskIO()
+        return DiskMetrics(
+            total: root?.total ?? 0, free: root?.free ?? 0, used: (root?.total ?? 0) &- (root?.free ?? 0),
+            read: diskRead.rate(value: io.read, time: now).rounded(),
+            write: diskWrite.rate(value: io.write, time: now).rounded(),
+            volumes: volumes
+        )
+    }
+
+    private func volumeSpace(now: TimeInterval) -> (root: VolumeMetrics?, volumes: [VolumeMetrics]) {
+        if let space, now - space.at < Self.spaceInterval { return (space.root, space.volumes) }
+        let root = Self.volume(URL(fileURLWithPath: "/"))
         let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsLocalKey, .volumeIsBrowsableKey,
                                       .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
                                       .volumeAvailableCapacityKey]
@@ -238,12 +269,8 @@ final class SystemCollector {
                       values.volumeIsLocal == true, values.volumeIsBrowsable == true else { return nil }
                 return Self.volume(url)
             }
-        return DiskMetrics(
-            total: root?.total ?? 0, free: root?.free ?? 0, used: (root?.total ?? 0) &- (root?.free ?? 0),
-            read: diskRead.rate(value: io.read, time: now).rounded(),
-            write: diskWrite.rate(value: io.write, time: now).rounded(),
-            volumes: volumes
-        )
+        space = (root, volumes, now)
+        return (root, volumes)
     }
 
     private static func volume(_ url: URL) -> VolumeMetrics? {
@@ -282,9 +309,8 @@ final class SystemCollector {
 
     // MARK: - Sistema
 
-    private func systemInfo() -> SystemInfoMetrics {
+    private func systemInfo(dark: Bool) -> SystemInfoMetrics {
         let boot = Sysctl.bootTime() ?? Date().addingTimeInterval(-ProcessInfo.processInfo.systemUptime)
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return SystemInfoMetrics(
             hostname: staticInfo.hostname, osVersion: staticInfo.osVersion, model: staticInfo.model, chip: staticInfo.chip,
             uptime: Int(Date().timeIntervalSince(boot)), bootTime: ISO8601DateFormatter().string(from: boot),
@@ -312,17 +338,21 @@ final class SystemCollector {
     /// continua mostrando (e reabrindo) o app em que você estava.
     private var lastFront: NSRunningApplication?
 
-    private func activity() -> ActivityMetrics {
+    private func frontApp() -> NSRunningApplication? {
         var front = NSWorkspace.shared.frontmostApplication
         if let app = front, app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
             front = lastFront?.isTerminated == false ? lastFront : nil
         } else {
             lastFront = front
         }
+        return front
+    }
+
+    private func activity(_ main: MainReading) -> ActivityMetrics {
         let anyInput = CGEventType(rawValue: ~0)!
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         let audio = AudioOutput.read()
-        return ActivityMetrics(frontApp: front?.localizedName, frontAppId: front?.bundleIdentifier,
+        return ActivityMetrics(frontApp: main.frontApp, frontAppId: main.frontAppId,
                                idle: Int(idle), volume: audio.volume, muted: audio.muted)
     }
 }

@@ -6,9 +6,9 @@ if CommandLine.arguments.contains("--dump-metrics") {
     _ = NSApplication.shared
     let collector = SystemCollector()
     let all = Set(MetricGroup.allCases)
-    _ = collector.collect(all)
+    _ = collector.collect(all, main: collector.readMain(all))
     RunLoop.main.run(until: Date().addingTimeInterval(2))
-    print(collector.collect(all).json())
+    print(collector.collect(all, main: collector.readMain(all)).json())
     exit(0)
 }
 
