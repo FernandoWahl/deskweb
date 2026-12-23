@@ -98,6 +98,26 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try BackupFile.decode(data), part)
     }
 
+    func testSaveChecksTheFile() throws {
+        let url = folder.appendingPathComponent("a.deskwebbackup")
+        try BackupFile.save(sample(), password: "senha comprida", to: url)
+        XCTAssertEqual(try BackupFile.decode(Data(contentsOf: url), password: "senha comprida").sections, sample().sections)
+        // Sem senha, com contas: falha antes de tocar no arquivo que já existe.
+        let before = try Data(contentsOf: url)
+        XCTAssertThrowsError(try BackupFile.save(sample(), password: nil, to: url))
+        XCTAssertEqual(try Data(contentsOf: url), before)
+    }
+
+    func testUndoCopyExpires() throws {
+        let undo = RestoreUndo(file: folder.appendingPathComponent("antes.deskwebbackup"))
+        XCTAssertFalse(try undo.purge())
+        try Data("x".utf8).write(to: undo.file)
+        XCTAssertFalse(try undo.purge(now: Date().addingTimeInterval(RestoreUndo.lifetime - 60)))
+        XCTAssertTrue(undo.exists)
+        XCTAssertTrue(try undo.purge(now: Date().addingTimeInterval(RestoreUndo.lifetime + 60)))
+        XCTAssertFalse(undo.exists)
+    }
+
     func testInvalidFiles() throws {
         for data in [Data(), Data("texto".utf8), Data("DWBK".utf8), try ZipArchive.write([.init(name: "a", data: Data())])] {
             XCTAssertThrowsError(try BackupFile.decode(data, password: "x")) { XCTAssertEqual($0 as? BackupError, .invalidFile) }

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Backup aberto pelo Finder antes de o app terminar de iniciar.
     private var pendingBackup: URL?
     private var isReady = false
+    private var undoTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         assert(SettingsPane.unlisted.isEmpty, "Seção fora do menu dos Ajustes: \(SettingsPane.unlisted)")
@@ -33,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.start()
         onboarding.showIfFirstRun() // antes do "O que há de novo", que grava a versão vista
         whatsNew.showIfUpdated()
+        BackupController.purgeUndo() // cópia do "Desfazer" com mais de 7 dias
+        undoTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in BackupController.purgeUndo() }
         manager.gallery.start()
         manager.agents.start()
         manager.ntfy.reload()

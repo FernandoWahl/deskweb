@@ -26,17 +26,46 @@ final class BackupController: ObservableObject {
     private var data = Data()
     /// Muda a cada arquivo aberto ou cancelado: a resposta de uma leitura antiga é ignorada.
     private var request = 0
+    private var undoObserver: NSObjectProtocol?
 
     init(manager: WallpaperManager) {
         self.manager = manager
-        canUndo = FileManager.default.fileExists(atPath: Self.undoFile.path)
+        canUndo = Self.undoCopy.exists
+        // Os Ajustes e a apresentação têm cada um o seu controlador: o que um faz com a cópia aparece no outro.
+        undoObserver = NotificationCenter.default.addObserver(forName: .deskwebUndoChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.canUndo = Self.undoCopy.exists
+        }
+    }
+
+    deinit {
+        if let undoObserver { NotificationCenter.default.removeObserver(undoObserver) }
     }
 
     static let contentType = UTType("me.fwahl.deskweb.backup") ?? UTType(filenameExtension: BackupFile.fileExtension) ?? .data
 
     /// Cópia do estado de antes da última restauração. Fica só neste Mac, como os próprios ajustes.
-    private static var undoFile: URL {
-        WidgetLibrary.defaultFolder.deletingLastPathComponent().appendingPathComponent("antes-da-restauracao.\(BackupFile.fileExtension)")
+    private static let undoCopy = RestoreUndo(
+        file: WidgetLibrary.defaultFolder.deletingLastPathComponent().appendingPathComponent("antes-da-restauracao.\(BackupFile.fileExtension)")
+    )
+
+    private static func undoChanged() { NotificationCenter.default.post(name: .deskwebUndoChanged, object: nil) }
+
+    /// Apaga a cópia vencida (o app chama ao abrir e de tempos em tempos).
+    static func purgeUndo() {
+        do {
+            if try undoCopy.purge() { undoChanged() }
+        } catch {
+            NSLog("DeskWeb: não foi possível apagar a cópia do Desfazer: \(error.localizedDescription)")
+        }
+    }
+
+    func deleteUndo() {
+        do {
+            try Self.undoCopy.delete()
+        } catch {
+            phase = .failed(String(localized: "Não foi possível apagar a cópia: \(error.localizedDescription)", bundle: .ui))
+        }
+        Self.undoChanged()
     }
 
     /// O que há neste Mac para guardar (contagens da lista).
@@ -61,7 +90,10 @@ final class BackupController: ObservableObject {
         }
         isCreating = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in // derivar a chave leva uma fração de segundo
-            let result = Result { try Self.write(BackupFile.encode(backup, password: password), to: url) }
+            let result = Result {
+                try BackupFile.save(backup, password: password, to: url)
+                Self.protect(url)
+            }
             DispatchQueue.main.async {
                 self?.isCreating = false
                 switch result {
@@ -83,6 +115,10 @@ final class BackupController: ObservableObject {
 
     private static func write(_ data: Data, to url: URL) throws {
         try data.write(to: url, options: .atomic)
+        protect(url)
+    }
+
+    private static func protect(_ url: URL) {
         // Só o dono lê. Em disco externo sem permissões (exFAT) isto pode falhar, e o arquivo já está salvo.
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
@@ -161,12 +197,12 @@ final class BackupController: ObservableObject {
             let before: Backup
             do {
                 before = try manager.currentBackup()
-                try Self.write(BackupFile.encode(before, password: nil, allowsPlainAccounts: true), to: Self.undoFile)
+                try Self.write(BackupFile.encode(before, password: nil, allowsPlainAccounts: true), to: Self.undoCopy.file)
             } catch {
                 phase = .failed(String(localized: "Não foi possível guardar o estado atual, então nada foi restaurado: \(error.localizedDescription)", bundle: .ui))
                 return
             }
-            canUndo = true
+            Self.undoChanged()
             do {
                 try manager.apply(wanted)
                 data = Data()
@@ -186,13 +222,13 @@ final class BackupController: ObservableObject {
     /// Volta ao estado de antes da última restauração.
     func undo() {
         do {
-            try manager.apply(BackupFile.decode(Data(contentsOf: Self.undoFile)))
-            try FileManager.default.removeItem(at: Self.undoFile)
+            try manager.apply(BackupFile.decode(Data(contentsOf: Self.undoCopy.file)))
+            try Self.undoCopy.delete()
             reset()
         } catch {
             phase = .failed(String(localized: "Não foi possível desfazer: \(error.localizedDescription)", bundle: .ui))
         }
-        canUndo = FileManager.default.fileExists(atPath: Self.undoFile.path)
+        Self.undoChanged()
     }
 }
 

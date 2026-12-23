@@ -200,9 +200,10 @@ private struct BackupRestoreView: View {
             if backup.canUndo {
                 Card {
                     HStack {
-                        Text("O DeskWeb guardou como tudo estava antes da última restauração.")
+                        Text("O DeskWeb guardou como tudo estava antes da última restauração. A cópia inclui as contas, sem senha, e é apagada sozinha depois de 7 dias.")
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
+                        Button("Apagar cópia") { backup.deleteUndo() }
                         Button("Desfazer restauração") { backup.undo() }
                     }
                     .padding(14)

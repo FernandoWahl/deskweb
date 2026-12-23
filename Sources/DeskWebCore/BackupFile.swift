@@ -58,6 +58,15 @@ public enum BackupFile {
         return header + sealed
     }
 
+    /// Grava e confere: abre de novo com a mesma senha antes de tocar no disco (um backup anterior com o mesmo nome
+    /// só é trocado por um que abre) e, depois, compara o que ficou no arquivo.
+    public static func save(_ backup: Backup, password: String?, to url: URL) throws {
+        let data = try encode(backup, password: password)
+        guard try decode(data, password: password).sections == backup.sections else { throw BackupError.invalidFile }
+        try data.write(to: url, options: .atomic)
+        guard try Data(contentsOf: url) == data else { throw BackupError.invalidFile }
+    }
+
     private static func entries(of backup: Backup) throws -> [ZipArchive.Entry] {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

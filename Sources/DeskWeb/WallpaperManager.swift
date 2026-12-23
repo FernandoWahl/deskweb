@@ -21,6 +21,8 @@ extension Notification.Name {
     static let deskwebPageChanged = Notification.Name("deskwebPageChanged")
     /// Um backup foi restaurado (ou desfeito): quem guarda cópia dos ajustes relê.
     static let deskwebBackupRestored = Notification.Name("deskwebBackupRestored")
+    /// A cópia do "Desfazer restauração" foi criada, usada ou apagada.
+    static let deskwebUndoChanged = Notification.Name("deskwebUndoChanged")
 }
 
 /// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
