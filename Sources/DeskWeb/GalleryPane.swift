@@ -110,6 +110,11 @@ struct GalleryPane: View {
             }
             .controlSize(.small)
             if !gallery.updates.isEmpty { updatesBanner }
+            if let bulk = gallery.bulk {
+                bulkProgress(bulk)
+            } else if !gallery.missing.isEmpty {
+                missingBanner
+            }
             if let message {
                 Label(message, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
@@ -146,6 +151,35 @@ struct GalleryPane: View {
         .padding(10)
         .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.orange.opacity(0.3)))
+    }
+
+    private var missingBanner: some View {
+        let count = gallery.missing.count
+        return HStack(spacing: 10) {
+            Image(systemName: "square.and.arrow.down.on.square").foregroundStyle(.secondary)
+            Text(count == 1
+                 ? String(localized: "1 widget da galeria ainda não está neste Mac.", bundle: .ui)
+                 : String(localized: "\(count) widgets da galeria ainda não estão neste Mac.", bundle: .ui))
+                .font(.callout)
+            Spacer()
+            Button("Baixar todos", action: installMissing)
+                .controlSize(.small)
+                .help("Baixa os widgets que faltam. Nenhum vai para as telas sozinho.")
+        }
+        .modifier(BulkBox())
+    }
+
+    private func bulkProgress(_ bulk: GalleryBulkInstall) -> some View {
+        HStack(spacing: 10) {
+            Text(String(localized: "Baixando widgets: \(bulk.processed) de \(bulk.total)", bundle: .ui))
+                .font(.callout)
+                .monospacedDigit()
+            ProgressView(value: Double(bulk.processed), total: Double(max(bulk.total, 1)))
+            Button("Cancelar") { gallery.cancelBulk() }
+                .controlSize(.small)
+                .disabled(bulk.cancelled)
+        }
+        .modifier(BulkBox())
     }
 
     @ViewBuilder private var gridContent: some View {
@@ -406,6 +440,25 @@ struct GalleryPane: View {
         run(entry) { gallery.install(entry, completion: $0) }
     }
 
+    private func installMissing() {
+        message = nil
+        gallery.installMissing { message = bulkMessage($0) }
+    }
+
+    private func bulkMessage(_ bulk: GalleryBulkInstall) -> String {
+        if let reason = bulk.stopReason {
+            return String(localized: "O download parou com \(bulk.installed) de \(bulk.total) widgets: \(reason)", bundle: .ui)
+        }
+        if !bulk.failed.isEmpty {
+            let names = bulk.failed.formatted(.list(type: .and))
+            return String(localized: "\(bulk.installed) de \(bulk.total) widgets baixados. Não foi possível baixar: \(names).", bundle: .ui)
+        }
+        if bulk.installed < bulk.total {
+            return String(localized: "Download cancelado: \(bulk.installed) de \(bulk.total) widgets baixados.", bundle: .ui)
+        }
+        return String(localized: "Todos os widgets da galeria estão neste Mac. Ponha nas telas em Widgets.", bundle: .ui)
+    }
+
     /// Arquivo editado pela pessoa: pergunta antes de sobrescrever.
     private func update(_ entry: GalleryEntry) {
         if gallery.status(entry).isEdited {
@@ -428,6 +481,16 @@ struct GalleryPane: View {
                 message = String(localized: "Não foi possível instalar \(entry.name): \(GalleryService.describe(error))", bundle: .ui)
             }
         }
+    }
+}
+
+/// Caixa neutra de "Baixar todos" e do andamento.
+private struct BulkBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(10)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
     }
 }
 

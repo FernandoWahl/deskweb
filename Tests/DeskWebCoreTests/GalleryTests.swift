@@ -95,4 +95,46 @@ final class GalleryTests: XCTestCase {
     func testSHA256() {
         XCTAssertEqual(GalleryPolicy.sha256(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
+
+    // MARK: Baixar todos
+
+    private func queue(_ ids: [String], installed: Set<String> = []) -> GalleryBulkInstall {
+        GalleryBulkInstall(entries: ids.map { entry($0, name: $0) }) {
+            installed.contains($0.id) ? .installed(edited: true) : .notInstalled
+        }
+    }
+
+    func testBulkSkipsInstalledAndGoesOnAfterAFailure() {
+        var bulk = queue(["a", "b", "c"], installed: ["b"])
+        XCTAssertEqual(bulk.total, 2)
+        XCTAssertEqual(bulk.next()?.id, "a")
+        bulk.failed(entry("a", name: "a"))
+        XCTAssertEqual(bulk.next()?.id, "c")
+        bulk.succeeded()
+        XCTAssertNil(bulk.next())
+        XCTAssertEqual(bulk.failed, ["a"])
+        XCTAssertEqual(bulk.installed, 1)
+        XCTAssertEqual(bulk.processed, 2)
+    }
+
+    func testBulkStopsWhenCancelledOrOffline() {
+        var cancelled = queue(["a", "b"])
+        _ = cancelled.next()
+        cancelled.cancel()
+        cancelled.succeeded() // o que estava baixando termina
+        XCTAssertNil(cancelled.next())
+        XCTAssertEqual(cancelled.installed, 1)
+
+        var offline = queue(["a", "b"])
+        _ = offline.next()
+        offline.stop(reason: "sem conexão")
+        XCTAssertNil(offline.next())
+        XCTAssertTrue(offline.isFinished)
+    }
+
+    func testBulkWithNothingMissingIsAlreadyFinished() {
+        var bulk = queue(["a"], installed: ["a"])
+        XCTAssertTrue(bulk.isFinished)
+        XCTAssertNil(bulk.next())
+    }
 }

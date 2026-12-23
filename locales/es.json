@@ -1269,5 +1269,14 @@
   "Tempo na mesa": "Tiempo en el escritorio",
   "Token de acesso (tk_…) ou usuário:senha. Vazio se o servidor não pede login.": "Token de acceso (tk_…) o usuario:contraseña. Vacío si el servidor no pide inicio de sesión.",
   "Tópicos": "Temas",
-  "ntfy.sh, o endereço do seu servidor ou um ntfy na sua rede (http://localhost:8080).": "ntfy.sh, la dirección de tu servidor o un ntfy en tu red (http://localhost:8080)."
+  "ntfy.sh, o endereço do seu servidor ou um ntfy na sua rede (http://localhost:8080).": "ntfy.sh, la dirección de tu servidor o un ntfy en tu red (http://localhost:8080).",
+  "%lld de %lld widgets baixados. Não foi possível baixar: %@.": "%lld de %lld widgets descargados. No se pudo descargar: %@.",
+  "%lld widgets da galeria ainda não estão neste Mac.": "%lld widgets de la galería aún no están en este Mac.",
+  "1 widget da galeria ainda não está neste Mac.": "1 widget de la galería aún no está en este Mac.",
+  "Baixa os widgets que faltam. Nenhum vai para as telas sozinho.": "Descarga los widgets que faltan. Ninguno se añade solo a las pantallas.",
+  "Baixando widgets: %lld de %lld": "Descargando widgets: %lld de %lld",
+  "Baixar todos": "Descargar todos",
+  "Download cancelado: %lld de %lld widgets baixados.": "Descarga cancelada: %lld de %lld widgets descargados.",
+  "O download parou com %lld de %lld widgets: %@": "La descarga se detuvo en %lld de %lld widgets: %@",
+  "Todos os widgets da galeria estão neste Mac. Ponha nas telas em Widgets.": "Todos los widgets de la galería están en este Mac. Añádelos a las pantallas en Widgets."
 }

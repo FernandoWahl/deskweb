@@ -21,6 +21,9 @@ final class GalleryService: ObservableObject {
     /// Widgets baixando agora.
     @Published private(set) var busy: Set<String> = []
 
+    /// "Baixar todos" em andamento (nil = parado).
+    @Published private(set) var bulk: GalleryBulkInstall?
+
     let installs: GalleryInstalls
     private let library: WidgetLibrary
     private let defaults: UserDefaults
@@ -77,6 +80,7 @@ final class GalleryService: ObservableObject {
     func status(_ entry: GalleryEntry) -> GalleryStatus { statuses[entry.id] ?? .notInstalled }
     func entry(id: String) -> GalleryEntry? { entries.first { $0.id == id } }
     var updates: [GalleryEntry] { entries.filter { status($0).hasUpdate } }
+    var missing: [GalleryEntry] { entries.filter { !status($0).isInstalled } }
 
     /// O widget da galeria por trás de um arquivo da Biblioteca (nil = não veio da galeria).
     func origin(ofFile file: String) -> (install: GalleryInstall, entry: GalleryEntry?)? {
@@ -133,12 +137,54 @@ final class GalleryService: ObservableObject {
     /// o widget continua nas telas, no lugar e com as opções.
     func install(_ entry: GalleryEntry, completion: @escaping (Result<URL, Error>) -> Void = { _ in }) {
         guard !busy.contains(entry.id) else { return }
+        download(entry) { [weak self] result in
+            if case .success = result { self?.libraryChanged() }
+            completion(result)
+        }
+    }
+
+    /// Baixa todos os que faltam, um de cada vez. A Biblioteca recarrega uma vez só, no fim.
+    func installMissing(completion: @escaping (GalleryBulkInstall) -> Void) {
+        guard bulk == nil else { return }
+        bulk = GalleryBulkInstall(entries: entries, status: status)
+        installNext(completion: completion)
+    }
+
+    /// O que está baixando agora termina; os seguintes não começam.
+    func cancelBulk() { bulk?.cancel() }
+
+    private func installNext(completion: @escaping (GalleryBulkInstall) -> Void) {
+        guard let entry = bulk?.next() else {
+            guard let result = bulk else { return }
+            bulk = nil
+            if result.installed > 0 { libraryChanged() }
+            completion(result)
+            return
+        }
+        // Instalado pelo botão do cartão enquanto a fila andava.
+        guard !busy.contains(entry.id), !status(entry).isInstalled else {
+            bulk?.succeeded()
+            installNext(completion: completion)
+            return
+        }
+        download(entry) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success: self.bulk?.succeeded()
+            // Sem conexão, os outros também falhariam, cada um depois de 20 s de espera.
+            case .failure(let error as URLError): self.bulk?.stop(reason: Self.describe(error))
+            case .failure: self.bulk?.failed(entry)
+            }
+            self.installNext(completion: completion)
+        }
+    }
+
+    private func download(_ entry: GalleryEntry, completion: @escaping (Result<URL, Error>) -> Void) {
         busy.insert(entry.id)
         fetch(base.appendingPathComponent(entry.file)) { [weak self] result in
             guard let self else { return }
             self.busy.remove(entry.id)
             let written = result.flatMap { data in Result { try self.write(data, for: entry) } }
-            if case .success = written { self.libraryChanged() }
             self.recompute()
             completion(written)
         }

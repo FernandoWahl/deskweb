@@ -207,6 +207,35 @@ public enum GalleryPolicy {
     }
 }
 
+/// "Baixar todos": a fila dos widgets que faltam, um de cada vez, e o que já aconteceu com ela.
+public struct GalleryBulkInstall: Equatable {
+    public let total: Int
+    public private(set) var installed = 0
+    /// Nomes dos que não deram certo (a fila segue sem eles).
+    public private(set) var failed: [String] = []
+    /// Por que parou antes do fim (sem conexão, por exemplo).
+    public private(set) var stopReason: String?
+    public private(set) var cancelled = false
+    private var pending: [GalleryEntry]
+
+    /// Só entram os que não estão instalados: os outros (inclusive os editados pela pessoa) não são tocados.
+    public init(entries: [GalleryEntry], status: (GalleryEntry) -> GalleryStatus) {
+        pending = entries.filter { !status($0).isInstalled }
+        total = pending.count
+    }
+
+    public var processed: Int { installed + failed.count }
+    public var isFinished: Bool { pending.isEmpty || cancelled || stopReason != nil }
+
+    /// O próximo da fila (nil = acabou, foi cancelada ou parou).
+    public mutating func next() -> GalleryEntry? { isFinished ? nil : pending.removeFirst() }
+
+    public mutating func succeeded() { installed += 1 }
+    public mutating func failed(_ entry: GalleryEntry) { failed.append(entry.name) }
+    public mutating func stop(reason: String) { stopReason = reason }
+    public mutating func cancel() { cancelled = true }
+}
+
 /// Registro dos instalados, no UserDefaults do app (chave `galleryInstalls`).
 public final class GalleryInstalls {
     static let key = "galleryInstalls"
