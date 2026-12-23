@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import { FIELD_HOUSE_SCALE, FIELD_HOUSE_X, groundY, litByCpu } from './life'
 import { reduceMotion } from './recurring'
 import { mixHex } from './scene'
@@ -485,7 +486,7 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
           :stroke="night > 0.55 ? '#cfd8ee' : colors[2]"
           stroke-width="1.1"
           stroke-linecap="round"
-          @animationend="bi === 3 && dropFlock(fl.id)"
+          v-finished="() => bi === 3 && dropFlock(fl.id)"
         />
       </g>
     </template>
@@ -607,7 +608,7 @@ const id = Math.random().toString(36).slice(2, 8) // ids únicos de gradiente/re
       <rect x="0" :y="LAKE_SHORE" :width="BOX.width" height="2" fill="#e6f5ff" :fill-opacity="0.26 * (1 - night * 0.55)" />
       <slot name="mid" />
       <g v-for="r in ripples" :key="r.id" :transform="`translate(${r.x} ${r.y}) scale(${sx} 1)`">
-        <ellipse v-for="k in 3" :key="k" class="ripple" :style="{ animationDelay: `${(k - 1) * 0.35}s` }" rx="16" ry="3.5" fill="none" stroke="#ffffff" stroke-width="1" @animationend="k === 3 && dropRipple(r.id)" />
+        <ellipse v-for="k in 3" :key="k" class="ripple" :style="{ animationDelay: `${(k - 1) * 0.35}s` }" rx="16" ry="3.5" fill="none" stroke="#ffffff" stroke-width="1" v-finished="() => k === 3 && dropRipple(r.id)" />
       </g>
       <rect
         v-for="(g, i) in moonSparkles"

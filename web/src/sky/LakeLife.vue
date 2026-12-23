@@ -5,6 +5,7 @@
 //         nenúfares (primavera/verão) / folhas flutuando (outono), patos, cisne, barco a remo e garça.
 // `front`: peixe saltando com ondinhas, moldura de pedras e juncos/taboas nos cantos, libélulas (dia) e vaga-lumes (noite).
 import { computed, ref, watch } from 'vue'
+import { vFinished } from './finished'
 import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import { LAKE_SHORE } from './landscapes'
@@ -504,7 +505,7 @@ const fireflies = computed(() => {
           fill="none"
           stroke="#ffffff"
           stroke-width="0.8"
-          @animationend="k === 2 && (fish = null)"
+          v-finished="() => k === 2 && (fish = null)"
         />
       </g>
     </g>

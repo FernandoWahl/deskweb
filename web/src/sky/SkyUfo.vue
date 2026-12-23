@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import { UFO_CHECK_SECONDS, makeUfo, shouldSpawnUfo, type Ufo } from './life'
 import { useRecurring } from './recurring'
 import { recordUfoVisit } from './ufoTrace'
@@ -68,7 +69,7 @@ const style = computed(() => {
 
 <template>
   <div class="ufos" :class="{ paused }" aria-hidden="true">
-    <span v-if="ufo" :key="ufo.id" class="ufo" :style="style" @animationend.self="ufo = null">
+    <span v-if="ufo" :key="ufo.id" class="ufo" :style="style" v-finished="() => (ufo = null)">
       <span class="beam ufo-beam" :style="{ animationDuration: `${DURATION}s` }" />
       <span class="bob">
         <svg width="40" height="18" viewBox="0 0 58 26">

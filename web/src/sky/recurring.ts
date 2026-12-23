@@ -1,4 +1,5 @@
 import { onBeforeUnmount, watch, type Ref } from 'vue'
+import { haltPace, resumePace } from './pace'
 
 /** Classe no `<html>` quando o app pede movimento reduzido (Ajustes › Energia). */
 export const REDUCE_MOTION_CLASS = 'deskweb-reduce-motion'
@@ -25,9 +26,11 @@ export function useSmoothAnimation(
     if (el) el.setAttribute('data-rate', effective.toFixed(3))
     if (!anim) return
     if (effective <= 0) {
+      haltPace(anim)
       if (anim.playState !== 'paused') anim.pause()
       return
     }
+    resumePace(anim)
     if (typeof anim.updatePlaybackRate === 'function') anim.updatePlaybackRate(effective)
     else anim.playbackRate = effective
     if (anim.playState === 'paused') anim.play()

@@ -5,6 +5,7 @@
 // `mid`:  cabana de guarda-florestal com chaminé + fogueira (reagem à CPU), lanterna de agentes, cervo, urso raro e coruja em voo.
 // `front`: riacho da clareira, samambaias/cogumelos/pedras, coruja no galho, raposa e vaga-lumes (reagem à Rede).
 import { computed, ref, watch } from 'vue'
+import { vFinished } from './finished'
 import { gustLean } from './gust'
 import type { RareEventTrigger } from './debug'
 import {
@@ -435,7 +436,7 @@ const fireflies = computed(() => {
       :key="wolf.id"
       class="forest-wolf"
       :transform="`translate(${wolf.x} ${wolf.y}) scale(${sx} 1)`"
-      @animationend.self="wolf = null"
+      v-finished="() => (wolf = null)"
     >
       <path d="M-7 0 L-5.5 -6 L-2 -8 L3 -7.5 L5.5 -12.5 L8.5 -14.2 L7.6 -10.8 L5.5 -6 L6.2 0 L4.5 0 L3.8 -4.2 L-2.6 -4.2 L-3.6 0 Z" :fill="colors[1]" />
       <path d="M-6.5 -5.5 Q-10.5 -4.2 -11.5 -1.5" fill="none" :stroke="colors[1]" stroke-width="1.3" stroke-linecap="round" />

@@ -24,6 +24,7 @@ import { forcedMoonTime, moonPlacement, sunPlacement, tracePath, tracePoints } f
 import { blendFor, resolveColors } from './scene'
 import { contextNote, formatClock, formatDate, momentLabel } from './text'
 import MoonDisc from './MoonDisc.vue'
+import { useScenePace } from './pace'
 import { moonVisibility, moonlightLevel, moonlit } from './moonlight'
 import ShootingStars from './ShootingStars.vue'
 import SkyLandscape, { type Reflection, type StarGlint } from './SkyLandscape.vue'
@@ -148,6 +149,9 @@ function refreshSky() {
   sky.value = computeSky(skyTime.value, props.location)
 }
 const size = ref({ width: window.innerWidth, height: window.innerHeight })
+
+const sceneEl = ref<HTMLElement | null>(null)
+useScenePace(sceneEl)
 
 let lastSky = Date.now()
 let timer = 0
@@ -740,7 +744,7 @@ const at = (p: { x: number; y: number }) => ({ left: `${p.x}px`, top: `${p.y}px`
 </script>
 
 <template>
-  <div class="scene">
+  <div ref="sceneEl" class="scene">
     <div class="layer" :style="{ background: blend.base.sky }" />
     <div class="layer" :style="{ background: blend.top.sky, opacity: blend.weight }" />
 

@@ -233,6 +233,7 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 - Timers (`setInterval`, `setTimeout`) devem ser limpos em `onUnmounted`, porque o widget é desmontado ao editar o arquivo ou sair da tela.
 - O widget pode ser remontado a qualquer momento: ao recarregar a página, trocar de perfil ou voltar do repouso. Quem busca dados na internet deve guardar a última resposta em `localStorage` para não mostrar "carregando" de novo (veja o exemplo abaixo).
 - `fetch` funciona para APIs públicas com CORS liberado. Marque `"network": true`. Não ponha chaves de API secretas no arquivo.
+- Animação e CPU: prefira animar `transform` e `opacity` de elementos HTML, que saem quase de graça. Animar o que está dentro de um `<svg>` redesenha a cada quadro. Não ouça `animationstart`, `animationend` nem `animationiteration` (`@animationend`): um único ouvinte acorda a página inteira a cada volta de cada animação. Para saber que terminou, use `el.getAnimations()[0].onfinish`.
 - O widget roda na página do DeskWeb. Importe só arquivos de quem você confia, principalmente os que usam a internet.
 
 ## Exemplo com internet (cache, tempo limite e nova tentativa)

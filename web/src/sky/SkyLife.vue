@@ -4,6 +4,7 @@
 // e o OVNI, easter egg muito raro de qualquer paisagem à noite.
 import { computed, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import type { Landscape } from './landscapes'
 import { makeBurst, type Burst, type Moments, type Season } from './life'
 import { useRecurring } from './recurring'
@@ -257,7 +258,7 @@ const leaves = computed(() =>
       width="40"
       height="20"
       viewBox="-20 -10 40 20"
-      @animationend.self="eagle = null"
+      v-finished="() => (eagle = null)"
     >
       <g class="glide" :transform="eagle.toRight ? '' : 'scale(-1 1)'">
         <path d="M-18 -1 Q-9 -6 -2 -1 L0 1 L2 -1 Q9 -6 18 -1 Q9 -3 2 2 L0 4 L-2 2 Q-9 -3 -18 -1 Z" fill="#26283a" :opacity="0.85" />
@@ -272,7 +273,7 @@ const leaves = computed(() =>
       width="70"
       height="70"
       viewBox="-60 -35 70 70"
-      @animationend.self="birds = null"
+      v-finished="() => (birds = null)"
     >
       <g class="dodge" :class="{ gusted: gust }">
       <g :transform="birds.toRight ? '' : 'translate(-50 0) scale(-1 1)'" fill="none" stroke="#1d1a2e" stroke-width="1.4" stroke-linecap="round">
@@ -289,7 +290,7 @@ const leaves = computed(() =>
       width="68"
       height="40"
       viewBox="-56 -20 68 40"
-      @animationend.self="forestBirds = null"
+      v-finished="() => (forestBirds = null)"
     >
       <g class="dodge" :class="{ gusted: gust }">
       <g :transform="forestBirds.toRight ? '' : 'translate(-46 0) scale(-1 1)'" fill="none" stroke="#1d2722" stroke-width="1.35" stroke-linecap="round">
@@ -325,7 +326,7 @@ const leaves = computed(() =>
         :width="b.size"
         :height="b.size * 1.45"
         viewBox="-10 -12 20 29"
-        @animationend.self="balloonDone(i)"
+        v-finished="() => balloonDone(i)"
       >
         <g :opacity="1 - night * 0.55">
           <path d="M0 -12 C8 -12 10 -5 9 0 C8 4 4 7 2 9 L-2 9 C-4 7 -8 4 -9 0 C-10 -5 -8 -12 0 -12 Z" :fill="b.envelope" />
@@ -349,7 +350,7 @@ const leaves = computed(() =>
       width="80"
       height="46"
       viewBox="-66 -22 80 46"
-      @animationend.self="seagulls = null"
+      v-finished="() => (seagulls = null)"
     >
       <g :transform="seagulls.toRight ? '' : 'translate(-54 0) scale(-1 1)'" fill="none" stroke="#f2f6ff" stroke-width="1.5" stroke-linecap="round" :opacity="0.88 - night * 0.45">
         <path
@@ -363,7 +364,7 @@ const leaves = computed(() =>
     </svg>
 
     <div v-for="b in bursts" :key="b.id" class="burst" :style="{ left: `${b.x}px`, top: `${b.y}px`, '--r': `${b.radius}px`, '--c': b.color }">
-      <i v-for="(a, k) in b.sparks" :key="k" :style="{ '--a': `${a}deg` }" @animationend="k === 0 && doneBurst(b.id)" />
+      <i v-for="(a, k) in b.sparks" :key="k" :style="{ '--a': `${a}deg` }" v-finished="() => k === 0 && doneBurst(b.id)" />
     </div>
 
     <span

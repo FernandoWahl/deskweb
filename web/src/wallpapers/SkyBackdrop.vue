@@ -13,6 +13,7 @@ import { arcFor, makeStars } from '../sky/geometry'
 import { BOX } from '../sky/landscapes'
 import { agentActivity, momentsFor, networkTrafficLevel, seasonFor, type CityAgentState, type Season } from '../sky/life'
 import MoonDisc from '../sky/MoonDisc.vue'
+import { useScenePace } from '../sky/pace'
 import { moonVisibility } from '../sky/moonlight'
 import { moonPlacement, sunPlacement, tracePath } from '../sky/skypath'
 import { blendFor, mixHex, resolveColors } from '../sky/scene'
@@ -58,6 +59,9 @@ let clock = createClock(props.simulation)
 const now = ref(clock())
 const sky = shallowRef(computeSky(now.value, props.location))
 const size = ref({ width: window.innerWidth, height: window.innerHeight })
+
+const sceneEl = ref<HTMLElement | null>(null)
+useScenePace(sceneEl)
 
 let lastSky = Date.now()
 let timer = 0
@@ -216,7 +220,7 @@ function onLandClick(event: MouseEvent) {
 </script>
 
 <template>
-  <main class="sky-backdrop">
+  <main ref="sceneEl" class="sky-backdrop">
     <div class="sky-layer" :style="{ background: blend.base.sky }" />
     <div class="sky-layer" :style="{ background: blend.top.sky, opacity: blend.weight }" />
     <div v-if="colors.stars * veil > 0.01" class="stars" :class="{ paused }" :style="{ opacity: colors.stars * veil }" aria-hidden="true">

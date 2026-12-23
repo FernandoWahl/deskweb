@@ -4,6 +4,7 @@
 // quem anda (ovelhas, cervo, barco, patos) passa de vez em quando.
 // O SVG estica na largura da tela: `scale(sx 1)` desfaz isso para os bichos não ficarem largos.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { vFinished } from './finished'
 import { gustLean } from './gust'
 import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
@@ -301,8 +302,8 @@ watch(
     if (id) furrow.value = id
   },
 )
-const furrowDone = (e: AnimationEvent) => {
-  if (e.animationName.includes('furrow-fade')) furrow.value = null
+const furrowDone = (animationName: string) => {
+  if (animationName.includes('furrow-fade')) furrow.value = null
 }
 
 // Trem elevado na cidade (de dia e à noite), com parada na estação aérea e modo expresso para agentes.
@@ -1030,7 +1031,7 @@ const cars = computed(() => {
       animationDuration: `${tractor?.duration ?? TRACTOR_SECONDS}s, 25s`,
       animationDelay: `0s, ${tractor?.duration ?? TRACTOR_SECONDS}s`,
     }"
-    @animationend="furrowDone"
+    v-finished="furrowDone"
   />
   <g v-if="tractor" :key="`tr${tractor.id}`" :ref="(el) => play(el, tractor!, () => (tractor = null))" opacity="0">
     <g :transform="`translate(0 1) scale(${sx} 1)`">
@@ -1247,7 +1248,7 @@ const cars = computed(() => {
       </g>
 
       <g v-if="helicopter" :key="helicopter.id" :transform="`scale(${helicopter.x} 1)`">
-        <g class="city-helicopter" @animationend.self="helicopter = null">
+        <g class="city-helicopter" v-finished="() => (helicopter = null)">
           <!-- Facho de farol de pouso à noite -->
           <path v-if="night > 0.28" d="M5 -3 L19 7 L11 8 Z" fill="#fff5cf" :fill-opacity="Math.min(0.32, (night - 0.28) * 0.45)" />
           <!-- Esquis de pouso -->

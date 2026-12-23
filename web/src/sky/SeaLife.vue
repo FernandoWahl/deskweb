@@ -4,6 +4,7 @@
 // `mid` (bóia luminosa, pesqueiro noturno, golfinhos, baleia, submarino e navio fantasma na neblina),
 // `front` (bioluminescência nas ondas e espuma de arrebentação).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { vFinished } from './finished'
 import { mixHex } from './scene'
 import MusicNotes from './MusicNotes.vue'
 import type { Festive } from './holidays'
@@ -529,7 +530,7 @@ watch(
           :style="{ animationDelay: `${k * 0.42}s` }"
           d="M-8 0 Q-1 -5 7 -1 Q10 0 12 1.2 Q6 2.5 -4 1.5 L-9 3.6 L-7.5 1 L-10 -1.4 Z"
           :fill="mixHex(colors[1], '#7398b5', 0.45 * (1 - night * 0.6))"
-          @animationend="k === 2 && (dolphins = null)"
+          v-finished="() => k === 2 && (dolphins = null)"
         />
         <ellipse
           class="dolphin-ring"
@@ -548,7 +549,7 @@ watch(
     <!-- Baleia saltando com borrifo e respingos -->
     <g v-if="whale" :key="`wh${whale.id}`" class="sea-whale" :transform="`translate(${whale.x} ${whale.y}) scale(${sx} 1)`">
       <path class="whale-spout" d="M-18 0 Q-20 -18 -26 -24 M-18 0 Q-16 -18 -10 -24" fill="none" stroke="#eef6ff" stroke-width="1.2" stroke-linecap="round" />
-      <path class="whale" d="M-30 0 Q-10 -16 16 -7 Q26 -4 30 3 L22 2 Q0 8 -30 0 Z M-30 0 L-40 -9 L-36 0 L-41 7 Z" :fill="colors[0]" @animationend="whale = null" />
+      <path class="whale" d="M-30 0 Q-10 -16 16 -7 Q26 -4 30 3 L22 2 Q0 8 -30 0 Z M-30 0 L-40 -9 L-36 0 L-41 7 Z" :fill="colors[0]" v-finished="() => (whale = null)" />
       <g class="splash" :fill="night > 0.5 ? '#9fb0d8' : '#ffffff'">
         <circle v-for="k in 7" :key="k" :cx="(k - 4) * 6" :cy="-2 - (k % 3) * 3" r="1.6" />
       </g>
@@ -556,7 +557,7 @@ watch(
 
     <!-- Periscópio de submarino (easter egg muito raro) -->
     <g v-if="submarine" :key="`sb${submarine.id}`" class="sea-submarine" :transform="`translate(${submarine.x} ${submarine.y}) scale(${sx} 1)`">
-      <g class="sub-rise" @animationend.self="submarine = null">
+      <g class="sub-rise" v-finished="() => (submarine = null)">
         <rect x="-1.1" y="-12" width="2.2" height="14" rx="0.6" :fill="colors[2]" />
         <g class="sub-head">
           <rect x="-1.2" y="-13.4" width="4.4" height="2.2" rx="0.6" :fill="colors[2]" />

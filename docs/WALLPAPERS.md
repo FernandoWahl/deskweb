@@ -182,5 +182,6 @@ Motor de céu ao vivo e utilitários de cena:
 - **Sem `<script src>` ou imports externos**: o papel de parede deve ser autocontido num único arquivo `.wallpaper.vue`.
 - **Respeite `reducedMotion`**: quando `reducedMotion` for `true`, reduza ou pause animações contínuas.
 - **`context.calm`**: `true` durante uma reunião, quando o perfil pede "Menos movimento". Tire o que chama a atenção (clarões, eventos raros) e deixe o resto calmo.
+- **Animação e CPU**: prefira `transform` e `opacity` em elementos HTML. Dentro de um `<svg>`, cada animação redesenha tudo a cada quadro (as cenas de céu andam a 12 quadros por segundo por isso, em `web/src/sky/pace.ts`). Não ouça `animationstart`, `animationend` nem `animationiteration`, que encarecem a página inteira: use `el.getAnimations()[0].onfinish`.
 - **Limpe timers**: sempre limpe `setInterval` / `requestAnimationFrame` em `onBeforeUnmount`.
 - **Teste antes de publicar**: valide com `npm --prefix web test` (veja [`wallpapers/README.md`](../wallpapers/README.md)).

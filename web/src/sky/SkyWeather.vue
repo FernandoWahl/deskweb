@@ -3,8 +3,10 @@
 // e `air` na frente (neblina, chuva, garoa, granizo, neve, raios, vento e o ar tremendo no calor).
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { makeClouds, puffsPath } from './clouds'
+import { vFinished } from './finished'
 import { seeded } from './geometry'
 import { gustyWind, useGust } from './gust'
+import { setLoopDuration } from './pace'
 import { useRecurring } from './recurring'
 import type { WeatherScene } from './weather'
 
@@ -138,22 +140,21 @@ const rays = computed(() => {
 /** O sol de um lado acende esse lado das nuvens. */
 const lightSide = computed(() => (props.sun ? (props.sun.x < props.width / 2 ? -1 : 1) : 0))
 /**
- * Volta inteira na tela: mais rápida com vento. A duração da animação fica fixa (`CLOUD_BASE_LOOP`) e o vento
- * muda só a velocidade (`playbackRate`): trocar a duração de uma animação rodando faz o navegador recalcular
- * a posição, e as nuvens pulavam a cada atualização do clima.
+ * Volta inteira na tela: mais rápida com vento. No CSS a duração fica fixa (`CLOUD_BASE_LOOP`); o vento a troca
+ * por `setLoopDuration`, que mantém cada nuvem onde está. Não use `playbackRate`: custa CPU a cada quadro.
  */
 const CLOUD_BASE_LOOP = 480
 const cloudLoop = computed(() => Math.round(420 / (0.4 + props.scene.wind * 3)))
-const cloudRate = computed(() => CLOUD_BASE_LOOP / cloudLoop.value)
 const cloudEls = ref<HTMLElement[]>([])
-function applyCloudRate() {
+function applyCloudLoop() {
   for (const el of cloudEls.value) {
+    const own = Number(el.dataset.speed) || 1
     // `getAnimations` não existe em ambientes de teste antigos; aí fica a velocidade base.
-    for (const animation of el.getAnimations?.() ?? []) animation.updatePlaybackRate(cloudRate.value)
+    for (const animation of el.getAnimations?.() ?? []) setLoopDuration(animation, (cloudLoop.value * 1000) / own)
   }
 }
-onMounted(applyCloudRate)
-watch([cloudRate, () => clouds.value.length], () => nextTick(applyCloudRate))
+onMounted(applyCloudLoop)
+watch([cloudLoop, () => clouds.value.length], () => nextTick(applyCloudLoop))
 
 // ——— Arco-íris: do lado oposto ao sol, mais alto com o sol mais baixo ———
 const rainbow = computed(() => {
@@ -277,6 +278,7 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
       :key="i"
       ref="cloudEls"
       class="cloud"
+      :data-speed="c.speed"
       :style="{
         top: `${c.top}%`,
         opacity: 0.62 + c.depth * 0.38,
@@ -356,7 +358,7 @@ const windLeaves = Array.from({ length: 9 }, (_, i) => ({ top: 45 + ((i * 29) % 
     </div>
 
     <template v-if="flash">
-      <div :key="`f${flash.id}`" class="layer flash" @animationend="flash = null" />
+      <div :key="`f${flash.id}`" class="layer flash" v-finished="() => (flash = null)" />
       <svg :key="`b${flash.id}`" class="layer bolt" :viewBox="`0 0 ${width} ${height}`">
         <path :d="flash.bolt" fill="none" stroke="#f4f6ff" stroke-width="2.2" stroke-linejoin="round" />
         <path :d="flash.bolt" fill="none" stroke="#b9c6ff" stroke-width="8" stroke-opacity="0.35" stroke-linejoin="round" />

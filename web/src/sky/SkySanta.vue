@@ -3,6 +3,7 @@
 // meia-noite, passa com certeza, e de preferência pela frente da lua. O menu de debug chama na hora.
 import { computed, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import { SANTA_CHECK_SECONDS, shouldSpawnSanta, type Festive } from './holidays'
 import { useRecurring } from './recurring'
 
@@ -85,7 +86,7 @@ const style = computed(() => {
 
 <template>
   <div class="santas" :class="{ paused }" aria-hidden="true">
-    <span v-if="flight" :key="flight.id" class="santa" :style="style" @animationend.self="flight = null">
+    <span v-if="flight" :key="flight.id" class="santa" :style="style" v-finished="() => (flight = null)">
       <svg width="132" height="34" viewBox="0 0 132 34">
         <g fill="#1d1b2b">
           <!-- Renas: corpo, pernas em galope, chifres -->

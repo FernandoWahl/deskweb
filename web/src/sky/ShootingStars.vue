@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import { makeMeteor, makeShowerMeteor, nextMeteorDelay, type Meteor } from './meteors'
 import { useRecurring } from './recurring'
 
@@ -58,7 +59,7 @@ watch(
         '--travel': `${meteor.travel}px`,
         animationDuration: `${meteor.duration}s`,
       }"
-      @animationend="meteor = null"
+      v-finished="() => (meteor = null)"
     />
   </div>
 </template>

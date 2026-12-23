@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { RareEventTrigger } from './debug'
+import { vFinished } from './finished'
 import { makePlane, nextPlaneDelay, type Plane } from './meteors'
 import { useRecurring } from './recurring'
 
@@ -51,7 +52,7 @@ watch(
         '--to': plane.toRight ? `${width + 150}px` : '-150px',
         animationDuration: often ? '13s' : `${plane.duration}s`,
       }"
-      @animationend.self="plane = null"
+      v-finished="() => (plane = null)"
     >
       <template v-if="nightMode">
         <i class="beacon" />
