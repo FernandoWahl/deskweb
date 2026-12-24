@@ -7,6 +7,7 @@
   "size": { "default": [2, 1], "min": [1, 1], "max": [3, 2] },
   "options": {},
   "network": false,
+  "platform": "mac",
   "author": "Fernando Wahl",
   "github": "FernandoWahl"
 }

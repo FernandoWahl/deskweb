@@ -42,6 +42,8 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     /// Imagem de prévia dentro da pasta da galeria (opcional).
     public var preview: String?
     public var localized: [String: GalleryText]?
+    /// Só funciona neste sistema ("mac" ou "windows"); nil = funciona nos dois.
+    public var platform: String?
 
     public init(id: String, name: String, description: String, category: GalleryCategory, version: String, file: String,
                 icon: String, size: [Int], network: Bool = false, changes: String? = nil, author: String? = nil, github: String? = nil,
@@ -77,6 +79,7 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
         author = try c.decodeIfPresent(String.self, forKey: .author)
         github = try c.decodeIfPresent(String.self, forKey: .github)
         preview = try c.decodeIfPresent(String.self, forKey: .preview)
+        platform = try c.decodeIfPresent(String.self, forKey: .platform)
         // Tradução malformada não tira o widget da lista: só fica em português.
         localized = try? c.decodeIfPresent([String: GalleryText].self, forKey: .localized)
     }
@@ -116,7 +119,7 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     public var rows: Int { size.count > 1 ? size[1] : 1 }
 }
 
-/// O `index.json`: entradas inválidas ou com categoria desconhecida são puladas, não derrubam a lista.
+/// O `index.json`: entradas inválidas, de outro sistema ou com categoria desconhecida são puladas, não derrubam a lista.
 public struct GalleryIndex: Equatable {
     public var widgets: [GalleryEntry]
 
@@ -132,7 +135,7 @@ public struct GalleryIndex: Equatable {
         }
         let raw = try JSONDecoder().decode(Raw.self, from: data)
         var seen = Set<String>()
-        let entries = raw.widgets.compactMap(\.entry).filter { $0.isSafe && seen.insert($0.id).inserted }.map { entry -> GalleryEntry in
+        let entries = raw.widgets.compactMap(\.entry).filter { $0.isSafe && WidgetPlatform.runsHere($0.platform) && seen.insert($0.id).inserted }.map { entry -> GalleryEntry in
             var clean = entry
             clean.preview = GalleryEntry.safePreview(entry.preview)
             return clean

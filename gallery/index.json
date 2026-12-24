@@ -254,6 +254,7 @@
         1
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {
@@ -434,6 +435,7 @@
         1
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {
@@ -839,6 +841,7 @@
         3
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {

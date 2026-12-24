@@ -1452,5 +1452,8 @@
   "O que estiver marcado substitui o que há neste computador. Antes, o DeskWeb guarda uma cópia do estado atual, para você poder desfazer.": "Whatever is checked replaces what is on this computer. DeskWeb first keeps a copy of the current state so you can undo.",
   "O que você escolheu foi restaurado.": "What you chose has been restored.",
   "Ou abra um arquivo .deskwebbackup com dois cliques no Explorador.": "Or double-click a .deskwebbackup file in File Explorer.",
-  "Use pelo menos {n} caracteres.": "Use at least {n} characters."
+  "Use pelo menos {n} caracteres.": "Use at least {n} characters.",
+  "\"mac\" ou \"windows\" se o widget só funciona em um dos sistemas. Padrão \"all\": os dois.": "\"mac\" or \"windows\" if the widget only works on one system. Default \"all\": both.",
+  "Este widget só funciona no Mac": "This widget only works on Mac",
+  "Este widget só funciona no Windows": "This widget only works on Windows"
 }

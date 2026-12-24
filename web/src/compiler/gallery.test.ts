@@ -11,7 +11,7 @@ import { defaultOptions } from './manifest'
 
 const GALLERY = join(__dirname, '../../../gallery')
 const index = JSON.parse(readFileSync(join(GALLERY, 'index.json'), 'utf8')) as {
-  widgets: { id: string; name: string; description: string; category: string; version: string; file: string; icon: string; size: number[]; network: boolean }[]
+  widgets: { id: string; name: string; description: string; category: string; version: string; file: string; icon: string; size: number[]; network: boolean; platform?: string }[]
 }
 const files = readdirSync(GALLERY).filter((f) => f.endsWith('.widget.vue'))
 
@@ -60,6 +60,7 @@ describe('galeria', () => {
     expect(widget.manifest.icon).toBe(entry.icon)
     expect([widget.manifest.size.default.w, widget.manifest.size.default.h]).toEqual(entry.size)
     expect(widget.manifest.network).toBe(entry.network)
+    expect(widget.manifest.platform).toBe(entry.platform)
     const component = new Function('Vue', widget.code)(Vue)
     for (const { w: cols, h: rows } of [widget.manifest.size.min, widget.manifest.size.default, widget.manifest.size.max]) {
       for (const data of [{ system, context }, { system: {}, context: null }]) {

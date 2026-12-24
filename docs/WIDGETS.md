@@ -72,6 +72,7 @@ Contém um JSON com a configuração. O app lê este bloco para listar o widget,
 | `size.min` / `size.max` | Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão `[1, 1]` e `[12, 12]`. |
 | `options` | Objeto `{ "chave": { "type": ... } }` com os campos de Opções… (abaixo). |
 | `network` | `true` se o widget acessa a internet. Ao importar, o app avisa. Padrão `false`. |
+| `platform` | `"mac"` ou `"windows"` se o widget só funciona em um dos sistemas, por usar um dado ou app que não existe no outro. Padrão `"all"`: os dois. No sistema errado ele não aparece na galeria e, se já estiver numa tela, mostra um aviso no lugar. |
 | `author` | Quem fez o widget (até 60 caracteres). Aparece na Biblioteca e em Opções…. |
 | `github` | Usuário do GitHub de quem fez, como `"FernandoWahl"` (aceita `"@nome"` e o endereço do perfil). Vira um link para o perfil. |
 | `open` | O que um clique no widget abre, no modo interação (0.29): um link (`https:`, `mailto:`, `x-apple.systempreferences:...`) ou um app pelo id, como `"app:com.apple.ActivityMonitor"`. Cliques em links, botões e campos do próprio widget não contam. |
