@@ -139,10 +139,13 @@ fn groups(value: &Value) -> Vec<MetricGroup> {
 
 /// Ajustes › Monitoramento.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MetricSettings {
     /// Segundos entre as leituras.
     pub interval: u64,
     pub groups: Vec<MetricGroup>,
+    /// "Tocando agora": desligado até a pessoa ligar, porque é pessoal.
+    pub now_playing: bool,
 }
 
 impl MetricSettings {
@@ -150,7 +153,11 @@ impl MetricSettings {
 
     fn from_value(value: &Value) -> Self {
         let interval = value["interval"].as_f64().map(|i| i as u64).filter(|i| Self::INTERVALS.contains(i));
-        Self { interval: interval.unwrap_or(2), groups: groups(&value["groups"]) }
+        Self {
+            interval: interval.unwrap_or(2),
+            groups: groups(&value["groups"]),
+            now_playing: read(value, "nowPlaying").unwrap_or(false),
+        }
     }
 }
 
@@ -357,7 +364,7 @@ mod tests {
             "page": { "energy": { "battery": "always" } }
         });
         let value = Settings::from_value(&saved).to_value().unwrap();
-        assert_eq!(value["metrics"], json!({ "interval": 5, "groups": ["cpu", "disk"] }));
+        assert_eq!(value["metrics"], json!({ "interval": 5, "groups": ["cpu", "disk"], "nowPlaying": false }));
         assert_eq!(value["page"]["energy"]["battery"], "always");
         assert_eq!(value["page"]["energy"]["pauseWhenCovered"], true);
         assert_eq!(Settings::from_value(&json!({ "metrics": { "interval": 3 } })).metrics.interval, 2);

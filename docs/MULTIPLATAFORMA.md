@@ -220,7 +220,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 3. Aviso de versão nova e "O que há de novo" (prontos). Só conta o release que traz o instalador do Windows.
 4. Tela de bloqueio: foto do papel de parede da tela principal (pronta).
 5. Mesas virtuais, órbita da ISS e o resto do Painel: GPU, uso, sinal do Wi-Fi e Docker (pronto).
-6. Tocando agora e agentes de IA.
+6. Tocando agora (pronto). Agentes de IA vão junto com a API local, porque chegam por ela.
 7. API local e MCP.
 8. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
 9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.

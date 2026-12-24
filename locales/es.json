@@ -1408,5 +1408,8 @@
   "Realça CPU alta, bateria baixa e containers com healthcheck falhando.": "Destaca CPU alta, batería baja y contenedores con el healthcheck fallando.",
   "Executável do app em primeiro plano": "Ejecutable de la app en primer plano",
   "Mesa: área de trabalho virtual em uso": "Mesa: escritorio virtual en uso",
-  "Total de mesas": "Total de mesas"
+  "Total de mesas": "Total de mesas",
+  "agora: {title} — {who} ({state})": "ahora: {title} — {who} ({state})",
+  "Música ou vídeo de qualquer app (Spotify, YouTube no navegador, Media Player…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.": "Música o vídeo de cualquier app (Spotify, YouTube en el navegador, Reproductor multimedia…), con carátula, minutaje y los controles de reproducir, pausar, avanzar e ir a un punto.",
+  "Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.": "Va solo a la página predeterminada, en window.deskweb.nowPlaying: las páginas por URL no lo reciben. DeskWeb lee los mismos controles multimedia que Windows muestra junto al volumen."
 }

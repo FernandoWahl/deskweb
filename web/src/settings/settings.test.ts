@@ -100,7 +100,7 @@ describe('janela de ajustes', () => {
       energy: { pauseWhenCovered: true, battery: 'low', pauseOnLowPower: true, pauseWhenHot: true, motion: 'full', batteryMotion: 'reduced' },
       lockScreen: { enabled: false, interval: 5, refreshOnLock: true },
     },
-    metrics: { interval: 2, groups: ['cpu', 'docker'] },
+    metrics: { interval: 2, groups: ['cpu', 'docker'], nowPlaying: false },
     defaultURL: null as string | null,
     urls: { antiga: 'site.com' } as Record<string, string>,
     screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
@@ -187,6 +187,24 @@ describe('janela de ajustes', () => {
     input.click()
     await vi.waitFor(() => expect(root.textContent).toContain('disco cheio'))
     expect(input.checked).toBe(true)
+  })
+
+  it('mostra o que está tocando depois de ligado', async () => {
+    const { root, click } = await open({
+      read_status: () => ({
+        enabled: true,
+        reason: null,
+        system: {},
+        nowPlaying: { latest: { title: 'Aquarela', artist: 'Toquinho', app: { name: 'Spotify' }, kind: 'music', playing: true, rate: 1 } },
+      }),
+    })
+    await click('Monitoramento')
+    expect(root.textContent).not.toContain('Aquarela')
+    root.querySelector<HTMLInputElement>('#now-playing')!.click()
+    await nextTick()
+    expect(root.textContent).toContain('Clique em Salvar para começar.')
+    await click('Salvar')
+    await vi.waitFor(() => expect(root.textContent).toContain('agora: Aquarela — Toquinho · Spotify (tocando)'))
   })
 
   it('liga a foto da tela de bloqueio só com um papel de parede que serve', async () => {

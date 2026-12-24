@@ -5,6 +5,8 @@ mod activity;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
+pub mod media;
+#[cfg(windows)]
 mod wifi;
 #[cfg(windows)]
 mod windows;
@@ -13,6 +15,8 @@ pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_imag
 
 #[cfg(not(windows))]
 mod preview;
+#[cfg(not(windows))]
+pub use preview::media;
 #[cfg(not(windows))]
 pub use preview::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, starts_with_system};
 

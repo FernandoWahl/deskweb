@@ -41,6 +41,16 @@ function set(ids: string[], on: boolean) {
   const others = metrics.value.groups.filter((g) => !ids.includes(g))
   metrics.value.groups = on ? [...others, ...ids] : others
 }
+
+const status = computed(() => props.model.status.value)
+/** O que está gravado; o interruptor é o rascunho. */
+const listening = computed(() => props.model.overview.value!.settings.metrics.nowPlaying && status.value?.enabled)
+const playing = computed(() => {
+  const now = status.value?.nowPlaying.latest
+  if (!now?.title) return t('agora: nada tocando')
+  const who = [now.artist, now.app?.name].filter(Boolean).join(' · ')
+  return t('agora: {title} — {who} ({state})', { title: now.title, who, state: now.playing ? t('tocando') : t('em pausa') })
+})
 const all = GROUPS.map((g) => g.id)
 </script>
 
@@ -75,6 +85,23 @@ const all = GROUPS.map((g) => g.id)
           <input :id="`group-${g.id}`" type="checkbox" role="switch" :checked="metrics.groups.includes(g.id)" @change="set([g.id], ($event.target as HTMLInputElement).checked)" />
         </div>
       </div>
+    </section>
+    <section>
+      <h3>{{ t('Tocando agora') }}</h3>
+      <div class="card list">
+        <div class="row group">
+          <span class="icon" aria-hidden="true">{{ '\uE768' }}</span>
+          <div class="label">
+            <label for="now-playing">{{ t('Tocando agora') }}</label>
+            <small>{{ t('Música ou vídeo de qualquer app (Spotify, YouTube no navegador, Media Player…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.') }}</small>
+            <small v-if="metrics.nowPlaying && !listening">{{ t('Clique em Salvar para começar.') }}</small>
+            <small v-else-if="listening && status?.nowPlaying.error" class="error">{{ status.nowPlaying.error }}</small>
+            <small v-else-if="listening" class="live">{{ playing }}</small>
+          </div>
+          <input id="now-playing" v-model="metrics.nowPlaying" type="checkbox" role="switch" />
+        </div>
+      </div>
+      <small class="note">{{ t('Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.') }}</small>
     </section>
   </div>
 </template>

@@ -58,3 +58,25 @@ pub fn set_lock_screen_image(_: &[u8]) -> Result<(), String> {
 pub fn capture(_: &tauri::WebviewWindow, _: std::time::Duration) -> Result<Vec<u8>, String> {
     Err("só no Windows".into())
 }
+
+pub mod media {
+    use deskweb_core::now_playing::{Command, NowPlaying};
+
+    pub struct Watcher;
+
+    impl Watcher {
+        pub fn new() -> Result<Self, &'static str> {
+            Err("só no Windows")
+        }
+
+        pub fn wait(&self) {}
+
+        pub fn read(&mut self) -> Result<Option<NowPlaying>, &'static str> {
+            Ok(None)
+        }
+    }
+
+    pub fn send(_: Command) -> Result<bool, &'static str> {
+        Err("só no Windows")
+    }
+}

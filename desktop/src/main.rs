@@ -6,6 +6,8 @@ mod interaction;
 mod layer;
 mod lock_screen;
 mod log;
+mod media;
+mod messages;
 mod native;
 mod navigation;
 mod settings_window;
@@ -91,6 +93,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         },
         move |shortcut| failed_log.write(&format!("{} não registrado: outro app pode estar usando", shortcut.display())),
     );
+    media::watch(Arc::clone(&engine), Arc::clone(&log));
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));
     Stage::new(app.handle().clone(), log, engine, lock_screen).watch();

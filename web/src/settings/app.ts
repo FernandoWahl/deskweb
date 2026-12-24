@@ -1,6 +1,6 @@
 // Conversa com o app do Windows (desktop/src/settings_window.rs).
 import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
-import type { DeskFormat, SystemSnapshot } from '../deskweb/types'
+import type { NowPlaying, DeskFormat, SystemSnapshot } from '../deskweb/types'
 
 export type OptionValues = Record<string, unknown>
 
@@ -39,7 +39,7 @@ export interface LockScreenStatus {
 export interface Settings {
   enabled: boolean
   page: { opacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy; lockScreen: LockScreenSettings }
-  metrics: { interval: number; groups: string[] }
+  metrics: { interval: number; groups: string[]; nowPlaying: boolean }
   /** Usada por toda tela sem URL própria; sem ela, a página padrão. */
   defaultURL: string | null
   /** URL própria, pelo id da tela. */
@@ -80,6 +80,8 @@ export interface Status {
   enabled: boolean
   reason: { title: string; detail: string } | null
   system: SystemSnapshot
+  /** `error`: o Windows não deixou ler. */
+  nowPlaying: { latest?: NowPlaying | null; error?: string }
 }
 
 export interface City {

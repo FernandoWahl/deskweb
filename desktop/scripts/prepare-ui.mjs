@@ -10,7 +10,7 @@ const ui = join(root, 'desktop', 'ui')
 
 runInThisContext(readFileSync(join(root, 'web/dist-compiler/widget-compiler.js'), 'utf8'))
 
-// Os papéis de parede são os mesmos do Mac. Aqui só muda o que cita o Mac ou depende do que o Windows ainda não tem.
+// Os papéis de parede são os mesmos do Mac. Aqui só muda o texto que cita o Mac.
 const TEXTS = {
   'Painel do Mac': 'Painel do sistema',
   'Mostrar dados do Mac': 'Mostrar dados do computador',
@@ -21,7 +21,6 @@ const TEXTS = {
   'Seguir o macOS': 'Seguir o Windows',
   'Realça CPU alta, Mac quente, pressão de memória, bateria baixa e containers com healthcheck falhando.': 'Realça CPU alta, bateria baixa e containers com healthcheck falhando.',
 }
-const MISSING_CHOICES = { groups: ['music'] }
 const used = new Set()
 
 function text(value) {
@@ -34,12 +33,7 @@ function forWindows(manifest) {
   const options = Object.entries(manifest.options).map(([key, option]) => {
     const adapted = { ...option, label: text(option.label) }
     if (option.help) adapted.help = text(option.help)
-    if (option.choices) {
-      const missing = MISSING_CHOICES[key] ?? []
-      adapted.choices = option.choices.filter((c) => !missing.includes(c.value)).map((c) => ({ ...c, label: text(c.label) }))
-      if (Array.isArray(option.default)) adapted.default = option.default.filter((v) => !missing.includes(v))
-      else if (missing.includes(option.default)) throw new Error(`${manifest.name}: falta um padrão de ${key} para o Windows`)
-    }
+    if (option.choices) adapted.choices = option.choices.map((c) => ({ ...c, label: text(c.label) }))
     return [key, adapted]
   })
   return { ...manifest, name: text(manifest.name), description: text(manifest.description), options: Object.fromEntries(options) }

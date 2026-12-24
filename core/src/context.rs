@@ -2,6 +2,7 @@
 
 use crate::catalog::{PageWallpaper, Wallpaper};
 use crate::format::ResolvedFormat;
+use crate::now_playing::NowPlaying;
 use crate::open_meteo::Weather;
 use crate::platform::{Platform, Space};
 use crate::satellite::Orbit;
@@ -32,11 +33,12 @@ pub struct Context {
     pub calm: bool,
     pub weather: Option<Weather>,
     pub wallpaper: Option<PageWallpaper>,
+    /// Só na página padrão, com a função ligada.
+    pub now_playing: Option<NowPlaying>,
     /// Ainda sem fonte no Windows.
     pub widgets: Option<()>,
     pub calendar: Option<()>,
     pub reminders: Option<()>,
-    pub now_playing: Option<()>,
     pub iss: Option<Orbit>,
 }
 

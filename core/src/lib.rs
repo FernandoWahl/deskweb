@@ -10,6 +10,7 @@ pub mod format;
 pub mod http;
 pub mod lock_screen;
 pub mod metrics;
+pub mod now_playing;
 pub mod open_meteo;
 pub mod platform;
 pub mod query;

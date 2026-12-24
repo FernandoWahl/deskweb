@@ -9,6 +9,7 @@ use deskweb_core::energy::{EnergyGate, PauseReason};
 use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::metrics::{Sampler, Snapshot};
+use deskweb_core::now_playing::NowPlaying;
 use deskweb_core::open_meteo;
 use deskweb_core::platform::{Platform, Power, Space};
 use deskweb_core::satellite::{self, IssService};
@@ -60,6 +61,8 @@ pub struct Engine {
     file: SettingsFile,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
+    /// O erro é o motivo de o Windows não deixar ler.
+    now_playing: Mutex<Result<Option<NowPlaying>, String>>,
     /// O contexto mudou e as páginas ainda não sabem.
     dirty: AtomicBool,
     reload: Mutex<Vec<Reload>>,
@@ -95,6 +98,7 @@ impl Engine {
                 interactive: false,
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
+            now_playing: Mutex::new(Ok(None)),
             dirty: AtomicBool::new(false),
             reload: Mutex::default(),
             wake: Default::default(),
@@ -221,7 +225,33 @@ impl Engine {
     pub fn status(&self) -> Value {
         let reason = self.pause_reason().map(|r| json!({ "title": r.title(), "detail": r.detail() }));
         self.sample_if_due();
-        json!({ "enabled": self.is_enabled(), "reason": reason, "system": self.snapshot() })
+        json!({ "enabled": self.is_enabled(), "reason": reason, "system": self.snapshot(), "nowPlaying": self.now_playing_summary() })
+    }
+
+    pub fn wants_now_playing(&self) -> bool {
+        let settings = &self.state.lock().unwrap().settings;
+        settings.enabled && settings.metrics.now_playing
+    }
+
+    pub fn set_now_playing(&self, playing: Result<Option<NowPlaying>, String>) {
+        let mut current = self.now_playing.lock().unwrap();
+        let same = match (&*current, &playing) {
+            (Ok(Some(before)), Ok(Some(after))) => before.continues_in(after),
+            (before, after) => before == after,
+        };
+        if !same {
+            *current = playing;
+            drop(current);
+            self.notify();
+        }
+    }
+
+    /// Sem a capa, que a janela de ajustes não mostra.
+    fn now_playing_summary(&self) -> Value {
+        match &*self.now_playing.lock().unwrap() {
+            Ok(playing) => json!({ "latest": playing.clone().map(|p| NowPlaying { artwork: None, ..p }) }),
+            Err(error) => json!({ "error": error }),
+        }
     }
 
     pub fn pause_reason(&self) -> Option<PauseReason> {
@@ -292,7 +322,10 @@ impl Engine {
             weather.code = code;
         }
         let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
-        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), ..context })
+        // Dado pessoal: uma página por URL não recebe.
+        let own_page = state.settings.pages.url(&context.screen.id).is_none();
+        let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
+        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), now_playing, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.

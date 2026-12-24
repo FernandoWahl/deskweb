@@ -6,6 +6,7 @@ use crate::interaction;
 use crate::layer::{self, Area, Host};
 use crate::lock_screen::LockScreen;
 use crate::log::Log;
+use crate::messages::{self, Desk};
 use crate::navigation;
 use crate::texts::t;
 use deskweb_core::context::Screen as PageScreen;
@@ -386,6 +387,12 @@ impl Stage {
         let menu_window = window.clone();
         let menu = move || crate::tray::popup(&app, &menu_window);
         let prepared = interaction::install(&window, menu).map_err(|e| e.to_string());
+        let listening = if matches!(page, Page::Default) {
+            let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log) };
+            messages::install(&window, desk).map_err(|e| e.to_string())
+        } else {
+            Ok(())
+        };
         let attached = host.attach(&window, screen.area, opacity, interactive);
         let opened = match &page {
             Page::Url(url) => self
@@ -399,6 +406,7 @@ impl Stage {
         keep(&mut self.placed.lock().unwrap(), placed);
         attached?;
         prepared?;
+        listening?;
         opened.map_err(|e| e.to_string())
     }
 

@@ -46,5 +46,34 @@
       if (!on) waiting.splice(0).forEach(function (frame) { request(frame.callback); });
     }
   });
+  // Só a página do app fala com ele (messages.rs), com o mesmo canal do Mac. Um site não ganha este objeto.
+  var app = window.chrome && window.chrome.webview;
+  if (app && location.hostname === 'tauri.localhost') {
+    window.webkit = { messageHandlers: { deskweb: { postMessage: function (message) { app.postMessage(JSON.stringify({ deskweb: message })); } } } };
+  }
+  var post = function (message) {
+    var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deskweb;
+    if (!handler) return false;
+    handler.postMessage(message);
+    return true;
+  };
+  // deskweb.open(url): abre um link no navegador.
+  Object.defineProperty(api, 'open', {
+    enumerable: false,
+    value: function (url) {
+      if (post({ type: 'open', url: String(url || '') })) return true;
+      window.open(String(url || ''), '_blank', 'noopener');
+      return false;
+    }
+  });
+  // deskweb.media(acao, posicao): controla o que está tocando (Ajustes › Monitoramento › Tocando agora).
+  Object.defineProperty(api, 'media', {
+    enumerable: false,
+    value: function (action, position) {
+      var message = { type: 'media', action: String(action || '') };
+      if (typeof position === 'number' && isFinite(position)) message.position = position;
+      return post(message);
+    }
+  });
   window.deskweb = api;
 })(__CONTEXT__, __SYSTEM__);
