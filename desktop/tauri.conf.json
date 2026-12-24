@@ -19,6 +19,7 @@
             "allow-read-status",
             "allow-preview-format",
             "allow-set-paused",
+            "allow-pin-interaction",
             "allow-start-with-system",
             "allow-find-city",
             "allow-open-place"

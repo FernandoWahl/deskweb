@@ -4,6 +4,9 @@
 //! - **Elevado** (Windows 11 24H2 em diante): `DefView` e `WorkerW` são filhos do `Progman`. A nossa janela
 //!   também vira filha dele, logo abaixo do `DefView` e acima do `WorkerW`, que tem o papel de parede.
 //! - **Clássico:** a nossa janela vira filha do `WorkerW` que fica atrás dos ícones.
+//!
+//! No modo interação, nos dois, ela vira irmã do `DefView` e sobe para a frente dele: cobre os ícones e recebe mouse e
+//! teclado, mas continua atrás de todas as janelas.
 
 use super::Area;
 use tauri::WebviewWindow;
@@ -27,18 +30,20 @@ use windows::Win32::System::RemoteDesktop::{
     WTSFreeMemory, WTSQuerySessionInformationW, WTSSessionInfoEx, WTSINFOEXW, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK,
 };
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SPLIT_ICONS_FROM_WALLPAPER: u32 = 0x052C;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Layout {
-    Raised { icons: HWND },
+    Raised,
     Classic,
 }
 
 pub struct Host {
     parent: HWND,
+    icons: HWND,
     layout: Layout,
 }
 
@@ -63,36 +68,42 @@ impl Host {
         if let Some(icons) = child(Some(progman), None, w!("SHELLDLL_DefView")) {
             let ex_style = unsafe { GetWindowLongPtrW(progman, GWL_EXSTYLE) } as u32;
             if ex_style & WS_EX_NOREDIRECTIONBITMAP.0 != 0 {
-                return Ok(Self { parent: progman, layout: Layout::Raised { icons } });
+                return Ok(Self { parent: progman, icons, layout: Layout::Raised });
             }
         }
-        classic_worker()
-            .or_else(|| child(Some(progman), None, w!("WorkerW")))
-            .map(|parent| Self { parent, layout: Layout::Classic })
+        if let Some((icons, worker)) = classic_worker() {
+            return Ok(Self { parent: worker, icons, layout: Layout::Classic });
+        }
+        let icons = child(Some(progman), None, w!("SHELLDLL_DefView"));
+        icons
+            .zip(child(Some(progman), None, w!("WorkerW")))
+            .map(|(icons, parent)| Self { parent, icons, layout: Layout::Classic })
             .ok_or_else(|| "nenhum WorkerW atrás dos ícones".into())
     }
 
     pub fn describe(&self) -> String {
         match self.layout {
-            Layout::Raised { .. } => format!("arranjo elevado, dentro do Progman {:?}", self.parent.0),
+            Layout::Raised => format!("arranjo elevado, dentro do Progman {:?}", self.parent.0),
             Layout::Classic => format!("arranjo clássico, dentro do WorkerW {:?}", self.parent.0),
         }
     }
 
     pub fn is_alive(&self) -> bool {
-        exists(self.parent)
-            && match self.layout {
-                Layout::Raised { icons } => exists(icons),
-                Layout::Classic => true,
-            }
+        exists(self.parent) && exists(self.icons)
     }
 
-    pub fn attach(&self, window: &WebviewWindow, area: Area, opacity: f64) -> Result<(), String> {
+    /// Atrás dos ícones ou, no modo interação, na frente deles.
+    pub fn attach(&self, window: &WebviewWindow, area: Area, opacity: f64, interactive: bool) -> Result<(), String> {
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-        self.attach_handle(hwnd, area, (opacity.clamp(0.0, 1.0) * 255.0).round() as u8).map_err(|e| e.to_string())
+        let alpha = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+        self.attach_handle(hwnd, area, alpha, interactive).map_err(|e| e.to_string())
     }
 
-    fn attach_handle(&self, hwnd: HWND, area: Area, alpha: u8) -> windows::core::Result<()> {
+    fn parent(&self, interactive: bool) -> HWND {
+        if interactive && let Ok(parent) = unsafe { GetParent(self.icons) } { parent } else { self.parent }
+    }
+
+    fn attach_handle(&self, hwnd: HWND, area: Area, alpha: u8, interactive: bool) -> windows::core::Result<()> {
         unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
             let frame = WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -102,20 +113,20 @@ impl Host {
             ex_style = (ex_style & !WS_EX_APPWINDOW.0) | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
             // O Progman elevado não tem superfície própria: a filha só aparece se for "layered". No clássico, só a
             // transparência precisa disso.
-            let layered = matches!(self.layout, Layout::Raised { .. }) || alpha < u8::MAX;
+            let layered = self.layout == Layout::Raised || alpha < u8::MAX;
             ex_style = if layered { ex_style | WS_EX_LAYERED.0 } else { ex_style & !WS_EX_LAYERED.0 };
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style as isize);
             if layered {
                 SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA)?;
             }
 
-            SetParent(hwnd, Some(self.parent))?;
+            let parent = self.parent(interactive);
+            if GetParent(hwnd).ok() != Some(parent) {
+                SetParent(hwnd, Some(parent))?;
+            }
 
-            let origin = self.to_parent(area)?;
-            let above = match self.layout {
-                Layout::Raised { icons } => icons,
-                Layout::Classic => HWND_TOP,
-            };
+            let origin = in_parent(parent, area)?;
+            let above = if self.layout == Layout::Raised && !interactive { self.icons } else { HWND_TOP };
             SetWindowPos(
                 hwnd,
                 Some(above),
@@ -132,15 +143,19 @@ impl Host {
         Ok(())
     }
 
-    /// A janela continua no lugar: no pai certo, abaixo dos ícones e acima do papel de parede.
-    pub fn holds(&self, window: &WebviewWindow) -> bool {
+    /// A janela continua no lugar: no pai certo e acima do papel de parede, abaixo dos ícones ou, no modo interação,
+    /// acima deles.
+    pub fn holds(&self, window: &WebviewWindow, interactive: bool) -> bool {
         let Ok(hwnd) = window.hwnd() else { return false };
-        if !exists(hwnd) || unsafe { GetParent(hwnd) }.ok() != Some(self.parent) {
+        if !exists(hwnd) || unsafe { GetParent(hwnd) }.ok() != Some(self.parent(interactive)) {
             return false;
         }
-        let Layout::Raised { icons } = self.layout else { return true };
+        if self.layout == Layout::Classic && !interactive {
+            return true;
+        }
+        let direction = if interactive { GW_HWNDPREV } else { GW_HWNDNEXT };
         let wallpaper = self.wallpaper();
-        let mut next = unsafe { GetWindow(icons, GW_HWNDNEXT) }.ok();
+        let mut next = unsafe { GetWindow(self.icons, direction) }.ok();
         while let Some(current) = next {
             if current == hwnd {
                 return true;
@@ -148,30 +163,64 @@ impl Host {
             if Some(current) == wallpaper {
                 return false;
             }
-            next = unsafe { GetWindow(current, GW_HWNDNEXT) }.ok();
+            next = unsafe { GetWindow(current, direction) }.ok();
         }
         false
     }
 
     fn wallpaper(&self) -> Option<HWND> {
         match self.layout {
-            Layout::Raised { .. } => child(Some(self.parent), None, w!("WorkerW")),
+            Layout::Raised => child(Some(self.parent), None, w!("WorkerW")),
             Layout::Classic => None,
         }
     }
 
-    /// Canto da área nas coordenadas do pai (com monitor à esquerda do principal, a tela começa em x negativo).
-    fn to_parent(&self, area: Area) -> windows::core::Result<POINT> {
-        let mut points = [POINT { x: area.x, y: area.y }];
-        unsafe {
-            // Zero também é resposta válida (pai em 0,0): só o código de erro diz se falhou.
-            SetLastError(WIN32_ERROR(0));
-            if MapWindowPoints(None, Some(self.parent), &mut points) == 0 {
-                GetLastError().ok()?;
+    /// Devolve o teclado aos ícones se ele estava na página: atrás deles, ela continuaria recebendo o que se digita.
+    /// O trabalho fica para a thread das janelas, a única que pode mudar o foco delas.
+    pub fn release_keyboard(&self, window: &WebviewWindow) -> Result<(), String> {
+        let icons = self.icons.0 as usize;
+        let page = window.hwnd().map_err(|e| e.to_string())?.0 as usize;
+        let release = move || unsafe {
+            let focus = GetFocus();
+            if !focus.is_invalid() && IsChild(HWND(page as _), focus).as_bool() {
+                // Falhar aqui só deixa o teclado onde estava, até o próximo clique.
+                let _ = SetFocus(Some(HWND(icons as _)));
             }
-        }
-        Ok(points[0])
+        };
+        window.run_on_main_thread(release).map_err(|e| e.to_string())
     }
+}
+
+/// Mostra um menu com o teclado fora da página, senão Esc e as setas iriam para ela. Só na thread das janelas.
+pub fn with_menu_keyboard<T>(window: &WebviewWindow, show: impl FnOnce() -> T) -> T {
+    let page = window.hwnd().ok();
+    unsafe {
+        // As janelas do WebView2 passam o foco adiante, até a página: quem segura o teclado é uma vazia, só do menu.
+        let style = WS_CHILD | WS_VISIBLE;
+        let holder = CreateWindowExW(WS_EX_NOPARENTNOTIFY, w!("STATIC"), None, style, 0, 0, 0, 0, page, None, None, None).ok();
+        if holder.is_some() {
+            let _ = SetFocus(holder);
+        }
+        let shown = show();
+        let _ = SetFocus(page);
+        if let Some(holder) = holder {
+            let _ = DestroyWindow(holder);
+        }
+        shown
+    }
+}
+
+/// Canto da área nas coordenadas do pai (com monitor à esquerda do principal, a tela começa em x negativo).
+fn in_parent(parent: HWND, area: Area) -> windows::core::Result<POINT> {
+    let mut points = [POINT { x: area.x, y: area.y }];
+    unsafe {
+        // Zero também é resposta válida (pai em 0,0): só o código de erro diz se falhou.
+        SetLastError(WIN32_ERROR(0));
+        if MapWindowPoints(None, Some(parent), &mut points) == 0 {
+            GetLastError().ok()?;
+        }
+    }
+    Ok(points[0])
 }
 
 fn exists(hwnd: HWND) -> bool {
@@ -182,19 +231,19 @@ fn child(parent: Option<HWND>, after: Option<HWND>, class: PCWSTR) -> Option<HWN
     unsafe { FindWindowExW(parent, after, class, None) }.ok()
 }
 
-/// `WorkerW` de nível superior logo atrás da janela que tem os ícones.
-fn classic_worker() -> Option<HWND> {
+/// Os ícones e o `WorkerW` de nível superior logo atrás da janela que os tem.
+fn classic_worker() -> Option<(HWND, HWND)> {
     unsafe extern "system" fn visit(top: HWND, found: LPARAM) -> BOOL {
-        if child(Some(top), None, w!("SHELLDLL_DefView")).is_some()
+        if let Some(icons) = child(Some(top), None, w!("SHELLDLL_DefView"))
             && let Some(worker) = child(None, Some(top), w!("WorkerW"))
         {
             // `found` é o Option logo abaixo, vivo durante toda a chamada de EnumWindows.
-            unsafe { *(found.0 as *mut Option<HWND>) = Some(worker) };
+            unsafe { *(found.0 as *mut Option<(HWND, HWND)>) = Some((icons, worker)) };
             return false.into();
         }
         true.into()
     }
-    let mut found: Option<HWND> = None;
+    let mut found: Option<(HWND, HWND)> = None;
     // Parar a busca no meio (achou) também volta como erro: vale o que foi encontrado.
     let _ = unsafe { EnumWindows(Some(visit), LPARAM(&mut found as *mut _ as isize)) };
     found

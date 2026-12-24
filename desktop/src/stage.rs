@@ -2,6 +2,7 @@
 
 use crate::bridge;
 use crate::engine::{Engine, Reload};
+use crate::interaction;
 use crate::layer::{self, Area, Host};
 use crate::log::Log;
 use crate::navigation;
@@ -65,6 +66,7 @@ struct Placed {
     index: usize,
     paused: bool,
     opacity: f64,
+    interactive: bool,
 }
 
 type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
@@ -140,7 +142,7 @@ impl Stage {
                     stage.sleep(locked);
                 }
                 if locked {
-                    std::thread::sleep(TICK);
+                    stage.engine.wait(TICK);
                     continue;
                 }
                 let outcome = stage.tick(&mut host, &mut waiting, &mut generation);
@@ -158,7 +160,7 @@ impl Stage {
                 }
                 stage.pause_pages(current.is_some());
                 stage.refresh_pages();
-                std::thread::sleep(TICK);
+                stage.engine.wait(TICK);
             }
         });
     }
@@ -245,6 +247,7 @@ impl Stage {
     /// Pausa todas as telas, ou só as cobertas por uma janela.
     fn pause_pages(&self, all: bool) {
         let (_, when_covered) = self.engine.page_and_energy();
+        let when_covered = when_covered && !self.engine.never_pauses();
         for placed in self.placed.lock().unwrap().iter_mut() {
             let paused = all || (when_covered && layer::is_covered(placed.screen.area));
             if !all && paused != placed.paused {
@@ -274,14 +277,23 @@ impl Stage {
 
     fn keep_in_place(&self, host: &Host) -> Result<(), String> {
         let (opacity, _) = self.engine.page_and_energy();
+        let interactive = self.engine.is_interactive();
         for placed in self.placed.lock().unwrap().iter_mut() {
-            let moved = !host.holds(&placed.window);
+            let switched = placed.interactive != interactive;
+            let moved = !switched && !host.holds(&placed.window, interactive);
             if moved {
                 self.log.write(&format!("tela {}: saiu do lugar, recolocando", placed.index));
             }
-            if moved || placed.opacity != opacity {
-                host.attach(&placed.window, placed.screen.area, opacity)?;
+            if moved || switched || placed.opacity != opacity {
+                host.attach(&placed.window, placed.screen.area, opacity, interactive)?;
                 placed.opacity = opacity;
+                placed.interactive = interactive;
+            }
+            if switched {
+                self.log.write(&format!("tela {}: modo interação {}", placed.index, if interactive { "ligado" } else { "desligado" }));
+                if !interactive {
+                    host.release_keyboard(&placed.window)?;
+                }
             }
         }
         Ok(())
@@ -354,7 +366,12 @@ impl Stage {
         let failed = Arc::new(AtomicBool::new(false));
         let window = self.open(&screen, index, &page, generation).map_err(|e| e.to_string())?;
         let (opacity, _) = self.engine.page_and_energy();
-        let attached = host.attach(&window, screen.area, opacity);
+        let interactive = self.engine.is_interactive();
+        let app = self.app.clone();
+        let menu_window = window.clone();
+        let menu = move || crate::tray::popup(&app, &menu_window);
+        let prepared = interaction::install(&window, menu).map_err(|e| e.to_string());
+        let attached = host.attach(&window, screen.area, opacity, interactive);
         let opened = match &page {
             Page::Url(url) => self
                 .for_page(url, &screen, index)
@@ -363,8 +380,10 @@ impl Stage {
             Page::Default | Page::Failed(..) => Ok(()),
         };
         // Guarda antes de conferir os erros, para a próxima tentativa fechar esta janela.
-        keep(&mut self.placed.lock().unwrap(), Placed { page, failed, window, screen, index, paused: false, opacity });
+        let placed = Placed { page, failed, window, screen, index, paused: false, opacity, interactive };
+        keep(&mut self.placed.lock().unwrap(), placed);
         attached?;
+        prepared?;
         opened.map_err(|e| e.to_string())
     }
 
@@ -409,13 +428,21 @@ impl Stage {
                 let log = Arc::clone(&self.log);
                 self.with_bridge(builder, screen, index)?
                     .initialization_script(include_str!("diagnostics.js"))
+                    // Um link clicado na página padrão abre no navegador em vez de trocar o papel de parede.
+                    .on_navigation(|url| {
+                        let stays = interaction::is_app_page(url);
+                        if !stays {
+                            interaction::open_externally(url);
+                        }
+                        stays
+                    })
                     .on_document_title_changed(move |_, title| {
                         if let Some(report) = title.strip_prefix("deskweb: ") {
                             log.write(&format!("tela {index}: {report}"));
                         }
                     })
             }
-            // Ninguém clica atrás dos ícones: janela nova ou download seria a página agindo sozinha.
+            // Janelas novas só vão para o navegador, e com clique (interaction.rs); downloads, nunca.
             Page::Url(_) => self
                 .with_bridge(builder, screen, index)?
                 .on_new_window(|_, _| NewWindowResponse::Deny)

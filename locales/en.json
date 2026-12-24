@@ -1389,5 +1389,7 @@
   "Economia de bateria ligada": "Battery saver on",
   "Identificador do monitor nesta porta": "Monitor identifier on this port",
   "Toda página aberta pelo DeskWeb recebe estes dados de duas formas: na URL, com o valor do momento do carregamento, e no JavaScript, ao vivo. Grupos de monitoramento desligados não são enviados.": "Every page opened by DeskWeb receives this data in two ways: in the URL, with the value at load time, and in JavaScript, live. Disabled monitoring groups are not sent.",
-  "Na URL: listas viram valores separados por vírgula, verdadeiro/falso viram 1/0. Listas de objetos (volumes) só no JavaScript. A query e o #fragmento originais são mantidos.": "In the URL: lists become comma-separated values, true/false become 1/0. Lists of objects (volumes) only in JavaScript. The original query and #fragment are kept."
+  "Na URL: listas viram valores separados por vírgula, verdadeiro/falso viram 1/0. Listas de objetos (volumes) só no JavaScript. A query e o #fragmento originais são mantidos.": "In the URL: lists become comma-separated values, true/false become 1/0. Lists of objects (volumes) only in JavaScript. The original query and #fragment are kept.",
+  "A página fica por cima dos ícones e recebe cliques o tempo todo, também depois de reabrir o app. O botão direito abre o menu do DeskWeb.": "The page stays above the icons and gets clicks all the time, even after reopening the app. Right-click opens the DeskWeb menu.",
+  "Ao ligar, a página cobre os ícones da área de trabalho. Os arquivos continuam na pasta Área de Trabalho.": "When on, the page covers the desktop icons. Your files stay in the Desktop folder."
 }

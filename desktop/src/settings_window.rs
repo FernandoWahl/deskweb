@@ -59,7 +59,7 @@ pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value) -> Result<
     if settings.pages.all().any(|text| parse_url(text).is_none()) {
         return Err(t(&engine.language(), "URL inválida").to_string());
     }
-    engine.change(|current| *current = Settings { enabled: current.enabled, ..settings })?;
+    engine.change(|current| *current = Settings { enabled: current.enabled, interaction_pinned: current.interaction_pinned, ..settings })?;
     overview(&engine)
 }
 
@@ -89,6 +89,13 @@ pub fn preview_format(engine: State<'_, Arc<Engine>>, formats: Value) -> Resolve
 pub fn set_paused(engine: State<'_, Arc<Engine>>, paused: bool) -> Value {
     engine.set_paused(paused);
     engine.status()
+}
+
+/// Vale na hora, sem esperar o Salvar.
+#[tauri::command]
+pub fn pin_interaction(engine: State<'_, Arc<Engine>>, on: bool) -> Result<bool, String> {
+    engine.change(|settings| settings.interaction_pinned = on)?;
+    Ok(engine.is_interaction_pinned())
 }
 
 #[tauri::command]

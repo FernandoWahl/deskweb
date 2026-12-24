@@ -1,6 +1,7 @@
 //! Liga o núcleo ao app: ajustes, clima e métricas. Uma leitura só, para todas as telas.
 
 use crate::log::Log;
+use crate::shortcuts::Shortcut;
 use deskweb_core::catalog::{Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
@@ -17,7 +18,8 @@ use deskweb_core::weather::{Cache, Coordinate, WeatherService};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 use tauri::Url;
 
 const WALLPAPERS: &str = include_str!("../ui/wallpapers.json");
@@ -38,6 +40,8 @@ struct State {
     gate: EnergyGate,
     /// Preferências do sistema já enviadas às páginas.
     system: (SystemFormat, bool),
+    /// Modo interação ligado pelo menu ou pelo atalho; vale até fechar o app.
+    interactive: bool,
 }
 
 struct Metrics {
@@ -57,6 +61,8 @@ pub struct Engine {
     /// O contexto mudou e as páginas ainda não sabem.
     dirty: AtomicBool,
     reload: Mutex<Vec<Reload>>,
+    /// Acorda quem espera em `wait`, para uma ação da pessoa aparecer na hora.
+    wake: (Mutex<bool>, Condvar),
     /// Telas ligadas agora, a principal primeiro.
     connected: Mutex<Vec<Screen>>,
     /// `DESKWEB_TEMPO=65`: troca a condição do tempo por um código WMO, para medir a CPU das cenas.
@@ -83,10 +89,12 @@ impl Engine {
                 weather: WeatherService::new(Cache::new(cache.join("weather.json"))),
                 gate: EnergyGate::default(),
                 system,
+                interactive: false,
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             dirty: AtomicBool::new(false),
             reload: Mutex::default(),
+            wake: Default::default(),
             connected: Mutex::default(),
             forced_code: std::env::var("DESKWEB_TEMPO").ok().and_then(|c| c.parse().ok()),
             first_run,
@@ -115,12 +123,56 @@ impl Engine {
     pub fn change(&self, edit: impl FnOnce(&mut Settings)) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
         edit(&mut state.settings);
+        state.interactive &= state.settings.enabled;
         self.follow_settings(&mut state);
-        self.dirty.store(true, Ordering::Release);
+        self.notify();
         self.file.save(&state.settings).map_err(|error| {
             self.log.write(&format!("ajustes não gravados: {error}"));
             error.to_string()
         })
+    }
+
+    /// Leva a mudança às páginas e à bandeja agora, sem esperar o próximo segundo.
+    fn notify(&self) {
+        self.dirty.store(true, Ordering::Release);
+        self.wake_up();
+    }
+
+    fn wake_up(&self) {
+        *self.wake.0.lock().unwrap() = true;
+        self.wake.1.notify_all();
+    }
+
+    /// Espera `time` ou até alguém mudar algo.
+    pub fn wait(&self, time: Duration) {
+        let (asked, signal) = &self.wake;
+        let (mut asked, _) = signal.wait_timeout_while(asked.lock().unwrap(), time, |asked| !*asked).unwrap();
+        *asked = false;
+    }
+
+    /// A página está na frente dos ícones e recebe mouse e teclado.
+    pub fn is_interactive(&self) -> bool {
+        let State { settings, interactive, .. } = &*self.state.lock().unwrap();
+        settings.enabled && (*interactive || settings.interaction_pinned)
+    }
+
+    pub fn is_interaction_pinned(&self) -> bool {
+        self.state.lock().unwrap().settings.interaction_pinned
+    }
+
+    /// Menu e atalho. Desativado ou sempre ligado, não há o que alternar.
+    pub fn toggle_interactive(&self) {
+        let mut state = self.state.lock().unwrap();
+        if state.settings.enabled && !state.settings.interaction_pinned {
+            state.interactive = !state.interactive;
+            drop(state);
+            self.notify();
+        }
+    }
+
+    /// Ligado pela pessoa, nada pausa enquanto ela usa a página; sempre ligado, as pausas continuam valendo.
+    pub fn never_pauses(&self) -> bool {
+        self.state.lock().unwrap().interactive
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -144,6 +196,11 @@ impl Engine {
             "format": self.preview_format(&settings.formats),
             "systemFormat": self.preview_format(&FormatSettings::default()),
             "wallpapers": wallpapers,
+            "interactionPinned": settings.interaction_pinned,
+            "shortcuts": {
+                "interactive": Shortcut::Interactive.display(),
+                "settings": Shortcut::Settings.display(),
+            },
             "connected": *self.connected.lock().unwrap(),
         }))
     }
@@ -161,8 +218,8 @@ impl Engine {
 
     pub fn pause_reason(&self) -> Option<PauseReason> {
         let power = self.platform.power();
-        let State { gate, settings, .. } = &mut *self.state.lock().unwrap();
-        gate.reason(&settings.energy, power.as_ref())
+        let State { gate, settings, interactive, .. } = &mut *self.state.lock().unwrap();
+        gate.reason(&settings.energy, power.as_ref()).filter(|_| !*interactive)
     }
 
     /// "Pausar agora" e "Retomar agora": valem até fechar o app.
@@ -170,7 +227,7 @@ impl Engine {
         let power = self.platform.power();
         let State { gate, settings, .. } = &mut *self.state.lock().unwrap();
         if paused { gate.pause() } else { gate.resume(&settings.energy, power.as_ref()) }
-        self.dirty.store(true, Ordering::Release);
+        self.notify();
     }
 
     pub fn page_and_energy(&self) -> (f64, bool) {
@@ -180,6 +237,7 @@ impl Engine {
 
     pub fn request_reload(&self, reload: Reload) {
         self.reload.lock().unwrap().push(reload);
+        self.wake_up();
     }
 
     pub fn take_reloads(&self) -> Vec<Reload> {
@@ -216,13 +274,15 @@ impl Engine {
     }
 
     pub fn context(&self, screen: Screen) -> serde_json::Result<Value> {
+        let interactive = self.is_interactive();
         let state = self.state.lock().unwrap();
         let wallpaper = self.active(&state.settings);
         let mut weather = state.weather.latest().cloned();
         if let (Some(weather), Some(code)) = (&mut weather, self.forced_code) {
             weather.code = code;
         }
-        serde_json::to_value(Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform))
+        let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
+        serde_json::to_value(Context { interactive, ..context })
     }
 
     pub fn snapshot(&self) -> Snapshot {

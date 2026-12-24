@@ -1,23 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { openPlace, startWithSystem } from './app'
+import { openPlace, pinInteraction, startWithSystem } from './app'
 import type { Model } from './model'
 import SettingRow from './SettingRow.vue'
 
 const props = defineProps<{ model: Model }>()
-const starts = ref(props.model.overview.value!.startsWithSystem)
-const error = ref('')
+const overview = computed(() => props.model.overview.value!)
+const errors = ref<Record<string, string>>({})
+const shortcuts = computed(() => [
+  [t('Modo interação'), overview.value.shortcuts.interactive],
+  [t('Abrir ajustes'), overview.value.shortcuts.settings],
+])
 
-async function setStart(event: Event) {
+/** Estas chaves valem na hora, sem Salvar. */
+async function flip(event: Event, field: 'startsWithSystem' | 'interactionPinned', apply: (on: boolean) => Promise<boolean>) {
   const input = event.target as HTMLInputElement
-  error.value = ''
+  errors.value[field] = ''
   try {
-    starts.value = await startWithSystem(input.checked)
+    overview.value[field] = await apply(input.checked)
   } catch (reason) {
-    error.value = t('Não deu certo: {error}', { error: String(reason) })
+    errors.value[field] = t('Não deu certo: {error}', { error: String(reason) })
   }
-  input.checked = starts.value
+  input.checked = overview.value[field]
 }
 </script>
 
@@ -25,17 +30,32 @@ async function setStart(event: Event) {
   <div class="about">
     <img :src="'icon.png'" alt="" width="72" height="72" />
     <h2>DeskWeb</h2>
-    <p>{{ t('Versão {version}', { version: model.overview.value!.version }) }} · {{ t('prévia para Windows') }}</p>
+    <p>{{ t('Versão {version}', { version: overview.version }) }} · {{ t('prévia para Windows') }}</p>
     <p>{{ t('Feito por') }} <button type="button" class="link" @click="openPlace('author')">Fernando Wahl</button></p>
     <section>
       <h3>{{ t('Geral') }}</h3>
       <div class="card list">
-        <SettingRow for="start" :title="t('Abrir ao iniciar sessão')" :help="error">
-          <input id="start" type="checkbox" role="switch" :checked="starts" @change="setStart" />
+        <SettingRow for="start" :title="t('Abrir ao iniciar sessão')" :help="errors.startsWithSystem">
+          <input id="start" type="checkbox" role="switch" :checked="overview.startsWithSystem" @change="flip($event, 'startsWithSystem', startWithSystem)" />
+        </SettingRow>
+        <SettingRow
+          for="pinned"
+          :title="t('Manter o modo interação sempre ligado')"
+          :help="errors.interactionPinned || (overview.interactionPinned
+            ? t('A página fica por cima dos ícones e recebe cliques o tempo todo, também depois de reabrir o app. O botão direito abre o menu do DeskWeb.')
+            : t('Ao ligar, a página cobre os ícones da área de trabalho. Os arquivos continuam na pasta Área de Trabalho.'))"
+        >
+          <input id="pinned" type="checkbox" role="switch" :checked="overview.interactionPinned" @change="flip($event, 'interactionPinned', pinInteraction)" />
         </SettingRow>
         <SettingRow :title="t('Registro')" :help="t('O que o app anotou, para investigar problemas.')">
           <button type="button" @click="openPlace('log')">{{ t('Abrir pasta') }}</button>
         </SettingRow>
+      </div>
+    </section>
+    <section>
+      <h3>{{ t('Atalhos') }}</h3>
+      <div class="card list">
+        <SettingRow v-for="[title, keys] in shortcuts" :key="title" :title="title!"><kbd>{{ keys }}</kbd></SettingRow>
       </div>
     </section>
     <button type="button" class="link" @click="openPlace('repository')">github.com/FernandoWahl/deskweb</button>
@@ -47,6 +67,7 @@ async function setStart(event: Event) {
 h2 { margin: 4px 0 0; font-size: 20px; }
 p { margin: 0; color: var(--dim); }
 section { width: 100%; max-width: 520px; margin: 16px 0; text-align: left; }
+kbd { padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; font: 13px Consolas, monospace; }
 .link { padding: 0; border: 0; background: none; color: var(--accent); }
 .link:hover { text-decoration: underline; }
 </style>

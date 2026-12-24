@@ -14,6 +14,7 @@ fn main() {
         "read_status",
         "preview_format",
         "set_paused",
+        "pin_interaction",
         "start_with_system",
         "find_city",
         "open_place",

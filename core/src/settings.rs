@@ -197,6 +197,8 @@ pub struct Settings {
     pub energy: EnergySettings,
     pub metrics: MetricSettings,
     pub pages: ScreenPages,
+    /// Modo interação sempre ligado, também depois de reabrir o app.
+    pub interaction_pinned: bool,
 }
 
 impl Default for Settings {
@@ -214,6 +216,7 @@ impl Settings {
             energy: EnergySettings::from_value(&value["page"]["energy"]),
             metrics: MetricSettings::from_value(&value["metrics"]),
             pages: ScreenPages::from_value(value),
+            interaction_pinned: read(value, "interactionPinned").unwrap_or(false),
         }
     }
 
@@ -223,6 +226,7 @@ impl Settings {
         page["formats"] = serde_json::to_value(&self.formats)?;
         page["energy"] = serde_json::to_value(&self.energy)?;
         let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
+        value["interactionPinned"] = json!(self.interaction_pinned);
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);
@@ -295,6 +299,7 @@ mod tests {
         let mut settings = file(&folder).load().unwrap();
         assert_eq!(settings, Settings::default());
         settings.enabled = false;
+        settings.interaction_pinned = true;
         settings.page.wallpaper_id = Some("ceu-mar".into());
         settings.page.wallpaper_options = json!({ "clock": false }).as_object().cloned();
         settings.formats.language = "es".into();

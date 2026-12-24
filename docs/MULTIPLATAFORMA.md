@@ -209,20 +209,25 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - pausa com a tela bloqueada, para não gastar CPU à toa;
 - português, inglês e espanhol, com as traduções de `locales/`.
 
-**Fica para depois, no Windows:** widgets e galeria, modo interação, tocando agora, tela de bloqueio, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
+**Fica para depois, no Windows:** widgets e galeria, tocando agora, tela de bloqueio, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
 
 ### Depois da prévia
 
 Na ordem em que entram (decidido em 23/12/2026):
 
 1. Telas e URLs e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
-2. Atualização automática e apresentação da primeira abertura.
-3. Modo interação, tela de bloqueio, mesas virtuais, órbita da ISS, o que falta no Painel (GPU, atividade, Docker), tocando agora e agentes de IA.
-4. API local e MCP.
-5. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
-6. Widgets e Galeria de widgets, com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
+2. Modo interação (pronto).
+3. Atualização automática e apresentação da primeira abertura.
+4. Tela de bloqueio.
+5. Mesas virtuais, órbita da ISS e o que falta no Painel (GPU, atividade, Docker).
+6. Tocando agora e agentes de IA.
+7. API local e MCP.
+8. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
+9. Widgets e Galeria de widgets, com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
 
-**Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app, não abre janelas nem baixa arquivos. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
+**Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
+
+**Modo interação no Windows:** liga pela bandeja, por `Ctrl+Alt+Win+I` ou em Geral e Sobre (sempre ligado). A janela da página troca de lugar com os ícones: fica na frente deles e atrás de todas as outras janelas. Ligado pela bandeja ou pelo atalho, nada pausa; sempre ligado, as pausas de Energia continuam valendo. Na página padrão, um link abre no navegador; nas URLs da pessoa, só os que pedem janela nova. O botão direito abre o menu do DeskWeb, menos em campos de texto e quando a página trata o clique.
 
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 

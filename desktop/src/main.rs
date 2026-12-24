@@ -2,11 +2,13 @@
 
 mod bridge;
 mod engine;
+mod interaction;
 mod layer;
 mod log;
 mod native;
 mod navigation;
 mod settings_window;
+mod shortcuts;
 mod stage;
 mod texts;
 mod tray;
@@ -14,6 +16,7 @@ mod tray;
 use deskweb_core::http::Client;
 use engine::Engine;
 use log::Log;
+use shortcuts::Shortcut;
 use stage::Stage;
 use std::sync::Arc;
 use tauri::{App, Manager, RunEvent};
@@ -32,6 +35,7 @@ fn main() {
             settings_window::read_status,
             settings_window::preview_format,
             settings_window::set_paused,
+            settings_window::pin_interaction,
             settings_window::start_with_system,
             settings_window::find_city,
             settings_window::open_place,
@@ -64,6 +68,14 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if engine.first_run {
         settings_window::open(app.handle());
     }
+    let (handle, pressed_engine, failed_log) = (app.handle().clone(), Arc::clone(&engine), Arc::clone(&log));
+    shortcuts::listen(
+        move |shortcut| match shortcut {
+            Shortcut::Interactive => pressed_engine.toggle_interactive(),
+            Shortcut::Settings => settings_window::open(&handle),
+        },
+        move |shortcut| failed_log.write(&format!("{} não registrado: outro app pode estar usando", shortcut.display())),
+    );
     Stage::new(app.handle().clone(), log, engine).watch();
     Ok(())
 }

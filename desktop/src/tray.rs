@@ -1,14 +1,16 @@
 //! Ícone perto do relógio e o menu dele. O menu é refeito a cada mudança, já no idioma e com os vistos certos.
 
 use crate::engine::{Engine, Reload};
+use crate::layer;
 use crate::log::Log;
 use crate::settings_window;
+use crate::shortcuts::Shortcut;
 use crate::texts::t;
 use deskweb_core::settings::Settings;
 use std::sync::Arc;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
-use tauri::{App, AppHandle, Manager, Wry};
+use tauri::{App, AppHandle, Manager, WebviewWindow, Wry};
 
 const TRAY: &str = "deskweb";
 const WALLPAPER: &str = "papel:";
@@ -37,6 +39,21 @@ pub fn refresh(app: &AppHandle) {
     if let Err(error) = result {
         app.state::<Arc<Log>>().write(&format!("menu da bandeja não atualizou: {error}"));
     }
+}
+
+/// O mesmo menu, no botão direito sobre a página (modo interação).
+pub fn popup(app: &AppHandle, window: &WebviewWindow) {
+    let (handle, window) = (app.clone(), window.clone());
+    // Depois que o WebView2 terminar de avisar: o menu prende a thread enquanto está aberto.
+    std::thread::spawn(move || {
+        let shown = handle.clone().run_on_main_thread(move || {
+            if let Err(error) = menu(&handle).and_then(|menu| layer::with_menu_keyboard(&window, || window.popup_menu(&menu))) {
+                handle.state::<Arc<Log>>().write(&format!("menu da página não abriu: {error}"));
+            }
+        });
+        // Só falha com o app fechando.
+        drop(shown);
+    });
 }
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -72,12 +89,18 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             wallpapers.append(&CheckMenuItem::with_id(app, id, t(&language, name), true, checked, None::<&str>)?)?;
         }
         menu.append(&wallpapers)?;
+        let pinned = engine.is_interaction_pinned();
+        let title = t(&language, if pinned { "Modo interação (sempre ligado)" } else { "Modo interação" });
+        // O texto depois da tabulação fica à direita, como atalho. Quem escuta as teclas é shortcuts.rs.
+        let title = format!("{title}\t{}", Shortcut::Interactive.display());
+        let interactive = engine.is_interactive();
+        menu.append(&CheckMenuItem::with_id(app, "interacao", title, !pinned, interactive, None::<&str>)?)?;
         menu.append(&item("recarregar", t(&language, "Recarregar páginas"))?)?;
     } else {
         menu.append(&item("ligar", t(&language, "Ativar"))?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    menu.append(&item("ajustes", t(&language, "Ajustes…"))?)?;
+    menu.append(&item("ajustes", &format!("{}\t{}", t(&language, "Ajustes…"), Shortcut::Settings.display()))?)?;
     menu.append(&item("sair", t(&language, "Sair do DeskWeb"))?)?;
     Ok(menu)
 }
@@ -88,6 +111,7 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "pausar" => engine.set_paused(true),
         "retomar" => engine.set_paused(false),
         "ligar" => save(&engine, |s| s.enabled = !s.enabled),
+        "interacao" => engine.toggle_interactive(),
         "recarregar" => engine.request_reload(Reload::All),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),

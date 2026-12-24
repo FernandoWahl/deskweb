@@ -94,6 +94,7 @@ describe('janela de ajustes', () => {
   const wallpaper = (id: string, name: string, category: string) => ({ id, manifest: { name, category, description: `Sobre ${name}`, version: '1.0', capabilities: [], options } })
   const overview = {
     version: '0.1.0', settings, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
+    interactionPinned: false, shortcuts: { interactive: 'Ctrl+Alt+Win+I', settings: 'Ctrl+Alt+Win+A' },
     wallpapers: [wallpaper('mar', 'Céu · Mar', 'sky'), wallpaper('relogio', 'Relógio clássico', 'clock')],
     connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
   }
@@ -148,6 +149,27 @@ describe('janela de ajustes', () => {
     await vi.waitFor(() => expect(saved()).toHaveLength(1))
     expect(saved()[0]!.page.wallpaperId).toBe('relogio')
     expect(saved()[0]!.metrics).toEqual(settings.metrics)
+  })
+
+  it('mantém o modo interação ligado na hora, sem Salvar', async () => {
+    let refuse = false
+    const { root, button, click, invoke } = await open({
+      pin_interaction: (args: { on: boolean }) => {
+        if (refuse) throw new Error('disco cheio')
+        return args.on
+      },
+    })
+    await click('Geral e Sobre')
+    const input = root.querySelector<HTMLInputElement>('#pinned')!
+    input.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('também depois de reabrir o app'))
+    expect(invoke).toHaveBeenCalledWith('pin_interaction', { on: true })
+    expect(button('Salvar')?.disabled ?? true).toBe(true)
+    expect(root.textContent).toContain('Ctrl+Alt+Win+I')
+    refuse = true
+    input.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('disco cheio'))
+    expect(input.checked).toBe(true)
   })
 
   it('busca a cidade e guarda a escolhida', async () => {

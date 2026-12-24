@@ -55,6 +55,9 @@ export interface Overview {
   /** Os formatos com tudo em "igual ao sistema". */
   systemFormat: DeskFormat
   startsWithSystem: boolean
+  /** Modo interação sempre ligado: vale na hora, fora do Salvar. */
+  interactionPinned: boolean
+  shortcuts: { interactive: string; settings: string }
   wallpapers: Wallpaper[]
   connected: Screen[]
 }
@@ -83,6 +86,7 @@ export const readStatus = () => invoke<Status>('read_status')
 export const previewFormat = (formats: Formats) => invoke<DeskFormat>('preview_format', { formats })
 export const setPaused = (paused: boolean) => invoke<Status>('set_paused', { paused })
 export const startWithSystem = (on: boolean) => invoke<boolean>('start_with_system', { on })
+export const pinInteraction = (on: boolean) => invoke<boolean>('pin_interaction', { on })
 export const checkUrl = (text: string) => invoke<boolean>('check_url', { text })
 export const reloadScreen = (id: string) => invoke<void>('reload_screen', { id })
 export const findCity = (name: string) => invoke<City[]>('find_city', { name })
