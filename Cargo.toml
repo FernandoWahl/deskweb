@@ -1,0 +1,8 @@
+# Partes em Rust do DeskWeb para Windows. O app do Mac é o Package.swift ao lado.
+[workspace]
+members = ["core", "desktop"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

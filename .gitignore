@@ -3,6 +3,7 @@ build/
 .DS_Store
 .swiftpm/
 dist/
+/target/
 
 # Índice local do CKB (análise de código)
 .ckb/

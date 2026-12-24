@@ -1,0 +1,17 @@
+//! Núcleo do DeskWeb para Windows. Não conhece janela nem WebView: recebe do app o que é nativo (`Platform`)
+//! e devolve o contexto que as páginas leem em `window.deskweb` (contract/README.md).
+
+pub mod catalog;
+pub mod cities;
+pub mod context;
+pub mod format;
+pub mod http;
+pub mod metrics;
+pub mod open_meteo;
+pub mod platform;
+pub mod settings;
+pub mod time;
+pub mod weather;
+
+#[cfg(test)]
+mod testing;

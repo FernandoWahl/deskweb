@@ -1,0 +1,39 @@
+use super::local_ip;
+use deskweb_core::format::SystemFormat;
+use deskweb_core::platform::{Appearance, Connection, Platform, Power};
+
+pub struct Native;
+
+impl Platform for Native {
+    fn format(&self) -> SystemFormat {
+        SystemFormat { languages: vec!["pt-BR".into()], region: Some("BR".into()), uses_24_hour: true }
+    }
+
+    fn power(&self) -> Option<Power> {
+        None
+    }
+
+    fn connection(&self) -> Option<Connection> {
+        let local_ip = local_ip();
+        Some(Connection {
+            online: local_ip.is_some(),
+            kind: if local_ip.is_some() { "other" } else { "none" }.into(),
+            expensive: false,
+            constrained: false,
+            vpn: false,
+            local_ip,
+        })
+    }
+
+    fn appearance(&self) -> Appearance {
+        Appearance::Dark
+    }
+
+    fn model(&self) -> Option<String> {
+        None
+    }
+
+    fn reduced_motion(&self) -> bool {
+        false
+    }
+}

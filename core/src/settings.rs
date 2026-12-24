@@ -1,0 +1,269 @@
+//! Ajustes em disco. `page` tem o mesmo formato de `PageSettings.swift`, para o backup servir nos dois sistemas.
+
+use crate::format::FormatSettings;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+pub type Options = Map<String, Value>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MetricGroup {
+    Cpu,
+    Memory,
+    Network,
+    Disk,
+    Power,
+    Gpu,
+    System,
+    Activity,
+    Docker,
+}
+
+impl MetricGroup {
+    /// Na ordem em que o painel mostra.
+    pub const ALL: [Self; 9] = [
+        Self::Cpu,
+        Self::Memory,
+        Self::Network,
+        Self::Disk,
+        Self::Power,
+        Self::Gpu,
+        Self::System,
+        Self::Activity,
+        Self::Docker,
+    ];
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSettings {
+    pub opacity: f64,
+    pub widget_opacity: f64,
+    pub clock: bool,
+    pub seconds: bool,
+    pub date: bool,
+    pub context: bool,
+    pub template: String,
+    pub city: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub info: bool,
+    pub info_bottom: i64,
+    pub sky_context: bool,
+    pub sky_clock: bool,
+    pub sky_date: bool,
+    pub sky_place: bool,
+    pub landscape: String,
+    pub sun_path: bool,
+    pub weather: bool,
+    pub weather_effects: bool,
+    pub weather_info: bool,
+    pub panel_groups: Vec<MetricGroup>,
+    pub panel_layout: String,
+    pub panel_clock: bool,
+    pub panel_charts: bool,
+    pub panel_alerts: bool,
+    /// Papel de parede escolhido ("ceu-mar").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wallpaper_id: Option<String>,
+    /// O que a pessoa mudou nas opções dele; o resto usa o padrão do manifesto.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wallpaper_options: Option<Options>,
+}
+
+impl Default for PageSettings {
+    fn default() -> Self {
+        Self::from_value(&Value::Null)
+    }
+}
+
+impl PageSettings {
+    /// Chave ausente (versão antiga) ou inválida fica com o padrão, sem perder as outras.
+    pub fn from_value(value: &Value) -> Self {
+        let flag = |key: &str, default: bool| read(value, key).unwrap_or(default);
+        let number = |key: &str, default: f64, min: f64, max: f64| read(value, key).unwrap_or(default).clamp(min, max);
+        let one_of = |key: &str, options: &[&str]| {
+            value[key].as_str().filter(|v| options.contains(v)).unwrap_or(options[0]).to_owned()
+        };
+        let groups = value["panelGroups"].as_array().map(|names| {
+            let chosen: Vec<MetricGroup> =
+                names.iter().filter_map(|n| serde_json::from_value(n.clone()).ok()).collect();
+            MetricGroup::ALL.into_iter().filter(|g| chosen.contains(g)).collect()
+        });
+        use MetricGroup::*;
+        Self {
+            opacity: number("opacity", 1.0, 0.2, 1.0),
+            widget_opacity: number("widgetOpacity", 1.0, 0.2, 1.0),
+            clock: flag("clock", true),
+            seconds: flag("seconds", false),
+            date: flag("date", true),
+            context: flag("context", true),
+            template: one_of("template", &["sky", "classic", "panel"]),
+            city: read(value, "city").unwrap_or_else(|| "São Paulo".into()),
+            latitude: number("latitude", -23.5505, -90.0, 90.0),
+            longitude: number("longitude", -46.6333, -180.0, 180.0),
+            info: flag("info", true),
+            info_bottom: read(value, "infoBottom").unwrap_or(90).clamp(24, 240),
+            sky_context: flag("skyContext", false),
+            sky_clock: flag("skyClock", true),
+            sky_date: flag("skyDate", true),
+            sky_place: flag("skyPlace", true),
+            landscape: one_of(
+                "landscape",
+                &["mountains", "hills", "dunes", "sea", "city", "forest", "lake", "field", "station"],
+            ),
+            sun_path: flag("sunPath", true),
+            weather: flag("weather", false),
+            weather_effects: flag("weatherEffects", true),
+            weather_info: flag("weatherInfo", true),
+            panel_groups: groups.unwrap_or_else(|| vec![Cpu, Memory, Network, Disk, Power, System]),
+            panel_layout: one_of("panelLayout", &["grid", "column"]),
+            panel_clock: flag("panelClock", true),
+            panel_charts: flag("panelCharts", true),
+            panel_alerts: flag("panelAlerts", true),
+            wallpaper_id: read(value, "wallpaperId"),
+            wallpaper_options: read(value, "wallpaperOptions"),
+        }
+    }
+}
+
+fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
+    value.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Papel de parede ligado.
+    pub enabled: bool,
+    pub page: PageSettings,
+    pub formats: FormatSettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self::from_value(&Value::Null)
+    }
+}
+
+impl Settings {
+    fn from_value(value: &Value) -> Self {
+        Self {
+            enabled: read(value, "enabled").unwrap_or(true),
+            page: PageSettings::from_value(&value["page"]),
+            formats: FormatSettings::from_value(&value["page"]["formats"]),
+        }
+    }
+
+    /// Como no Mac, os formatos ficam dentro de `page`.
+    fn to_value(&self) -> serde_json::Result<Value> {
+        let mut page = serde_json::to_value(&self.page)?;
+        page["formats"] = serde_json::to_value(&self.formats)?;
+        Ok(json!({ "enabled": self.enabled, "page": page }))
+    }
+}
+
+pub struct SettingsFile {
+    path: PathBuf,
+}
+
+impl SettingsFile {
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// Sem arquivo, os padrões. Um arquivo ilegível é guardado ao lado, como `.invalido`, antes de usar os padrões:
+    /// a próxima gravação apagaria o que a pessoa tinha. Outros erros (sem permissão) não mexem em nada.
+    pub fn load(&self) -> io::Result<Settings> {
+        let text = match fs::read(&self.path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Settings::default()),
+            Err(error) => return Err(error),
+        };
+        match serde_json::from_slice::<Value>(&text) {
+            Ok(value) if value.is_object() => Ok(Settings::from_value(&value)),
+            _ => {
+                fs::rename(&self.path, self.path.with_extension("json.invalido"))?;
+                Ok(Settings::default())
+            }
+        }
+    }
+
+    pub fn save(&self, settings: &Settings) -> io::Result<()> {
+        write_atomically(&self.path, &serde_json::to_vec_pretty(&settings.to_value()?)?)
+    }
+}
+
+/// Grava ao lado e troca: se a energia cair no meio, fica o arquivo antigo inteiro.
+pub(crate) fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let mut file = fs::File::create(&temporary)?;
+    io::Write::write_all(&mut file, content)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&temporary, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{TempFolder, fixture};
+
+    fn file(folder: &TempFolder) -> SettingsFile {
+        SettingsFile::new(folder.path().join("DeskWeb/settings.json"))
+    }
+
+    #[test]
+    fn starts_with_defaults_and_keeps_what_was_saved() {
+        let folder = TempFolder::new();
+        let mut settings = file(&folder).load().unwrap();
+        assert_eq!(settings, Settings::default());
+        settings.enabled = false;
+        settings.page.wallpaper_id = Some("ceu-mar".into());
+        settings.page.wallpaper_options = json!({ "clock": false }).as_object().cloned();
+        settings.formats.language = "es".into();
+        file(&folder).save(&settings).unwrap();
+        file(&folder).save(&settings).unwrap();
+        assert_eq!(file(&folder).load().unwrap(), settings);
+        assert_eq!(fs::read_dir(folder.path().join("DeskWeb")).unwrap().count(), 1, "não sobra arquivo temporário");
+    }
+
+    #[test]
+    fn unreadable_file_is_kept_aside() {
+        let folder = TempFolder::new();
+        let path = folder.path().join("DeskWeb/settings.json");
+        for broken in ["{\"page\":", "[]"] {
+            write_atomically(&path, broken.as_bytes()).unwrap();
+            assert_eq!(file(&folder).load().unwrap(), Settings::default());
+            assert!(!path.exists());
+            assert_eq!(fs::read_to_string(path.with_extension("json.invalido")).unwrap(), broken);
+        }
+    }
+
+    #[test]
+    fn one_bad_value_does_not_lose_the_others() {
+        let page = PageSettings::from_value(&json!({
+            "city": "Recife", "clock": "sim", "opacity": 0, "infoBottom": 999, "latitude": -200,
+            "template": "outro", "panelGroups": ["system", "xx", "cpu", "cpu"]
+        }));
+        assert_eq!(page.city, "Recife");
+        assert!(page.clock);
+        assert_eq!((page.opacity, page.info_bottom, page.latitude), (0.2, 240, -90.0));
+        assert_eq!(page.template, "sky");
+        assert_eq!(page.panel_groups, [MetricGroup::Cpu, MetricGroup::System]);
+    }
+
+    #[test]
+    fn reads_the_page_settings_of_the_mac() {
+        let mac = fixture("context-full")["settings"].clone();
+        let page = PageSettings::from_value(&mac);
+        assert_eq!(crate::testing::normalized(serde_json::to_value(page).unwrap()), crate::testing::normalized(mac));
+    }
+}

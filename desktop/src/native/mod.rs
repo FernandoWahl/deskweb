@@ -1,0 +1,24 @@
+//! `Platform` do núcleo com as APIs do sistema. Fora do Windows, valores fixos para o desenvolvimento.
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use self::windows::Native;
+
+#[cfg(not(windows))]
+mod preview;
+#[cfg(not(windows))]
+pub use preview::Native;
+
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+
+/// IP da placa que sai para a internet. "Conectar" um UDP só consulta a tabela de rotas, sem enviar nada.
+fn local_ip() -> Option<String> {
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    // 192.0.2.1 é reservado para documentação (RFC 5737): não pertence a ninguém.
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        ip @ IpAddr::V4(v4) if !v4.is_unspecified() && !v4.is_loopback() => Some(ip.to_string()),
+        _ => None,
+    }
+}

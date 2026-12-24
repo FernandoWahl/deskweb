@@ -1,0 +1,31 @@
+[package]
+name = "deskweb"
+version = "0.0.1"
+edition = "2024"
+description = "DeskWeb para Windows (prova de conceito)"
+license-file = "../LICENSE.md"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+deskweb-core = { path = "../core" }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Networking_Connectivity",
+  "Wdk_System_SystemServices",
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Power",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
