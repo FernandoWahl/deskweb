@@ -6,7 +6,7 @@ resolver = "3"
 # A mesma do Mac (CFBundleShortVersionString em Resources/Info.plist): os dois saem no mesmo release.
 # Um teste do núcleo falha se elas divergirem.
 [workspace.package]
-version = "0.32.2"
+version = "0.33.0"
 
 [profile.release]
 lto = "thin"
