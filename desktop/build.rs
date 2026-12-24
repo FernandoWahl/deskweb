@@ -1,7 +1,10 @@
 fn main() {
     println!("cargo:rerun-if-changed=windows.manifest");
     println!("cargo:rerun-if-changed=ui");
-    let windows = tauri_build::WindowsAttributes::new().app_manifest(include_str!("windows.manifest"));
+    // Sem o supportedOS do manifesto, o Windows recusa janela filha com WS_EX_LAYERED, usada atrás dos ícones.
+    let manifest = include_str!("windows.manifest");
+    assert!(manifest.is_ascii(), "o compilador de recursos da Microsoft troca os acentos, e o Windows não abre o app");
+    let windows = tauri_build::WindowsAttributes::new().app_manifest(manifest);
     // Declarar os comandos faz o Tauri recusá-los fora da janela liberada em tauri.conf.json: a dos ajustes.
     let commands = tauri_build::AppManifest::new().commands(&[
         "read_settings",
