@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // As mesmas telas de BackupPane.swift: criar um arquivo com o que a pessoa escolher, ou restaurar de um.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { currentFormat } from '../i18n/format'
 import { t } from '../i18n/messages'
-import { closeBackup, chooseBackup, createBackup, deleteUndo, readBackup, restoreBackup, showBackup, undoRestore, unlockBackup, type BackupCounts, type BackupView } from './app'
+import { closeBackup, chooseBackup, createBackup, deleteUndo, readBackup, restoreBackup, showBackup, undoRestore, unlockBackup, type BackupView } from './app'
+import { filled, originOf } from './backup'
 import BackupResult from './BackupResult.vue'
 import BackupSections from './BackupSections.vue'
 import type { Model } from './model'
@@ -22,13 +22,8 @@ const created = ref<{ path: string; locked: boolean }>()
 const wanted = ref<string[]>([])
 const secret = ref('')
 
-const filled = (counts: BackupCounts) => Object.keys(counts).filter((id) => counts[id] !== 0)
 const phase = computed(() => view.value?.phase ?? { kind: 'idle' as const })
-const origin = computed(() => {
-  if (phase.value.kind !== 'choose') return ''
-  const day = new Date(phase.value.createdAt).toLocaleDateString(currentFormat.value.locale, { dateStyle: 'long' })
-  return t('Criado em {day}, no DeskWeb {appVersion}', { day, appVersion: phase.value.appVersion })
-})
+const origin = computed(() => originOf(phase.value))
 const needsPassword = computed(() => selection.value.includes('accounts'))
 const problem = computed(() => {
   if (!password.value && !confirmation.value) return ''

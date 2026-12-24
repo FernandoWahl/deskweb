@@ -10,7 +10,7 @@
       "capabilities": [
         {
           "identifier": "ajustes",
-          "windows": ["ajustes", "novidades", "opcoes", "adicionar"],
+          "windows": ["ajustes", "novidades", "apresentacao", "opcoes", "adicionar"],
           "permissions": [
             "allow-read-settings",
             "allow-save-settings",

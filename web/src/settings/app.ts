@@ -52,6 +52,7 @@ export interface Settings {
   urls: Record<string, string>
   /** Nome de cada tela já vista, pelo id. */
   screens: Record<string, string>
+  followsLocation: boolean
 }
 
 export interface Screen {
@@ -89,6 +90,7 @@ export interface Status {
   enabled: boolean
   reason: { title: string; detail: string } | null
   system: SystemSnapshot
+  location: { access: 'notAsked' | 'granted' | 'denied'; place: { city: string | null } | null }
   /** `error`: o Windows não deixou ler. */
   nowPlaying: { latest?: NowPlaying | null; error?: string }
 }

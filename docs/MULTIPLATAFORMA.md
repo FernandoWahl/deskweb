@@ -188,7 +188,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - A janela de ajustes segue a do Mac em layout e organização: mesmo menu lateral, mesmas seções e nomes, mesma ordem, e nada é gravado até Salvar. A aparência (fonte, cores, ícones e controles) é a do Windows. Um teste compara o menu com `SettingsView.swift`.
 - As seções que o Windows ainda não tem aparecem no lugar certo, com o aviso "Ainda não disponível no Windows".
 
-**Situação (23/12/2026):** funcionam Papéis de parede (opções, cidade e opacidade), Monitoramento, Energia, Idioma e formatos e Geral e Sobre; bandeja traduzida, na ordem do menu do Mac; pausa manual, por bateria, por economia de bateria e por tela coberta. O instalador foi testado instalando, atualizando com o app aberto e desinstalando: os ajustes ficam e o papel de parede do Windows volta. Não testados: bateria em notebook, tela bloqueada e dois monitores.
+**Situação (24/12/2026):** todas as seções dos Ajustes funcionam, e a lista "Depois da prévia" está pronta. Há pausa manual, por bateria, por economia de bateria e por tela coberta. O instalador foi testado instalando, atualizando com o app aberto e desinstalando: os ajustes ficam e o papel de parede do Windows volta. Não testados: bateria em notebook, tela bloqueada e dois monitores.
 
 ### Fase 4 · Release e CI (junto com a fase 3)
 - GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e na `windows` e em pull request: testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
@@ -223,8 +223,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 6. Tocando agora (pronto).
 7. Agentes de IA, API local e MCP (prontos; o MCP lê, cria, põe e tira widgets como no Mac).
 8. Perfis (prontos); backup e restauração (prontos).
-9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
-10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
+9. Widgets, Galeria de widgets e papéis de parede da pessoa e da galeria (prontos; cada widget diz no manifesto em que sistemas funciona), com o que eles usam: contas, agenda, ntfy e "Usar a localização do computador" (prontos). Ficam só no Mac os widgets de e-mail, lembretes, estado térmico e memória swap, por dependerem de apps ou medidas do macOS.
+10. Apresentação da primeira abertura (pronta).
 
 **Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
 
@@ -241,6 +241,10 @@ Na ordem em que entram (decidido em 23/12/2026):
 **Galeria no Windows:** lê o mesmo `gallery/index.json` da `main` (uma vez por dia, com a busca automática ligada, e ao abrir a tela) e guarda a última lista para abrir sem rede. O que é de outro sistema (`platform`) não aparece. Um arquivo só entra se compilar; versão, SHA-256 e a versão dispensada ficam em `galeria.json`, no formato do Mac. Criar, importar (botão ou soltar na janela), exportar, apagar e baixar todos funcionam como no Mac. Os widgets da galeria com textos neutros só chegam ao Windows depois que esta branch entrar na `main`: até lá, a galeria publicada ainda mostra textos do Mac e `NaN` na divisão da CPU.
 
 **Contas e ntfy no Windows:** as mesmas contas do Mac (GitHub, GitLab, Kanbanize e ntfy), no `settings.json` e no backup. `deskweb.fetch` sai do app, com as mesmas regras de caminho, método, cabeçalhos e tamanho; a página nunca recebe a chave. Os endereços podem ser `http://`, para servidores na rede da pessoa. Cada conta do ntfy com tópicos mantém uma conexão, que volta sozinha de onde parou, e as mensagens aparecem em Avisos mesmo com a conexão local desligada.
+
+**Localização no Windows:** "Usar a localização do computador" fica nas opções do papel de parede, como no Mac. O app pergunta ao serviço de Localização do Windows a cada 15 minutos e, a 500 m do último lugar, busca o clima de novo (`desktop/src/location.rs`). A posição fica só na memória e só vai para a Open-Meteo. O Windows nem sempre diz a cidade: sem ela, aparece "Local atual". `DESKWEB_LOCAL=-8.05,-34.9` finge um lugar, para testar.
+
+**Apresentação no Windows:** abre sozinha só numa instalação nova e volta se o app fechar no meio; depois, pela bandeja (`web/src/settings/IntroApp.vue`). As cinco etapas são as do Mac. Em Permissões só há Localização e Abrir ao iniciar sessão: a agenda entra por endereço `.ics`, em Monitoramento.
 
 **Agenda no Windows:** o Windows não tem uma agenda comum a todos os apps, como o Calendário do Mac, então cada calendário entra pelo endereço `.ics` dele (Google, Outlook, iCloud ou qualquer outro), em Monitoramento › Agenda. O app lê a cada 15 minutos e abre as repetições (`core/src/ics.rs`); os eventos chegam aos widgets no mesmo formato do Mac e valem para "Durante reuniões" e "Pular feriados". Os endereços são secretos: no backup, vão junto das contas, com senha. Convites recusados não dá para reconhecer pelo arquivo. Lembretes ficam só no Mac.
 

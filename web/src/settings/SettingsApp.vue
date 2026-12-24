@@ -72,7 +72,7 @@ onMounted(() => {
   void model.refreshStatus()
   window.addEventListener('focus', load)
   timer = setInterval(() => {
-    if (!document.hidden && ['metrics', 'energy'].includes(current.value.id)) void model.refreshStatus()
+    if (!document.hidden && ['wallpapers', 'metrics', 'energy'].includes(current.value.id)) void model.refreshStatus()
     if (!document.hidden && current.value.id === 'profiles') void model.refreshProfiles()
   }, 1000)
 })

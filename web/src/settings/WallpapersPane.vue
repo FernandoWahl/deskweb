@@ -2,12 +2,13 @@
 // Ajustes › Papéis de parede (WallpapersPane.swift): baixar, ver e escolher numa tela só.
 import { computed, onMounted, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { installWallpaper, openWallpaperSource, openWallpapersFolder, readWallpapers, refreshWallpapers, removeWallpaper, setWallpaperUpdates, showWallpaperFile, skipWallpaperUpdate, type OptionValues } from './app'
+import { installWallpaper, openPlace, openWallpaperSource, openWallpapersFolder, readWallpapers, refreshWallpapers, removeWallpaper, setWallpaperUpdates, showWallpaperFile, skipWallpaperUpdate, type OptionValues } from './app'
 import { groupsOf } from './form'
 import { listed } from './gallery'
 import ModalBox from './ModalBox.vue'
 import type { Model } from './model'
 import OptionField from './OptionField.vue'
+import SettingRow from './SettingRow.vue'
 import ScenePreview from './ScenePreview.vue'
 import { badgeOf, CATEGORIES, categoryOf, FILTERS, hasUpdate, isDownloaded, isInstalled, isMine, nameOf, previewOf, summaryOf, type FilterId, type Scene, type SceneEntry, type ScenesView } from './scenes'
 import { matches, useRefresh } from './widgets'
@@ -48,7 +49,21 @@ const byline = computed(() => {
 const options = computed(() => detail.value?.manifest?.options ?? {})
 const defaults = computed<OptionValues>(() => Object.fromEntries(Object.entries(options.value).map(([key, def]) => [key, def.default])))
 const values = computed<OptionValues>(() => ({ ...defaults.value, ...page.value.wallpaperOptions }))
-const groups = computed(() => groupsOf(options.value, values.value))
+const followsCity = computed(() => Object.values(options.value).some((def) => def.type === 'city'))
+const groups = computed(() => {
+  const all = groupsOf(options.value, values.value)
+  if (!props.model.draft.value!.followsLocation) return all
+  return all.map((g) => ({ ...g, fields: g.fields.filter((f) => f.def.type !== 'city') })).filter((g) => g.fields.length)
+})
+const location = computed(() => props.model.status.value?.location)
+const locationHelp = computed(() => {
+  if (!props.model.draft.value!.followsLocation) return t('Desligado, vale a cidade escolhida na busca.')
+  if (location.value?.access === 'denied') return t('O Windows negou a Localização ao DeskWeb. Libere em Privacidade e segurança › Localização.')
+  if (location.value?.access !== 'granted') return t('Ao salvar, o Windows pode pedir a permissão de Localização.')
+  const { place } = location.value
+  if (!place) return t('Procurando onde o computador está...')
+  return place.city ? t('Agora em {city}. Muda sozinha quando o computador muda de lugar.', { city: place.city }) : t('Lugar encontrado. Muda sozinho quando o computador muda de lugar.')
+})
 
 const percent = computed(() => Math.round(page.value.opacity * 100))
 const setOpacity = (event: Event) => (page.value.opacity = (event.target as HTMLInputElement).valueAsNumber / 100)
@@ -221,6 +236,12 @@ const setAutomatic = (event: Event) => run(() => setWallpaperUpdates((event.targ
       <div class="heading">
         <h2>{{ t('Opções') }}</h2>
         <button type="button" @click="restore">{{ t('Restaurar padrões') }}</button>
+      </div>
+      <div v-if="followsCity" class="card list">
+        <SettingRow :title="t('Usar a localização do computador')" :help="locationHelp" for="follow-location">
+          <button v-if="model.draft.value!.followsLocation && location?.access === 'denied'" type="button" @click="openPlace('location')">{{ t('Abrir Configurações do Windows') }}</button>
+          <input id="follow-location" v-model="model.draft.value!.followsLocation" type="checkbox" role="switch" />
+        </SettingRow>
       </div>
       <section v-for="group in groups" :key="group.name">
         <h3 v-if="group.name">{{ t(group.name) }}</h3>

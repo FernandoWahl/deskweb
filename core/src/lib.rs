@@ -18,6 +18,7 @@ pub mod http;
 pub mod ics;
 pub mod inbox;
 pub mod library;
+pub mod location;
 pub mod local_api;
 pub mod links;
 pub mod local_http;

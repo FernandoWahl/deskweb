@@ -5,6 +5,7 @@ pub use widgets::GridChoice;
 
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
+use crate::texts::t;
 use deskweb_core::accounts::web_links;
 use deskweb_core::agenda::{AgendaEvent, CalendarFeed, CalendarSource};
 use deskweb_core::agents::AgentSession;
@@ -18,6 +19,7 @@ use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::inbox::Card;
 use deskweb_core::library::Library;
+use deskweb_core::location::Location;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::now_playing::NowPlaying;
 use deskweb_core::open_meteo;
@@ -33,6 +35,7 @@ use deskweb_core::widget_library::Shelf;
 use deskweb_core::widgets::Bounds;
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -105,6 +108,7 @@ pub struct Engine {
     pub scene_gallery: Gallery,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
+    location: Mutex<Location>,
     /// O erro é o motivo de o Windows não deixar ler.
     now_playing: Mutex<Result<Option<NowPlaying>, String>>,
     /// Sessões de agentes e avisos (agents.rs).
@@ -163,6 +167,7 @@ impl Engine {
                 automation: Automation { manual: None, decision: Decision::default(), wifi: Ok(None), events: Vec::new(), last: 0 },
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
+            location: Mutex::default(),
             now_playing: Mutex::new(Ok(None)),
             board: Mutex::default(),
             dirty: AtomicBool::new(false),
@@ -195,6 +200,23 @@ impl Engine {
         let (local, chosen) = (self.scenes.items(), settings.page.wallpaper_id.as_deref());
         let found = self.catalog.find(chosen, &local).filter(|w| Some(w.id.as_str()) == chosen);
         found.or_else(|| self.catalog.find(Some(FIRST_WALLPAPER), &local))
+    }
+
+    /// Os ajustes com a cidade onde o computador está, quando a pessoa pediu e o lugar já é conhecido.
+    fn live<'a>(&self, settings: &'a Settings) -> Cow<'a, Settings> {
+        let place = self.location.lock().unwrap().place.clone().filter(|_| settings.follows_location);
+        let Some(place) = place else { return Cow::Borrowed(settings) };
+        let mut live = settings.clone();
+        let language = settings.formats.resolve(&self.platform.format()).language;
+        place.apply(&mut live.page, self.active(settings).as_deref(), t(&language, "Local atual"));
+        Cow::Owned(live)
+    }
+
+    pub fn set_location(&self, location: Location) {
+        if std::mem::replace(&mut *self.location.lock().unwrap(), location.clone()) != location {
+            self.follow_settings(&mut self.state.lock().unwrap());
+            self.notify();
+        }
     }
 
     pub fn active_id(&self) -> Option<String> {
@@ -449,7 +471,7 @@ impl Engine {
     pub fn status(&self) -> Value {
         let reason = self.pause_reason().map(|r| json!({ "title": r.title(), "detail": r.detail() }));
         self.sample_if_due();
-        json!({ "enabled": self.is_enabled(), "reason": reason, "system": self.snapshot(), "nowPlaying": self.now_playing_summary() })
+        json!({ "enabled": self.is_enabled(), "reason": reason, "system": self.snapshot(), "nowPlaying": self.now_playing_summary(), "location": *self.location.lock().unwrap() })
     }
 
     pub fn wants_now_playing(&self) -> bool {
@@ -561,7 +583,7 @@ impl Engine {
     }
 
     fn follow_settings(&self, state: &mut State) {
-        let place = self.active(&state.settings).and_then(|w| w.weather_place(&state.settings.page));
+        let place = self.active(&state.settings).and_then(|w| w.weather_place(&self.live(&state.settings).page));
         state.weather.apply(place, now());
         let sky = state.settings.enabled && self.active(&state.settings).is_some_and(|w| w.is_sky());
         state.iss.apply(sky);
@@ -577,7 +599,7 @@ impl Engine {
             weather.code = code;
         }
         let calm = state.automation.decision.calm;
-        let context = Context::new(screen, &state.settings, wallpaper.as_deref(), weather.as_ref(), &*self.platform);
+        let context = Context::new(screen, &self.live(&state.settings), wallpaper.as_deref(), weather.as_ref(), &*self.platform);
         let (agents, inbox) = self.board.lock().unwrap().clone();
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
@@ -595,8 +617,9 @@ impl Engine {
         if state.settings.pages.url(&screen.id).is_some() {
             return None;
         }
-        let wallpaper = self.active(&state.settings)?.for_lock_screen(state.settings.page.wallpaper_options.as_ref())?;
-        let context = Context::new(screen, &state.settings, None, state.weather.latest(), &*self.platform);
+        let settings = self.live(&state.settings);
+        let wallpaper = self.active(&settings)?.for_lock_screen(settings.page.wallpaper_options.as_ref())?;
+        let context = Context::new(screen, &settings, None, state.weather.latest(), &*self.platform);
         serde_json::to_value(Context { reduced_motion: true, wallpaper: Some(wallpaper), ..context }).ok()
     }
 

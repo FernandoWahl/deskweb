@@ -135,3 +135,7 @@ pub mod dialog {
         Err("só no Windows".into())
     }
 }
+
+pub fn locate() -> Result<Option<deskweb_core::location::Place>, super::LocationError> {
+    Err(super::LocationError::Denied)
+}

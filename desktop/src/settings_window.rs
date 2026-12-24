@@ -13,7 +13,7 @@ use deskweb_core::settings::Settings;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, DragDropEvent, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, LogicalSize, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 /// Janela com uma tela de `settings.html`.
 #[derive(Clone, Copy)]
@@ -24,14 +24,17 @@ struct View {
     resizable: bool,
     /// Fica por cima das outras: as que nascem do modo de edição da mesa.
     floating: bool,
+    /// Tem cores próprias, sempre escuras.
+    dark: bool,
 }
 
-const SETTINGS: View = View { label: "ajustes", title: "Ajustes do DeskWeb", size: (960.0, 720.0), resizable: true, floating: false };
-const NEWS: View = View { label: "novidades", title: "O que há de novo", size: (460.0, 460.0), resizable: false, floating: false };
-const WIDGET_OPTIONS: View = View { label: "opcoes", title: "Opções do widget", size: (560.0, 420.0), resizable: false, floating: true };
-const PICKER: View = View { label: "adicionar", title: "Adicionar widgets", size: (560.0, 600.0), resizable: true, floating: true };
+const SETTINGS: View = View { label: "ajustes", title: "Ajustes do DeskWeb", size: (960.0, 720.0), resizable: true, floating: false, dark: false };
+const NEWS: View = View { label: "novidades", title: "O que há de novo", size: (460.0, 460.0), resizable: false, floating: false, dark: false };
+const INTRO: View = View { label: "apresentacao", title: "Bem-vindo ao DeskWeb", size: (880.0, 600.0), resizable: false, floating: false, dark: true };
+const WIDGET_OPTIONS: View = View { label: "opcoes", title: "Opções do widget", size: (560.0, 420.0), resizable: false, floating: true, dark: false };
+const PICKER: View = View { label: "adicionar", title: "Adicionar widgets", size: (560.0, 600.0), resizable: true, floating: true, dark: false };
 #[cfg(test)]
-pub const TITLES: [&str; 4] = [SETTINGS.title, NEWS.title, WIDGET_OPTIONS.title, PICKER.title];
+pub const TITLES: [&str; 5] = [SETTINGS.title, NEWS.title, INTRO.title, WIDGET_OPTIONS.title, PICKER.title];
 
 /// Mostra a janela, ou traz para a frente a que já está aberta.
 pub fn open(app: &AppHandle) {
@@ -81,6 +84,23 @@ pub fn open_news(app: &AppHandle) {
     open_with(app, NEWS, json!({}));
 }
 
+/// A primeira abertura (OnboardingController.swift); depois, pela bandeja.
+pub fn open_intro(app: &AppHandle) {
+    open_with(app, INTRO, json!({}));
+}
+
+/// Fechar também conta: a apresentação não volta a cada abertura.
+fn finish_intro(app: &AppHandle, window: &WebviewWindow) {
+    let app = app.clone();
+    window.on_window_event(move |event| {
+        let engine = app.state::<Arc<Engine>>();
+        if matches!(event, WindowEvent::Destroyed) && engine.with_settings(|s| s.intro_pending) {
+            // Se não gravar, `change` já anota no registro.
+            let _ = engine.change(|s| s.intro_pending = false);
+        }
+    });
+}
+
 pub fn open_widget_options(app: &AppHandle, screen: &str, instance: &str) {
     open_with(app, WIDGET_OPTIONS, json!({ "screen": screen, "instance": instance }));
 }
@@ -118,12 +138,16 @@ fn show(app: &AppHandle, view: &View, arguments: &Value) -> tauri::Result<()> {
         .maximizable(view.resizable && !view.floating)
         .minimizable(!view.floating)
         .always_on_top(view.floating)
+        .theme(view.dark.then_some(Theme::Dark))
         .center();
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::stage::BROWSER_ARGS);
     let window = builder.build()?;
     if view.label == SETTINGS.label {
         follow_drops(app, &window);
+    }
+    if view.label == INTRO.label {
+        finish_intro(app, &window);
     }
     Ok(())
 }

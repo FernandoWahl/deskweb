@@ -134,6 +134,7 @@ describe('janela de ajustes', () => {
     defaultURL: null as string | null,
     urls: { antiga: 'site.com' } as Record<string, string>,
     screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
+    followsLocation: false,
   }
   const wallpaper = (id: string, name: string, category: string) => ({ id, manifest: { name, category, description: `Sobre ${name}`, version: '1.0', capabilities: [], options } })
   const profile = (id: string, name: string) => ({ id, name, symbol: 'star', color: 'gray', urls: {}, page: {}, widgets: {}, meeting: { action: 'none', calendars: [] } })
@@ -540,6 +541,22 @@ describe('janela de ajustes', () => {
     expect(root.textContent).toContain('Clique em Salvar para começar.')
     await click('Salvar')
     await vi.waitFor(() => expect(root.textContent).toContain('agora: Aquarela — Toquinho · Spotify (tocando)'))
+  })
+
+  it('segue a localização do computador no lugar da cidade escolhida', async () => {
+    const status = { enabled: true, reason: null, system: {}, nowPlaying: { latest: null } }
+    const { root, saved, click } = await open({
+      read_status: () => ({ ...status, location: { access: 'denied', place: null } }),
+    })
+    await click('Configurar…')
+    expect(root.textContent).toContain('Desligado, vale a cidade escolhida na busca.')
+    expect(root.querySelector('.city')).not.toBeNull()
+    root.querySelector<HTMLInputElement>('#follow-location')!.click()
+    await nextTick()
+    expect(root.querySelector('.city')).toBeNull()
+    await vi.waitFor(() => expect(root.textContent).toContain('O Windows negou a Localização ao DeskWeb.'))
+    await click('Salvar')
+    await vi.waitFor(() => expect(saved()[0]!.followsLocation).toBe(true))
   })
 
   it('liga a foto da tela de bloqueio só com um papel de parede que serve', async () => {

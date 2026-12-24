@@ -48,8 +48,8 @@ pub struct Context {
     /// Endereço de cada conta, por id. Só com widgets.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts: Option<BTreeMap<String, String>>,
-    /// Ainda sem fonte no Windows.
     pub calendar: Option<CalendarFeed>,
+    /// Sem fonte no Windows: não há uma lista comum a todos os apps.
     pub reminders: Option<()>,
     pub iss: Option<Orbit>,
 }

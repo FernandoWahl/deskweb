@@ -12,7 +12,7 @@ const SECTIONS = [
   { id: 'wallpapers', icon: '\ue91b', title: 'Papéis de parede', detail: 'As cenas instaladas e as que você criou.' },
   { id: 'widgets', icon: '\ue80a', title: 'Widgets', detail: 'Os da galeria e os seus.' },
   { id: 'settings', icon: '\ue713', title: 'Ajustes do app', detail: 'Monitoramento, energia, idioma, agentes e atualizações.' },
-  { id: 'accounts', icon: '\ue77b', title: 'Contas', detail: 'GitHub, GitLab, Kanbanize e ntfy, com as chaves de acesso.' },
+  { id: 'accounts', icon: '\ue77b', title: 'Contas', detail: 'GitHub, GitLab, Kanbanize, ntfy e calendários, com as chaves de acesso.' },
 ]
 const sections = computed(() => SECTIONS.filter((s) => s.id in props.counts))
 </script>

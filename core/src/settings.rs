@@ -248,6 +248,10 @@ pub struct Settings {
     pub pages: ScreenPages,
     /// Modo interação sempre ligado, também depois de reabrir o app.
     pub interaction_pinned: bool,
+    /// A apresentação abriu na instalação e ainda não foi fechada.
+    pub intro_pending: bool,
+    /// Usar a localização do computador no lugar da cidade escolhida.
+    pub follows_location: bool,
     pub updates: UpdateSettings,
     pub lock_screen: LockScreenSettings,
     pub agents: AgentSettings,
@@ -277,6 +281,8 @@ impl Settings {
             metrics: MetricSettings::from_value(&value["metrics"]),
             pages: ScreenPages::from_value(value),
             interaction_pinned: read(value, "interactionPinned").unwrap_or(false),
+            intro_pending: read(value, "introPending").unwrap_or(false),
+            follows_location: read(value, "followsLocation").unwrap_or(false),
             updates: UpdateSettings::from_value(&value["updates"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
             agents: AgentSettings::from_value(&value["agents"]),
@@ -335,8 +341,7 @@ impl Settings {
             "metrics": self.metrics, "formats": self.formats, "energy": self.energy, "agents": agents,
             "checksUpdates": self.updates.automatic,
             "updatesWallpapers": self.updates.wallpapers,
-            // O Mac exige; ainda não existe aqui.
-            "followsLocation": false,
+            "followsLocation": self.follows_location,
         })
     }
 
@@ -346,6 +351,7 @@ impl Settings {
         self.energy = EnergySettings::from_value(&backup["energy"]);
         self.agents = AgentSettings { token: std::mem::take(&mut self.agents.token), ..AgentSettings::from_value(&backup["agents"]) };
         self.updates.automatic = read(backup, "checksUpdates").unwrap_or(true);
+        self.follows_location = read(backup, "followsLocation").unwrap_or(false);
         self.updates.wallpapers = read(backup, "updatesWallpapers").unwrap_or(true);
     }
 
@@ -483,8 +489,8 @@ impl Settings {
     /// O que a janela de ajustes salva: a página e as URLs no perfil editado, o resto para todos. Uma tela tirada da
     /// lista perde a URL em todos os perfis.
     pub fn save_edited(&mut self, edited: Self, profile: &str) {
-        let Self { page, formats, energy, metrics, pages, lock_screen, .. } = edited;
-        (self.formats, self.energy, self.metrics) = (formats, energy, metrics);
+        let Self { page, formats, energy, metrics, pages, lock_screen, follows_location, .. } = edited;
+        (self.formats, self.energy, self.metrics, self.follows_location) = (formats, energy, metrics, follows_location);
         let active = self.active.clone();
         self.activate(profile);
         (self.page, self.lock_screen) = (page, lock_screen);
@@ -504,6 +510,8 @@ impl Settings {
         page["energy"] = serde_json::to_value(&self.energy)?;
         let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
         value["interactionPinned"] = json!(self.interaction_pinned);
+        value["introPending"] = json!(self.intro_pending);
+        value["followsLocation"] = json!(self.follows_location);
         value["updates"] = json!(self.updates);
         value["agents"] = json!(self.agents);
         value["accounts"] = json!(self.accounts);

@@ -93,6 +93,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&item("ajustes", &format!("{}\t{}", t(&language, "Ajustes…"), Shortcut::Settings.display()))?)?;
     menu.append(&item("novidades", t(&language, "O que há de novo…"))?)?;
+    menu.append(&item("apresentacao", t(&language, "Apresentação…"))?)?;
     menu.append(&item("sair", t(&language, "Sair do DeskWeb"))?)?;
     Ok(menu)
 }
@@ -161,6 +162,7 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "recarregar" => engine.request_reload(Reload::All),
         "atualizar" => app.state::<Arc<Updates>>().open_page(),
         "novidades" => app.state::<Arc<Updates>>().show_news(),
+        "apresentacao" => settings_window::open_intro(app),
         "regras" => engine.resume_profiles(),
         "perfis" => settings_window::open_at(app, "profiles"),
         "ajustes" => settings_window::open(app),

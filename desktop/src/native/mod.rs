@@ -7,6 +7,8 @@ pub mod dialog;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
+mod location;
+#[cfg(windows)]
 mod shell;
 #[cfg(windows)]
 pub mod media;
@@ -17,6 +19,8 @@ mod windows;
 #[cfg(windows)]
 pub use self::activity::bring_to_front;
 #[cfg(windows)]
+pub use self::location::locate;
+#[cfg(windows)]
 pub use self::shell::{beep, copy_image, file_icon, open, recycle, toggle_desktop_icons};
 #[cfg(windows)]
 pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
@@ -26,9 +30,16 @@ mod preview;
 #[cfg(not(windows))]
 pub use preview::{dialog, media};
 #[cfg(not(windows))]
-pub use preview::{Native, beep, bring_to_front, capture, copy_image, file_icon, open, recycle, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
+pub use preview::{Native, beep, bring_to_front, capture, copy_image, file_icon, locate, open, recycle, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
+
+/// Por que não deu para saber onde o computador está.
+#[derive(Debug)]
+pub enum LocationError {
+    Denied,
+    Failed(String),
+}
 
 /// IP da placa que sai para a internet. "Conectar" um UDP só consulta a tabela de rotas, sem enviar nada.
 fn local_ip() -> Option<String> {

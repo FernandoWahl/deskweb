@@ -11,6 +11,7 @@ mod gallery;
 mod interaction;
 mod layer;
 mod lock_screen;
+mod location;
 mod log;
 mod media;
 mod messages;
@@ -169,6 +170,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(desk_menu::DeskMenu::default());
     app.manage(gallery::Import::default());
     gallery::watch(Arc::clone(&engine));
+    location::watch(Arc::clone(&engine), Arc::clone(&log));
     scenes::watch(Arc::clone(&engine), Arc::clone(&log));
     let updates = Updates::new(Arc::clone(&engine), Arc::clone(&log), app.handle().clone());
     app.manage(Arc::clone(&updates));
@@ -192,7 +194,11 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Backups::new(app.handle().clone(), Arc::clone(&engine), Arc::clone(&log), &app.path().app_config_dir()?));
     match opening::take() {
         Some(path) => app.state::<Arc<Backups>>().open_and_show(&path),
-        None if engine.first_run => settings_window::open(app.handle()),
+        None if engine.first_run || engine.with_settings(|s| s.intro_pending) => {
+            // Se não gravar, `change` já anota no registro.
+            let _ = engine.change(|s| s.intro_pending = true);
+            settings_window::open_intro(app.handle());
+        }
         None => {}
     }
     Stage::new(app.handle().clone(), log, engine, lock_screen).watch();
