@@ -7,10 +7,13 @@ import { openPlace } from './app'
 import { clock, minutesOf, nameOf, weekdays, whyText, type ProfilesView, type Schedule } from './profiles'
 
 const props = defineProps<{ view: ProfilesView }>()
-const emit = defineEmits<{ change: [schedule: Schedule] }>()
+const emit = defineEmits<{ change: [schedule: Schedule]; calendars: [] }>()
 
 const plan = computed(() => props.view.schedule)
 const days = computed(() => weekdays(currentFormat.value.locale, currentFormat.value.firstWeekday))
+const skipsHolidays = computed(() => plan.value.rules.some((r) => r.skipHolidays))
+/** O escolhido continua na lista mesmo se o calendário saiu. */
+const calendars = computed(() => [...new Set([...props.view.calendars, plan.value.holidayCalendar ?? ''])].filter(Boolean).sort((a, b) => a.localeCompare(b)))
 const why = computed(() => whyText(props.view))
 const newId = () => crypto.randomUUID()
 
@@ -95,7 +98,19 @@ function overlapNote(id: string) {
             </select>
             <button type="button" class="icon remove" :aria-label="t('Apagar')" :title="t('Apagar')" @click="edit((p) => p.rules.splice(index, 1))">&#xE74D;</button>
           </div>
+          <label class="holidays"><input type="checkbox" :checked="rule.skipHolidays" @change="edit((p) => (p.rules[index]!.skipHolidays = !rule.skipHolidays))" /> {{ t('Pular feriados') }}</label>
           <small v-if="overlapNote(rule.id)" class="warning">{{ overlapNote(rule.id) }}</small>
+        </div>
+        <div v-if="skipsHolidays" class="rule">
+          <label for="holidays">{{ t('Calendário de feriados') }}</label>
+          <select id="holidays" :value="plan.holidayCalendar ?? ''" @change="edit((p) => (p.holidayCalendar = text($event) || undefined))">
+            <option value="">{{ t('Nenhum') }}</option>
+            <option v-for="name in calendars" :key="name" :value="name">{{ name }}</option>
+          </select>
+          <template v-if="!plan.holidayCalendar">
+            <small>{{ t('Adicione um calendário de feriados em Monitoramento › Agenda: Google e Outlook têm um para cada país.') }}</small>
+            <button type="button" @click="emit('calendars')">{{ t('Adicionar calendário…') }}</button>
+          </template>
         </div>
       </div>
 
@@ -117,6 +132,7 @@ function overlapNote(id: string) {
 .rule input[type='text'] { flex: 1 1 140px; min-width: 0; max-width: 220px; }
 .rule .icon.on { color: var(--accent); }
 .rule select { max-width: 160px; }
+.holidays { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 12px; }
 .remove { margin-left: auto; padding: 6px; border-color: transparent; background: none; font-size: 14px; }
 .days { display: flex; gap: 2px; }
 .days button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: var(--hover); font-size: 12px; font-weight: 600; }

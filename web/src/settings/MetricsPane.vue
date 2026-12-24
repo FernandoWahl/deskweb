@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { formatBytes, formatDuration, formatPercent, formatRate } from '../deskweb/format'
 import { t } from '../i18n/messages'
+import CalendarSection from './CalendarSection.vue'
 import type { Model } from './model'
 import SegmentedControl from './SegmentedControl.vue'
 
@@ -103,6 +104,7 @@ const all = GROUPS.map((g) => g.id)
       </div>
       <small class="note">{{ t('Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.') }}</small>
     </section>
+    <CalendarSection v-model="metrics.calendar" :saved="model.overview.value!.settings.metrics.calendar" />
   </div>
 </template>
 

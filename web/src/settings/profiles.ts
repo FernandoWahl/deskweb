@@ -55,6 +55,8 @@ export interface ProfilesView {
   reason: { kind: 'manual' | 'fallback' | 'wifi' | 'rule' | 'meeting'; ssid?: string; until?: number }
   /** Há uma escolha da pessoa por cima das regras. */
   chosen: boolean
+  /** Nomes dos calendários de Monitoramento › Agenda. */
+  calendars: string[]
   wifi: { name?: string | null; denied?: boolean }
 }
 

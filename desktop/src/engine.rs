@@ -6,7 +6,7 @@ pub use widgets::GridChoice;
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
 use deskweb_core::accounts::web_links;
-use deskweb_core::agenda::AgendaEvent;
+use deskweb_core::agenda::{AgendaEvent, CalendarFeed, CalendarSource};
 use deskweb_core::agents::AgentSession;
 use deskweb_core::backup::{Backup, BackupScreen};
 use deskweb_core::catalog::{Catalog, Wallpaper};
@@ -211,6 +211,7 @@ impl Engine {
             backup.profiles = Some(settings.backup_profiles(&connected));
             backup.settings = Some(settings.backup());
             backup.accounts = Some(settings.accounts.clone());
+            backup.calendars = Some(settings.calendars.clone());
         });
         Ok(backup)
     }
@@ -228,6 +229,9 @@ impl Engine {
             }
             if let Some(accounts) = backup.accounts {
                 settings.accounts = accounts;
+            }
+            if let Some(calendars) = backup.calendars {
+                settings.calendars = calendars;
             }
             if let Some(values) = &backup.settings {
                 settings.restore(values);
@@ -382,6 +386,7 @@ impl Engine {
             "overlaps": settings.schedule.overlaps(),
             "reason": automation.decision.reason,
             "chosen": automation.manual.is_some() && settings.schedule.enabled,
+            "calendars": settings.calendars.iter().map(|c| &c.name).collect::<Vec<_>>(),
             "wifi": match &automation.wifi {
                 Ok(name) => json!({ "name": name }),
                 Err(Denied) => json!({ "denied": true }),
@@ -398,7 +403,7 @@ impl Engine {
         }
         let mut edited = settings.to_value()?;
         // Mudam por outros comandos; aqui, atrapalhariam a conta de "há algo para salvar".
-        for key in ["profiles", "activeProfile", "profileSchedule", "agents", "accounts", "updates"] {
+        for key in ["profiles", "activeProfile", "profileSchedule", "agents", "accounts", "calendars", "updates"] {
             edited.as_object_mut().map(|object| object.remove(key));
         }
         let wallpapers: Vec<Value> =
@@ -446,6 +451,22 @@ impl Engine {
         if !same {
             *current = playing;
             drop(current);
+            self.notify();
+        }
+    }
+
+    /// Os calendários a ler agora: para os widgets ou para as reuniões e os feriados dos perfis.
+    pub fn wanted_calendars(&self) -> Vec<CalendarSource> {
+        self.with_settings(|s| {
+            let wanted = s.enabled && (s.metrics.calendar || s.schedule.wants_calendar(&s.profiles()));
+            if wanted { s.calendars.clone() } else { Vec::new() }
+        })
+    }
+
+    pub fn set_events(&self, events: Vec<AgendaEvent>) {
+        let automation = &mut self.state.lock().unwrap().automation;
+        if automation.events != events {
+            (automation.events, automation.last) = (events, 0);
             self.notify();
         }
     }
@@ -546,8 +567,11 @@ impl Engine {
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
+        // Lida só para os perfis, a agenda não vai para a página.
+        let shows_calendar = state.settings.metrics.calendar && !state.settings.calendars.is_empty();
+        let calendar = widgets.is_some().then(|| CalendarFeed::new(shows_calendar, &state.automation.events));
         let accounts = widgets.is_some().then(|| web_links(&state.settings.accounts));
-        serde_json::to_value(Context { interactive, accounts, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
+        serde_json::to_value(Context { interactive, accounts, calendar, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.

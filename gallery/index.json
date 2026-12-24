@@ -693,7 +693,7 @@
     {
       "id": "agenda",
       "name": "Agenda",
-      "description": "Seus próximos eventos dos calendários do Mac (iCloud, Google, Exchange…)",
+      "description": "Seus próximos eventos, dos calendários que você já usa (iCloud, Google, Outlook…)",
       "category": "time",
       "version": "1.1",
       "file": "agenda.widget.vue",

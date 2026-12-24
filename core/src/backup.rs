@@ -3,6 +3,7 @@
 //! "DWBK" · versão (1 byte) · iterações (4, little-endian) · sal (16) · nonce, conteúdo e autenticação.
 
 use crate::accounts::Account;
+use crate::agenda::CalendarSource;
 use crate::profile_automation::ProfileSchedule;
 use crate::profiles::Profile;
 use crate::settings::read;
@@ -126,6 +127,8 @@ pub struct Backup {
     /// Como `Settings::backup` escreve.
     pub settings: Option<Value>,
     pub accounts: Option<Vec<Account>>,
+    /// Vão com as contas, porque o endereço é secreto. O Mac usa os do próprio sistema e ignora.
+    pub calendars: Option<Vec<CalendarSource>>,
 }
 
 impl Backup {
@@ -140,7 +143,7 @@ impl Backup {
             Section::Wallpapers => self.wallpapers.as_ref().map(|w| Some(w.files.len())),
             Section::Widgets => self.widgets.as_ref().map(|w| Some(w.files.len())),
             Section::Settings => self.settings.as_ref().map(|_| None),
-            Section::Accounts => self.accounts.as_ref().map(|a| Some(a.len())),
+            Section::Accounts => self.accounts.as_ref().map(|a| Some(a.len() + self.calendars.as_ref().map_or(0, Vec::len))),
         }
     }
 
@@ -156,6 +159,7 @@ impl Backup {
             widgets: self.widgets.filter(|_| has(Section::Widgets)),
             settings: self.settings.filter(|_| has(Section::Settings)),
             accounts: self.accounts.filter(|_| has(Section::Accounts)),
+            calendars: self.calendars.filter(|_| has(Section::Accounts)),
             ..self
         }
     }
@@ -199,6 +203,7 @@ impl Backup {
         }
         if let Some(accounts) = &self.accounts {
             add("contas.json", serde_json::to_vec(accounts)?);
+            add("calendarios.json", serde_json::to_vec(self.calendars.as_deref().unwrap_or_default())?);
         }
         for (folder, library, _) in self.libraries() {
             let Some(library) = library else { continue };
@@ -250,12 +255,14 @@ impl Backup {
         }
         let profiles = json("perfis.json")?.map(|v| BackupProfiles::from_value(&v).ok_or(BackupError::Invalid)).transpose()?;
         let accounts = json("contas.json")?.map(|v| serde_json::from_value(v).map_err(|_| BackupError::Invalid)).transpose()?;
+        let calendars = json("calendarios.json")?.map(|v| serde_json::from_value(v).map_err(|_| BackupError::Invalid)).transpose()?;
         let mut backup = Self {
             app_version: read(&manifest, "appVersion").ok_or(BackupError::Invalid)?,
             created_at: read(&manifest, "createdAt").ok_or(BackupError::Invalid)?,
             settings: json("ajustes.json")?,
             profiles,
             accounts,
+            calendars,
             ..Self::default()
         };
         let library = |folder: &str, extension: &str| -> Result<Option<BackupFiles>, BackupError> {
@@ -332,6 +339,7 @@ mod tests {
             widgets: Some(files("relogio.widget.vue")),
             settings: Some(Settings::default().backup()),
             accounts: Some(serde_json::from_value(json!([{ "id": "1", "service": "github", "name": "Teste", "url": "https://github.com", "key": "chave-ficticia" }])).unwrap()),
+            calendars: Some(serde_json::from_value(json!([{ "id": "c", "name": "Casa", "url": "https://a.test/b.ics", "color": "#ff0000" }])).unwrap()),
             ..Backup::new("0.0.1", 1_800_000_000)
         }
     }

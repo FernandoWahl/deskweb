@@ -1,5 +1,6 @@
 //! O contexto que a página recebe em `window.deskweb` (contract/README.md).
 
+use crate::agenda::CalendarFeed;
 use crate::agents::AgentSession;
 use crate::catalog::{PageWallpaper, Wallpaper};
 use crate::format::ResolvedFormat;
@@ -48,7 +49,7 @@ pub struct Context {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts: Option<BTreeMap<String, String>>,
     /// Ainda sem fonte no Windows.
-    pub calendar: Option<()>,
+    pub calendar: Option<CalendarFeed>,
     pub reminders: Option<()>,
     pub iss: Option<Orbit>,
 }

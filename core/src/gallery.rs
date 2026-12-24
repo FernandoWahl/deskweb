@@ -581,7 +581,9 @@ mod tests {
     #[test]
     fn a_cancelled_download_stops_before_the_next() {
         let f = Fixture::new(&[entry("a", "1.0"), entry("b", "1.0")]);
-        ["a.widget.vue", "b.widget.vue"].map(|file| f.repository.put(file, "x"));
+        for file in ["a.widget.vue", "b.widget.vue"] {
+            f.repository.put(file, "x");
+        }
         let cancel = |_: &str, _: &str| {
             f.gallery.cancel_missing();
             Ok(())

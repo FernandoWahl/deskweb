@@ -79,7 +79,7 @@ Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "nã
 | Métricas além do `sysinfo` (temperatura, Wi-Fi) | IOKit, CoreWLAN | WMI, WLAN API | `/sys`, NetworkManager | Básico |
 | Tocando agora | MediaRemote (helper atual) | Global System Media Transport Controls | MPRIS (D-Bus) | Não |
 | Tela de bloqueio | Papel de parede do macOS | `LockScreen.SetImageFileAsync` (WinRT); a verificar na prova de conceito se funciona num app desktop sem identidade de pacote (MSIX) | Depende do ambiente | Não |
-| Agenda e lembretes | EventKit | — (Outlook/Google por conta) | — | Não |
+| Agenda e lembretes | EventKit | Calendários por endereço `.ics`; sem lembretes | — | Não |
 | E-mails (widget Caixa de entrada) | Apple Mail por AppleScript, com permissão de Automação | — (conta por IMAP ou Outlook) | — (conta por IMAP) | Não |
 | Localização | CoreLocation | `Windows.Devices.Geolocation` | GeoClue | Não (cidade digitada) |
 | Bandeja/menu e iniciar com o sistema | Barra de menu, `SMAppService` | Bandeja, registro | Bandeja (StatusNotifierItem), `.desktop` em autostart | Sim |
@@ -222,7 +222,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 5. Mesas virtuais, órbita da ISS e o resto do Painel: GPU, uso, sinal do Wi-Fi e Docker (pronto).
 6. Tocando agora (pronto).
 7. Agentes de IA, API local e MCP (prontos; as ferramentas de widgets e de perfis do MCP respondem de verdade quando essas partes existirem).
-8. Perfis (prontos; "Durante reuniões" e "Pular feriados" entram com a agenda); backup e restauração (prontos).
+8. Perfis (prontos); backup e restauração (prontos).
 9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
 10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
 
@@ -241,6 +241,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 **Galeria no Windows:** lê o mesmo `gallery/index.json` da `main` (uma vez por dia, com a busca automática ligada, e ao abrir a tela) e guarda a última lista para abrir sem rede. O que é de outro sistema (`platform`) não aparece. Um arquivo só entra se compilar; versão, SHA-256 e a versão dispensada ficam em `galeria.json`, no formato do Mac. Criar, importar (botão ou soltar na janela), exportar, apagar e baixar todos funcionam como no Mac. Os widgets da galeria com textos neutros só chegam ao Windows depois que esta branch entrar na `main`: até lá, a galeria publicada ainda mostra textos do Mac e `NaN` na divisão da CPU.
 
 **Contas e ntfy no Windows:** as mesmas contas do Mac (GitHub, GitLab, Kanbanize e ntfy), no `settings.json` e no backup. `deskweb.fetch` sai do app, com as mesmas regras de caminho, método, cabeçalhos e tamanho; a página nunca recebe a chave. Os endereços podem ser `http://`, para servidores na rede da pessoa. Cada conta do ntfy com tópicos mantém uma conexão, que volta sozinha de onde parou, e as mensagens aparecem em Avisos mesmo com a conexão local desligada.
+
+**Agenda no Windows:** o Windows não tem uma agenda comum a todos os apps, como o Calendário do Mac, então cada calendário entra pelo endereço `.ics` dele (Google, Outlook, iCloud ou qualquer outro), em Monitoramento › Agenda. O app lê a cada 15 minutos e abre as repetições (`core/src/ics.rs`); os eventos chegam aos widgets no mesmo formato do Mac e valem para "Durante reuniões" e "Pular feriados". Os endereços são secretos: no backup, vão junto das contas, com senha. Convites recusados não dá para reconhecer pelo arquivo. Lembretes ficam só no Mac.
 
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 

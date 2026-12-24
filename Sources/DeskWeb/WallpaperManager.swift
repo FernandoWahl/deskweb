@@ -909,7 +909,7 @@ final class WallpaperManager {
             inbox: agents.contextInbox,
             // Agenda é dado pessoal: só a página padrão (a dos widgets) recebe; páginas por URL, não. Lida só
             // para a troca de perfis (Monitoramento › Calendários desligado), também não vai para a página.
-            calendar: layer == nil || !store.systemSettings.calendar ? nil : agenda.calendar,
+            calendar: layer == nil ? nil : store.systemSettings.calendar ? agenda.calendar : CalendarFeed(),
             reminders: layer == nil ? nil : agenda.reminders,
             wallpaper: activeWallpaper,
             accounts: layer == nil ? nil : Account.webLinks(store.accounts),

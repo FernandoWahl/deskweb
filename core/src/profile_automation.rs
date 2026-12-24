@@ -122,6 +122,12 @@ impl ProfileSchedule {
         self.enabled && !self.wifi_rules.is_empty()
     }
 
+    /// Reuniões ou feriados dependem da agenda.
+    pub fn wants_calendar(&self, profiles: &[Profile]) -> bool {
+        let skips_holidays = self.enabled && self.holiday_calendar.is_some() && self.rules.iter().any(|r| r.skip_holidays);
+        skips_holidays || profiles.iter().any(|p| p.meeting.action != MeetingAction::None)
+    }
+
     fn wifi_rule(&self, ssid: Option<&str>) -> Option<&WifiRule> {
         let ssid = ssid.filter(|s| self.enabled && !s.is_empty())?;
         self.wifi_rules.iter().find(|r| r.ssid == ssid)

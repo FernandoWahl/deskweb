@@ -7,6 +7,7 @@ import ModalBox from './ModalBox.vue'
 import type { Model } from './model'
 import NewProfile from './NewProfile.vue'
 import ProfileIcon from './ProfileIcon.vue'
+import ProfileMeeting from './ProfileMeeting.vue'
 import ProfileRules from './ProfileRules.vue'
 import ProfileStyle from './ProfileStyle.vue'
 import { isDefault, nameOf, urlCount, widgetCount, type Profile } from './profiles'
@@ -108,11 +109,12 @@ async function editIn(pane: string) {
           <small class="grow">{{ c.text }}</small>
           <button type="button" :data-edit="c.pane" :disabled="model.hasChanges.value && model.editing.value !== current.id" @click="editIn(c.pane)">{{ t('Editar') }}</button>
         </div>
+        <ProfileMeeting :profile="current" :view="view" @change="update({ meeting: $event })" @calendars="emit('go', 'metrics')" />
       </div>
       <small class="note">{{ t('“Editar” abre a seção já neste perfil, sem ativá-lo. O Padrão não pode ser apagado; apagar o perfil ativo volta para o Padrão.') }}</small>
     </section>
 
-    <ProfileRules :view="view" @change="run(() => saveSchedule($event))" />
+    <ProfileRules :view="view" @calendars="emit('go', 'metrics')" @change="run(() => saveSchedule($event))" />
     <p v-if="model.message.value" class="toast" role="status">{{ model.message.value }}</p>
 
     <NewProfile v-if="creating" :view="view" @close="creating = false" @create="add" />

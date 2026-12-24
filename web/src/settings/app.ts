@@ -44,7 +44,7 @@ export interface LockScreenStatus {
 export interface Settings {
   enabled: boolean
   page: { opacity: number; widgetOpacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy; lockScreen: LockScreenSettings }
-  metrics: { interval: number; groups: string[]; nowPlaying: boolean }
+  metrics: { interval: number; groups: string[]; nowPlaying: boolean; calendar: boolean }
   /** Usada por toda tela sem URL própria; sem ela, a página padrão. */
   defaultURL: string | null
   /** URL própria, pelo id da tela. */
@@ -236,6 +236,23 @@ export const saveAccount = (account: Account) => invoke<void>('save_account', { 
 export const removeAccount = (id: string) => invoke<void>('remove_account', { id })
 /** Devolve o dono da chave, se o serviço disser. */
 export const testAccount = (account: Account) => invoke<string | null>('test_account', { account })
+/** Um calendário publicado em um endereço .ics. Sem id, é novo. */
+export interface CalendarSource {
+  id: string
+  name: string
+  url: string
+  color: string
+}
+export interface CalendarRow {
+  source: CalendarSource
+  /** Nulo enquanto não foi lido. */
+  events: number | null
+  problem: string | null
+}
+export const readCalendars = () => invoke<CalendarRow[]>('read_calendars')
+/** Lê o endereço antes de guardar. */
+export const saveCalendar = (calendar: CalendarSource) => invoke<void>('save_calendar', { calendar })
+export const removeCalendar = (id: string) => invoke<void>('remove_calendar', { id })
 export const fitWindow = (height: number) => invoke<void>('fit_window', { height })
 export const openSettingsAt = (pane: string) => invoke<void>('open_settings_at', { pane })
 export const closeWindow = () => invoke<void>('close_window')

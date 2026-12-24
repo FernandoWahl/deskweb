@@ -4,6 +4,7 @@ mod accounts;
 mod agents;
 mod backup;
 mod bridge;
+mod calendars;
 mod desk_menu;
 mod engine;
 mod gallery;
@@ -119,6 +120,9 @@ fn main() {
             accounts::save_account,
             accounts::remove_account,
             accounts::test_account,
+            calendars::read_calendars,
+            calendars::save_calendar,
+            calendars::remove_calendar,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -170,6 +174,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let agents = Agents::new(Arc::clone(&engine), Arc::clone(&log), paths.app_config_dir()?, paths.home_dir()?);
     app.manage(Accounts::new(Arc::clone(&engine), Arc::clone(&agents), Arc::clone(&log)));
     app.manage(agents);
+    app.manage(calendars::Calendars::watch(Arc::clone(&engine), Arc::clone(&log)));
     media::watch(Arc::clone(&engine), Arc::clone(&log));
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));

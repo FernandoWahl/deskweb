@@ -84,7 +84,10 @@
             "allow-read-account",
             "allow-save-account",
             "allow-remove-account",
-            "allow-test-account"
+            "allow-test-account",
+            "allow-read-calendars",
+            "allow-save-calendar",
+            "allow-remove-calendar"
           ]
         }
       ]

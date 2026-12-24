@@ -129,7 +129,7 @@ describe('janela de ajustes', () => {
       energy: { pauseWhenCovered: true, battery: 'low', pauseOnLowPower: true, pauseWhenHot: true, motion: 'full', batteryMotion: 'reduced' },
       lockScreen: { enabled: false, interval: 5, refreshOnLock: true },
     },
-    metrics: { interval: 2, groups: ['cpu', 'docker'], nowPlaying: false },
+    metrics: { interval: 2, groups: ['cpu', 'docker'], nowPlaying: false, calendar: false },
     defaultURL: null as string | null,
     urls: { antiga: 'site.com' } as Record<string, string>,
     screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
@@ -138,7 +138,7 @@ describe('janela de ajustes', () => {
   const profile = (id: string, name: string) => ({ id, name, symbol: 'star', color: 'gray', urls: {}, page: {}, widgets: {}, meeting: { action: 'none', calendars: [] } })
   const profiles = {
     profiles: [profile('default', 'Padrão'), profile('p2', 'Trabalho')], active: 'default',
-    schedule: { enabled: false, wifiRules: [], rules: [], fallbackProfile: 'default' }, overlaps: [], reason: { kind: 'manual' }, chosen: false, wifi: { name: 'Casa' },
+    schedule: { enabled: false, wifiRules: [], rules: [], fallbackProfile: 'default' }, overlaps: [], reason: { kind: 'manual' }, chosen: false, calendars: [] as string[], wifi: { name: 'Casa' },
   }
   const overview = {
     version: '0.1.0', settings, editing: 'default', profiles, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
@@ -181,6 +181,7 @@ describe('janela de ajustes', () => {
       read_widgets: () => widgets,
       read_gallery: () => gallery,
       read_accounts: () => [],
+      read_calendars: () => [],
       read_lock_screen: () => ({ updated: null, working: false, error: null }),
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
@@ -326,6 +327,62 @@ describe('janela de ajustes', () => {
     root.querySelector<HTMLElement>('dialog .danger')!.click()
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('remove_account', { id: 'c1' }))
     expect(button('Remover')).toBeUndefined()
+  })
+
+  it('lê um calendário por endereço e já liga a agenda', async () => {
+    const source = { id: '1', name: 'Casa', url: 'https://a.com/b.ics', color: '#0a78d6' }
+    let rows: unknown[] = []
+    const { root, button, click, invoke } = await open({
+      read_calendars: () => rows,
+      save_calendar: ({ calendar }: { calendar: { url: string } }) => {
+        if (calendar.url.endsWith('/x')) throw 'Este endereço não é de um calendário (.ics)'
+        rows = [{ source, events: 3, problem: null }]
+      },
+      remove_calendar: () => (rows = []),
+    })
+    await click('Monitoramento')
+    await click('Adicionar calendário…')
+    const form = root.querySelector('form')!
+    const type = async (url: string) => {
+      const field = form.querySelector('input')!
+      field.value = url
+      field.dispatchEvent(new Event('input'))
+      await nextTick()
+    }
+    const save = root.querySelector<HTMLButtonElement>('dialog .primary')!
+    expect(save.disabled).toBe(true)
+    await type('https://a.com/x')
+    form.dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(root.textContent).toContain('Este endereço não é de um calendário'))
+    await type('webcal://a.com/b.ics')
+    form.dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(root.textContent).toContain('agora: 3 eventos nos próximos 7 dias'))
+    expect(root.querySelector<HTMLInputElement>('#calendar')!.checked).toBe(true)
+    expect(button('Salvar').disabled).toBe(false)
+
+    root.querySelector<HTMLElement>('.plain')!.click()
+    await nextTick()
+    root.querySelector<HTMLElement>('dialog .danger')!.click()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('remove_calendar', { id: '1' }))
+  })
+
+  it('escolhe o que muda numa reunião, com quais calendários', async () => {
+    let view = { ...profiles, calendars: ['Trabalho', 'Casa'] }
+    const { root, button, click, invoke } = await open({
+      read_settings: () => ({ ...overview, profiles: view }),
+      read_profiles: () => view,
+      update_profile: ({ meeting }: { meeting: (typeof profiles.profiles)[0]['meeting'] }) =>
+        (view = { ...view, profiles: view.profiles.map((p) => (p.id === 'default' ? { ...p, meeting } : p)) }),
+    })
+    await click('Perfis')
+    await vi.waitFor(() => expect(root.querySelector('#meeting')).toBeTruthy())
+    const select = root.querySelector<HTMLSelectElement>('#meeting')!
+    select.value = 'switchProfile'
+    select.dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(button('Todos')).toBeDefined())
+    expect(button('Todos').getAttribute('aria-pressed')).toBe('true')
+    await click('Casa')
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('update_profile', { id: 'default', meeting: { action: 'switchProfile', targetProfile: 'p2', calendars: ['Casa'] } }))
   })
 
   it('mantém o modo interação ligado na hora, sem Salvar', async () => {

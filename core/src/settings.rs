@@ -1,6 +1,7 @@
 //! Ajustes em disco. `page` tem o mesmo formato de `PageSettings.swift`, para o backup servir nos dois sistemas.
 
 use crate::accounts::Account;
+use crate::agenda::CalendarSource;
 use crate::agents::AgentSettings;
 use crate::backup::{BackupProfiles, BackupScreen};
 use crate::energy::EnergySettings;
@@ -152,6 +153,8 @@ pub struct MetricSettings {
     pub groups: Vec<MetricGroup>,
     /// "Tocando agora": desligado até a pessoa ligar, porque é pessoal.
     pub now_playing: bool,
+    /// Eventos da agenda nos widgets. Também é pessoal.
+    pub calendar: bool,
 }
 
 impl MetricSettings {
@@ -163,6 +166,7 @@ impl MetricSettings {
             interval: interval.unwrap_or(2),
             groups: groups(&value["groups"]),
             now_playing: read(value, "nowPlaying").unwrap_or(false),
+            calendar: read(value, "calendar").unwrap_or(false),
         }
     }
 }
@@ -246,6 +250,8 @@ pub struct Settings {
     pub agents: AgentSettings,
     /// Têm chaves de acesso: nunca vão para uma página.
     pub accounts: Vec<Account>,
+    /// O endereço costuma ser secreto: quem o tem lê a agenda.
+    pub calendars: Vec<CalendarSource>,
     pub schedule: ProfileSchedule,
     /// O Padrão primeiro. No ativo, a página e as URLs daqui podem estar velhas: leia por `profiles()`.
     stored: Vec<Profile>,
@@ -273,6 +279,7 @@ impl Settings {
             agents: AgentSettings::from_value(&value["agents"]),
             // Uma conta ilegível não leva as outras.
             accounts: value["accounts"].as_array().into_iter().flatten().filter_map(|a| Account::deserialize(a).ok()).collect(),
+            calendars: value["calendars"].as_array().into_iter().flatten().filter_map(|c| CalendarSource::deserialize(c).ok()).collect(),
             schedule: ProfileSchedule::from_value(&value["profileSchedule"]),
             stored: value["profiles"].as_array().into_iter().flatten().filter_map(Profile::from_value).collect(),
             active: read(value, "activeProfile").unwrap_or_else(|| Profile::DEFAULT_ID.into()),
@@ -335,6 +342,15 @@ impl Settings {
         self.energy = EnergySettings::from_value(&backup["energy"]);
         self.agents = AgentSettings { token: std::mem::take(&mut self.agents.token), ..AgentSettings::from_value(&backup["agents"]) };
         self.updates.automatic = read(backup, "checksUpdates").unwrap_or(true);
+    }
+
+    /// Troca o de mesmo id, ou põe no fim. Os perfis guardam o nome: um calendário renomeado continua valendo neles.
+    pub fn save_calendar(&mut self, calendar: CalendarSource) {
+        let Some(known) = self.calendars.iter_mut().find(|c| c.id == calendar.id) else { return self.calendars.push(calendar) };
+        let (before, name) = (std::mem::replace(&mut known.name, calendar.name.clone()), calendar.name.clone());
+        *known = calendar;
+        let chosen = self.stored.iter_mut().flat_map(|p| &mut p.meeting.calendars).chain(&mut self.schedule.holiday_calendar);
+        chosen.filter(|c| **c == before).for_each(|c| c.clone_from(&name));
     }
 
     pub fn active_profile(&self) -> &str {
@@ -480,6 +496,7 @@ impl Settings {
         value["updates"] = json!(self.updates);
         value["agents"] = json!(self.agents);
         value["accounts"] = json!(self.accounts);
+        value["calendars"] = json!(self.calendars);
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);
@@ -586,7 +603,7 @@ mod tests {
             "page": { "energy": { "battery": "always" } }
         });
         let value = Settings::from_value(&saved).to_value().unwrap();
-        assert_eq!(value["metrics"], json!({ "interval": 5, "groups": ["cpu", "disk"], "nowPlaying": false }));
+        assert_eq!(value["metrics"], json!({ "interval": 5, "groups": ["cpu", "disk"], "nowPlaying": false, "calendar": false }));
         assert_eq!(value["page"]["energy"]["battery"], "always");
         assert_eq!(value["page"]["energy"]["pauseWhenCovered"], true);
         assert_eq!(Settings::from_value(&json!({ "metrics": { "interval": 3 } })).metrics.interval, 2);
@@ -682,5 +699,23 @@ mod tests {
         let mac = fixture("context-full")["settings"].clone();
         let page = PageSettings::from_value(&mac);
         assert_eq!(crate::testing::normalized(serde_json::to_value(page).unwrap()), crate::testing::normalized(mac));
+    }
+
+    #[test]
+    fn a_renamed_calendar_stays_in_the_profiles() {
+        let mut settings = Settings::from_value(&json!({
+            "calendars": [{ "id": "1", "name": "Casa", "url": "https://a.com", "color": "#fff" }, { "id": "sem nome" }],
+            "profiles": [{ "id": "default", "meeting": { "action": "pause", "calendars": ["Outro", "Casa"] } }],
+            "profileSchedule": { "holidayCalendar": "Casa" },
+        }));
+        assert_eq!(settings.calendars.len(), 1);
+        settings.save_calendar(CalendarSource { name: "Família".into(), ..settings.calendars[0].clone() });
+        settings.save_calendar(CalendarSource { id: "2".into(), name: "Trabalho".into(), url: String::new(), color: String::new() });
+        let names: Vec<_> = settings.calendars.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["Família", "Trabalho"]);
+        assert_eq!(settings.profiles()[0].meeting.calendars, ["Outro", "Família"]);
+        assert_eq!(settings.schedule.holiday_calendar.as_deref(), Some("Família"));
+        assert!(settings.schedule.wants_calendar(&settings.profiles()));
+        assert_eq!(Settings::from_value(&settings.to_value().unwrap()).calendars, settings.calendars);
     }
 }

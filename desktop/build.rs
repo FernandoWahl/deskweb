@@ -80,6 +80,9 @@ fn main() {
         "save_account",
         "remove_account",
         "test_account",
+        "read_calendars",
+        "save_calendar",
+        "remove_calendar",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

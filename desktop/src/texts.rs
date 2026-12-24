@@ -29,7 +29,7 @@ mod tests {
 
     #[test]
     fn every_text_is_translated() {
-        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs"), include_str!("updates.rs"), include_str!("agents.rs"), include_str!("backup.rs"), include_str!("desk_menu.rs"), include_str!("engine/widgets.rs"), include_str!("gallery.rs"), include_str!("accounts.rs"), include_str!("widgets.rs")].concat();
+        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs"), include_str!("updates.rs"), include_str!("agents.rs"), include_str!("backup.rs"), include_str!("desk_menu.rs"), include_str!("engine/widgets.rs"), include_str!("gallery.rs"), include_str!("accounts.rs"), include_str!("calendars.rs"), include_str!("widgets.rs")].concat();
         let sources = sources.replace("t(language,", "t(&language,").replace("t(&self.language,", "t(&language,").replace("self.add(\"", "t(&language, \"");
         let sources = sources.replace("self.failure(", "t(&language, ").replace("backups.failure(", "t(&language, ");
         let keys: Vec<&str> =

@@ -15,6 +15,7 @@ pub mod energy;
 pub mod format;
 pub mod gallery;
 pub mod http;
+pub mod ics;
 pub mod inbox;
 pub mod library;
 pub mod local_api;
