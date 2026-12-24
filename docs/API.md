@@ -160,7 +160,7 @@ Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 
 ## JavaScript (ao vivo)
 ```js
 window.deskweb
-// { version, interactive, screen: { id, name, index },
+// { version, platform: 'macos', interactive, screen: { id, name, index },
 //   space: { index, id, count, fullscreen },
 //   settings: { opacity, clock, seconds, date, context },
 //   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },

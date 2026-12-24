@@ -123,25 +123,29 @@ export interface WeatherDay {
 
 export interface CPUMetrics {
   usage: number
-  user: number
-  system: number
+  /** Só no Mac */
+  user?: number
+  /** Só no Mac */
+  system?: number
   cores: number[]
-  /** Carga média de 1, 5 e 15 min */
-  load: number[]
+  /** Carga média de 1, 5 e 15 min. Só no Mac */
+  load?: number[]
   count: number
   performanceCores?: number
   efficiencyCores?: number
-  thermal: 'nominal' | 'fair' | 'serious' | 'critical' | string
+  /** Só no Mac */
+  thermal?: 'nominal' | 'fair' | 'serious' | 'critical' | string
 }
 
 export interface MemoryMetrics {
   total: number
   used: number
-  app: number
-  wired: number
-  compressed: number
+  /** Só no Mac, como `wired`, `compressed` e `pressure` */
+  app?: number
+  wired?: number
+  compressed?: number
   free: number
-  pressure: 'normal' | 'warning' | 'critical' | string
+  pressure?: 'normal' | 'warning' | 'critical' | string
   swapTotal: number
   swapUsed: number
 }
@@ -476,7 +480,11 @@ export interface RemindersFeed {
   items?: ReminderItem[]
 }
 
+export type DeskPlatform = 'macos' | 'windows'
+
 export interface DeskContext {
+  /** Sistema em que o app roda. Versões antigas (só Mac) não mandam. */
+  platform?: DeskPlatform
   screen: DeskScreen
   space?: DeskSpace
   interactive: boolean

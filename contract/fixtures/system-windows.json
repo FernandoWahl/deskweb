@@ -1,0 +1,59 @@
+{
+  "cpu": {
+    "usage": 23.5,
+    "cores": [
+      30.5,
+      16.5
+    ],
+    "count": 2
+  },
+  "memory": {
+    "total": 34359738368,
+    "used": 12884901888,
+    "free": 21474836480,
+    "swapTotal": 4294967296,
+    "swapUsed": 0
+  },
+  "network": {
+    "online": true,
+    "type": "ethernet",
+    "expensive": false,
+    "constrained": false,
+    "vpn": false,
+    "download": 125000.5,
+    "upload": 8000,
+    "totalDownload": 5368709120,
+    "totalUpload": 1073741824
+  },
+  "disk": {
+    "total": 536870912000,
+    "free": 214748364800,
+    "used": 322122547200,
+    "read": 0,
+    "write": 0,
+    "volumes": [
+      {
+        "name": "Windows",
+        "path": "C:\\",
+        "total": 536870912000,
+        "free": 214748364800
+      }
+    ]
+  },
+  "power": {
+    "hasBattery": false,
+    "charging": false,
+    "pluggedIn": true,
+    "lowPowerMode": false
+  },
+  "system": {
+    "hostname": "exemplo",
+    "osVersion": "Windows 11",
+    "model": "PC",
+    "chip": "x64",
+    "uptime": 86400,
+    "bootTime": "2026-12-22T12:00:00Z",
+    "appearance": "dark"
+  },
+  "updatedAt": "2026-12-23T15:00:00Z"
+}

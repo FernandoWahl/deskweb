@@ -18,6 +18,16 @@ public struct OrbitElements: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey { case name, line1, line2, fetched }
 
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let text = try c.decode(String.self, forKey: .fetched)
+        guard let fetched = ISO8601DateFormatter().date(from: text) else {
+            throw DecodingError.dataCorruptedError(forKey: .fetched, in: c, debugDescription: "Data ISO 8601 inválida: \(text)")
+        }
+        self.init(name: try c.decode(String.self, forKey: .name), line1: try c.decode(String.self, forKey: .line1),
+                  line2: try c.decode(String.self, forKey: .line2), fetched: fetched)
+    }
+
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(name, forKey: .name)
