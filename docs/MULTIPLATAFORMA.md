@@ -1,10 +1,12 @@
-# DeskWeb no Windows e no Linux: plano de migração
+# DeskWeb no Windows: plano
 
-> Estado: proposta. Nada daqui foi implementado ainda. Revisado em 23/12/2026, com o app na 0.32.2.
+> Estado: fase 0 pronta (contrato). A prova de conceito do Windows (fase 1) funciona no 11 24H2, em máquina virtual; faltam os testes que pedem um PC. Revisado em 23/12/2026, com o app na 0.32.2.
+>
+> **Foco: só Windows.** Linux e a passagem do Mac para o núcleo comum ficam para [depois](#depois-do-windows).
 
-O objetivo é levar o DeskWeb para Windows e Linux sem manter três apps inteiros. Tudo o que não depende do sistema operacional vai para um código comum aos três; o que depende (janela atrás dos ícones, tocando agora, tela de bloqueio…) fica numa camada fina por sistema, atrás de uma interface única.
+O objetivo é levar o DeskWeb para o Windows sem manter dois apps inteiros. As páginas (céus, relógio, painel) são as mesmas do Mac; o que depende do sistema (janela atrás dos ícones, bandeja, métricas) fica numa camada fina em Rust. O app do Mac continua em Swift, como está.
 
-A primeira versão para Windows e Linux não precisa ter tudo: ver [Escopo da primeira versão](#escopo-da-primeira-versão-windows-e-linux).
+As decisões abaixo já deixam espaço para o Linux, mas nada é feito para ele agora. A primeira versão não precisa ter tudo: ver [Escopo da primeira versão](#escopo-da-primeira-versão-no-windows).
 
 ## Onde estamos
 
@@ -27,13 +29,13 @@ Três camadas, cada uma com uma linguagem:
 | Camada | Linguagem | O que fica nela | Onde roda |
 |---|---|---|---|
 | **Regras e páginas** | TypeScript | Tudo o que é lógica pura: contrato do `window.deskweb`, conversão do tempo, regras da galeria, migrações, formulário de opções, formatos, traduções, compilador | Na página (WebView) nos três sistemas; no Mac também no JavaScriptCore, como o compilador já faz |
-| **Núcleo (serviços)** | Rust | O que faz entrada e saída sem depender do sistema: ajustes e perfis em disco, agenda de buscas (tempo, ISS, atualizações), baixar e instalar da galeria, backup, API local, MCP, métricas comuns (crate `sysinfo`), Docker | Windows e Linux diretamente (o app em Tauri é Rust); no Mac pela ponte UniFFI (Swift chama Rust) |
+| **Núcleo (serviços)** | Rust | O que faz entrada e saída sem depender do sistema: ajustes e perfis em disco, agenda de buscas (tempo, ISS, atualizações), baixar e instalar da galeria, backup, API local, MCP, métricas comuns (crate `sysinfo`), Docker | Windows (o app em Tauri é Rust). Depois, Linux e, se valer a pena, o Mac pela ponte UniFFI (Swift chama Rust) |
 | **Nativo (adaptadores)** | Swift no Mac, Rust no Windows e no Linux | Janela atrás dos ícones, monitores e mesas, tocando agora, tela de bloqueio, agenda e lembretes, localização, bandeja/menu, iniciar com o sistema | Um adaptador por sistema, todos com a mesma interface (trait em Rust) |
 
 ### Por que essas
 
 - **TypeScript para as regras:** é a linguagem de ~60% do projeto (contando a galeria), já roda nos três sistemas (toda WebView roda JS) e o app do Mac já executa TS no JavaScriptCore. Regra escrita uma vez, testada uma vez (Vitest).
-- **Rust para os serviços:** o casco do Windows/Linux será Tauri, que é Rust, então os serviços em Rust não custam uma linguagem a mais lá. O Mac pode usá-los aos poucos pela UniFFI (a ponte que a Mozilla usa no Firefox para iOS) sem largar o Swift. O crate `sysinfo` já entrega CPU, memória, disco, rede e bateria nos três sistemas, o que elimina boa parte do `SystemMetrics`.
+- **Rust para os serviços:** o casco do Windows/Linux será Tauri, que é Rust, então os serviços em Rust não custam uma linguagem a mais lá. Mais tarde, o Mac pode usá-los aos poucos pela UniFFI (a ponte que a Mozilla usa no Firefox para iOS) sem largar o Swift. O crate `sysinfo` já entrega CPU, memória, disco, rede e bateria nos três sistemas, o que elimina boa parte do `SystemMetrics`.
 - **Swift continua no Mac:** a interface em SwiftUI e as integrações (WebKit, EventKit, MediaRemote, papel de parede por mesa) funcionam e estão polidas. Trocar por Tauri no Mac seria reescrever ~16 mil linhas para ficar igual ou pior.
 
 ### Alternativas consideradas
@@ -47,11 +49,13 @@ Três camadas, cada uma com uma linguagem:
 
 ## Arquitetura alvo
 
+O desenho completo. Nesta etapa só entram as páginas, o núcleo e a coluna do Windows; o Mac liga-se às páginas direto, pelo contrato, sem passar pelo núcleo.
+
 ```
 ┌──────────────────────────── web/ (TypeScript + Vue) ────────────────────────────┐
 │ céus · widgets · Lab · compilador · formulário de opções · regras · contrato    │
 └───────────────────────────────▲─────────────────────────────────────────────────┘
-                                │ window.deskweb (contrato em JSON Schema)
+                                │ window.deskweb (contrato: contract/)
 ┌───────────────────────────────┴──────── núcleo (Rust) ──────────────────────────┐
 │ ajustes · perfis · galeria · tempo/ISS · atualizações · API local · MCP ·       │
 │ backup · métricas (sysinfo) · Docker · monta o DeskContext de cada tela         │
@@ -65,9 +69,9 @@ Três camadas, cada uma com uma linguagem:
 
 ### A interface com o nativo (`Platform`)
 
-Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "não disponível", e a página esconde o recurso (o contexto ganha `platform` e `capabilities`).
+Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "não disponível", e a página esconde o recurso (o campo não vem no contexto, ou vem `null`).
 
-| Capacidade | macOS | Windows | Linux | Primeira versão Win/Linux |
+| Capacidade | macOS | Windows | Linux | Primeira versão no Windows |
 |---|---|---|---|---|
 | Janela da página atrás dos ícones, por monitor | `NSWindow` no nível do papel de parede | WorkerW (como Lively e Wallpaper Engine) | X11: `_NET_WM_WINDOW_TYPE_DESKTOP`; Wayland: layer-shell (KDE, Sway, Hyprland) | Sim |
 | Monitores (lista, nome, mudanças) | `NSScreen` | `EnumDisplayMonitors` | X11 RandR / Wayland outputs | Sim |
@@ -85,10 +89,12 @@ Cada sistema implementa o mesmo conjunto. O que um sistema não tem devolve "nã
 
 ## Para onde vai cada parte do core atual
 
+Destino final de cada parte. Para o Windows, só é escrito o que está no [escopo da primeira versão](#escopo-da-primeira-versão-no-windows); os arquivos em Swift continuam no Mac.
+
 | Arquivo (`Sources/DeskWebCore`) | Destino | Observação |
 |---|---|---|
-| `DeskContext` | Contrato em JSON Schema + tipos gerados | Fonte única para Swift, TS e Rust |
-| `Weather`, `PlaceName`, `Satellite` | TS (URL e conversão) + núcleo (agenda das buscas) | Uma busca por app, não por tela. A espera depois de um 429 da Open-Meteo (hoje em `WeatherMonitor`) vai junto |
+| `DeskContext` | Contrato em `contract/` | Os mesmos exemplos testados no Swift, no TS e, na fase 2, no Rust |
+| `Weather`, `PlaceName`, `Satellite` | Núcleo (URL, conversão e agenda das buscas) | Uma busca por app, não por tela. A espera depois de um 429 da Open-Meteo (hoje em `WeatherMonitor`) vai junto |
 | `WeatherCache` | Núcleo | Última leitura em disco, para reabrir sem rede ou com a Open-Meteo recusando. A pasta de cache é a de cada sistema |
 | `Formats`, `Localization` | TS (regras) + nativo (ler a preferência do sistema) | `locales/` já é comum |
 | `ParamCatalog`, `ReleaseNotes`, `URLInput` | TS | Dados e validação |
@@ -121,69 +127,104 @@ As cenas foram ajustadas medindo o WebKit do Mac, e as regras valem para o códi
 - Animar `transform` e `opacity` em elementos HTML; o que anima dentro de `<svg>` anda a 12 quadros por segundo (`web/src/sky/pace.ts`).
 - Nada de ouvintes `animationstart`/`animationend`/`animationiteration`; use `v-finished` (`web/src/sky/finished.ts`). Um teste impede a volta deles.
 
-As duas peças usam só a Web Animations API, que é padrão. O ganho, porém, só foi medido no WebKit do Mac: no WebView2 (Chromium) e no WebKitGTK é preciso medir de novo, inclusive com chuva, que é o caso mais pesado.
+As duas peças usam só a Web Animations API, que é padrão. O ganho, porém, só foi medido no WebKit do Mac: no WebView2 (Chromium) é preciso medir de novo, inclusive com chuva, que é o caso mais pesado.
 
 A leitura das métricas também saiu da thread principal no Mac. No núcleo em Rust, ela já nasce numa thread própria, e só o que o sistema exigir roda na da interface.
 
 ## Fases
 
-Cada fase deixa o Mac funcionando e publicável. Nada de "big bang".
+A ordem põe o maior risco na frente: antes de escrever o núcleo, provar que a janela atrás dos ícones funciona. O Mac continua funcionando e publicável em todas elas.
 
-### Fase 0 · Contrato (1 a 2 dias)
-- `DeskContext` descrito em JSON Schema em `contract/`, com exemplos (`contract/fixtures/*.json`).
-- Um `.deskwebbackup` de exemplo, com senha e dados fictícios, entre os exemplos.
-- Testes no Swift e no TS lendo os mesmos exemplos: se um lado mudar sem o outro, o teste quebra.
-- Ganho imediato no Mac: hoje `DeskContext.swift` e `types.ts` são mantidos à mão, em paralelo.
+O código é escrito com IA, então o plano não tem prazo por fase: o ritmo depende do que só uma pessoa, ou um PC com Windows, resolve.
 
-### Fase 1 · Regras para o TypeScript (1 a 2 semanas)
-- Tempo, lugar e ISS: URL e conversão em TS; o Swift passa a rodá-las no JavaScriptCore (mesmo esquema do compilador).
-- Formulário de opções do papel de parede em Vue, a partir do manifesto (base: o editor de opções do Lab).
-- Regras da galeria em TS.
-- Critério: o Mac continua igual, com os mesmos testes passando.
+| Fase | O que depende de uma pessoa |
+|---|---|
+| 0 · Contrato | Só revisar |
+| 1 · Prova de conceito | Rodar num Windows 11 e dizer se a janela atrás dos ícones funciona bem |
+| 2 · Núcleo | Só revisar: os testes rodam no Mac |
+| 3 · Primeira versão | Usar no dia a dia e aprovar o visual |
+| 4 · Release e CI | Contas e segredos do GitHub, envio ao `winget` e decisão sobre a assinatura |
 
-### Fase 2 · Núcleo em Rust (2 a 3 semanas)
-- Crate `deskweb-core` em `core/`: ajustes, perfis, agenda de buscas, métricas (`sysinfo`), montagem do contexto.
-- Trait `Platform` com um adaptador falso para testes.
-- Ponte UniFFI gerando o pacote Swift; o Mac troca um serviço por vez (primeiro as métricas e a agenda do tempo), sempre com a mesma interface Swift por fora.
-- Decisão a tomar no fim da fase: se a ponte pesar demais no build do Mac, o Mac fica em Swift e o núcleo serve só Windows/Linux, com o contrato garantindo que os três se comportam igual.
+### Fase 0 · Contrato (pronta)
+- Exemplos em `contract/fixtures/*.json`, lidos pelos testes do Swift e do TS: se um lado mudar sem o outro, o teste quebra. O Rust entra nos mesmos exemplos na fase 2.
+- O contexto ganhou `platform`, e as métricas que só o Mac tem viraram opcionais. O Painel esconde o que falta.
+- Sem JSON Schema: seria uma terceira descrição mantida à mão. O compilador do TypeScript confere os exemplos contra `types.ts`.
+- Sem `capabilities`: campo ausente ou `null` já diz o que o sistema não tem. Entra se alguma tela precisar.
 
-### Fase 3 · Prova de conceito no Windows (3 a 5 dias)
-- App Tauri em `desktop/` mostrando o Céu atrás dos ícones num monitor, com contexto vindo do núcleo.
-- Responde à pergunta mais arriscada: a janela atrás dos ícones funciona bem (ícones clicáveis, Win+D, troca de papel de parede, vários monitores)?
-- Mede a CPU das cenas no WebView2, com tempo limpo e com chuva, e compara com o Mac.
+### Fase 1 · Prova de conceito
+- App Tauri em `desktop/` mostrando um céu atrás dos ícones, com um contexto fixo tirado dos exemplos do contrato.
+- Verifica: ícones clicáveis, Win+D, troca do papel de parede do sistema, dois monitores com escalas diferentes, conectar e desconectar monitor, suspender e voltar, reinício do Explorer.
+- Mede a CPU das cenas no WebView2, com tempo limpo e com chuva.
+- **Decisão no fim:** se a janela atrás dos ícones não for confiável, o plano para aqui e é revisto antes de gastar com o núcleo.
 
-### Fase 4 · Primeira versão Windows (2 a 3 semanas)
-- Escopo da seção abaixo, instalador `.msi` e `winget`.
+Resultado em 23/12/2026, no Windows 11 24H2 (26100, ARM, app x64 emulado) dentro do UTM. Código e roteiro em [desktop/](../desktop/README.md).
 
-### Fase 5 · Linux (1 a 2 semanas)
-- X11, KDE, Sway e Hyprland. AppImage e `.deb`. GNOME com Wayland fica fora.
+| Teste | Resultado |
+|---|---|
+| Céu atrás dos ícones | Passou (arranjo novo do 24H2, com a janela dentro do `Progman`) |
+| Selecionar e abrir ícones | Passou; arrastar e botão direito não testados |
+| Win+D, ida e volta | Passou |
+| Troca do papel de parede do sistema | Passou |
+| Reinício do Explorer | Passou: a cena volta sozinha |
+| Troca de resolução | Passou |
+| Sair | Passou: o papel de parede do Windows volta |
+| Dois monitores com escalas diferentes, conectar e desconectar | Falta |
+| Suspender e voltar | Falta |
+| Windows 11 anterior ao 24H2 (arranjo clássico) | Falta |
 
-### Fase 6 · Release e CI (paralela às fases 4 e 5)
-- GitHub Actions com macOS, Windows e Ubuntu: testes do TS, do Rust e do Swift; artefatos de cada sistema no mesmo release.
-- Assinatura no Windows (certificado de código; sem ele o SmartScreen avisa) e verificação no Linux.
+CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com céu limpo e 7,2% com chuva, em 4 núcleos, com cerca de 400 MB de memória. Como é emulação dentro de máquina virtual, serve só para comparar uma cena com a outra; a referência tem de vir de um PC.
 
-## Escopo da primeira versão Windows e Linux
+### Fase 2 · Núcleo em Rust, só para o Windows
+- Crate em `core/`: ajustes em disco, clima (busca, última leitura guardada e espera depois de um 429), métricas (`sysinfo`) e montagem do contexto.
+- Conversão do tempo, busca de cidade e formatos também em Rust, e não em TypeScript como o plano previa: a página continua recebendo o contrato pronto, sem uma etapa a mais. Os casos de `contract/cases/` rodam no Swift e no Rust e garantem o mesmo resultado.
+- Trait `Platform` com um adaptador falso para testes, que rodam também no Mac.
+- Sem ponte UniFFI.
 
-**Entra:** os 10 céus, o Relógio e o Painel atrás dos ícones, por monitor (o Painel, hoje `painel-mac`, ganha um nome neutro e esconde pelo `capabilities` as métricas que o sistema não dá); opções do papel de parede; tempo pelo Open-Meteo com cidade digitada; métricas básicas; bandeja (trocar papel de parede, pausar, sair); iniciar com o sistema.
+**Situação (23/12/2026):** pronta e testada no Windows 11 24H2 em máquina virtual: Painel com métricas reais, troca de papel de parede pela bandeja, escolha gravada em disco e aviso no registro quando não há internet. Faltam ver no Windows o clima chegando (a máquina virtual estava sem DNS; a busca com a rede real passou no Mac), a bateria em um notebook e a órbita da ISS, que ainda não é buscada.
 
-**Fica para depois:** widgets e galeria, modo interação, tocando agora, tela de bloqueio, mesas, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
+### Fase 3 · Primeira versão
+- O escopo da seção abaixo, com a janela de ajustes em Vue (o formulário de opções parte do editor do Lab).
+- Instalador `.msi` e `winget`.
+
+### Fase 4 · Release e CI (junto com a fase 3)
+- GitHub Actions com macOS e Windows: testes do TS, do Rust e do Swift; o instalador do Windows no mesmo release do DMG.
+- Assinatura de código: sem ela o SmartScreen avisa. A prévia sai sem assinatura.
+
+## Escopo da primeira versão no Windows
+
+**Sistema:** Windows 11, x64. ARM64 e Windows 10 ficam para depois da prova de conceito.
+
+**Entra:**
+- os 10 céus, o Relógio e o Painel atrás dos ícones, por monitor (o Painel, hoje `painel-mac`, ganha um nome neutro e esconde as métricas que o sistema não dá);
+- opções do papel de parede;
+- tempo pelo Open-Meteo, com cidade digitada;
+- métricas básicas;
+- bandeja (trocar papel de parede, pausar, sair) e iniciar com o Windows;
+- pausa com a tela bloqueada, para não gastar CPU à toa;
+- português, inglês e espanhol, com as traduções de `locales/`.
+
+**Fica para depois, no Windows:** widgets e galeria, modo interação, tocando agora, tela de bloqueio, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
 
 O backup deve entrar junto com perfis, widgets e contas: antes disso, quase nada do arquivo teria onde ser restaurado.
 
-Versões: Mac segue a numeração atual até a 1.0.0. Windows e Linux saem como prévia (por exemplo, `-preview`) até cobrirem o principal.
+Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.
+
+## Depois do Windows
+
+- **Linux:** X11, KDE, Sway e Hyprland; AppImage e `.deb`. Reaproveita o núcleo e o app em Tauri; muda o adaptador nativo. GNOME com Wayland não deixa pôr janela atrás dos ícones: fica fora, ou depende de uma extensão.
+- **Mac no núcleo comum:** regras em TypeScript no JavaScriptCore (como o compilador já faz) e serviços em Rust pela UniFFI, um de cada vez. Só vale se manter as duas versões das regras começar a dar trabalho.
 
 ## Riscos
 
 | Risco | Como lidar |
 |---|---|
-| WorkerW muda numa atualização do Windows | Prova de conceito primeiro (fase 3); acompanhar Lively Wallpaper, que é open source e enfrenta o mesmo |
-| GNOME com Wayland não deixa janela atrás dos ícones | Fora da primeira versão; depois, avaliar uma extensão do GNOME |
-| Ponte UniFFI complica o build do Mac (SwiftPM + binário Rust universal) | Decisão no fim da fase 2 (ver acima) |
-| Testar em três sistemas | VMs (UTM/Parallels com Windows ARM) e CI com os três |
-| WebView diferente em cada sistema (WebView2 no Windows, WebKitGTK no Linux) | As cenas já evitam recursos exóticos; medir a CPU em cada uma (ver [Desempenho das cenas](#desempenho-das-cenas)); rodar as prévias também no CI do Windows |
+| WorkerW muda numa atualização do Windows | Prova de conceito antes do núcleo (fase 1); acompanhar Lively Wallpaper, que é open source e enfrenta o mesmo |
+| Testar sem um PC com Windows | Máquina virtual (UTM/Parallels, Windows ARM) serve para começar; dois monitores e CPU só valem medidos num PC de verdade |
+| Regras do tempo e dos formatos em duas linguagens (Swift no Mac, Rust no Windows) | Mesmos casos (`contract/cases/`) testados nos dois lados |
+| WebView diferente do Mac (WebView2, que é Chromium) | As cenas já evitam recursos exóticos; medir a CPU no WebView2 (ver [Desempenho das cenas](#desempenho-das-cenas)); rodar as prévias também no CI do Windows |
 | Backup de um sistema não abrir em outro | Mesmo arquivo de exemplo testado no Swift e no Rust; versão do formato no manifesto |
 | Custo da assinatura no Windows | Começar sem assinatura (aviso do SmartScreen) e decidir depois |
 
 ## Próximo passo
 
-Fase 0: contrato em JSON Schema com exemplos e testes nos dois lados. Vale mesmo que o Windows demore, porque já protege o Mac.
+Fase 3: primeira versão, com a janela de ajustes e o instalador. Em paralelo, terminar os testes das fases 1 e 2 que faltam, de preferência num PC com Windows 11 e dois monitores.
