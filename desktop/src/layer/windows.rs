@@ -195,6 +195,20 @@ fn classic_worker() -> Option<HWND> {
     found
 }
 
+/// Sem a nossa janela, o Windows pode deixar a área de trabalho preta: reaplicar a imagem atual a redesenha. Nada é
+/// gravado, a escolha da pessoa não muda. O instalador faz o mesmo (installer.nsi).
+pub fn restore_wallpaper() {
+    let mut path = [0u16; 1024];
+    let data = Some(path.as_mut_ptr().cast());
+    let nothing_saved = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
+    // Se falhar, resta o que já estava na tela.
+    unsafe {
+        if SystemParametersInfoW(SPI_GETDESKWALLPAPER, path.len() as u32, data, nothing_saved).is_ok() {
+            let _ = SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, data, nothing_saved);
+        }
+    }
+}
+
 pub fn system_version() -> String {
     let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
     if unsafe { RtlGetVersion(&mut info) }.is_err() {

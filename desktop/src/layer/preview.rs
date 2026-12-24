@@ -44,3 +44,5 @@ pub fn session_is_locked() -> bool {
 pub fn is_covered(_: Area) -> bool {
     false
 }
+
+pub fn restore_wallpaper() {}

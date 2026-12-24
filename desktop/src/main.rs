@@ -35,11 +35,11 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
-        .run(|_, event| {
+        .run(|_, event| match event {
             // Sem janelas (Explorer reiniciando) o app continua; `code` só vem quando a pessoa escolhe Sair.
-            if let RunEvent::ExitRequested { api, code: None, .. } = event {
-                api.prevent_exit();
-            }
+            RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            RunEvent::Exit => layer::restore_wallpaper(),
+            _ => {}
         });
 }
 

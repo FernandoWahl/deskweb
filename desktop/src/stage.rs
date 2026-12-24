@@ -138,6 +138,7 @@ impl Stage {
             // Pausado: fecha as janelas, e volta a aparecer o papel de parede do Windows.
             if host.take().is_some() {
                 self.clear();
+                layer::restore_wallpaper();
                 self.log.write("papel de parede desligado");
             }
             return Ok(());
