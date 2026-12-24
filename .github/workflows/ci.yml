@@ -1,10 +1,11 @@
+# O Sonar roda primeiro: se ele falhar ou o quality gate reprovar, o resto não começa.
 # Testes nos três lados (páginas, Mac e Windows) e o instalador do Windows, guardado como artefato da execução.
 # Não publica nada: o release continua em scripts/release.sh.
 name: CI
 
 on:
   push:
-    branches: [main, windows]
+    branches: [main] # as outras branches rodam pelo pull request, uma vez só
   pull_request:
 
 permissions:
@@ -15,8 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sonar:
+    name: Sonar
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   web:
     name: Páginas
+    needs: sonar
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,6 +43,7 @@ jobs:
 
   mac:
     name: Mac
+    needs: sonar
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -51,6 +63,7 @@ jobs:
 
   windows-installer:
     name: Instalador do Windows
+    needs: sonar
     # Linux, e não macOS: tem o mesmo compilador (mingw-w64) e não depende da fila de Macs do GitHub.
     runs-on: ubuntu-latest
     timeout-minutes: 30

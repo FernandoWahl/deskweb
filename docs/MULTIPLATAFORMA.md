@@ -190,7 +190,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 **Situação (24/12/2026):** todas as seções dos Ajustes funcionam, e a lista "Depois da prévia" está pronta. Há pausa manual, por bateria, por economia de bateria e por tela coberta. O instalador foi testado instalando, atualizando com o app aberto e desinstalando: os ajustes ficam e o papel de parede do Windows volta. Não testados: bateria em notebook, tela bloqueada e dois monitores.
 
 ### Fase 4 · Release e CI (junto com a fase 3)
-- GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e na `windows` e em pull request: testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
+- GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e em pull request: primeiro o Sonar e, se o quality gate passar, testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
 - O instalador é gerado no Linux, para não depender da fila de Macs do GitHub, e um job no Windows instala, abre, atualiza e desinstala de verdade (`desktop/scripts/testar-instalador.ps1`). O `.exe` fica como artefato da execução.
 - Uma versão só para os dois sistemas: a do `Info.plist` e a do `Cargo.toml` da raiz sobem juntas (um teste falha se divergirem), e o `scripts/release.sh` anexa o DMG e o instalador ao mesmo release.
 - Assinatura de código: sem ela o SmartScreen avisa. A primeira versão sai sem assinatura.

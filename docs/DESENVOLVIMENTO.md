@@ -41,7 +41,7 @@ open build/DeskWeb.app
 Sair: menu do ícone → "Sair do DeskWeb" (ou `pkill -x DeskWeb`).
 
 ### Qualidade (SonarQube Cloud)
-A cada push na `main` e em pull request, o workflow `.github/workflows/sonar.yml` roda os testes com cobertura e manda a análise para o [SonarQube Cloud](https://sonarcloud.io) (organização e projeto em `sonar-project.properties`). Para ver a cobertura localmente:
+A cada push na `main` e em pull request, o CI (`.github/workflows/ci.yml`) chama primeiro o `.github/workflows/sonar.yml`. Se ele falhar ou o quality gate reprovar, os outros testes não começam. Ele roda os testes com cobertura e manda a análise para o [SonarQube Cloud](https://sonarcloud.io) (organização e projeto em `sonar-project.properties`). Para ver a cobertura localmente:
 ```zsh
 ./scripts/coverage-sonar.sh   # coverage/swift.xml (núcleo Swift) e coverage/web.info (páginas)
 open web/coverage/lcov-report/index.html
