@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ScenesView } from './scenes'
 import type { WallpaperOptionDef } from '../compiler/wallpaper-manifest'
 import { setFormat } from '../i18n/format'
 import { TABLES } from '../i18n/messages'
@@ -146,6 +147,11 @@ describe('janela de ajustes', () => {
     wallpapers: [wallpaper('mar', 'Céu · Mar', 'sky'), wallpaper('relogio', 'Relógio clássico', 'clock')],
     connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
   }
+  const sceneEntry = { id: 'novo', name: 'Aurora', description: 'Luzes', category: 'sky', version: '1.1', file: 'novo.wallpaper.vue', network: false, interactive: false, capabilities: [], lockScreen: true, changes: 'Mais verde', author: null, github: null, preview: null, status: { installed: false, update: false, edited: false, version: null }, local: null, busy: false }
+  const scenes = {
+    items: [...overview.wallpapers.map((w) => ({ ...w, use: w.id, bundled: true })), { id: 'novo', entry: sceneEntry }],
+    loading: false, fetched: Date.now(), error: null, automatic: true,
+  } as unknown as ScenesView
   const status = { enabled: true, reason: null, system: {} }
   const manifest = {
     name: 'Nota', description: 'Texto livre', icon: 'note', size: { default: { w: 2, h: 2 }, min: { w: 1, h: 1 }, max: { w: 4, h: 4 } }, network: false,
@@ -180,6 +186,7 @@ describe('janela de ajustes', () => {
       reload_screen: () => undefined,
       read_widgets: () => widgets,
       read_gallery: () => gallery,
+      read_wallpapers: () => scenes,
       read_accounts: () => [],
       read_calendars: () => [],
       read_lock_screen: () => ({ updated: null, working: false, error: null }),
@@ -546,6 +553,30 @@ describe('janela de ajustes', () => {
     await click('Salvar')
     await vi.waitFor(() => expect(saved()).toHaveLength(1))
     expect(saved()[0]!.page.lockScreen).toEqual({ enabled: true, interval: 15, refreshOnLock: true })
+  })
+
+  it('baixa um papel de parede e pergunta antes de trocar um arquivo mudado', async () => {
+    const changed = { ...sceneEntry, local: 'novo.wallpaper.vue', status: { installed: true, update: true, edited: true, version: '1.0' } }
+    let view = scenes
+    const installed = { id: 'novo', use: 'novo', file: 'novo.wallpaper.vue', manifest: { ...overview.wallpapers[0]!.manifest, name: 'Aurora' }, entry: changed }
+    const { root, click, invoke } = await open({
+      read_wallpapers: () => view,
+      install_wallpaper: () => void (view = { ...scenes, items: [...scenes.items.slice(0, 2), installed] } as unknown as ScenesView),
+      remove_wallpaper: () => undefined,
+    })
+    await click('Disponíveis 1')
+    await click('Baixar')
+    expect(invoke).toHaveBeenCalledWith('install_wallpaper', { id: 'novo', keepCopy: false })
+    await vi.waitFor(() => expect(root.textContent).toContain('Atualização disponível na galeria: Aurora.'))
+    await click('Todos 3')
+    await click('Atualizar todos')
+    expect(root.textContent).toContain('Você mudou o arquivo de Aurora')
+    await click('Guardar o meu como cópia e atualizar')
+    expect(invoke).toHaveBeenCalledWith('install_wallpaper', { id: 'novo', keepCopy: true })
+    root.querySelectorAll<HTMLButtonElement>('.grid .open')[2]!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Novo na 1.1: Mais verde'))
+    await click('Remover')
+    expect(invoke).toHaveBeenCalledWith('remove_wallpaper', { file: 'novo.wallpaper.vue' })
   })
 
   it('busca a cidade e guarda a escolhida', async () => {

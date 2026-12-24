@@ -33,7 +33,7 @@ fn view(engine: &Engine, profile: Option<&str>) -> Value {
         card["preview"] = previews.get(&widget.file).cloned().into();
         card
     };
-    let library: Vec<_> = engine.widgets.widgets().iter().map(with_preview).collect();
+    let library: Vec<_> = engine.widgets.items().iter().map(with_preview).collect();
     let screens = engine.connected().into_iter().filter_map(|screen| {
         let (layer, grid, items) = engine.layout_in(&screen.id, profile)?;
         let items: Vec<_> = items.iter().map(describe).collect();

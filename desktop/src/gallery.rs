@@ -48,7 +48,7 @@ pub fn watch(engine: Arc<Engine>) {
     });
 }
 
-fn describe(language: &str, problem: &Problem) -> String {
+pub fn describe(language: &str, problem: &Problem) -> String {
     match problem {
         Problem::Fetch(FetchError::Offline | FetchError::Timeout) => t(language, "Sem conexão").into(),
         Problem::Fetch(_) => t(language, "Resposta inesperada do GitHub.").into(),
@@ -69,7 +69,7 @@ fn check(engine: &Engine) -> impl Fn(&str, &str) -> Result<(), String> + '_ {
 pub fn read_gallery(engine: Desk, import: State<'_, Import>) -> Reply<Value> {
     let language = engine.language();
     let shown = engine.gallery.show(&engine.widgets.library, &language).map_err(|e| e.to_string())?;
-    let library: Vec<_> = engine.widgets.widgets().iter().map(|widget| card(&engine, widget)).collect();
+    let library: Vec<_> = engine.widgets.items().iter().map(|widget| card(&engine, widget)).collect();
     let bulk = shown.bulk.map(|b| json!({ "total": b.total, "done": b.installed + b.failed.len(), "cancelled": b.cancelled }));
     let import = import.0.lock().unwrap().clone().map(|path| preview(&engine, &path));
     Ok(json!({
@@ -167,7 +167,7 @@ fn preview(engine: &Engine, path: &Path) -> Value {
         Ok(source) => (describe_widget(engine, &engine.widgets.inspect(&file, &source)), manifest_name(&source)),
         Err(error) => (json!({ "error": error.to_string() }), None),
     };
-    let same_name = name.is_some_and(|name| engine.widgets.widgets().iter().any(|w| w.result.is_ok() && w.title() == name));
+    let same_name = name.is_some_and(|name| engine.widgets.items().iter().any(|w| w.result.is_ok() && w.title() == name));
     let renamed = target != format!("{}{}", slug(base_name(&file)), library.extension);
     json!({ "file": file, "target": target, "renamed": renamed, "sameName": same_name, "widget": about })
 }

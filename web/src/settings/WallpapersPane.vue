@@ -1,62 +1,140 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+// Ajustes › Papéis de parede (WallpapersPane.swift): baixar, ver e escolher numa tela só.
+import { computed, onMounted, ref } from 'vue'
 import { t } from '../i18n/messages'
-import type { OptionValues, Wallpaper } from './app'
+import { installWallpaper, openWallpaperSource, openWallpapersFolder, readWallpapers, refreshWallpapers, removeWallpaper, setWallpaperUpdates, showWallpaperFile, skipWallpaperUpdate, type OptionValues } from './app'
 import { groupsOf } from './form'
+import { listed } from './gallery'
+import ModalBox from './ModalBox.vue'
 import type { Model } from './model'
 import OptionField from './OptionField.vue'
+import ScenePreview from './ScenePreview.vue'
+import { badgeOf, CATEGORIES, categoryOf, FILTERS, hasUpdate, isDownloaded, isInstalled, isMine, nameOf, previewOf, summaryOf, type FilterId, type Scene, type SceneEntry, type ScenesView } from './scenes'
+import { matches, useRefresh } from './widgets'
 
 const props = defineProps<{ model: Model }>()
 const emit = defineEmits<{ top: [] }>()
 
-const CATEGORIES: Record<string, string> = { sky: 'Céu ao vivo', clock: 'Relógios', system: 'Painéis', ambient: 'Ambiente' }
-
-const detailId = ref<string | null>(null)
+const view = ref<ScenesView>()
+const detailId = ref<string>()
+const filter = ref<FilterId>('all')
 const category = ref('')
 const query = ref('')
+const message = ref('')
+const conflict = ref<Scene>()
 
 const page = computed(() => props.model.draft.value!.page)
-const wallpapers = computed(() => props.model.overview.value!.wallpapers)
-const find = (id?: string | null) => wallpapers.value.find((w) => w.id === id)
-const active = computed(() => find(props.model.wallpaperId.value))
-const detail = computed(() => find(detailId.value))
-const isActive = (w: Wallpaper) => w.id === active.value?.id
-
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const items = computed(() => view.value?.items ?? [])
+const isActive = (s: Scene) => !!s.use && s.use === props.model.wallpaperId.value
+const active = computed(() => items.value.find(isActive))
+const detail = computed(() => items.value.find((s) => s.id === detailId.value))
+const updates = computed(() => items.value.filter(hasUpdate))
+const tabs = computed(() =>
+  FILTERS.map((f) => ({ ...f, count: items.value.filter(f.keeps).length })).filter((f, i) => i < 3 || f.count > 0 || f.id === filter.value),
+)
 const shown = computed(() =>
-  wallpapers.value.filter(({ manifest: m }) => {
-    if (category.value && m.category !== category.value) return false
-    return plain(`${t(m.name)} ${t(m.description)}`).includes(plain(query.value.trim()))
+  items.value.filter((s) => {
+    if (!FILTERS.find((f) => f.id === filter.value)!.keeps(s) || (category.value && categoryOf(s) !== category.value)) return false
+    return matches(query.value, `${nameOf(s)} ${summaryOf(s)}`)
   }),
 )
+const byline = computed(() => {
+  const { entry, manifest, file } = detail.value!
+  if (isMine(detail.value!)) return t('Seu · {file}', { file: file ?? '' })
+  const version = entry?.status.version ?? manifest?.version ?? entry?.version ?? ''
+  return [t('Versão {version}', { version }), t(CATEGORIES[categoryOf(detail.value!)] ?? ''), entry?.author ?? manifest?.author].filter(Boolean).join(' · ')
+})
 
-const defaults = (w: Wallpaper): OptionValues =>
-  Object.fromEntries(Object.entries(w.manifest.options).map(([key, def]) => [key, def.default]))
-const values = computed<OptionValues>(() => (detail.value ? { ...defaults(detail.value), ...page.value.wallpaperOptions } : {}))
-const groups = computed(() => (detail.value ? groupsOf(detail.value.manifest.options, values.value) : []))
+const options = computed(() => detail.value?.manifest?.options ?? {})
+const defaults = computed<OptionValues>(() => Object.fromEntries(Object.entries(options.value).map(([key, def]) => [key, def.default])))
+const values = computed<OptionValues>(() => ({ ...defaults.value, ...page.value.wallpaperOptions }))
+const groups = computed(() => groupsOf(options.value, values.value))
 
 const percent = computed(() => Math.round(page.value.opacity * 100))
 const setOpacity = (event: Event) => (page.value.opacity = (event.target as HTMLInputElement).valueAsNumber / 100)
 
-function open(id: string | null) {
+const refresh = async () => (view.value = await readWallpapers())
+useRefresh(refresh)
+onMounted(async () => {
+  await refresh()
+  const { fetched } = view.value!
+  if (!fetched || Date.now() - fetched > 10 * 60_000) await reload()
+})
+
+async function run(action: () => Promise<string | void>) {
+  message.value = ''
+  try {
+    message.value = (await action()) ?? ''
+  } catch (error) {
+    message.value = t('Não deu certo: {error}', { error: String(error) })
+  }
+  await refresh()
+}
+const reload = () =>
+  run(async () => {
+    const read = refreshWallpapers()
+    await refresh()
+    await read
+  })
+
+function open(id?: string) {
   detailId.value = id
+  message.value = ''
   emit('top')
 }
-const use = (w: Wallpaper) => (page.value.wallpaperId = w.id)
+const use = (s: Scene) => (page.value.wallpaperId = s.use)
 const setOption = (key: string, value: unknown) => (page.value.wallpaperOptions = { ...page.value.wallpaperOptions, [key]: value })
 const restore = () => delete page.value.wallpaperOptions
+
+async function install(scene: Scene, keepCopy = false) {
+  conflict.value = undefined
+  const name = nameOf(scene)
+  const entry = scene.entry!
+  entry.busy = true
+  await run(async () => {
+    try {
+      await installWallpaper(entry.id, keepCopy)
+    } catch (error) {
+      return t('Não foi possível instalar {name}: {error}', { name, error: String(error) })
+    }
+    return t('{name} instalado.', { name })
+  })
+  await props.model.load()
+}
+/** Arquivo que a pessoa mudou: pergunta antes de gravar por cima. */
+const update = (scene: Scene) => (scene.entry!.status.edited ? void (conflict.value = scene) : install(scene))
+async function updateAll() {
+  for (const scene of updates.value) await update(scene)
+}
+function skip({ id }: SceneEntry) {
+  conflict.value = undefined
+  void run(() => skipWallpaperUpdate(id))
+}
+async function remove(scene: Scene) {
+  const { file, use: id, bundled } = scene
+  await run(async () => {
+    await removeWallpaper(file!)
+    if (!bundled && page.value.wallpaperId === id) delete page.value.wallpaperId
+    return t('{title} foi para a Lixeira.', { title: nameOf(scene) })
+  })
+  await props.model.load()
+}
+const setAutomatic = (event: Event) => run(() => setWallpaperUpdates((event.target as HTMLInputElement).checked))
 </script>
 
 <template>
-  <div v-if="!detail" class="stack">
-    <p class="intro">{{ t('Veja e escolha o papel de parede da área de trabalho. Clique em um para ver a prévia e, no que está em uso, ajustar as opções.') }}</p>
+  <div v-if="view && !detail" class="stack">
+    <div class="top">
+      <p class="intro">{{ t('Baixe, veja e escolha o papel de parede da página padrão. Clique em um para ver a prévia e, no que está em uso, ajustar as opções.') }}</p>
+      <button type="button" @click="run(openWallpapersFolder)">{{ t('Abrir pasta') }}</button>
+    </div>
 
     <div v-if="active" class="card in-use">
-      <img :src="`previews/${active.id}.png`" alt="" />
+      <ScenePreview :url="previewOf(active)" />
       <div>
         <span class="badge on">{{ t('Em uso') }}</span>
-        <h2>{{ t(active.manifest.name) }}</h2>
-        <small>{{ t(active.manifest.description) }}</small>
+        <h2>{{ nameOf(active) }}</h2>
+        <small>{{ summaryOf(active) }}</small>
         <label class="opacity">
           {{ t('Opacidade') }}
           <input type="range" min="20" max="100" :value="percent" @input="setOpacity" />
@@ -66,46 +144,78 @@ const restore = () => delete page.value.wallpaperOptions
       <button type="button" class="primary" @click="open(active.id)">{{ t('Configurar…') }}</button>
     </div>
 
+    <div v-if="updates.length" class="card banner">
+      <span>{{ t('Atualização disponível na galeria: {names}.', { names: listed(updates.map(nameOf)) }) }}</span>
+      <button type="button" class="primary" @click="updateAll">{{ t('Atualizar todos') }}</button>
+    </div>
+    <p v-if="message" class="intro" role="status">{{ message }}</p>
+
     <div class="filters">
-      <label>
-        {{ t('Categoria') }}
-        <select v-model="category">
-          <option value="">{{ t('Todas') }}</option>
-          <option v-for="(title, id) in CATEGORIES" :key="id" :value="id">{{ t(title) }}</option>
-        </select>
-      </label>
+      <div class="tabs" role="tablist">
+        <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" :aria-selected="filter === tab.id" @click="filter = tab.id">{{ t(tab.title) }} {{ tab.count }}</button>
+      </div>
+      <select v-model="category" :aria-label="t('Categoria')">
+        <option value="">{{ t('Todas') }}</option>
+        <option v-for="(title, id) in CATEGORIES" :key="id" :value="id">{{ t(title) }}</option>
+      </select>
       <input v-model="query" type="search" :placeholder="t('Buscar papel de parede')" :aria-label="t('Buscar papel de parede')" />
     </div>
 
     <p v-if="!shown.length" class="empty">{{ t('Nenhum papel de parede encontrado.') }}</p>
     <ul class="grid">
-      <li v-for="w in shown" :key="w.id" class="card" :class="{ selected: isActive(w) }">
-        <button type="button" class="open" :title="t('Ver detalhes')" @click="open(w.id)">
-          <img :src="`previews/${w.id}.png`" alt="" />
-          <strong>{{ t(w.manifest.name) }}</strong>
-          <small>{{ t(w.manifest.description) }}</small>
+      <li v-for="s in shown" :key="s.id" class="card" :class="{ selected: isActive(s) }">
+        <button type="button" class="open" :title="t('Ver detalhes')" @click="open(s.id)">
+          <ScenePreview :url="previewOf(s)" />
+          <strong>{{ nameOf(s) }}</strong>
+          <small :class="{ bad: s.error }">{{ summaryOf(s) }}</small>
         </button>
         <div class="actions">
-          <span class="badge" :class="{ on: isActive(w) }">{{ isActive(w) ? t('Em uso') : t('Instalado') }}</span>
-          <button v-if="isActive(w)" type="button" @click="open(w.id)">{{ t('Configurar…') }}</button>
-          <button v-else type="button" @click="use(w)">{{ t('Usar') }}</button>
+          <span class="badge" :class="badgeOf(s, isActive(s)).kind">{{ t(badgeOf(s, isActive(s)).text) }}</span>
+          <span v-if="s.entry?.busy" class="wait">{{ t('Baixando…') }}</span>
+          <button v-else-if="isActive(s)" type="button" @click="open(s.id)">{{ t('Configurar…') }}</button>
+          <button v-else-if="hasUpdate(s)" type="button" class="primary" @click="update(s)">{{ t('Atualizar') }}</button>
+          <button v-else-if="s.use" type="button" @click="use(s)">{{ t('Usar') }}</button>
+          <button v-else-if="s.entry && !isInstalled(s)" type="button" class="primary" @click="install(s)">{{ t('Baixar') }}</button>
         </div>
       </li>
     </ul>
+
+    <div class="bottom">
+      <button type="button" :disabled="view.loading" @click="reload">{{ t('Atualizar lista') }}</button>
+      <label :title="t('Instala a versão nova dos papéis de parede da Galeria assim que ela sai. Os que você editou continuam esperando sua escolha.')">
+        <input type="checkbox" :checked="view.automatic" @change="setAutomatic" />
+        {{ t('Atualizar instalados sozinho') }}
+      </label>
+      <small v-if="view.error" class="bad">{{ view.error }}</small>
+    </div>
   </div>
 
-  <div v-else class="stack">
-    <button type="button" class="back" @click="open(null)"><span class="icon" aria-hidden="true">&#xE76B;</span>{{ t('Papéis de parede') }}</button>
+  <div v-else-if="detail" class="stack">
+    <button type="button" class="back" @click="open()"><span class="icon" aria-hidden="true">&#xE76B;</span>{{ t('Papéis de parede') }}</button>
     <div class="detail">
-      <img :src="`previews/${detail.id}.png`" alt="" />
-      <div>
-        <span class="badge" :class="{ on: isActive(detail) }">{{ isActive(detail) ? t('Em uso') : t('Instalado') }}</span>
-        <h2>{{ t(detail.manifest.name) }}</h2>
-        <small>{{ t('Versão {version}', { version: detail.manifest.version }) }} · {{ t(CATEGORIES[detail.manifest.category] ?? '') }}<template v-if="detail.manifest.author"> · {{ detail.manifest.author }}</template></small>
-        <p>{{ t(detail.manifest.description) }}</p>
-        <button v-if="!isActive(detail)" type="button" class="primary" @click="use(detail)">{{ t('Usar') }}</button>
+      <ScenePreview :url="previewOf(detail)" />
+      <div class="about">
+        <div><span class="badge" :class="badgeOf(detail, isActive(detail)).kind">{{ t(badgeOf(detail, isActive(detail)).text) }}</span></div>
+        <h2>{{ nameOf(detail) }}</h2>
+        <small>{{ byline }}</small>
+        <p :class="{ bad: detail.error }">{{ summaryOf(detail) }}</p>
+        <template v-if="detail.entry">
+          <p v-if="hasUpdate(detail) && detail.entry.changes" class="card changes">{{ t('Novo na {version}: {changes}', { version: detail.entry.version, changes: detail.entry.changes }) }}</p>
+          <small v-if="detail.entry.interactive">{{ t('Responde a cliques no modo interação') }}</small>
+          <small v-if="detail.entry.lockScreen">{{ t('Serve para a tela de bloqueio') }}</small>
+        </template>
+        <div class="buttons">
+          <span v-if="detail.entry?.busy">{{ t('Baixando…') }}</span>
+          <button v-else-if="detail.entry && !isInstalled(detail)" type="button" class="primary" @click="install(detail)">{{ t('Baixar') }}</button>
+          <button v-else-if="hasUpdate(detail)" type="button" class="primary" @click="update(detail)">{{ t('Atualizar para {version}', { version: detail.entry!.version }) }}</button>
+          <button v-if="detail.use && !isActive(detail)" type="button" :class="{ primary: !hasUpdate(detail) }" @click="use(detail)">{{ t('Usar') }}</button>
+          <button v-if="detail.file" type="button" @click="run(() => showWallpaperFile(detail!.file!))">{{ t('Mostrar no Explorador') }}</button>
+          <button v-if="detail.entry" type="button" @click="run(() => openWallpaperSource(detail!.id))">{{ t('Ver código') }}</button>
+          <button v-if="isDownloaded(detail)" type="button" @click="remove(detail)">{{ t('Remover') }}</button>
+        </div>
       </div>
     </div>
+    <p v-if="message" class="intro" role="status">{{ message }}</p>
 
     <template v-if="isActive(detail)">
       <div class="heading">
@@ -129,24 +239,38 @@ const restore = () => delete page.value.wallpaperOptions
         </div>
       </section>
     </template>
-    <p v-else class="empty">{{ t('As opções aparecem aqui quando este papel de parede estiver em uso. Clique em Usar.') }}</p>
+    <p v-else class="empty">{{ isInstalled(detail) ? t('As opções aparecem aqui quando este papel de parede estiver em uso. Clique em Usar.') : t('Baixe este papel de parede para usar e ver as opções dele.') }}</p>
   </div>
+
+  <ModalBox v-if="conflict" :title="t('Você mudou o arquivo de {name}', { name: nameOf(conflict) })" @close="conflict = undefined">
+    <p>{{ t('A versão {version} da galeria substitui o arquivo .wallpaper.vue. As opções escolhidas no perfil continuam salvas.', { version: conflict.entry!.version }) }}</p>
+    <div class="choices">
+      <button type="button" class="primary" @click="install(conflict, true)">{{ t('Guardar o meu como cópia e atualizar') }}</button>
+      <button type="button" @click="install(conflict)">{{ t('Atualizar e descartar as minhas mudanças') }}</button>
+      <button type="button" @click="skip(conflict.entry!)">{{ t('Manter o meu e não avisar desta versão') }}</button>
+    </div>
+    <template #actions><button type="button" @click="conflict = undefined">{{ t('Cancelar') }}</button></template>
+  </ModalBox>
 </template>
 
 <style scoped>
-img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.top { display: flex; align-items: flex-start; gap: 12px; }
+.top .intro { flex: 1; }
+.banner { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-color: var(--warn); }
+.banner span { flex: 1; }
 .in-use { display: grid; grid-template-columns: 180px 1fr auto; gap: 16px; align-items: center; padding: 14px; }
-.in-use img, .detail img { border-radius: 8px; }
+.in-use .scene, .detail > .scene { border-radius: 8px; }
 .in-use h2, .detail h2 { margin: 6px 0 4px; font-size: 17px; }
 .opacity { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
 .opacity input { width: 170px; }
-.filters { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.filters input { width: 220px; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.filters input { flex: 1; min-width: 130px; }
+.tabs button { padding: 5px 9px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .grid li { display: flex; flex-direction: column; overflow: hidden; }
 .selected { border-color: var(--accent); }
-.open { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 0 0 4px; border: 0; border-radius: 0; background: none; text-align: left; }
-.open img { margin-bottom: 6px; }
+.open { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 0 0 4px; border: 0; border-radius: 0; background: none; text-align: left; white-space: normal; }
+.open .scene { margin-bottom: 6px; }
 .open strong, .open small { padding: 0 12px; }
 .open small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .actions { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 12px; }
@@ -155,4 +279,13 @@ img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .back { align-self: flex-start; display: flex; align-items: center; gap: 6px; }
 .back .icon { font-size: 11px; }
 .wide { width: 100%; }
+.about { display: grid; gap: 8px; align-content: start; }
+.about h2, .about p { margin: 0; }
+.changes { padding: 8px 12px; border-color: var(--warn); }
+.buttons, .bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bottom { gap: 14px; }
+.bottom label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.choices { display: grid; gap: 8px; }
+.bad { color: var(--bad); }
+.wait { color: var(--dim); font-size: 12px; }
 </style>

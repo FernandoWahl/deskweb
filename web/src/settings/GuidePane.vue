@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { t } from '../i18n/messages'
+import { openWallpapersFolder, openWidgetsFolder } from './app'
 import CodeBlock from './CodeBlock.vue'
 import type { Guide } from './guides'
 
-defineProps<{ guide: Guide }>()
+const props = defineProps<{ guide: Guide }>()
 defineEmits<{ go: [pane: string] }>()
 
-// Os guias descrevem o app do Mac: é a pasta de lá.
-const withFolder = (text: string) => text.replace('%@', '~/Library/Application Support/DeskWeb/widgets')
+const isWallpaper = computed(() => props.guide.link.pane === 'wallpapers')
+const withFolder = (text: string) => text.replace('%@', '%APPDATA%\\app.deskweb.desktop\\widgets')
+const openFolder = () => void (isWallpaper.value ? openWallpapersFolder() : openWidgetsFolder())
 </script>
 
 <template>
@@ -16,6 +19,7 @@ const withFolder = (text: string) => text.replace('%@', '~/Library/Application S
       <p class="intro">{{ t(guide.intro) }}</p>
       <p class="card notice">{{ t(guide.notice) }}</p>
       <button type="button" @click="$emit('go', guide.link.pane)">{{ t(guide.link.label) }}</button>
+      <button type="button" @click="openFolder">{{ isWallpaper ? t('Abrir pasta dos papéis de parede') : t('Abrir pasta') }}</button>
     </div>
     <section v-for="section in guide.sections" :key="section.title">
       <h3>{{ t(section.title) }}</h3>
@@ -41,6 +45,7 @@ const withFolder = (text: string) => text.replace('%@', '~/Library/Application S
 
 <style scoped>
 .guide { user-select: text; }
+button + button { margin-left: 8px; }
 .notice { margin: 12px 0; padding: 11px 16px; }
 section > * + * { margin-top: 10px; }
 section > p, li, dd { color: var(--dim); }

@@ -300,7 +300,7 @@ impl Desk for Agents {
         let screens: Vec<_> = self.engine.connected().into_iter().map(describe).collect();
         let (profiles, active, ..) = self.engine.profile_menu();
         let profiles: Vec<_> = profiles.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
-        let library: Vec<_> = self.engine.widgets.widgets().iter().map(|widget| self.describe_widget(widget)).collect();
+        let library: Vec<_> = self.engine.widgets.items().iter().map(|widget| self.describe_widget(widget)).collect();
         json!({ "screens": screens, "widgets": library, "profiles": profiles, "activeProfile": active, "agents": self.sessions(), "cards": self.cards() })
     }
 

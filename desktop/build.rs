@@ -83,6 +83,15 @@ fn main() {
         "read_calendars",
         "save_calendar",
         "remove_calendar",
+        "read_wallpapers",
+        "refresh_wallpapers",
+        "install_wallpaper",
+        "skip_wallpaper_update",
+        "set_wallpaper_updates",
+        "remove_wallpaper",
+        "show_wallpaper_file",
+        "open_wallpapers_folder",
+        "open_wallpaper_source",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

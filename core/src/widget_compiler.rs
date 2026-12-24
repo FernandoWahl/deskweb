@@ -1,7 +1,8 @@
-//! Compila `.widget.vue` com o mesmo JavaScript do Mac (`web/src/compiler`), num motor pequeno: a página não participa.
+//! Compila `.widget.vue` e `.wallpaper.vue` com o mesmo JavaScript do Mac (`web/src/compiler`), num motor pequeno: a página não participa.
 
 use crate::widgets::Sizes;
 use rquickjs::{Context, Function, Object, Runtime};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -98,33 +99,46 @@ impl CompileError {
     }
 }
 
-pub type Outcome = Result<Compiled, CompileError>;
+/// O que o compilador devolve de um arquivo.
+pub struct Parts<M> {
+    pub manifest: M,
+    pub code: String,
+    pub css: String,
+}
+
+pub type Outcome<T> = Result<T, CompileError>;
 
 #[derive(Deserialize)]
-struct Output {
+struct Output<M> {
     ok: bool,
-    manifest: Option<Manifest>,
+    manifest: Option<M>,
     code: Option<String>,
     css: Option<String>,
     message: Option<String>,
     line: Option<u32>,
 }
 
-fn read_output(text: &str) -> Outcome {
-    let output: Output = serde_json::from_str(text).map_err(CompileError::new)?;
+fn read_output<M: DeserializeOwned>(text: &str) -> Outcome<Parts<M>> {
+    let output: Output<M> = serde_json::from_str(text).map_err(CompileError::new)?;
     match output {
-        Output { ok: true, manifest: Some(manifest), code: Some(code), css, .. } => Ok(Compiled { manifest, code, css: css.unwrap_or_default() }),
+        Output { ok: true, manifest: Some(manifest), code: Some(code), css, .. } => Ok(Parts { manifest, code, css: css.unwrap_or_default() }),
         Output { message, line, .. } => Err(CompileError { message: message.unwrap_or_default(), line }),
     }
 }
 
-/// Compila cada fonte, pelo nome do arquivo. Carrega o compilador uma vez e libera a memória dele no fim.
-pub fn compile(script: &str, sources: &BTreeMap<String, String>) -> BTreeMap<String, Outcome> {
+/// Widgets, pelo nome do arquivo.
+pub fn compile(script: &str, sources: &BTreeMap<String, String>) -> BTreeMap<String, Outcome<Compiled>> {
+    let widget = |Parts { manifest, code, css }: Parts<Manifest>| Compiled { manifest, code, css };
+    compile_with(script, "compile", sources).into_iter().map(|(file, outcome)| (file, outcome.map(widget))).collect()
+}
+
+/// Compila cada fonte com uma das funções do compilador, que carrega uma vez e libera a memória no fim.
+pub fn compile_with<M: DeserializeOwned + Send>(script: &str, function: &str, sources: &BTreeMap<String, String>) -> BTreeMap<String, Outcome<Parts<M>>> {
     if sources.is_empty() {
         return BTreeMap::new();
     }
-    let all_failed = |error: CompileError| sources.keys().map(|name| (name.clone(), Err(error.clone()))).collect();
-    let run = || run(script, sources).unwrap_or_else(|error| all_failed(CompileError::new(error)));
+    let all_failed = |error: CompileError| -> BTreeMap<_, _> { sources.keys().map(|name| (name.clone(), Err(error.clone()))).collect() };
+    let run = || run(script, function, sources).unwrap_or_else(|error| all_failed(CompileError::new(error)));
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().stack_size(STACK).spawn_scoped(scope, run);
         match thread.map(|thread| thread.join()) {
@@ -135,7 +149,7 @@ pub fn compile(script: &str, sources: &BTreeMap<String, String>) -> BTreeMap<Str
     })
 }
 
-fn run(script: &str, sources: &BTreeMap<String, String>) -> rquickjs::Result<BTreeMap<String, Outcome>> {
+fn run<M: DeserializeOwned>(script: &str, function: &str, sources: &BTreeMap<String, String>) -> rquickjs::Result<BTreeMap<String, Outcome<Parts<M>>>> {
     let runtime = Runtime::new()?;
     runtime.set_max_stack_size(STACK / 2);
     let context = Context::full(&runtime)?;
@@ -143,7 +157,7 @@ fn run(script: &str, sources: &BTreeMap<String, String>) -> rquickjs::Result<BTr
         // O compilador do Vue pode avisar no console.
         js.eval::<(), _>("var console = { log() {}, info() {}, warn() {}, error() {}, debug() {} }")?;
         js.eval::<(), _>(script)?;
-        let compile: Function = js.globals().get::<_, Object>("DeskWidgetCompiler")?.get("compile")?;
+        let compile: Function = js.globals().get::<_, Object>("DeskWidgetCompiler")?.get(function)?;
         let one = |(name, source): (&String, &String)| {
             let outcome = match compile.call::<_, String>((source.as_str(), name.as_str())) {
                 Ok(text) => read_output(&text),

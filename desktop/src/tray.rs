@@ -128,9 +128,9 @@ pub fn profiles_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri:
 pub fn wallpapers_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri::Result<Submenu<Wry>> {
     let active = engine.active_id();
     let submenu = Submenu::new(app, t(language, "Papel de parede"), true)?;
-    for (id, name) in engine.wallpapers() {
-        let checked = Some(id) == active;
-        let id = format!("{WALLPAPER}{id}");
+    for wallpaper in engine.wallpapers() {
+        let checked = Some(&wallpaper.id) == active.as_ref();
+        let (id, name) = (format!("{WALLPAPER}{}", wallpaper.id), &wallpaper.manifest.name);
         submenu.append(&CheckMenuItem::with_id(app, id, t(language, name), true, checked, None::<&str>)?)?;
     }
     Ok(submenu)

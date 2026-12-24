@@ -87,7 +87,16 @@
             "allow-test-account",
             "allow-read-calendars",
             "allow-save-calendar",
-            "allow-remove-calendar"
+            "allow-remove-calendar",
+            "allow-read-wallpapers",
+            "allow-refresh-wallpapers",
+            "allow-install-wallpaper",
+            "allow-skip-wallpaper-update",
+            "allow-set-wallpaper-updates",
+            "allow-remove-wallpaper",
+            "allow-show-wallpaper-file",
+            "allow-open-wallpapers-folder",
+            "allow-open-wallpaper-source"
           ]
         }
       ]

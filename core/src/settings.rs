@@ -218,6 +218,8 @@ pub(crate) fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSettings {
     pub automatic: bool,
+    /// Instala sozinho a versão nova dos papéis de parede da galeria.
+    pub wallpapers: bool,
     pub last_check: Option<Seconds>,
     /// Última versão que abriu, para o "O que há de novo".
     pub last_seen: Option<String>,
@@ -227,6 +229,7 @@ impl UpdateSettings {
     fn from_value(value: &Value) -> Self {
         Self {
             automatic: read(value, "automatic").unwrap_or(true),
+            wallpapers: read(value, "wallpapers").unwrap_or(true),
             last_check: read(value, "lastCheck"),
             last_seen: read(value, "lastSeen"),
         }
@@ -331,8 +334,9 @@ impl Settings {
         json!({
             "metrics": self.metrics, "formats": self.formats, "energy": self.energy, "agents": agents,
             "checksUpdates": self.updates.automatic,
-            // O Mac exige; ainda não existem aqui.
-            "followsLocation": false, "updatesWallpapers": true,
+            "updatesWallpapers": self.updates.wallpapers,
+            // O Mac exige; ainda não existe aqui.
+            "followsLocation": false,
         })
     }
 
@@ -342,6 +346,7 @@ impl Settings {
         self.energy = EnergySettings::from_value(&backup["energy"]);
         self.agents = AgentSettings { token: std::mem::take(&mut self.agents.token), ..AgentSettings::from_value(&backup["agents"]) };
         self.updates.automatic = read(backup, "checksUpdates").unwrap_or(true);
+        self.updates.wallpapers = read(backup, "updatesWallpapers").unwrap_or(true);
     }
 
     /// Troca o de mesmo id, ou põe no fim. Os perfis guardam o nome: um calendário renomeado continua valendo neles.
@@ -432,6 +437,12 @@ impl Settings {
                 items.retain(|item| item["widget"] != widget);
             }
         }
+    }
+
+    /// O arquivo do papel de parede foi apagado: os perfis que o usavam voltam ao de fábrica.
+    pub fn forget_wallpaper(&mut self, id: &str) {
+        let pages = self.stored.iter_mut().map(|p| &mut p.page).chain([&mut self.page]);
+        pages.filter(|page| page.wallpaper_id.as_deref() == Some(id)).for_each(|page| page.wallpaper_id = None);
     }
 
     /// Quantos widgets, em todos os perfis, usam a conta.
@@ -679,6 +690,17 @@ mod tests {
         assert_eq!(settings.screens_using("user:cpu"), 2);
         settings.forget_widget("user:cpu");
         assert_eq!((settings.screens_using("user:cpu"), settings.screen_widgets(&other, "a").widgets.len()), (0, 0));
+    }
+
+    #[test]
+    fn a_deleted_wallpaper_leaves_every_profile() {
+        let mut settings = Settings::default();
+        settings.page.wallpaper_id = Some("meu".into());
+        settings.create_profile("Trabalho", "briefcase", "red", None);
+        settings.forget_wallpaper("outro");
+        assert_eq!(settings.page.wallpaper_id.as_deref(), Some("meu"));
+        settings.forget_wallpaper("meu");
+        assert!(settings.profiles().iter().all(|p| p.page.wallpaper_id.is_none()));
     }
 
     #[test]

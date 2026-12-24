@@ -1337,7 +1337,6 @@
   "Dados do computador": "Datos del equipo",
   "Pausado: economia de bateria": "En pausa: ahorro de batería",
   "Volta sozinho quando a economia de bateria desligar": "Se reanuda solo cuando se desactive el ahorro de batería",
-  "Veja e escolha o papel de parede da área de trabalho. Clique em um para ver a prévia e, no que está em uso, ajustar as opções.": "Mira y elige el fondo de pantalla del escritorio. Haz clic en uno para ver la vista previa y, en el que está en uso, ajustar las opciones.",
   "Versão {version}": "Versión {version}",
   "Abaixo de 100%, o papel de parede do Windows aparece por trás.": "Por debajo del 100 %, se ve detrás el fondo de pantalla de Windows.",
   "Uso total e por núcleo": "Uso total y por núcleo",
@@ -1539,5 +1538,12 @@
   "Sem um calendário em Monitoramento, o DeskWeb não vê as reuniões.": "Sin un calendario en Monitoreo, DeskWeb no ve las reuniones.",
   "agora: {n} eventos nos próximos 7 dias": "ahora: {n} eventos en los próximos 7 días",
   "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac.": "El archivo tiene el mismo formato en Mac y Windows; esta guía usa los nombres del Mac.",
-  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "El archivo tiene el mismo formato en Mac y Windows; esta guía usa los nombres del Mac. La pantalla Parámetros muestra qué datos envía Windows."
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "El archivo tiene el mismo formato en Mac y Windows; esta guía usa los nombres del Mac. La pantalla Parámetros muestra qué datos envía Windows.",
+  "A versão {version} da galeria substitui o arquivo .wallpaper.vue. As opções escolhidas no perfil continuam salvas.": "La versión {version} de la galería reemplaza el archivo .wallpaper.vue. Las opciones guardadas en el perfil se conservan.",
+  "Atualização disponível na galeria: {names}.": "Actualización disponible en la galería: {names}.",
+  "Seu · {file}": "Tuyo · {file}",
+  "Você mudou o arquivo de {name}": "Editaste el archivo de {name}",
+  "{name} instalado.": "{name} instalado.",
+  "%@ (meu)": "%@ (mío)",
+  "Este papel de parede não está mais na galeria.": "Este fondo de pantalla ya no está en la galería."
 }

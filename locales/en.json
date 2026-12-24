@@ -1337,7 +1337,6 @@
   "Dados do computador": "Computer data",
   "Pausado: economia de bateria": "Paused: battery saver",
   "Volta sozinho quando a economia de bateria desligar": "Resumes by itself when battery saver turns off",
-  "Veja e escolha o papel de parede da área de trabalho. Clique em um para ver a prévia e, no que está em uso, ajustar as opções.": "Browse and choose your desktop wallpaper. Click one to see the preview and, for the one in use, adjust its options.",
   "Versão {version}": "Version {version}",
   "Abaixo de 100%, o papel de parede do Windows aparece por trás.": "Below 100%, the Windows wallpaper shows through.",
   "Uso total e por núcleo": "Total and per-core usage",
@@ -1539,5 +1538,12 @@
   "Sem um calendário em Monitoramento, o DeskWeb não vê as reuniões.": "Without a calendar in Monitoring, DeskWeb can’t see your meetings.",
   "agora: {n} eventos nos próximos 7 dias": "now: {n} events in the next 7 days",
   "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac.": "The file has the same format on Mac and Windows; this guide uses the Mac names.",
-  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "The file has the same format on Mac and Windows; this guide uses the Mac names. The Parameters screen shows which data Windows sends."
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "The file has the same format on Mac and Windows; this guide uses the Mac names. The Parameters screen shows which data Windows sends.",
+  "A versão {version} da galeria substitui o arquivo .wallpaper.vue. As opções escolhidas no perfil continuam salvas.": "Gallery version {version} replaces the .wallpaper.vue file. Options saved in your profile are kept.",
+  "Atualização disponível na galeria: {names}.": "Gallery update available: {names}.",
+  "Seu · {file}": "Yours · {file}",
+  "Você mudou o arquivo de {name}": "You edited {name}'s file",
+  "{name} instalado.": "{name} installed.",
+  "%@ (meu)": "%@ (mine)",
+  "Este papel de parede não está mais na galeria.": "This wallpaper is no longer in the gallery."
 }

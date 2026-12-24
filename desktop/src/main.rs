@@ -18,6 +18,7 @@ mod native;
 mod navigation;
 mod opening;
 mod profiles;
+mod scenes;
 mod settings_window;
 mod shortcuts;
 mod stage;
@@ -123,6 +124,15 @@ fn main() {
             calendars::read_calendars,
             calendars::save_calendar,
             calendars::remove_calendar,
+            scenes::read_wallpapers,
+            scenes::refresh_wallpapers,
+            scenes::install_wallpaper,
+            scenes::skip_wallpaper_update,
+            scenes::set_wallpaper_updates,
+            scenes::remove_wallpaper,
+            scenes::show_wallpaper_file,
+            scenes::open_wallpapers_folder,
+            scenes::open_wallpaper_source,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -159,6 +169,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(desk_menu::DeskMenu::default());
     app.manage(gallery::Import::default());
     gallery::watch(Arc::clone(&engine));
+    scenes::watch(Arc::clone(&engine), Arc::clone(&log));
     let updates = Updates::new(Arc::clone(&engine), Arc::clone(&log), app.handle().clone());
     app.manage(Arc::clone(&updates));
     tray::install(app)?;

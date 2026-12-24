@@ -34,9 +34,13 @@ impl Engine {
         std::thread::spawn(move || {
             let mut last_error = String::new();
             while let Some(engine) = engine.upgrade() {
+                if let Ok(true) = engine.scenes.reload() {
+                    engine.log.write(&format!("papéis de parede: {} na pasta", engine.scenes.items().len()));
+                    engine.scenes_changed();
+                }
                 let error = match engine.widgets.reload() {
                     Ok(true) => {
-                        engine.log.write(&format!("widgets: {} na biblioteca", engine.widgets.widgets().len()));
+                        engine.log.write(&format!("widgets: {} na biblioteca", engine.widgets.items().len()));
                         engine.notify();
                         String::new()
                     }
@@ -58,6 +62,18 @@ impl Engine {
         self.widgets.reload().map_err(|e| e.to_string())?;
         self.notify();
         Ok(())
+    }
+
+    pub fn reload_scenes(&self) -> Result<(), String> {
+        self.scenes.reload().map_err(|e| e.to_string())?;
+        self.scenes_changed();
+        Ok(())
+    }
+
+    /// O papel de parede em uso pode ter mudado, e com ele o que buscar.
+    fn scenes_changed(&self) {
+        self.follow_settings(&mut self.state.lock().unwrap());
+        self.notify();
     }
 
     pub(super) fn has_widgets(&self, settings: &Settings) -> bool {

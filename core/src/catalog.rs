@@ -1,11 +1,17 @@
-//! Papéis de parede que vêm com o app, já compilados, e as opções de cada um (`WallpaperLibrary.swift`).
+//! Papéis de parede, os que vêm com o app já compilados e os da pasta da pessoa, e as opções de cada um
+//! (`WallpaperLibrary.swift`).
 
+use crate::library::{Library, base_name};
 use crate::settings::{Options, PageSettings};
 use crate::weather::Coordinate;
+use crate::widget_compiler::{Parts, compile_with};
+use crate::widget_library::{Content, Item, Shelf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Arc;
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Wallpaper {
     pub id: String,
     pub manifest: Manifest,
@@ -14,7 +20,7 @@ pub struct Wallpaper {
     pub css: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(from = "Value")]
 pub struct Manifest {
     document: Value,
@@ -142,26 +148,69 @@ fn accept(spec: &Value, value: &Value) -> Option<Value> {
     valid.then(|| value.clone())
 }
 
-pub struct Catalog(Vec<Wallpaper>);
+impl Content for Wallpaper {
+    const PREFIX: &str = "";
+
+    fn name(&self) -> &str {
+        &self.manifest.name
+    }
+}
+
+pub type LocalWallpaper = Item<Wallpaper>;
+
+/// Os arquivos `.wallpaper.vue` da pessoa. `texts` troca os textos dos manifestos que citam o Mac.
+pub fn shelf(library: Library, script: &'static str, texts: HashMap<String, String>) -> Shelf<Wallpaper> {
+    Shelf::new(library, move |sources| {
+        let adapted = |id: &str, Parts { manifest, code, css }: Parts<Value>| {
+            Wallpaper { id: id.to_owned(), manifest: adapt(manifest, &texts).into(), code, css }
+        };
+        let outcomes = compile_with(script, "compileWallpaper", sources).into_iter();
+        outcomes.map(|(file, outcome)| (file.clone(), outcome.map(|parts| adapted(base_name(&file), parts)))).collect()
+    })
+}
+
+fn adapt(value: Value, texts: &HashMap<String, String>) -> Value {
+    match value {
+        Value::String(text) => texts.get(&text).cloned().unwrap_or(text).into(),
+        Value::Array(list) => list.into_iter().map(|value| adapt(value, texts)).collect(),
+        Value::Object(object) => object.into_iter().map(|(key, value)| (key, adapt(value, texts))).collect::<Options>().into(),
+        other => other,
+    }
+}
+
+/// Os que vêm com o app.
+pub struct Catalog(Vec<Arc<Wallpaper>>);
 
 impl Catalog {
     pub fn parse(json: &str) -> serde_json::Result<Self> {
-        serde_json::from_str(json).map(Self)
+        serde_json::from_str::<Vec<Wallpaper>>(json).map(|list| Self(list.into_iter().map(Arc::new).collect()))
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &Wallpaper> {
+    pub fn iter(&self) -> impl Iterator<Item = &Arc<Wallpaper>> {
         self.0.iter()
     }
 
+    /// Todos os que dá para usar: o arquivo da pessoa vale no lugar do que vem com o app com o mesmo id, menos com erro.
+    pub fn with(&self, local: &[LocalWallpaper]) -> Vec<Arc<Wallpaper>> {
+        let mut own: Vec<_> = local.iter().filter_map(|w| w.result.as_ref().ok().cloned()).collect();
+        let mut take = |id: &str| own.iter().position(|w| w.id == id).map(|index| own.remove(index));
+        let mut all: Vec<_> = self.0.iter().map(|w| take(&w.id).unwrap_or_else(|| w.clone())).collect();
+        all.extend(own);
+        all
+    }
+
     /// O escolhido; o primeiro quando nada foi escolhido ou ele não existe mais.
-    pub fn find(&self, id: Option<&str>) -> Option<&Wallpaper> {
-        self.0.iter().find(|w| Some(w.id.as_str()) == id).or(self.0.first())
+    pub fn find(&self, id: Option<&str>, local: &[LocalWallpaper]) -> Option<Arc<Wallpaper>> {
+        let all = self.with(local);
+        all.iter().find(|w| Some(w.id.as_str()) == id).or(all.first()).cloned()
     }
 }
 
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::testing::TempFolder;
+    use crate::widget_compiler::tests::script;
     use serde_json::json;
 
     pub fn sky() -> Wallpaper {
@@ -228,8 +277,28 @@ pub mod tests {
 
     #[test]
     fn unknown_wallpaper_falls_back_to_the_first() {
-        let catalog = Catalog(vec![sky()]);
-        assert_eq!(catalog.find(Some("xx")).unwrap().id, "ceu-teste");
-        assert!(Catalog(vec![]).find(None).is_none());
+        let catalog = Catalog(vec![sky().into()]);
+        assert_eq!(catalog.find(Some("xx"), &[]).unwrap().id, "ceu-teste");
+        assert!(Catalog(vec![]).find(None, &[]).is_none());
+    }
+
+    #[test]
+    fn files_of_the_person_come_first() {
+        let folder = TempFolder::new();
+        let texts = HashMap::from([("Mostrar dados do Mac".to_owned(), "Mostrar dados do computador".to_owned())]);
+        let shelf = shelf(Library::wallpapers(folder.path()), script().leak(), texts);
+        let source = |name: &str| {
+            let option = r#""options": { "dados": { "type": "toggle", "label": "Mostrar dados do Mac", "default": true } }"#;
+            format!(r#"<wallpaper>{{ "name": "{name}", "category": "ambient", {option} }}</wallpaper><template><p>oi</p></template>"#)
+        };
+        shelf.write("ceu-teste.wallpaper.vue", source("Meu céu").as_bytes()).unwrap();
+        shelf.write("outro.wallpaper.vue", source("Outro").as_bytes()).unwrap();
+        assert!(shelf.write("ruim.wallpaper.vue", b"nada").unwrap().result.is_err());
+        let catalog = Catalog(vec![sky().into()]);
+        let found = catalog.find(Some("ceu-teste"), &shelf.items()).unwrap();
+        assert_eq!((found.name(), &found.manifest.options["dados"]["label"]), ("Meu céu", &json!("Mostrar dados do computador")));
+        assert_eq!(catalog.with(&shelf.items()).iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["ceu-teste", "outro"]);
+        assert_eq!(catalog.find(Some("ruim"), &shelf.items()).unwrap().id, "ceu-teste");
+        assert_eq!(catalog.find(Some("ceu-teste"), &[]).unwrap().name(), "Céu");
     }
 }

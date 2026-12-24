@@ -86,13 +86,13 @@ pub fn slug(text: &str) -> String {
     if slug.is_empty() { "widget".into() } else { slug }
 }
 
-/// Nome do arquivo sem `.widget.vue` (ou `.vue`).
+/// Nome do arquivo sem `.widget.vue`, `.wallpaper.vue` ou `.vue`.
 pub fn base_name(file: &str) -> &str {
     let without = |suffix: &str| {
         let start = file.len().checked_sub(suffix.len())?;
         file.get(start..)?.eq_ignore_ascii_case(suffix).then(|| &file[..start])
     };
-    without(".widget.vue").or_else(|| without(".vue")).unwrap_or(file)
+    without(".widget.vue").or_else(|| without(".wallpaper.vue")).or_else(|| without(".vue")).unwrap_or(file)
 }
 
 #[cfg(test)]

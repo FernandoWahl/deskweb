@@ -6,6 +6,7 @@ import type { ScreenLayer, Values, WidgetOptionsView, WidgetsView } from './widg
 import type { Account, AccountRow } from './accounts'
 import type { BulkResult, GalleryView, WidgetTemplate } from './gallery'
 import type { Meeting, ProfilesView, Schedule } from './profiles'
+import type { ScenesView } from './scenes'
 
 export type OptionValues = Record<string, unknown>
 
@@ -214,6 +215,16 @@ export const showWidgetFile = (id: string) => invoke<void>('show_widget_file', {
 export const openWidgetsFolder = () => invoke<void>('open_widgets_folder')
 /** Vai para a Lixeira e sai das telas. */
 export const deleteWidget = (id: string) => invoke<void>('delete_widget', { id })
+export const readWallpapers = () => invoke<ScenesView>('read_wallpapers')
+export const refreshWallpapers = () => invoke<void>('refresh_wallpapers')
+export const installWallpaper = (id: string, keepCopy: boolean) => invoke<void>('install_wallpaper', { id, keepCopy })
+export const skipWallpaperUpdate = (id: string) => invoke<void>('skip_wallpaper_update', { id })
+export const setWallpaperUpdates = (on: boolean) => invoke<void>('set_wallpaper_updates', { on })
+/** Vai para a Lixeira. O que vem com o app volta à versão dele. */
+export const removeWallpaper = (file: string) => invoke<void>('remove_wallpaper', { file })
+export const showWallpaperFile = (file: string) => invoke<void>('show_wallpaper_file', { file })
+export const openWallpapersFolder = () => invoke<void>('open_wallpapers_folder')
+export const openWallpaperSource = (id: string) => invoke<void>('open_wallpaper_source', { id })
 export const readGallery = () => invoke<GalleryView>('read_gallery')
 export const refreshGallery = () => invoke<void>('refresh_gallery')
 export const installWidget = (id: string, keepCopy: boolean) => invoke<void>('install_widget', { id, keepCopy })

@@ -22,9 +22,12 @@ pub struct Source {
     folder: &'static str,
     list: &'static str,
     categories: &'static [&'static str],
+    /// No fim do nome do arquivo que `keep_copy` grava.
+    copy: &'static str,
 }
 
-pub const WIDGETS: Source = Source { folder: "gallery", list: "widgets", categories: &["mac", "sky", "time", "productivity"] };
+pub const WIDGETS: Source = Source { folder: "gallery", list: "widgets", categories: &["mac", "sky", "time", "productivity"], copy: "minha" };
+pub const WALLPAPERS: Source = Source { folder: "wallpapers", list: "wallpapers", categories: &["sky", "clock", "system", "ambient"], copy: "meu" };
 
 /// Nome, descrição e novidades em outro idioma. O que faltar fica em português.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -49,6 +52,14 @@ pub struct Entry {
     size: Vec<u32>,
     #[serde(default)]
     network: bool,
+    /// Responde a cliques (papéis de parede).
+    #[serde(default)]
+    interactive: bool,
+    #[serde(default)]
+    capabilities: Vec<String>,
+    /// Serve para a tela de bloqueio.
+    #[serde(default, rename = "lockScreen")]
+    lock_screen: bool,
     changes: Option<String>,
     author: Option<String>,
     github: Option<String>,
@@ -220,6 +231,8 @@ pub struct Gallery {
     source: Source,
     /// A última lista: a galeria abre sem rede com ela, e a data do arquivo é a da leitura.
     cache: PathBuf,
+    /// Id e versão dos que vêm com o app: contam como instalados.
+    bundled: BTreeMap<String, String>,
     state: Mutex<State>,
     /// Um registro de instalação por vez.
     records: Mutex<()>,
@@ -235,7 +248,11 @@ impl Gallery {
         let read = read.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|age| age.as_secs());
         let fetched = entries.as_ref().and(read);
         let state = State { entries: entries.unwrap_or_default(), fetched, ..State::default() };
-        Self { source, cache, state: Mutex::new(state), records: Mutex::default() }
+        Self { source, cache, bundled: BTreeMap::new(), state: Mutex::new(state), records: Mutex::default() }
+    }
+
+    pub fn with_bundled(self, bundled: BTreeMap<String, String>) -> Self {
+        Self { bundled, ..self }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -272,8 +289,12 @@ impl Gallery {
         let items = state.entries.iter().map(|entry| {
             let install = installs.iter().find(|i| i.id == entry.id);
             let hash = install.and_then(|i| fs::read(library.folder.join(&i.file)).ok()).map(|data| sha256(&data));
-            let status = status(entry, install, hash.as_deref());
-            let local = install.filter(|_| status.installed).map(|i| i.file.clone());
+            let mut status = status(entry, install, hash.as_deref());
+            if let Some(version) = self.bundled.get(&entry.id).filter(|_| !status.installed) {
+                let update = Version::parse(&entry.version) > Version::parse(version);
+                status = Status { installed: true, update, edited: false, version: Some(version.clone()) };
+            }
+            let local = install.filter(|_| hash.is_some()).map(|i| i.file.clone());
             let mut entry = entry.clone().translated(language);
             entry.preview = entry.preview.map(|path| self.url(&path));
             Item { status, local, busy: state.busy.contains(&entry.id), entry }
@@ -339,8 +360,14 @@ impl Gallery {
         let install = installs(library)?.into_iter().find(|i| i.id == id).ok_or(Problem::Unknown)?;
         let source = fs::read_to_string(library.folder.join(&install.file))?;
         let title = manifest_name(&source).unwrap_or_else(|| base_name(&install.file).to_owned());
-        let copy = library.free_name(&format!("{}-minha", base_name(&install.file)));
+        let copy = library.free_name(&format!("{}-{}", base_name(&install.file), self.source.copy));
         Ok(write_atomically(&library.folder.join(copy), renamed(&source, &name(&title)).as_bytes())?)
+    }
+
+    /// O que a atualização automática pode instalar sozinha: versão nova de arquivo que a pessoa não mudou nem dispensou.
+    pub fn automatic_updates(&self, library: &Library) -> io::Result<Vec<String>> {
+        let items = self.show(library, "")?.items.into_iter();
+        Ok(items.filter(|i| i.status.update && !i.status.edited).map(|i| i.entry.id).collect())
     }
 
     /// "Manter a minha e não avisar desta versão".
@@ -549,6 +576,32 @@ mod tests {
 
         f.gallery.forget(&f.library, "a-2.widget.vue").unwrap();
         assert!(!f.status("a").installed);
+    }
+
+    #[test]
+    fn what_comes_with_the_app_counts_as_installed() {
+        let mut f = Fixture::new(&[entry("a", "1.1"), entry("b", "1.0"), entry("c", "1.0")]);
+        f.gallery = f.gallery.with_bundled([("a", "1.0"), ("b", "1.0")].map(|(id, version)| (id.into(), version.into())).into());
+        assert_eq!(f.status("a"), Status { installed: true, update: true, edited: false, version: Some("1.0".into()) });
+        assert!(f.status("b").installed && !f.status("c").installed);
+        assert_eq!(f.gallery.automatic_updates(&f.library).unwrap(), ["a"]);
+        f.repository.put("a.widget.vue", "um");
+        f.install("a").unwrap();
+        assert!(f.gallery.automatic_updates(&f.library).unwrap().is_empty());
+        // Mudado pela pessoa, a versão nova espera a escolha dela.
+        fs::write(f.library.folder.join("a.widget.vue"), "meu").unwrap();
+        f.publish(&[entry("a", "2.0")]);
+        assert!(f.status("a").update && f.gallery.automatic_updates(&f.library).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_real_wallpapers_are_understood() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../wallpapers");
+        let text = fs::read(folder.join("index.json")).unwrap();
+        let entries = decode(&text, &WALLPAPERS, ".wallpaper.vue").unwrap();
+        let all: Value = serde_json::from_slice(&text).unwrap();
+        assert_eq!(entries.len(), all["wallpapers"].as_array().unwrap().len());
+        assert!(entries.iter().any(|e| e.lock_screen) && entries.iter().all(|e| e.preview.is_some()));
     }
 
     #[test]

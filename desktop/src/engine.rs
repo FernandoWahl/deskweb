@@ -9,7 +9,7 @@ use deskweb_core::accounts::web_links;
 use deskweb_core::agenda::{AgendaEvent, CalendarFeed, CalendarSource};
 use deskweb_core::agents::AgentSession;
 use deskweb_core::backup::{Backup, BackupScreen};
-use deskweb_core::catalog::{Catalog, Wallpaper};
+use deskweb_core::catalog::{self, Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
 use deskweb_core::energy::{EnergyGate, PauseReason};
@@ -42,6 +42,7 @@ use tauri::Url;
 
 const COMPILER: &str = include_str!("../ui/widget-compiler.js");
 const WALLPAPERS: &str = include_str!("../ui/wallpapers.json");
+const WALLPAPER_TEXTS: &str = include_str!("../ui/wallpaper-texts.json");
 /// O que aparece antes de a pessoa escolher.
 const FIRST_WALLPAPER: &str = "ceu-montanhas";
 
@@ -93,13 +94,15 @@ struct Metrics {
 
 pub struct Engine {
     log: Arc<Log>,
-    catalog: Catalog,
+    pub catalog: Catalog,
     platform: Box<dyn Platform>,
     pub http: Arc<dyn Http>,
     file: SettingsFile,
     pub widgets: Shelf,
     pub gallery: Gallery,
-    pub scenes: Library,
+    /// Papéis de parede da pessoa.
+    pub scenes: Shelf<Wallpaper>,
+    pub scene_gallery: Gallery,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
     /// O erro é o motivo de o Windows não deixar ler.
@@ -137,8 +140,18 @@ impl Engine {
         let settings = file.load()?;
         let system = system_view(&*platform, &settings);
         let library = Library::widgets(config);
+        let catalog = Catalog::parse(WALLPAPERS)?;
+        let scenes = catalog::shelf(Library::wallpapers(config), COMPILER, serde_json::from_str(WALLPAPER_TEXTS)?);
+        // Antes da primeira página: senão o papel de parede da pessoa entraria depois de outro. Sem a pasta, não faz nada.
+        if let Err(error) = scenes.reload() {
+            log.write(&format!("papéis de parede: pasta não lida: {error}"));
+        }
+        let version = |w: &Arc<Wallpaper>| (w.id.clone(), w.manifest.document()["version"].as_str().unwrap_or_default().to_owned());
+        let scene_gallery = Gallery::new(gallery::WALLPAPERS, &scenes.library, config.join("wallpapers-index.json"));
         let engine = Arc::new(Self {
-            catalog: Catalog::parse(WALLPAPERS)?,
+            scene_gallery: scene_gallery.with_bundled(catalog.iter().map(version).collect()),
+            scenes,
+            catalog,
             state: Mutex::new(State {
                 settings,
                 weather: WeatherService::new(Cache::new(cache.join("weather.json"))),
@@ -166,24 +179,26 @@ impl Engine {
             http,
             file,
             gallery: Gallery::new(gallery::WIDGETS, &library, config.join("gallery-index.json")),
-            widgets: Shelf::new(library, COMPILER),
-            scenes: Library::wallpapers(config),
+            widgets: Shelf::widgets(library, COMPILER),
         });
         engine.follow_settings(&mut engine.state.lock().unwrap());
         engine.follow_library();
         Ok(engine)
     }
 
-    pub fn wallpapers(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.catalog.iter().map(|w| (w.id.as_str(), w.manifest.name.as_str()))
+    /// Os que dá para usar: os que vêm com o app e os da pessoa.
+    pub fn wallpapers(&self) -> Vec<Arc<Wallpaper>> {
+        self.catalog.with(&self.scenes.items())
     }
 
-    fn active(&self, settings: &Settings) -> Option<&Wallpaper> {
-        self.catalog.find(Some(settings.page.wallpaper_id.as_deref().unwrap_or(FIRST_WALLPAPER)))
+    fn active(&self, settings: &Settings) -> Option<Arc<Wallpaper>> {
+        let (local, chosen) = (self.scenes.items(), settings.page.wallpaper_id.as_deref());
+        let found = self.catalog.find(chosen, &local).filter(|w| Some(w.id.as_str()) == chosen);
+        found.or_else(|| self.catalog.find(Some(FIRST_WALLPAPER), &local))
     }
 
-    pub fn active_id(&self) -> Option<&str> {
-        self.active(&self.state.lock().unwrap().settings).map(|w| w.id.as_str())
+    pub fn active_id(&self) -> Option<String> {
+        self.active(&self.state.lock().unwrap().settings).map(|w| w.id.clone())
     }
 
     /// Muda e grava os ajustes. As páginas e a bandeja recebem na próxima passada de `Stage::watch`.
@@ -206,7 +221,7 @@ impl Engine {
         let connected: Vec<_> = self.connected().into_iter().map(|s| BackupScreen { id: s.id, name: s.name }).collect();
         let mut backup = Backup::new(env!("CARGO_PKG_VERSION"), now());
         backup.widgets = Some(self.widgets.library.backup().map_err(|e| e.to_string())?);
-        backup.wallpapers = Some(self.scenes.backup().map_err(|e| e.to_string())?);
+        backup.wallpapers = Some(self.scenes.library.backup().map_err(|e| e.to_string())?);
         self.with_settings(|settings| {
             backup.profiles = Some(settings.backup_profiles(&connected));
             backup.settings = Some(settings.backup());
@@ -218,10 +233,10 @@ impl Engine {
 
     /// Troca o que há aqui pelas partes que o backup trouxer.
     pub fn restore(&self, backup: Backup) -> Result<(), String> {
-        for (library, files) in [(&self.widgets.library, &backup.widgets), (&self.scenes, &backup.wallpapers)] {
+        for (library, files) in [(&self.widgets.library, &backup.widgets), (&self.scenes.library, &backup.wallpapers)] {
             files.as_ref().map_or(Ok(()), |files| library.restore(files)).map_err(|e| e.to_string())?;
         }
-        self.widgets.reload().map_err(|e| e.to_string())?;
+        self.widgets.reload().and_then(|_| self.scenes.reload()).map_err(|e| e.to_string())?;
         let connected: Vec<_> = self.connected().into_iter().map(|s| s.id).collect();
         self.change(|settings| {
             if let Some(profiles) = backup.profiles {
@@ -407,13 +422,13 @@ impl Engine {
             edited.as_object_mut().map(|object| object.remove(key));
         }
         let wallpapers: Vec<Value> =
-            self.catalog.iter().map(|w| json!({ "id": w.id, "manifest": w.manifest.document() })).collect();
+            self.wallpapers().iter().map(|w| json!({ "id": w.id, "manifest": w.manifest.document() })).collect();
         Ok(json!({
             "version": env!("CARGO_PKG_VERSION"),
             "settings": edited,
             "profiles": profiles,
             "editing": settings.active_profile(),
-            "wallpaperId": self.active(&settings).map(|w| &w.id),
+            "wallpaperId": self.active(&settings).map(|w| w.id.clone()),
             "format": self.preview_format(&settings.formats),
             "systemFormat": self.preview_format(&FormatSettings::default()),
             "wallpapers": wallpapers,
@@ -548,7 +563,7 @@ impl Engine {
     fn follow_settings(&self, state: &mut State) {
         let place = self.active(&state.settings).and_then(|w| w.weather_place(&state.settings.page));
         state.weather.apply(place, now());
-        let sky = state.settings.enabled && self.active(&state.settings).is_some_and(Wallpaper::is_sky);
+        let sky = state.settings.enabled && self.active(&state.settings).is_some_and(|w| w.is_sky());
         state.iss.apply(sky);
     }
 
@@ -562,7 +577,7 @@ impl Engine {
             weather.code = code;
         }
         let calm = state.automation.decision.calm;
-        let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
+        let context = Context::new(screen, &state.settings, wallpaper.as_deref(), weather.as_ref(), &*self.platform);
         let (agents, inbox) = self.board.lock().unwrap().clone();
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
@@ -651,7 +666,7 @@ impl Engine {
             return true;
         }
         // Uma página da pessoa pode ler `window.deskweb.system`.
-        settings.pages.all().next().is_some() || self.active(settings).is_some_and(Wallpaper::uses_system)
+        settings.pages.all().next().is_some() || self.active(settings).is_some_and(|w| w.uses_system())
     }
 
     /// Leitura nova das métricas, quando for hora.

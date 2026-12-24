@@ -64,4 +64,6 @@ copyFileSync(join(root, 'web/dist/index.html'), join(ui, 'index.html'))
 // O app compila os widgets da pessoa com ele.
 copyFileSync(join(root, 'web/dist-compiler/widget-compiler.js'), join(ui, 'widget-compiler.js'))
 writeFileSync(join(ui, 'wallpapers.json'), JSON.stringify(wallpapers))
+// Para os que a pessoa baixar da galeria.
+writeFileSync(join(ui, 'wallpaper-texts.json'), JSON.stringify(TEXTS))
 console.log(`desktop/ui: página e ${wallpapers.length} papéis de parede`)

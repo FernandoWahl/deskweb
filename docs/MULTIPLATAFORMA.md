@@ -244,6 +244,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 
 **Agenda no Windows:** o Windows não tem uma agenda comum a todos os apps, como o Calendário do Mac, então cada calendário entra pelo endereço `.ics` dele (Google, Outlook, iCloud ou qualquer outro), em Monitoramento › Agenda. O app lê a cada 15 minutos e abre as repetições (`core/src/ics.rs`); os eventos chegam aos widgets no mesmo formato do Mac e valem para "Durante reuniões" e "Pular feriados". Os endereços são secretos: no backup, vão junto das contas, com senha. Convites recusados não dá para reconhecer pelo arquivo. Lembretes ficam só no Mac.
 
+**Papéis de parede no Windows:** os oficiais vêm embutidos e funcionam sem internet. A pessoa pode pôr os seus em `%APPDATA%\app.deskweb.desktop\papeis-de-parede` ou baixar da galeria; um arquivo com o nome de um oficial entra no lugar dele, e removê-lo traz o oficial de volta. O app lê a pasta a cada 3 segundos (`desktop/src/scenes.rs`, `core/src/catalog.rs`). Os textos que citam o Mac são trocados na instalação pela mesma lista de `prepare-ui.mjs`.
+
 **Guias no Windows:** têm os textos do Mac, com um aviso de que os nomes são os de lá. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 
 Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.
