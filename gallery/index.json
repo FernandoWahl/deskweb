@@ -708,12 +708,12 @@
       "localized": {
         "en": {
           "name": "Agenda",
-          "description": "Your upcoming events from the Mac calendars (iCloud, Google, Exchange…)",
+          "description": "Your upcoming events, from the calendars you already use (iCloud, Google, Outlook…)",
           "changes": "Join button on meetings with a link (Meet, Zoom, Teams, Webex) and, in interaction mode, clicking the widget opens Calendar."
         },
         "es": {
           "name": "Agenda",
-          "description": "Tus próximos eventos de los calendarios del Mac (iCloud, Google, Exchange…)",
+          "description": "Tus próximos eventos, de los calendarios que ya usas (iCloud, Google, Outlook…)",
           "changes": "Botón Entrar en las reuniones con enlace (Meet, Zoom, Teams, Webex) y, en el modo interacción, un clic en el widget abre Calendario."
         }
       },

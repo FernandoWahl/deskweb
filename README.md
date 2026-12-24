@@ -4,7 +4,7 @@
 
 <h1 align="center">DeskWeb</h1>
 
-<p align="center">Qualquer página web como papel de parede do macOS, com uma URL por monitor.</p>
+<p align="center">Qualquer página web como papel de parede do macOS e do Windows 11, com uma URL por monitor.</p>
 
 <p align="center">
   <a href="https://github.com/FernandoWahl/deskweb/releases">Baixar</a> ·
@@ -19,14 +19,14 @@
 
 ## O que é
 
-O DeskWeb fica na barra de menu e põe uma página web atrás dos ícones do Finder, no lugar do papel de parede. Pode ser um site, um painel, um projeto seu em `localhost` ou um arquivo HTML. Cada monitor tem a sua URL, e a página sabe em que tela e em qual mesa (Space) está.
+O DeskWeb fica na barra de menu do Mac (ou na bandeja do Windows, perto do relógio) e põe uma página web atrás dos ícones da mesa, no lugar do papel de parede. Pode ser um site, um painel, um projeto seu em `localhost` ou um arquivo HTML. Cada monitor tem a sua URL, e a página sabe em que tela e em qual mesa (Space) está.
 
 Sem URL configurada, ele mostra uma das páginas que já vêm com o app:
 
 | Página | O que mostra |
 |---|---|
 | **Céu ao vivo** | O céu do seu lugar na hora certa: cor pela altura do sol, sol e lua no caminho real do céu (altura e direção de verdade para o lugar e a data), fase da lua, nascer e pôr, tempo agora e paisagens (montanhas, dunas, mar, cidade…) |
-| **Painel do Mac** | CPU, memória, rede, disco, energia, sistema e Docker em cartões que se atualizam sozinhos |
+| **Painel do Mac** (no Windows, **Painel do sistema**) | CPU, memória, rede, disco, energia, sistema e Docker em cartões que se atualizam sozinhos |
 | **Relógio clássico** | Relógio, data e o número da tela e da mesa |
 
 O Céu tem 10 paisagens, e cada uma muda com a hora, o tempo, a estação e a lua:
@@ -48,11 +48,13 @@ Um dia inteiro em cada papel de parede, da madrugada à noite seguinte:
 
 ## Widgets
 
-São 43 widgets prontos na galeria (Ajustes › Galeria de widgets), instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
+São 47 widgets prontos na galeria (Ajustes › Galeria de widgets), 44 deles também no Windows, instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
 
 ![Widgets da galeria: clima agora, previsão de 5 dias, calendário, pomodoro, relógio mundial, sol do dia, rede, fase da lua, bateria e cotação](docs/images/widgets.png)
 
 ## Recursos
+
+Os recursos valem para os dois sistemas, com os nomes e atalhos do Mac; o que muda está em [Diferenças no Windows](#diferenças-no-windows).
 
 - **Uma URL por monitor**, lembrada quando o monitor é reconectado.
 - **Widgets** numa grade por cima da página: os da galeria (relógio, CPU, clima, GitLab e outros) e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
@@ -61,16 +63,26 @@ São 43 widgets prontos na galeria (Ajustes › Galeria de widgets), instalados 
 - **Apps, pastas e arquivos na mesa**: arraste do Finder ou do Dock para a mesa no modo interação, ou use Adicionar app… e Adicionar pasta… no botão direito. Um clique abre; o menu da pasta mostra o conteúdo e abre no Terminal. Os widgets também têm links: PRs, MRs, pipelines, cards do kanban e reuniões (botão Entrar) abrem no navegador, e os do Mac abrem o app ou o ajuste do assunto.
 - **Backup e restauração** (Ajustes › Backup, ou no fim da apresentação): escolha o que guardar (perfis, papéis de parede, widgets, ajustes e contas) em um arquivo `.deskwebbackup`. Com as contas, a senha é obrigatória e o arquivo vai criptografado. Dá para desfazer a última restauração.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
-- **Galeria de widgets**: 43 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
+- **Galeria de widgets**: 47 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
 - **Contas**: cadastre uma vez o endereço e a chave do GitHub, do GitLab e do Kanbanize em Ajustes › Contas e escolha a conta nas opções de cada widget. O app faz a chamada, então não precisa de proxy, e os widgets nunca veem a chave.
 - **ntfy**: assine tópicos do [ntfy](https://ntfy.sh) numa conta (ntfy.sh, servidor próprio ou um na sua rede) e cada mensagem vira um card no widget **Avisos na mesa**. Scripts também podem publicar direto no DeskWeb no formato do ntfy (`POST /v1/ntfy/<tópico>`). Veja a [API](docs/API.md#ntfy).
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code, do Codex, do Cursor e do Antigravity (`agy`) está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal). Também trocam sozinhos pela rede Wi-Fi e pelo horário, e cada perfil escolhe o que fazer durante reuniões da agenda (menos movimento, outro perfil ou pausa).
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
 - **Tela de bloqueio**: uma foto parada do céu, sem relógio nem faixa de informações, vira o papel de parede do macOS e aparece na tela de bloqueio e na de login. Atualiza a cada 2, 5, 10 ou 15 minutos e ao bloquear; ao desligar, volta o papel de parede de antes.
-- **Leve**: desativar fecha todas as páginas. Tudo roda no seu Mac; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
+- **Leve**: desativar fecha todas as páginas. Tudo roda no seu computador; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.
+
+### Diferenças no Windows
+
+- **Agenda**: cada calendário entra pelo endereço `.ics` dele (Google, Outlook, iCloud ou outro), em Ajustes › Monitoramento › Agenda.
+- **Tela de bloqueio**: a foto entra só na tela de bloqueio; o papel de parede do Windows não muda.
+- **Só no Mac**: os widgets de lembretes, estado térmico e memória swap.
+- **Perfis por Wi-Fi**: precisam da Localização do Windows ligada; sem ela, o Windows não informa o nome da rede.
+- **Backup**: o arquivo `.deskwebbackup` abre nos dois sistemas.
 
 ## Instalar
+
+### No Mac
 
 Com o [Homebrew](https://brew.sh):
 
@@ -90,21 +102,31 @@ O cask já libera o app no Gatekeeper; depois é só o passo 3. Sem Homebrew:
 
 Requer macOS 13 (Ventura) ou mais novo, em Mac com Apple Silicon ou Intel.
 
+### No Windows
+
+1. Baixe o `DeskWeb-<versão>-setup.exe` em [Releases](https://github.com/FernandoWahl/deskweb/releases) e abra. A instalação é só para o seu usuário e não pede administrador.
+2. O instalador não tem assinatura digital, então o SmartScreen pode avisar: clique em **Mais informações › Executar assim mesmo**.
+3. O ícone aparece na bandeja, perto do relógio (talvez dentro da setinha **^**). Os ajustes ficam em **Ajustes…** (`Ctrl+Alt+Win+A`), e em **Geral e Sobre** você liga **Abrir ao iniciar sessão**.
+
+Requer Windows 11 de 64 bits e o Microsoft Edge WebView2 Runtime, que já vem com o Windows 11. O Windows 10 não é suportado.
+
+Para remover, use **Configurações › Aplicativos** do Windows: o papel de parede de antes volta, e o desinstalador pergunta se apaga também os ajustes.
+
 ### Atualizações
 
-O app consulta os releases deste repositório uma vez por dia. Quando há versão nova, o ícone da barra ganha um ponto e o menu mostra **Atualização disponível**, que abre a página do release. Baixe o DMG novo e substitua o app em Aplicativos. A consulta automática pode ser desligada em **Ajustes › Sobre**.
+O app consulta os releases deste repositório uma vez por dia. Quando há versão nova, o menu do ícone mostra **Atualização disponível**. No Mac, baixe o DMG novo e substitua o app em Aplicativos. No Windows, baixe o instalador novo e abra por cima: ele fecha o app, atualiza e mantém os ajustes. A consulta automática pode ser desligada em **Ajustes › Geral e Sobre**.
 
 ## Atalhos
 
-| Atalho | O que faz |
-|---|---|
-| `⌃⌥⌘I` | Liga e desliga o modo interação |
-| `⌃⌥⌘A` | Abre os Ajustes |
-| `⌘R` (com o menu aberto) | Recarrega todas as páginas |
+| Mac | Windows | O que faz |
+|---|---|---|
+| `⌃⌥⌘I` | `Ctrl+Alt+Win+I` | Liga e desliga o modo interação |
+| `⌃⌥⌘A` | `Ctrl+Alt+Win+A` | Abre os Ajustes |
+| `⌘R` (com o menu aberto) | **Recarregar páginas**, na bandeja | Recarrega todas as páginas |
 
 ## Para quem faz páginas
 
-A página recebe tela, mesa, idioma, formatos e métricas do Mac em `window.deskweb`, com o evento `deskweb:change` a cada mudança:
+A página recebe tela, mesa, idioma, formatos e métricas do computador em `window.deskweb`, com o evento `deskweb:change` a cada mudança:
 
 ```js
 addEventListener('deskweb:change', (e) => {
@@ -143,16 +165,18 @@ As URLs guardam o estado (por exemplo `lab.html?tab=wallpaper&wallpaper=ceu-mar&
 
 ## Desenvolvimento
 
-O app é Swift (AppKit e SwiftUI) com Swift Package Manager; as páginas padrão são Vue 3 + Vite.
+O app do Mac é Swift (AppKit e SwiftUI) com Swift Package Manager; o do Windows é Rust com Tauri ([desktop/README.md](desktop/README.md)); as páginas padrão são Vue 3 + Vite.
 
 ```zsh
-swift test                    # testes do app
+swift test                    # testes do app do Mac
+cargo test --workspace        # testes do app do Windows (rodam também no Mac)
 npm --prefix web ci && npm --prefix web test   # testes das páginas
 ./scripts/build-app.sh        # gera build/DeskWeb.app
 open build/DeskWeb.app
+./scripts/build-desktop.sh    # gera o instalador do Windows em build/windows/
 ```
 
-Precisa de Xcode (ou das Command Line Tools) e de Node.js. Detalhes, estrutura do código e como lançar uma versão: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+Precisa de Xcode (ou das Command Line Tools) e de Node.js; para o Windows, também de Rust, mingw-w64 e makensis. Detalhes, estrutura do código e como lançar uma versão: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
 
 ## Traduções
 

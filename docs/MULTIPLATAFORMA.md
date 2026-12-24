@@ -1,6 +1,6 @@
 # DeskWeb no Windows: plano
 
-> Estado: fase 0 pronta (contrato). No Windows, as fases 1 e 2 e a fase 3 (ajustes e instalador) funcionam no 11 24H2, em máquina virtual; faltam a publicação e os testes que pedem um PC. Revisado em 23/12/2026, com o app na 0.32.2.
+> Estado: fase 0 pronta (contrato). No Windows, as fases 1 a 3 e a lista "Depois da prévia" estão prontas e funcionam no 11 24H2, em máquina virtual; faltam a publicação e os testes que pedem um PC. Revisado em 24/12/2026, com o app na 0.32.2.
 >
 > **Foco: só Windows.** Linux e a passagem do Mac para o núcleo comum ficam para [depois](#depois-do-windows).
 
@@ -193,7 +193,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e na `windows` e em pull request: testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
 - O instalador é gerado no Linux, para não depender da fila de Macs do GitHub, e um job no Windows instala, abre, atualiza e desinstala de verdade (`desktop/scripts/testar-instalador.ps1`). O `.exe` fica como artefato da execução.
 - Uma versão só para os dois sistemas: a do `Info.plist` e a do `Cargo.toml` da raiz sobem juntas (um teste falha se divergirem), e o `scripts/release.sh` anexa o DMG e o instalador ao mesmo release.
-- Assinatura de código: sem ela o SmartScreen avisa. A prévia sai sem assinatura.
+- Assinatura de código: sem ela o SmartScreen avisa. A primeira versão sai sem assinatura.
 
 ## Escopo da primeira versão no Windows
 
@@ -251,7 +251,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 
 **Guias no Windows:** têm os textos do Mac, com um aviso de que os nomes são os de lá. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 
-Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.
+Versões: Mac e Windows saem com o mesmo número, no mesmo release (ver a fase 4).
 
 ## Depois do Windows
 
@@ -271,4 +271,4 @@ Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prév
 
 ## Próximo passo
 
-Fase 4: release e CI. Em paralelo, terminar os testes das fases 1 e 2 que faltam, de preferência num PC com Windows 11 e dois monitores.
+Juntar a branch `windows` na `main` e publicar o primeiro release com o instalador do Windows. Antes, terminar os testes que faltam (lista em [desktop/README.md](../desktop/README.md#testar-no-windows-11)), de preferência num PC com Windows 11 e dois monitores.

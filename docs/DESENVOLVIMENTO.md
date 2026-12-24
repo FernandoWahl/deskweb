@@ -1,5 +1,7 @@
 # Desenvolvimento
 
+> Esta página trata do app do Mac e do lançamento dos dois. O app do Windows está em [desktop/README.md](../desktop/README.md), e as decisões dele em [MULTIPLATAFORMA.md](MULTIPLATAFORMA.md).
+
 Como o DeskWeb funciona por dentro, como gerar o app e como lançar uma versão. Visão geral no [README](../README.md).
 
 ## Como funciona

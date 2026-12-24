@@ -29,14 +29,16 @@ pode ser aceito. O aceite vale para as suas contribuições seguintes.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/pt-br/),
   em português (`feat(widgets): ...`, `fix(ceu): ...`).
 - **Testes:** regra de negócio e correção de bug vêm com teste.
-  - App (Swift): `swift test`
+  - App do Mac (Swift): `swift test`
+  - App do Windows (Rust): `cargo test --workspace` (roda também no Mac)
   - Páginas (Vue): `npm --prefix web test` e `npm --prefix web run typecheck`
 - **Textos:** todo texto que aparece na tela passa pela tradução:
   `String(localized: "…", bundle: .ui)` no Swift (o `Text("…")` do SwiftUI já
-  passa) e `t('…')` nas páginas. Escreva em português e acrescente a tradução em
+  passa), `t(&language, "…")` no Rust e `t('…')` nas páginas. Escreva em português e acrescente a tradução em
   cada arquivo de [`locales/`](locales/README.md). `./scripts/check-strings.sh`
   precisa terminar sem nada faltando.
-- **Antes do pull request:** `./scripts/build-app.sh` sem erros.
+- **Antes do pull request:** `./scripts/build-app.sh` sem erros e, se mexeu no app
+  do Windows, `./scripts/build-desktop.sh` também.
 - **Segredos:** nunca envie chaves, tokens ou senhas.
 
 ## Traduções
