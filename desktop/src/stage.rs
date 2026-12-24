@@ -160,6 +160,7 @@ impl Stage {
                     stage.engine.wait(TICK);
                     continue;
                 }
+                stage.engine.follow_profiles();
                 let outcome = stage.tick(&mut host, &mut waiting, &mut generation);
                 let error = outcome.err().unwrap_or_default();
                 // O mesmo erro a cada segundo encheria o registro.

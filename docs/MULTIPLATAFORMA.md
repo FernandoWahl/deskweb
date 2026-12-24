@@ -222,7 +222,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 5. Mesas virtuais, órbita da ISS e o resto do Painel: GPU, uso, sinal do Wi-Fi e Docker (pronto).
 6. Tocando agora (pronto).
 7. Agentes de IA, API local e MCP (prontos; as ferramentas de widgets e de perfis do MCP respondem de verdade quando essas partes existirem).
-8. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
+8. Perfis (prontos; "Durante reuniões" e "Pular feriados" entram com a agenda); backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
 9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
 10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
 
@@ -231,6 +231,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 **Modo interação no Windows:** liga pela bandeja, por `Ctrl+Alt+Win+I` ou em Geral e Sobre (sempre ligado). A janela da página troca de lugar com os ícones: fica na frente deles e atrás de todas as outras janelas. Ligado pela bandeja ou pelo atalho, nada pausa; sempre ligado, as pausas de Energia continuam valendo. Na página padrão, um link abre no navegador; nas URLs da pessoa, só os que pedem janela nova. O botão direito abre o menu do DeskWeb, menos em campos de texto e quando a página trata o clique.
 
 **Agentes de IA no Windows:** a conexão local tem as mesmas rotas do Mac (`docs/API.md`). No lugar do script de shell, os agentes chamam o `deskweb-hook.exe`, instalado ao lado do app: é um programa de console porque o PowerShell não espera a resposta de um programa de janela. O comando vai sem aspas, com `/` e com o caminho curto da pasta, a única forma que vale em bash, cmd e PowerShell. O desinstalador tira os hooks. Porta e token ficam em `%APPDATA%\app.deskweb.desktop\agent-connection.json`.
+
+**Perfis no Windows:** o arquivo de ajustes guarda a lista no formato do Mac, com o perfil ativo também nos campos de antes, então quem já usava fica com tudo no Padrão. As regras de Wi-Fi precisam da Localização ligada, porque sem ela o Windows 11 não informa o nome da rede.
 
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 

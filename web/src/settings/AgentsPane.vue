@@ -181,7 +181,7 @@ onBeforeUnmount(() => clearInterval(timer))
         </section>
       </template>
     </template>
-    <p v-if="message" class="message" role="status">{{ message }}</p>
+    <p v-if="message" class="toast" role="status">{{ message }}</p>
   </div>
 </template>
 
@@ -200,5 +200,4 @@ code { font: 13px Consolas, monospace; user-select: text; }
 .dot.done { background: var(--good); }
 .dot.error, .error { color: var(--bad); }
 .dot.error { background: var(--bad); }
-.message { position: sticky; bottom: 0; margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 </style>

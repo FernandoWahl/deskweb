@@ -12,32 +12,44 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// Janela com uma tela de `settings.html`.
+#[derive(Clone, Copy)]
 struct View {
     label: &'static str,
+    /// Tela do menu lateral em que abre; vazio é a primeira.
+    pane: &'static str,
     title: &'static str,
     size: (f64, f64),
     resizable: bool,
 }
 
-const SETTINGS: View = View { label: "ajustes", title: "Ajustes do DeskWeb", size: (960.0, 670.0), resizable: true };
-const NEWS: View = View { label: "novidades", title: "O que há de novo", size: (460.0, 460.0), resizable: false };
+const SETTINGS: View = View { label: "ajustes", pane: "", title: "Ajustes do DeskWeb", size: (960.0, 720.0), resizable: true };
+const NEWS: View = View { label: "novidades", pane: "", title: "O que há de novo", size: (460.0, 460.0), resizable: false };
 #[cfg(test)]
 pub const TITLES: [&str; 2] = [SETTINGS.title, NEWS.title];
 
 /// Mostra a janela, ou traz para a frente a que já está aberta.
 pub fn open(app: &AppHandle) {
-    open_view(app, &SETTINGS);
+    open_view(app, SETTINGS);
+}
+
+/// Abre já numa das telas do menu lateral, pelo id dela.
+pub fn open_at(app: &AppHandle, pane: &'static str) {
+    if let Some(window) = app.get_webview_window(SETTINGS.label) {
+        // Só falha com a janela fechando.
+        let _ = window.eval(format!("window.deskwebGo('{pane}')"));
+    }
+    open_view(app, View { pane, ..SETTINGS });
 }
 
 pub fn open_news(app: &AppHandle) {
-    open_view(app, &NEWS);
+    open_view(app, NEWS);
 }
 
-fn open_view(app: &AppHandle, view: &'static View) {
+fn open_view(app: &AppHandle, view: View) {
     let app = app.clone();
     // Criar janela na thread principal, dentro de um evento, trava no Windows.
     std::thread::spawn(move || {
-        if let Err(error) = show(&app, view) {
+        if let Err(error) = show(&app, &view) {
             app.state::<Arc<Log>>().write(&format!("a janela {} não abriu: {error}", view.label));
         }
     });
@@ -51,7 +63,7 @@ fn show(app: &AppHandle, view: &View) -> tauri::Result<()> {
     let language = app.state::<Arc<Engine>>().language();
     let (width, height) = view.size;
     let builder = WebviewWindowBuilder::new(app, view.label, WebviewUrl::App("settings.html".into()))
-        .initialization_script(format!("window.deskwebView = '{}';", view.label))
+        .initialization_script(format!("window.deskwebView = '{}'; window.deskwebPane = '{}';", view.label, view.pane))
         .title(t(&language, view.title))
         .inner_size(width, height)
         .min_inner_size(width.min(820.0), height.min(560.0))
@@ -64,27 +76,26 @@ fn show(app: &AppHandle, view: &View) -> tauri::Result<()> {
     Ok(())
 }
 
-fn overview(engine: &Engine) -> Result<Value, String> {
-    let mut overview = engine.overview().map_err(|e| e.to_string())?;
+fn overview(engine: &Engine, profile: Option<&str>) -> Result<Value, String> {
+    let mut overview = engine.overview(profile).map_err(|e| e.to_string())?;
     overview["startsWithSystem"] = native::starts_with_system().into();
     Ok(overview)
 }
 
 #[tauri::command]
-pub fn read_settings(engine: State<'_, Arc<Engine>>) -> Result<Value, String> {
-    overview(&engine)
+pub fn read_settings(engine: State<'_, Arc<Engine>>, profile: Option<&str>) -> Result<Value, String> {
+    overview(&engine, profile)
 }
 
-/// Grava de uma vez o que a página edita, como o Salvar do Mac. O resto (ligado, atualizações…) muda por fora.
+/// Grava de uma vez o que a página edita, no perfil que ela está mostrando, como o Salvar do Mac. O resto (ligado, atualizações…) muda por fora.
 #[tauri::command]
-pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value) -> Result<Value, String> {
+pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value, profile: &str) -> Result<Value, String> {
     let settings = Settings::from_value(&settings);
     if settings.pages.all().any(|text| parse_url(text).is_none()) {
         return Err(t(&engine.language(), "URL inválida").to_string());
     }
-    let Settings { page, formats, energy, metrics, pages, lock_screen, .. } = settings;
-    engine.change(|current| *current = Settings { page, formats, energy, metrics, pages, lock_screen, ..current.clone() })?;
-    overview(&engine)
+    engine.change(|current| current.save_edited(settings, profile))?;
+    overview(&engine, Some(profile))
 }
 
 /// O que a pessoa digitou vira um endereço?
@@ -145,6 +156,7 @@ pub fn close_window(window: WebviewWindow) -> Result<(), String> {
 pub fn open_place(log: State<'_, Arc<Log>>, place: &str) -> Result<(), String> {
     let target = match place {
         "log" => log.folder.as_os_str(),
+        "location" => "ms-settings:privacy-location".as_ref(),
         "author" => "https://github.com/FernandoWahl".as_ref(),
         "repository" => "https://github.com/FernandoWahl/deskweb".as_ref(),
         _ => return Err(format!("lugar desconhecido: {place}")),

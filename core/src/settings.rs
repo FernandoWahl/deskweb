@@ -4,6 +4,8 @@ use crate::agents::AgentSettings;
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
 use crate::lock_screen::LockScreenSettings;
+use crate::profile_automation::ProfileSchedule;
+use crate::profiles::{Profile, new_id};
 use crate::time::Seconds;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -175,12 +177,7 @@ pub struct ScreenPages {
 
 impl ScreenPages {
     fn from_value(value: &Value) -> Self {
-        let clean = |text: Option<&str>| text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
-        let texts = |key: &str| {
-            let entries = value[key].as_object().into_iter().flatten();
-            entries.filter_map(|(id, text)| Some((id.clone(), clean(text.as_str())?))).collect()
-        };
-        Self { default_url: clean(value["defaultURL"].as_str()), urls: texts("urls"), names: texts("screens") }
+        Self { default_url: clean_text(value["defaultURL"].as_str()), urls: texts(&value["urls"]), names: texts(&value["screens"]) }
     }
 
     /// O que a tela mostra: a URL própria, senão a padrão.
@@ -194,7 +191,18 @@ impl ScreenPages {
     }
 }
 
-fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
+/// Sem espaços em volta; vazio é nada.
+pub(crate) fn clean_text(text: Option<&str>) -> Option<String> {
+    text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned)
+}
+
+/// Os textos de um objeto JSON, sem os vazios.
+pub(crate) fn texts(value: &Value) -> BTreeMap<String, String> {
+    let entries = value.as_object().into_iter().flatten();
+    entries.filter_map(|(id, text)| Some((id.clone(), clean_text(text.as_str())?))).collect()
+}
+
+pub(crate) fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
     value.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
@@ -218,6 +226,7 @@ impl UpdateSettings {
     }
 }
 
+/// `page`, `lock_screen` e as URLs de `pages` são do perfil ativo; o resto vale para todos.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// Papel de parede ligado.
@@ -232,6 +241,10 @@ pub struct Settings {
     pub updates: UpdateSettings,
     pub lock_screen: LockScreenSettings,
     pub agents: AgentSettings,
+    pub schedule: ProfileSchedule,
+    /// O Padrão primeiro. No ativo, a página e as URLs daqui podem estar velhas: leia por `profiles()`.
+    stored: Vec<Profile>,
+    active: String,
 }
 
 impl Default for Settings {
@@ -242,7 +255,7 @@ impl Default for Settings {
 
 impl Settings {
     pub fn from_value(value: &Value) -> Self {
-        Self {
+        let mut settings = Self {
             enabled: read(value, "enabled").unwrap_or(true),
             page: PageSettings::from_value(&value["page"]),
             formats: FormatSettings::from_value(&value["page"]["formats"]),
@@ -253,6 +266,116 @@ impl Settings {
             updates: UpdateSettings::from_value(&value["updates"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
             agents: AgentSettings::from_value(&value["agents"]),
+            schedule: ProfileSchedule::from_value(&value["profileSchedule"]),
+            stored: value["profiles"].as_array().into_iter().flatten().filter_map(Profile::from_value).collect(),
+            active: read(value, "activeProfile").unwrap_or_else(|| Profile::DEFAULT_ID.into()),
+        };
+        // Quem usava o app antes dos perfis fica com tudo no Padrão.
+        if !settings.stored.iter().any(Profile::is_default) {
+            settings.stored.insert(0, Profile::blank(Profile::DEFAULT_ID, "Padrão"));
+        }
+        if settings.profile(&settings.active).is_none() {
+            settings.active = Profile::DEFAULT_ID.into();
+            settings.load_active();
+        }
+        settings
+    }
+
+    pub fn active_profile(&self) -> &str {
+        &self.active
+    }
+
+    pub fn profile(&self, id: &str) -> Option<&Profile> {
+        self.stored.iter().find(|p| p.id == id)
+    }
+
+    /// Todos, já com o que está em uso no ativo.
+    pub fn profiles(&self) -> Vec<Profile> {
+        let mut settings = self.clone();
+        settings.store_active();
+        settings.stored
+    }
+
+    fn slot(&mut self) -> &mut Profile {
+        let index = self.stored.iter().position(|p| p.id == self.active).expect("o perfil ativo existe");
+        &mut self.stored[index]
+    }
+
+    fn store_active(&mut self) {
+        let (page, lock_screen) = (self.page.clone(), self.lock_screen.clone());
+        let (default_url, urls) = (self.pages.default_url.clone(), self.pages.urls.clone());
+        let slot = self.slot();
+        *slot = Profile { page, lock_screen, default_url, urls, ..slot.clone() };
+    }
+
+    fn load_active(&mut self) {
+        let Profile { page, lock_screen, default_url, urls, .. } = self.slot().clone();
+        (self.page, self.lock_screen) = (page, lock_screen);
+        (self.pages.default_url, self.pages.urls) = (default_url, urls);
+    }
+
+    /// Devolve se o perfil existe.
+    pub fn activate(&mut self, id: &str) -> bool {
+        let exists = self.profile(id).is_some();
+        if exists {
+            self.store_active();
+            self.active = id.to_owned();
+            self.load_active();
+        }
+        exists
+    }
+
+    /// Muda um perfil, ativo ou não. O id e a existência dele não mudam.
+    pub fn edit_profile(&mut self, id: &str, edit: impl FnOnce(&mut Profile)) {
+        self.store_active();
+        if let Some(profile) = self.stored.iter_mut().find(|p| p.id == id) {
+            edit(profile);
+            profile.id = id.to_owned();
+        }
+        self.load_active();
+    }
+
+    /// Cópia de `source`, ou em branco. Fica no fim da lista; devolve o id.
+    pub fn create_profile(&mut self, name: &str, symbol: &str, color: &str, source: Option<&str>) -> String {
+        self.store_active();
+        let id = new_id();
+        let mut profile = source.and_then(|s| self.profile(s)).cloned().unwrap_or_else(|| Profile::blank(&id, name));
+        profile.id.clone_from(&id);
+        profile.restyle(Some(name), Some(symbol), Some(color));
+        self.stored.push(profile);
+        id
+    }
+
+    /// O Padrão fica; apagar o ativo volta para ele. Regras e reuniões que apontavam para o perfil somem.
+    pub fn delete_profile(&mut self, id: &str) {
+        if id == Profile::DEFAULT_ID {
+            return;
+        }
+        if self.active == id {
+            self.activate(Profile::DEFAULT_ID);
+        }
+        self.stored.retain(|p| p.id != id);
+        self.schedule.forget(id);
+        for meeting in self.stored.iter_mut().map(|p| &mut p.meeting) {
+            if meeting.target_profile.as_deref() == Some(id) {
+                (meeting.action, meeting.target_profile) = Default::default();
+            }
+        }
+    }
+
+    /// O que a janela de ajustes salva: a página e as URLs no perfil editado, o resto para todos. Uma tela tirada da
+    /// lista perde a URL em todos os perfis.
+    pub fn save_edited(&mut self, edited: Self, profile: &str) {
+        let Self { page, formats, energy, metrics, pages, lock_screen, .. } = edited;
+        (self.formats, self.energy, self.metrics) = (formats, energy, metrics);
+        let active = self.active.clone();
+        self.activate(profile);
+        (self.page, self.lock_screen) = (page, lock_screen);
+        let before = std::mem::replace(&mut self.pages, pages).names;
+        self.activate(&active);
+        for id in before.keys().filter(|id| !self.pages.names.contains_key(*id)) {
+            self.pages.urls.remove(id);
+            self.stored.iter_mut().for_each(|p| _ = p.urls.remove(id));
         }
     }
 
@@ -269,6 +392,9 @@ impl Settings {
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);
+        value["profiles"] = self.profiles().iter().map(Profile::to_value).collect::<serde_json::Result<_>>()?;
+        value["activeProfile"] = json!(self.active);
+        value["profileSchedule"] = json!(self.schedule);
         Ok(value)
     }
 }
@@ -345,7 +471,7 @@ mod tests {
         settings.formats.language = "es".into();
         file(&folder).save(&settings).unwrap();
         file(&folder).save(&settings).unwrap();
-        assert_eq!(file(&folder).load().unwrap(), settings);
+        assert_eq!(file(&folder).load().unwrap().to_value().unwrap(), settings.to_value().unwrap());
         assert_eq!(fs::read_dir(folder.path().join("DeskWeb")).unwrap().count(), 1, "não sobra arquivo temporário");
     }
 
@@ -380,8 +506,53 @@ mod tests {
         let settings = Settings::from_value(&saved);
         assert_eq!(settings.pages.url("a"), Some("localhost:5173"));
         assert_eq!(settings.pages.url("b"), Some("example.com"));
-        assert_eq!(Settings::from_value(&settings.to_value().unwrap()), settings);
+        assert_eq!(Settings::from_value(&settings.to_value().unwrap()).pages, settings.pages);
         assert_eq!(Settings::default().pages.url("a"), None);
+    }
+
+    #[test]
+    fn profiles_swap_page_and_urls_and_share_the_rest() {
+        let mut settings = Settings::from_value(&json!({ "page": { "city": "Recife" }, "urls": { "a": "x.com" }, "screens": { "a": "Dell" } }));
+        assert_eq!(settings.active_profile(), "default");
+        let copy = settings.create_profile("Trabalho", "briefcase", "red", Some("default"));
+        let blank = settings.create_profile("Foco", "moon", "blue", None);
+        assert!(settings.activate(&copy) && !settings.activate("sumiu"));
+        settings.page.city = "Natal".into();
+        settings.formats.language = "es".into();
+
+        // O arquivo guarda os três, e reabrir continua no mesmo.
+        let mut settings = Settings::from_value(&settings.to_value().unwrap());
+        assert_eq!((settings.active_profile(), settings.page.city.as_str()), (copy.as_str(), "Natal"));
+        settings.activate(&blank);
+        assert_eq!((settings.page.city.as_str(), settings.pages.url("a")), ("São Paulo", None));
+        assert_eq!((settings.formats.language.as_str(), settings.pages.names.len()), ("es", 1));
+        settings.activate("default");
+        assert_eq!((settings.page.city.as_str(), settings.pages.url("a")), ("Recife", Some("x.com")));
+
+        settings.edit_profile(&copy, |p| p.meeting.target_profile = Some(blank.clone()));
+        settings.schedule.fallback_profile = blank.clone();
+        settings.activate(&blank);
+        settings.delete_profile(&blank);
+        settings.delete_profile("default");
+        assert_eq!((settings.active_profile(), settings.profiles().len()), ("default", 2));
+        assert_eq!(settings.schedule.fallback_profile, "default");
+        assert_eq!(settings.profile(&copy).unwrap().meeting.target_profile, None);
+    }
+
+    #[test]
+    fn saving_another_profile_leaves_the_active_one() {
+        let mut settings = Settings::from_value(&json!({ "urls": { "a": "x.com" }, "screens": { "a": "Dell", "b": "LG" } }));
+        let other = settings.create_profile("Trabalho", "briefcase", "red", Some("default"));
+        let mut edited = settings.clone();
+        edited.activate(&other);
+        edited.page.city = "Natal".into();
+        edited.metrics.interval = 10;
+        edited.pages.names.remove("a");
+        settings.save_edited(edited, &other);
+        assert_eq!((settings.active_profile(), settings.page.city.as_str(), settings.metrics.interval), ("default", "São Paulo", 10));
+        let saved = settings.profile(&other).unwrap();
+        assert_eq!(saved.page.city, "Natal");
+        assert!(saved.urls.is_empty() && settings.pages.urls.is_empty(), "tela esquecida");
     }
 
     #[test]

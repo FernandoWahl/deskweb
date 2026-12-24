@@ -2,6 +2,8 @@
 import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
 import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
+import type { Meeting, ProfilesView, Schedule } from './profiles'
+
 export type OptionValues = Record<string, unknown>
 
 export interface Formats {
@@ -62,7 +64,10 @@ export interface Wallpaper {
 
 export interface Overview {
   version: string
+  /** Os do perfil que está sendo editado (`editing`). */
   settings: Settings
+  editing: string
+  profiles: ProfilesView
   /** O que está na tela, mesmo sem a pessoa ter escolhido. */
   wallpaperId: string
   format: DeskFormat
@@ -122,8 +127,17 @@ type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 const invoke: Invoke = (command, args) =>
   (window as unknown as { __TAURI__: { core: { invoke: Invoke } } }).__TAURI__.core.invoke(command, args)
 
-export const readSettings = () => invoke<Overview>('read_settings')
-export const saveSettings = (settings: Settings) => invoke<Overview>('save_settings', { settings })
+/** De um perfil; sem `profile`, do ativo. */
+export const readSettings = (profile?: string) => invoke<Overview>('read_settings', { profile })
+export const saveSettings = (settings: Settings, profile: string) => invoke<Overview>('save_settings', { settings, profile })
+export const readProfiles = () => invoke<ProfilesView>('read_profiles')
+export const activateProfile = (id: string) => invoke<ProfilesView>('activate_profile', { id })
+export const createProfile = (profile: { name: string; symbol: string; color: string; source?: string; activate: boolean }) =>
+  invoke<[id: string, view: ProfilesView]>('create_profile', profile)
+export const updateProfile = (id: string, change: { name?: string; symbol?: string; color?: string; meeting?: Meeting }) =>
+  invoke<ProfilesView>('update_profile', { id, ...change })
+export const deleteProfile = (id: string) => invoke<ProfilesView>('delete_profile', { id })
+export const saveSchedule = (schedule: Schedule) => invoke<ProfilesView>('save_schedule', { schedule })
 export const readStatus = () => invoke<Status>('read_status')
 export const previewFormat = (formats: Formats) => invoke<DeskFormat>('preview_format', { formats })
 export const setPaused = (paused: boolean) => invoke<Status>('set_paused', { paused })
@@ -132,7 +146,7 @@ export const pinInteraction = (on: boolean) => invoke<boolean>('pin_interaction'
 export const checkUrl = (text: string) => invoke<boolean>('check_url', { text })
 export const reloadScreen = (id: string) => invoke<void>('reload_screen', { id })
 export const findCity = (name: string) => invoke<City[]>('find_city', { name })
-export const openPlace = (place: 'log' | 'author' | 'repository') => invoke<void>('open_place', { place })
+export const openPlace = (place: 'log' | 'location' | 'author' | 'repository') => invoke<void>('open_place', { place })
 export const readUpdates = () => invoke<Updates>('read_updates')
 export const checkUpdates = () => invoke<Updates>('check_updates')
 export const setAutomaticUpdates = (on: boolean) => invoke<boolean>('set_automatic_updates', { on })

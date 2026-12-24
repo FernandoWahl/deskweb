@@ -131,7 +131,8 @@ pub mod tests {
     #[test]
     fn matches_the_contract() {
         let example = fixture("context-windows");
-        let settings = Settings { page: PageSettings::from_value(&example["settings"]), ..Settings::default() };
+        let mut settings = Settings::default();
+        settings.page = PageSettings::from_value(&example["settings"]);
         let weather: Weather = from_value(example["weather"].clone()).unwrap();
         let screen = from_value(example["screen"].clone()).unwrap();
         let mut context = Context::new(screen, &settings, None, Some(&weather), &FakePlatform::default());

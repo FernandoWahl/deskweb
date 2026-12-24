@@ -2,6 +2,7 @@
 //! e devolve o contexto que as páginas leem em `window.deskweb` (contract/README.md).
 
 pub mod agent_hooks;
+pub mod agenda;
 pub mod agents;
 pub mod catalog;
 pub mod cities;
@@ -20,6 +21,8 @@ pub mod now_playing;
 pub mod ntfy;
 pub mod open_meteo;
 pub mod platform;
+pub mod profile_automation;
+pub mod profiles;
 pub mod query;
 pub mod satellite;
 pub mod settings;

@@ -36,7 +36,13 @@
             "allow-new-agent-token",
             "allow-set-agent-hooks",
             "allow-forget-agents",
-            "allow-remove-cards"
+            "allow-remove-cards",
+            "allow-read-profiles",
+            "allow-activate-profile",
+            "allow-create-profile",
+            "allow-update-profile",
+            "allow-delete-profile",
+            "allow-save-schedule"
           ]
         }
       ]

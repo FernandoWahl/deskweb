@@ -106,8 +106,13 @@ describe('janela de ajustes', () => {
     screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
   }
   const wallpaper = (id: string, name: string, category: string) => ({ id, manifest: { name, category, description: `Sobre ${name}`, version: '1.0', capabilities: [], options } })
+  const profile = (id: string, name: string) => ({ id, name, symbol: 'star', color: 'gray', urls: {}, page: {}, widgets: {}, meeting: { action: 'none', calendars: [] } })
+  const profiles = {
+    profiles: [profile('default', 'Padrão'), profile('p2', 'Trabalho')], active: 'default',
+    schedule: { enabled: false, wifiRules: [], rules: [], fallbackProfile: 'default' }, overlaps: [], reason: { kind: 'manual' }, chosen: false, wifi: { name: 'Casa' },
+  }
   const overview = {
-    version: '0.1.0', settings, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
+    version: '0.1.0', settings, editing: 'default', profiles, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
     interactionPinned: false, shortcuts: { interactive: 'Ctrl+Alt+Win+I', settings: 'Ctrl+Alt+Win+A' },
     wallpapers: [wallpaper('mar', 'Céu · Mar', 'sky'), wallpaper('relogio', 'Relógio clássico', 'clock')],
     connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
@@ -187,6 +192,44 @@ describe('janela de ajustes', () => {
     input.click()
     await vi.waitFor(() => expect(root.textContent).toContain('disco cheio'))
     expect(input.checked).toBe(true)
+  })
+
+  it('edita, ativa, cria e agenda perfis', async () => {
+    let view = profiles as typeof profiles & Record<string, unknown>
+    const { root, click, invoke } = await open({
+      read_settings: ({ profile: id }: { profile?: string }) => ({ ...overview, editing: id ?? view.active, profiles: view }),
+      activate_profile: ({ id }: { id: string }) => (view = { ...view, active: id }),
+      create_profile: ({ name }: { name: string }) => ['p3', (view = { ...view, profiles: [...view.profiles, profile('p3', name)] })],
+      save_schedule: ({ schedule }: { schedule: typeof profiles.schedule }) => (view = { ...view, schedule }),
+      read_profiles: () => view,
+    })
+    await click('Perfis')
+    root.querySelectorAll<HTMLButtonElement>('.pick')[1]!.click()
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('[data-edit=screens]')!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Trabalho, que não está ativo'))
+    expect(root.querySelector('h1')!.textContent).toBe('Telas e URLs')
+
+    await click('Perfis')
+    root.querySelector<HTMLButtonElement>('[data-activate=p2]')!.click()
+    await vi.waitFor(() => expect(root.querySelector('[data-activate=default]')).toBeTruthy())
+
+    await click('Novo perfil…')
+    const name = root.querySelector<HTMLInputElement>('#new-name')!
+    name.value = 'Foco'
+    name.dispatchEvent(new Event('input'))
+    await nextTick()
+    root.querySelector<HTMLFormElement>('#new-profile')!.requestSubmit()
+    await vi.waitFor(() => expect(root.querySelectorAll('.pick')).toHaveLength(3))
+    expect(invoke).toHaveBeenCalledWith('create_profile', { name: 'Foco', symbol: 'briefcase', color: 'blue', source: 'p2', activate: true })
+
+    root.querySelector<HTMLInputElement>('#rules-on')!.click()
+    await vi.waitFor(() => expect(root.querySelector('[data-add=wifi]')).toBeTruthy())
+    root.querySelector<HTMLButtonElement>('[data-add=wifi]')!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Conectado agora: Casa'))
+    root.querySelector<HTMLButtonElement>('[data-add=time]')!.click()
+    await vi.waitFor(() => expect(view.schedule.rules).toMatchObject([{ profileID: 'p2', start: 540, end: 1080 }]))
+    await vi.waitFor(() => expect(root.querySelectorAll('.days [aria-pressed=true]')).toHaveLength(5))
   })
 
   it('liga a conexão dos agentes e instala os avisos', async () => {

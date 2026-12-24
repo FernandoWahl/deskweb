@@ -7,6 +7,8 @@ export interface Pane {
   ready?: boolean
   /** Tem algo para salvar: mostra a barra Reverter/Salvar. */
   editable?: boolean
+  /** O que ela edita é de cada perfil. */
+  perProfile?: boolean
 }
 
 const pane = (id: string, title: string, icon: number, rest: Partial<Pane> = {}): Pane => ({
@@ -20,14 +22,14 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
   {
     title: '',
     panes: [
-      pane('wallpapers', 'Papéis de parede', 0xe91b, { ready: true, editable: true }),
-      pane('lockScreen', 'Tela de bloqueio', 0xe72e, { ready: true, editable: true }),
+      pane('wallpapers', 'Papéis de parede', 0xe91b, { ready: true, editable: true, perProfile: true }),
+      pane('lockScreen', 'Tela de bloqueio', 0xe72e, { ready: true, editable: true, perProfile: true }),
       pane('widgets', 'Widgets', 0xe80a),
       pane('gallery', 'Galeria de widgets', 0xf0e2),
     ],
   },
   { title: 'Dados do computador', panes: [pane('metrics', 'Monitoramento', 0xe9d9, { ready: true, editable: true })] },
-  { title: 'Páginas por URL', panes: [pane('screens', 'Telas e URLs', 0xe7f4, { ready: true, editable: true })] },
+  { title: 'Páginas por URL', panes: [pane('screens', 'Telas e URLs', 0xe7f4, { ready: true, editable: true, perProfile: true })] },
   { title: 'Integrações', panes: [pane('accounts', 'Contas', 0xe77b), pane('agents', 'Agentes de IA', 0xe99a, { ready: true })] },
   {
     title: 'Documentação',
@@ -40,7 +42,7 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
 ]
 
 export const FOOTER: Pane[] = [
-  pane('profiles', 'Perfis', 0xe716),
+  pane('profiles', 'Perfis', 0xe716, { ready: true }),
   pane('backup', 'Backup', 0xe7b8),
   pane('energy', 'Energia', 0xe945, { ready: true, editable: true }),
   pane('language', 'Idioma e formatos', 0xe774, { ready: true, editable: true }),

@@ -2,6 +2,7 @@
 
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
+use deskweb_core::agenda::AgendaEvent;
 use deskweb_core::agents::AgentSession;
 use deskweb_core::catalog::{Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
@@ -13,12 +14,15 @@ use deskweb_core::inbox::Card;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::now_playing::NowPlaying;
 use deskweb_core::open_meteo;
-use deskweb_core::platform::{Platform, Power, Space};
+use deskweb_core::platform::{Denied, Platform, Power, Space};
+use deskweb_core::profile_automation::{Decision, Manual, Moment, Reason, decide};
+use deskweb_core::profiles::Profile;
 use deskweb_core::satellite::{self, IssService};
 use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
 use deskweb_core::url_input;
 use deskweb_core::weather::{Cache, Coordinate, WeatherService};
+use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,6 +51,17 @@ struct State {
     system: (SystemFormat, bool, Option<Space>),
     /// Modo interação ligado pelo menu ou pelo atalho; vale até fechar o app.
     interactive: bool,
+    automation: Automation,
+}
+
+/// Troca de perfil sozinha e reuniões (ProfileAutomationController.swift).
+struct Automation {
+    /// A escolha da pessoa, enquanto vale por cima das regras.
+    manual: Option<Manual>,
+    decision: Decision,
+    wifi: Result<Option<String>, Denied>,
+    events: Vec<AgendaEvent>,
+    last: Seconds,
 }
 
 struct Metrics {
@@ -100,6 +115,7 @@ impl Engine {
                 gate: EnergyGate::default(),
                 system,
                 interactive: false,
+                automation: Automation { manual: None, decision: Decision::default(), wifi: Ok(None), events: Vec::new(), last: 0 },
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             now_playing: Mutex::new(Ok(None)),
@@ -137,6 +153,7 @@ impl Engine {
         edit(&mut state.settings);
         state.interactive &= state.settings.enabled;
         self.follow_settings(&mut state);
+        state.automation.last = 0;
         self.notify();
         self.file.save(&state.settings).map_err(|error| {
             self.log.write(&format!("ajustes não gravados: {error}"));
@@ -201,14 +218,120 @@ impl Engine {
         self.state.lock().unwrap().settings.formats.resolve(&self.platform.format()).language
     }
 
-    /// O que a janela de ajustes mostra e edita.
-    pub fn overview(&self) -> serde_json::Result<Value> {
-        let settings = self.state.lock().unwrap().settings.clone();
+    /// Decide o perfil e o que muda numa reunião. Chamada a cada segundo; só trabalha a cada 30 s ou quando algo mudou.
+    pub fn follow_profiles(&self) {
+        const PERIOD: Seconds = 30;
+        let (wants_wifi, time) = {
+            let mut state = self.state.lock().unwrap();
+            let time = now();
+            if time.abs_diff(state.automation.last) < PERIOD {
+                return;
+            }
+            state.automation.last = time;
+            (state.settings.schedule.wants_wifi(), ZonedDateTime::now())
+        };
+        // Fora da trava: pergunta ao sistema.
+        let wifi = if wants_wifi { self.platform.wifi_name() } else { Ok(None) };
+
+        let mut state = self.state.lock().unwrap();
+        let State { settings, automation, gate, .. } = &mut *state;
+        automation.wifi = wifi;
+        let Automation { manual, wifi, events, .. } = automation;
+        let moment = Moment { now: &time, ssid: wifi.as_ref().ok().and_then(Option::as_deref), events };
+        manual.take_if(|m| m.stretch != settings.schedule.stretch(moment.now, moment.ssid, moment.events));
+        let decision = decide(&settings.schedule, &settings.profiles(), settings.active_profile(), manual.as_ref(), &moment);
+        if decision == automation.decision && decision.profile == settings.active_profile() {
+            return;
+        }
+        gate.meeting = decision.pause;
+        let profile = (decision.profile != settings.active_profile()).then(|| decision.profile.clone());
+        automation.decision = decision;
+        drop(state);
+        if let Some(profile) = profile {
+            self.log.write("perfil trocado pelas regras");
+            // Se não gravar, `change` já anota no registro.
+            let _ = self.change(|settings| _ = settings.activate(&profile));
+        }
+        self.notify();
+    }
+
+    /// A pessoa (ou um agente) escolheu: vale até o trecho mudar e, numa reunião, desliga os efeitos dela.
+    pub fn activate_profile(&self, id: &str) -> Result<(), String> {
+        {
+            let State { settings, automation, .. } = &mut *self.state.lock().unwrap();
+            let ssid = automation.wifi.as_ref().ok().and_then(Option::as_deref);
+            let stretch = settings.schedule.stretch(&ZonedDateTime::now(), ssid, &automation.events);
+            let meeting_until = match automation.decision.reason {
+                Reason::Meeting { until } => Some(until),
+                _ => None,
+            };
+            automation.manual = Some(Manual { profile: id.to_owned(), stretch, meeting_until });
+        }
+        self.change(|settings| _ = settings.activate(id))?;
+        self.follow_profiles();
+        Ok(())
+    }
+
+    /// Hora e minuto, no formato em uso, de um instante em milissegundos.
+    pub fn clock(&self, milliseconds: f64) -> String {
+        let format = self.with_settings(|s| self.preview_format(&s.formats));
+        let pattern = if format.hour_cycle == "h12" { "%-I:%M %p" } else { "%H:%M" };
+        let time = jiff::Timestamp::from_millisecond(milliseconds as i64).unwrap_or_default();
+        time.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(pattern).to_string()
+    }
+
+    /// Volta a seguir as regras.
+    pub fn resume_profiles(&self) {
+        let automation = &mut self.state.lock().unwrap().automation;
+        (automation.manual, automation.last) = (None, 0);
+        self.wake_up();
+    }
+
+    /// Id e nome de cada perfil, o ativo, por que ele e se há uma escolha da pessoa por cima das regras.
+    pub fn profile_menu(&self) -> (Vec<(String, String)>, String, Reason, bool) {
+        let State { settings, automation, .. } = &*self.state.lock().unwrap();
+        let profiles = settings.profiles().into_iter().map(|p| (p.id, p.name)).collect();
+        let chosen = automation.manual.is_some() && settings.schedule.enabled;
+        (profiles, settings.active_profile().to_owned(), automation.decision.reason.clone(), chosen)
+    }
+
+    /// O que a tela Perfis mostra.
+    pub fn profiles_view(&self) -> serde_json::Result<Value> {
+        let State { settings, automation, .. } = &*self.state.lock().unwrap();
+        let profiles: Vec<Value> = settings.profiles().iter().map(Profile::to_value).collect::<Result<_, _>>()?;
+        Ok(json!({
+            "profiles": profiles,
+            "active": settings.active_profile(),
+            "schedule": settings.schedule,
+            "overlaps": settings.schedule.overlaps(),
+            "reason": automation.decision.reason,
+            "chosen": automation.manual.is_some() && settings.schedule.enabled,
+            "wifi": match &automation.wifi {
+                Ok(name) => json!({ "name": name }),
+                Err(Denied) => json!({ "denied": true }),
+            },
+        }))
+    }
+
+    /// O que a janela de ajustes mostra e edita: `profile`, ou o ativo quando ele não existe (mais).
+    pub fn overview(&self, profile: Option<&str>) -> serde_json::Result<Value> {
+        let profiles = self.profiles_view()?;
+        let mut settings = self.state.lock().unwrap().settings.clone();
+        if let Some(id) = profile {
+            settings.activate(id);
+        }
+        let mut edited = settings.to_value()?;
+        // Mudam por outros comandos; aqui, atrapalhariam a conta de "há algo para salvar".
+        for key in ["profiles", "activeProfile", "profileSchedule", "agents", "updates"] {
+            edited.as_object_mut().map(|object| object.remove(key));
+        }
         let wallpapers: Vec<Value> =
             self.catalog.iter().map(|w| json!({ "id": w.id, "manifest": w.manifest.document() })).collect();
         Ok(json!({
             "version": env!("CARGO_PKG_VERSION"),
-            "settings": settings.to_value()?,
+            "settings": edited,
+            "profiles": profiles,
+            "editing": settings.active_profile(),
             "wallpaperId": self.active(&settings).map(|w| &w.id),
             "format": self.preview_format(&settings.formats),
             "systemFormat": self.preview_format(&FormatSettings::default()),
@@ -336,12 +459,13 @@ impl Engine {
         if let (Some(weather), Some(code)) = (&mut weather, self.forced_code) {
             weather.code = code;
         }
+        let calm = state.automation.decision.calm;
         let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
         let (agents, inbox) = self.board.lock().unwrap().clone();
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
-        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), now_playing, agents, inbox, ..context })
+        serde_json::to_value(Context { interactive, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.

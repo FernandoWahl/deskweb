@@ -7,6 +7,8 @@ use crate::settings_window;
 use crate::shortcuts::Shortcut;
 use crate::texts::t;
 use crate::updates::Updates;
+use deskweb_core::profile_automation::Reason;
+use deskweb_core::profiles::Profile;
 use deskweb_core::settings::Settings;
 use std::sync::Arc;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -15,6 +17,7 @@ use tauri::{App, AppHandle, Manager, WebviewWindow, Wry};
 
 const TRAY: &str = "deskweb";
 const WALLPAPER: &str = "papel:";
+const PROFILE: &str = "perfil:";
 
 pub fn install(app: &App) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY).tooltip("DeskWeb").menu(&menu(app.handle())?);
@@ -80,6 +83,28 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         None => t(&language, "Animando"),
     };
     menu.append(&MenuItem::new(app, header, false, None::<&str>)?)?;
+    let (profiles, active_profile, why, chosen) = engine.profile_menu();
+    let mut title = String::new();
+    let submenu = Submenu::new(app, "", true)?;
+    if chosen {
+        submenu.append(&item("regras", t(&language, "Voltar à troca automática"))?)?;
+        submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    for (id, name) in &profiles {
+        let checked = *id == active_profile;
+        let name = profile_name(&language, id, name);
+        if checked {
+            title = t(&language, "Perfil: %@").replace("%@", name);
+        }
+        submenu.append(&CheckMenuItem::with_id(app, format!("{PROFILE}{id}"), name, true, checked, None::<&str>)?)?;
+    }
+    submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    submenu.append(&item("perfis", t(&language, "Gerenciar perfis…"))?)?;
+    if let Some(why) = why_text(&engine, &language, &why) {
+        title = format!("{title} · {why}");
+    }
+    submenu.set_text(title)?;
+    let profiles_menu = submenu;
     if enabled {
         if reason.is_some() {
             menu.append(&item("retomar", t(&language, "Retomar agora"))?)?;
@@ -88,6 +113,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         }
         menu.append(&item("ligar", t(&language, "Desativar"))?)?;
         menu.append(&PredefinedMenuItem::separator(app)?)?;
+        menu.append(&profiles_menu)?;
 
         let wallpapers = Submenu::new(app, t(&language, "Papel de parede"), true)?;
         for (id, name) in engine.wallpapers() {
@@ -105,12 +131,29 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu.append(&item("recarregar", t(&language, "Recarregar páginas"))?)?;
     } else {
         menu.append(&item("ligar", t(&language, "Ativar"))?)?;
+        // Vale também desativado: escolhe o que aparece ao ativar.
+        menu.append(&profiles_menu)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&item("ajustes", &format!("{}\t{}", t(&language, "Ajustes…"), Shortcut::Settings.display()))?)?;
     menu.append(&item("novidades", t(&language, "O que há de novo…"))?)?;
     menu.append(&item("sair", t(&language, "Sair do DeskWeb"))?)?;
     Ok(menu)
+}
+
+/// O Padrão tem o nome traduzido até a pessoa renomear.
+pub fn profile_name<'a>(language: &str, id: &str, name: &'a str) -> &'a str {
+    if id == Profile::DEFAULT_ID && name == "Padrão" { t(language, "Padrão") } else { name }
+}
+
+/// Complemento do perfil no menu: "por regra até 15:00".
+fn why_text(engine: &Engine, language: &str, why: &Reason) -> Option<String> {
+    Some(match why {
+        Reason::Manual | Reason::Fallback => return None,
+        Reason::Wifi { ssid } => t(language, "no Wi-Fi %@").replace("%@", ssid),
+        Reason::Rule { until } => t(language, "por regra até %@").replace("%@", &engine.clock(*until)),
+        Reason::Meeting { until } => t(language, "reunião até %@").replace("%@", &engine.clock(*until)),
+    })
 }
 
 fn on_click(app: &AppHandle, event: MenuEvent) {
@@ -123,11 +166,16 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "recarregar" => engine.request_reload(Reload::All),
         "atualizar" => app.state::<Arc<Updates>>().open_page(),
         "novidades" => app.state::<Arc<Updates>>().show_news(),
+        "regras" => engine.resume_profiles(),
+        "perfis" => settings_window::open_at(app, "profiles"),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),
         id => {
             if let Some(wallpaper) = id.strip_prefix(WALLPAPER) {
                 save(&engine, |s| s.page.wallpaper_id = Some(wallpaper.to_owned()));
+            } else if let Some(profile) = id.strip_prefix(PROFILE) {
+                // Se não gravar, o motor já anota no registro.
+                let _ = engine.activate_profile(profile);
             }
         }
     }

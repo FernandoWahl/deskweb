@@ -1,6 +1,6 @@
 use super::{activity, gpu, local_ip, wifi};
 use deskweb_core::format::SystemFormat;
-use deskweb_core::platform::{Activity, Appearance, Connection, Platform, Power, Space};
+use deskweb_core::platform::{Activity, Appearance, Connection, Denied, Platform, Power, Space};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 use tauri::WebviewWindow;
@@ -101,6 +101,10 @@ impl Platform for Native {
 
     fn activity(&self) -> Option<Activity> {
         Some(activity::activity())
+    }
+
+    fn wifi_name(&self) -> Result<Option<String>, Denied> {
+        wifi::name()
     }
 
     fn space(&self) -> Option<Space> {

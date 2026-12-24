@@ -32,6 +32,12 @@ fn main() {
         "set_agent_hooks",
         "forget_agents",
         "remove_cards",
+        "read_profiles",
+        "activate_profile",
+        "create_profile",
+        "update_profile",
+        "delete_profile",
+        "save_schedule",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

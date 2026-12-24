@@ -270,7 +270,9 @@ impl Desk for Agents {
             value
         };
         let screens: Vec<_> = self.engine.connected().into_iter().map(describe).collect();
-        json!({ "screens": screens, "widgets": [], "profiles": [], "agents": self.sessions(), "cards": self.cards() })
+        let (profiles, active, ..) = self.engine.profile_menu();
+        let profiles: Vec<_> = profiles.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
+        json!({ "screens": screens, "widgets": [], "profiles": profiles, "activeProfile": active, "agents": self.sessions(), "cards": self.cards() })
     }
 
     fn widget_guide(&self) -> String {
@@ -313,8 +315,18 @@ impl Desk for Agents {
         Ok(json!({ "screen": screen.index, "url": url }))
     }
 
-    fn activate_profile(&self, _: &str) -> ActionResult {
-        Err("Profiles are not available on Windows yet.".into())
+    fn activate_profile(&self, wanted: &str) -> ActionResult {
+        let (profiles, ..) = self.engine.profile_menu();
+        let found = profiles.iter().find(|(id, name)| id == wanted || name.to_lowercase() == wanted.to_lowercase());
+        let Some((id, name)) = found else {
+            let names: Vec<_> = profiles.iter().map(|(_, name)| name.as_str()).collect();
+            return Err(format!("No profile {wanted}. Profiles: {}", names.join(", ")));
+        };
+        self.engine.activate_profile(id)?;
+        let language = self.engine.language();
+        let shown = crate::tray::profile_name(&language, id, name);
+        self.notice(t(&language, "Perfil %@ ativado por um agente").replace("%@", shown), None);
+        Ok(json!({ "activeProfile": id, "name": name }))
     }
 }
 

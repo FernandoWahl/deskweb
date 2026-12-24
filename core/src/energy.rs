@@ -60,17 +60,19 @@ fn on_battery(power: Option<&Power>) -> Option<&Power> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PauseReason {
     Manual,
+    Meeting,
     LowPower,
     Battery,
 }
 
 impl PauseReason {
-    pub const ALL: [Self; 3] = [Self::Manual, Self::LowPower, Self::Battery];
+    pub const ALL: [Self; 4] = [Self::Manual, Self::Meeting, Self::LowPower, Self::Battery];
 
     /// Em português; quem mostra traduz.
     pub fn title(self) -> &'static str {
         match self {
             Self::Manual => "Pausado por você",
+            Self::Meeting => "Pausado: em reunião",
             Self::LowPower => "Pausado: economia de bateria",
             Self::Battery => "Pausado: na bateria",
         }
@@ -79,6 +81,7 @@ impl PauseReason {
     pub fn detail(self) -> &'static str {
         match self {
             Self::Manual => "Volta ao escolher Retomar agora",
+            Self::Meeting => "Volta sozinho quando a reunião acabar",
             Self::LowPower => "Volta sozinho quando a economia de bateria desligar",
             Self::Battery => "Volta sozinho ao ligar na tomada",
         }
@@ -88,16 +91,22 @@ impl PauseReason {
 /// Pausa manual ("Pausar agora") e "Retomar agora", que ignora o motivo atual até ele mudar.
 #[derive(Debug, Default)]
 pub struct EnergyGate {
+    /// Uma reunião na agenda, com o perfil pedindo pausa.
+    pub meeting: bool,
     manual: bool,
     overridden: Option<PauseReason>,
 }
 
 impl EnergyGate {
+    fn automatic_reason(&self, settings: &EnergySettings, power: Option<&Power>) -> Option<PauseReason> {
+        self.meeting.then_some(PauseReason::Meeting).or_else(|| settings.automatic_reason(power))
+    }
+
     pub fn reason(&mut self, settings: &EnergySettings, power: Option<&Power>) -> Option<PauseReason> {
         if self.manual {
             return Some(PauseReason::Manual);
         }
-        let automatic = settings.automatic_reason(power);
+        let automatic = self.automatic_reason(settings, power);
         if automatic.is_some() && automatic == self.overridden {
             return None;
         }
@@ -112,7 +121,7 @@ impl EnergyGate {
 
     pub fn resume(&mut self, settings: &EnergySettings, power: Option<&Power>) {
         self.manual = false;
-        self.overridden = settings.automatic_reason(power);
+        self.overridden = self.automatic_reason(settings, power);
     }
 }
 
@@ -158,6 +167,9 @@ mod tests {
         assert_eq!(gate.reason(&settings, None), Some(PauseReason::Manual));
         gate.resume(&settings, None);
         assert_eq!(gate.reason(&settings, None), None);
+        gate.meeting = true;
+        assert_eq!(gate.reason(&settings, Some(&on_battery)), Some(PauseReason::Meeting));
+        gate.meeting = false;
         assert_eq!(gate.reason(&settings, Some(&on_battery)), Some(PauseReason::Battery));
     }
 

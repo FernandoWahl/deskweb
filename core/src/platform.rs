@@ -20,11 +20,19 @@ pub trait Platform: Send + Sync {
     fn activity(&self) -> Option<Activity> {
         None
     }
+    /// Nome da rede Wi-Fi conectada. No Windows, só com a permissão de Localização.
+    fn wifi_name(&self) -> Result<Option<String>, Denied> {
+        Ok(None)
+    }
     /// Área de trabalho virtual em uso, a mesma em todas as telas.
     fn space(&self) -> Option<Space> {
         None
     }
 }
+
+/// Falta permissão do sistema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Denied;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

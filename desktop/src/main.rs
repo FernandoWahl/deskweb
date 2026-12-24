@@ -11,6 +11,7 @@ mod media;
 mod messages;
 mod native;
 mod navigation;
+mod profiles;
 mod settings_window;
 mod shortcuts;
 mod stage;
@@ -61,6 +62,12 @@ fn main() {
             agents::set_agent_hooks,
             agents::forget_agents,
             agents::remove_cards,
+            profiles::read_profiles,
+            profiles::activate_profile,
+            profiles::create_profile,
+            profiles::update_profile,
+            profiles::delete_profile,
+            profiles::save_schedule,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
