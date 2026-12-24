@@ -27,6 +27,8 @@ const PRESSAO = { normal: 'Pressão normal', warning: 'Pressão alta', critical:
 const partes = computed(() => {
   const m = mem.value
   if (!m) return []
+  // O Windows só informa o total em uso.
+  if (m.app == null) return [{ nome: 'Em uso', valor: m.used, cor: '#64d2ff' }, { nome: 'Livre', valor: m.free, cor: 'transparent' }]
   return [
     { nome: 'Apps', valor: m.app, cor: '#64d2ff' },
     { nome: 'Fixa', valor: m.wired, cor: '#ff9f0a' },

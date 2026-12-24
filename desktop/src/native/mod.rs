@@ -7,6 +7,8 @@ pub mod dialog;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
+mod shell;
+#[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
 mod wifi;
@@ -15,6 +17,8 @@ mod windows;
 #[cfg(windows)]
 pub use self::activity::bring_to_front;
 #[cfg(windows)]
+pub use self::shell::{beep, copy_image, file_icon, open, recycle, toggle_desktop_icons};
+#[cfg(windows)]
 pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
 
 #[cfg(not(windows))]
@@ -22,7 +26,7 @@ mod preview;
 #[cfg(not(windows))]
 pub use preview::{dialog, media};
 #[cfg(not(windows))]
-pub use preview::{Native, bring_to_front, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
+pub use preview::{Native, beep, bring_to_front, capture, copy_image, file_icon, open, recycle, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, show_in_folder, starts_with_system};
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 
@@ -35,4 +39,12 @@ fn local_ip() -> Option<String> {
         ip @ IpAddr::V4(v4) if !v4.is_unspecified() && !v4.is_loopback() => Some(ip.to_string()),
         _ => None,
     }
+}
+
+/// Dona das janelas de arquivo; zero é nenhuma.
+pub fn window_handle(window: &tauri::WebviewWindow) -> isize {
+    #[cfg(windows)]
+    return window.hwnd().map_or(0, |handle| handle.0 as isize);
+    #[cfg(not(windows))]
+    return { let _ = window; 0 };
 }

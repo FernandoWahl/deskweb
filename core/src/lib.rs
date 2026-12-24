@@ -10,12 +10,14 @@ pub mod catalog;
 pub mod cities;
 pub mod context;
 pub mod docker;
+pub mod desk_shortcut;
 pub mod energy;
 pub mod format;
 pub mod http;
 pub mod inbox;
 pub mod library;
 pub mod local_api;
+pub mod links;
 pub mod local_http;
 pub mod lock_screen;
 pub mod mcp;
@@ -33,6 +35,9 @@ pub mod time;
 pub mod updates;
 pub mod url_input;
 pub mod weather;
+pub mod widget_compiler;
+pub mod widget_library;
+pub mod widgets;
 
 #[cfg(test)]
 mod testing;

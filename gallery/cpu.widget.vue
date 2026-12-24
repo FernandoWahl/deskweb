@@ -18,7 +18,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 
-// Uso total, apps · sistema e, com 2 linhas ou mais, o gráfico do último minuto.
+// Uso total, apps · sistema (no Mac) e, com 2 linhas ou mais, o gráfico do último minuto.
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 const JANELA = 60 * 1000
 const W = 240
@@ -56,7 +56,7 @@ const alto = computed(() => props.size.rows >= 2)
     <header><span class="ponto" />CPU</header>
     <template v-if="cpu">
       <div class="grande">{{ Math.round(cpu.usage) }}<small>%</small></div>
-      <div class="sub">Apps {{ pct(cpu.user) }} · Sistema {{ pct(cpu.system) }}</div>
+      <div v-if="cpu.user != null" class="sub">Apps {{ pct(cpu.user) }} · Sistema {{ pct(cpu.system) }}</div>
       <svg v-if="alto && options.grafico !== false" class="grafico" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true">
         <path v-if="area" :d="area" fill="rgba(10, 132, 255, 0.22)" />
         <path v-if="linha" :d="linha" fill="none" stroke="#0a84ff" stroke-width="1.6" vector-effect="non-scaling-stroke" />

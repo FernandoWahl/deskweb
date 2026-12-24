@@ -1,5 +1,8 @@
 //! Liga o núcleo ao app: ajustes, clima e métricas. Uma leitura só, para todas as telas.
 
+mod widgets;
+pub use widgets::GridChoice;
+
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
 use deskweb_core::agenda::AgendaEvent;
@@ -24,14 +27,18 @@ use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
 use deskweb_core::url_input;
 use deskweb_core::weather::{Cache, Coordinate, WeatherService};
+use deskweb_core::widget_library::Shelf;
+use deskweb_core::widgets::Bounds;
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use tauri::Url;
 
+const COMPILER: &str = include_str!("../ui/widget-compiler.js");
 const WALLPAPERS: &str = include_str!("../ui/wallpapers.json");
 /// O que aparece antes de a pessoa escolher.
 const FIRST_WALLPAPER: &str = "ceu-montanhas";
@@ -50,10 +57,20 @@ struct State {
     iss: IssService,
     gate: EnergyGate,
     /// Preferências do sistema já enviadas às páginas.
-    system: (SystemFormat, bool, Option<Space>),
+    system: SystemView,
     /// Modo interação ligado pelo menu ou pelo atalho; vale até fechar o app.
     interactive: bool,
+    /// "Editar widgets": a página mostra a grade. Liga junto o modo interação.
+    editing: bool,
     automation: Automation,
+}
+
+#[derive(PartialEq)]
+struct SystemView {
+    format: SystemFormat,
+    reduced_motion: bool,
+    space: Option<Space>,
+    desktop_icons: bool,
 }
 
 /// Troca de perfil sozinha e reuniões (ProfileAutomationController.swift).
@@ -78,7 +95,7 @@ pub struct Engine {
     platform: Box<dyn Platform>,
     pub http: Arc<dyn Http>,
     file: SettingsFile,
-    pub widgets: Library,
+    pub widgets: Shelf,
     pub scenes: Library,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
@@ -93,6 +110,12 @@ pub struct Engine {
     wake: (Mutex<bool>, Condvar),
     /// Telas ligadas agora, a principal primeiro.
     connected: Mutex<Vec<Screen>>,
+    /// A área de cada tela em que os widgets ficam, pelo id dela.
+    areas: Mutex<BTreeMap<String, Bounds>>,
+    /// Quadro clicado em "Adicionar widget aqui…": o próximo widget daquela tela tenta ir para ele.
+    spot: Mutex<Option<(String, (i64, i64))>>,
+    /// Ícones dos atalhos já desenhados, pelo caminho.
+    icons: Mutex<HashMap<String, Option<String>>>,
     /// `DESKWEB_TEMPO=65`: troca a condição do tempo por um código WMO, para medir a CPU das cenas.
     forced_code: Option<i64>,
     pub first_run: bool,
@@ -109,7 +132,7 @@ impl Engine {
         let file = SettingsFile::new(config.join("settings.json"));
         let first_run = file.is_missing();
         let settings = file.load()?;
-        let system = (platform.format(), reduces_motion(&*platform, &settings), platform.space());
+        let system = system_view(&*platform, &settings);
         let engine = Arc::new(Self {
             catalog: Catalog::parse(WALLPAPERS)?,
             state: Mutex::new(State {
@@ -119,6 +142,7 @@ impl Engine {
                 gate: EnergyGate::default(),
                 system,
                 interactive: false,
+                editing: false,
                 automation: Automation { manual: None, decision: Decision::default(), wifi: Ok(None), events: Vec::new(), last: 0 },
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
@@ -128,16 +152,20 @@ impl Engine {
             reload: Mutex::default(),
             wake: Default::default(),
             connected: Mutex::default(),
+            areas: Mutex::default(),
+            spot: Mutex::default(),
+            icons: Mutex::default(),
             forced_code: std::env::var("DESKWEB_TEMPO").ok().and_then(|c| c.parse().ok()),
             first_run,
             log,
             platform,
             http,
             file,
-            widgets: Library::widgets(config),
+            widgets: Shelf::new(Library::widgets(config), COMPILER),
             scenes: Library::wallpapers(config),
         });
         engine.follow_settings(&mut engine.state.lock().unwrap());
+        engine.follow_library();
         Ok(engine)
     }
 
@@ -158,6 +186,7 @@ impl Engine {
         let mut state = self.state.lock().unwrap();
         edit(&mut state.settings);
         state.interactive &= state.settings.enabled;
+        state.editing &= state.settings.enabled;
         self.follow_settings(&mut state);
         state.automation.last = 0;
         self.notify();
@@ -171,7 +200,7 @@ impl Engine {
     pub fn backup(&self) -> Result<Backup, String> {
         let connected: Vec<_> = self.connected().into_iter().map(|s| BackupScreen { id: s.id, name: s.name }).collect();
         let mut backup = Backup::new(env!("CARGO_PKG_VERSION"), now());
-        backup.widgets = Some(self.widgets.backup().map_err(|e| e.to_string())?);
+        backup.widgets = Some(self.widgets.library.backup().map_err(|e| e.to_string())?);
         backup.wallpapers = Some(self.scenes.backup().map_err(|e| e.to_string())?);
         self.with_settings(|settings| {
             backup.profiles = Some(settings.backup_profiles(&connected));
@@ -183,9 +212,10 @@ impl Engine {
 
     /// Troca o que há aqui pelas partes que o backup trouxer.
     pub fn restore(&self, backup: Backup) -> Result<(), String> {
-        for (library, files) in [(&self.widgets, &backup.widgets), (&self.scenes, &backup.wallpapers)] {
+        for (library, files) in [(&self.widgets.library, &backup.widgets), (&self.scenes, &backup.wallpapers)] {
             files.as_ref().map_or(Ok(()), |files| library.restore(files)).map_err(|e| e.to_string())?;
         }
+        self.widgets.reload().map_err(|e| e.to_string())?;
         let connected: Vec<_> = self.connected().into_iter().map(|s| s.id).collect();
         self.change(|settings| {
             if let Some(profiles) = backup.profiles {
@@ -225,8 +255,8 @@ impl Engine {
 
     /// A página está na frente dos ícones e recebe mouse e teclado.
     pub fn is_interactive(&self) -> bool {
-        let State { settings, interactive, .. } = &*self.state.lock().unwrap();
-        settings.enabled && (*interactive || settings.interaction_pinned)
+        let State { settings, interactive, editing, .. } = &*self.state.lock().unwrap();
+        settings.enabled && (*interactive || *editing || settings.interaction_pinned)
     }
 
     pub fn is_interaction_pinned(&self) -> bool {
@@ -237,7 +267,8 @@ impl Engine {
     pub fn toggle_interactive(&self) {
         let mut state = self.state.lock().unwrap();
         if state.settings.enabled && !state.settings.interaction_pinned {
-            state.interactive = !state.interactive;
+            state.interactive = !(state.interactive || state.editing);
+            state.editing = false;
             drop(state);
             self.notify();
         }
@@ -245,7 +276,8 @@ impl Engine {
 
     /// Ligado pela pessoa, nada pausa enquanto ela usa a página; sempre ligado, as pausas continuam valendo.
     pub fn never_pauses(&self) -> bool {
-        self.state.lock().unwrap().interactive
+        let state = self.state.lock().unwrap();
+        state.interactive || state.editing
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -433,8 +465,8 @@ impl Engine {
 
     pub fn pause_reason(&self) -> Option<PauseReason> {
         let power = self.platform.power();
-        let State { gate, settings, interactive, .. } = &mut *self.state.lock().unwrap();
-        gate.reason(&settings.energy, power.as_ref()).filter(|_| !*interactive)
+        let State { gate, settings, interactive, editing, .. } = &mut *self.state.lock().unwrap();
+        gate.reason(&settings.energy, power.as_ref()).filter(|_| !*interactive && !*editing)
     }
 
     /// "Pausar agora" e "Retomar agora": valem até fechar o app.
@@ -459,8 +491,12 @@ impl Engine {
         std::mem::take(&mut *self.reload.lock().unwrap())
     }
 
-    /// Guarda as telas ligadas agora e o nome das que ainda não conhecia, para Telas e URLs.
-    pub fn set_connected(&self, screens: Vec<Screen>) {
+    /// Guarda as telas ligadas agora, a área útil delas e o nome das que ainda não conhecia, para Telas e URLs.
+    pub fn set_connected(&self, screens: Vec<Screen>, areas: BTreeMap<String, Bounds>) {
+        let before = std::mem::replace(&mut *self.areas.lock().unwrap(), areas.clone());
+        if before != areas {
+            self.notify();
+        }
         let names = self.state.lock().unwrap().settings.pages.names.clone();
         let new: Vec<_> = screens.iter().filter(|s| names.get(&s.id) != Some(&s.name)).cloned().collect();
         *self.connected.lock().unwrap() = screens;
@@ -493,6 +529,7 @@ impl Engine {
     pub fn context(&self, screen: Screen) -> serde_json::Result<Value> {
         let interactive = self.is_interactive();
         let state = self.state.lock().unwrap();
+        let widgets = self.widget_layer(&state, &screen.id);
         let wallpaper = self.active(&state.settings);
         let mut weather = state.weather.latest().cloned();
         if let (Some(weather), Some(code)) = (&mut weather, self.forced_code) {
@@ -504,7 +541,7 @@ impl Engine {
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
-        serde_json::to_value(Context { interactive, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, ..context })
+        serde_json::to_value(Context { interactive, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.
@@ -529,7 +566,7 @@ impl Engine {
     /// O contexto mudou desde a última pergunta? Também percebe idioma, hora, animação e mesa trocados no sistema.
     pub fn take_changes(&self) -> bool {
         let mut state = self.state.lock().unwrap();
-        let system = (self.platform.format(), reduces_motion(&*self.platform, &state.settings), self.platform.space());
+        let system = system_view(&*self.platform, &state.settings);
         let system_changed = state.system != system;
         state.system = system;
         let expired = state.weather.expire(now());
@@ -577,9 +614,12 @@ impl Engine {
         });
     }
 
-    /// O papel de parede em uso mostra dados do computador?
+    /// O papel de parede ou algum widget mostra dados do computador?
     pub fn wants_metrics(&self) -> bool {
         let settings = &self.state.lock().unwrap().settings;
+        if self.has_widgets(settings) {
+            return true;
+        }
         // Uma página da pessoa pode ler `window.deskweb.system`.
         settings.pages.all().next().is_some() || self.active(settings).is_some_and(Wallpaper::uses_system)
     }
@@ -601,6 +641,15 @@ impl Engine {
 pub fn parse_url(text: &str) -> Option<Url> {
     let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
     url_input::normalize(text, home.as_deref())
+}
+
+fn system_view(platform: &dyn Platform, settings: &Settings) -> SystemView {
+    SystemView {
+        format: platform.format(),
+        reduced_motion: reduces_motion(platform, settings),
+        space: platform.space(),
+        desktop_icons: platform.desktop_icons(),
+    }
 }
 
 fn reduces_motion(platform: &dyn Platform, settings: &Settings) -> bool {

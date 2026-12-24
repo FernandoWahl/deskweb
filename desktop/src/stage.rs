@@ -12,12 +12,14 @@ use crate::texts::t;
 use deskweb_core::context::Screen as PageScreen;
 use deskweb_core::query;
 use deskweb_core::energy::PauseReason;
+use deskweb_core::widgets::Bounds;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, DragDropEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const TICK: Duration = Duration::from_secs(1);
 /// Uma URL que não abriu é tentada de novo: ao ligar o PC, a rede costuma chegar depois do app.
@@ -36,6 +38,13 @@ struct Screen {
     name: String,
     area: Area,
     scale: f64,
+}
+
+impl Screen {
+    /// Ponto da página sob um ponto da área de trabalho, em pixels físicos.
+    fn point(&self, (x, y): (i32, i32)) -> (f64, f64) {
+        (f64::from(x - self.area.x) / self.scale, f64::from(y - self.area.y) / self.scale)
+    }
 }
 
 /// O que uma tela mostra.
@@ -188,9 +197,10 @@ impl Stage {
         waiting: &mut Option<Vec<Screen>>,
         generation: &mut usize,
     ) -> Result<(), String> {
-        let screens = self.screens()?;
+        let (screens, areas) = self.screens()?;
         self.engine.set_connected(
             screens.iter().enumerate().map(|(i, s)| PageScreen { id: s.id.clone(), name: s.name.clone(), index: i + 1 }).collect(),
+            areas,
         );
         let reloads = self.engine.take_reloads();
         if !self.engine.is_enabled() {
@@ -233,13 +243,23 @@ impl Stage {
         Ok(())
     }
 
-    fn screens(&self) -> Result<Vec<Screen>, String> {
+    /// As telas ligadas e a parte de cada página que a barra de tarefas não cobre.
+    fn screens(&self) -> Result<(Vec<Screen>, BTreeMap<String, Bounds>), String> {
         let monitors = self.app.available_monitors().map_err(|e| e.to_string())?;
+        let mut areas = BTreeMap::new();
         let mut screens: Vec<Screen> = monitors
             .iter()
             .map(|m| {
                 let system_name = m.name().cloned().unwrap_or_default();
                 let (id, name) = layer::monitor_identity(&system_name).unwrap_or((system_name, String::new()));
+                let (work, scale) = (m.work_area(), m.scale_factor());
+                let bounds = Bounds {
+                    x: f64::from(work.position.x - m.position().x) / scale,
+                    y: f64::from(work.position.y - m.position().y) / scale,
+                    width: f64::from(work.size.width) / scale,
+                    height: f64::from(work.size.height) / scale,
+                };
+                areas.insert(id.clone(), bounds);
                 Screen {
                     id,
                     name,
@@ -249,7 +269,7 @@ impl Stage {
                         width: m.size().width as i32,
                         height: m.size().height as i32,
                     },
-                    scale: m.scale_factor(),
+                    scale,
                 }
             })
             .collect();
@@ -258,7 +278,7 @@ impl Stage {
         for (i, screen) in screens.iter_mut().enumerate().filter(|(_, s)| s.name.is_empty()) {
             screen.name = format!("{} {}", t(&self.engine.language(), "Tela"), i + 1);
         }
-        Ok(screens)
+        Ok((screens, areas))
     }
 
     /// Pausa todas as telas, ou só as cobertas por uma janela.
@@ -310,6 +330,8 @@ impl Stage {
                 self.log.write(&format!("tela {}: modo interação {}", placed.index, if interactive { "ligado" } else { "desligado" }));
                 if !interactive {
                     host.release_keyboard(&placed.window)?;
+                    // Texto selecionado ficaria marcado na mesa. Só falha com a janela fechando.
+                    let _ = placed.window.eval("getSelection()?.removeAllRanges()");
                 }
             }
         }
@@ -386,10 +408,15 @@ impl Stage {
         let interactive = self.engine.is_interactive();
         let app = self.app.clone();
         let menu_window = window.clone();
-        let menu = move || crate::tray::popup(&app, &menu_window);
+        let menu_screen = screen.clone();
+        let menu = move || {
+            let point = layer::cursor().map_or((0.0, 0.0), |at| menu_screen.point(at));
+            crate::desk_menu::popup(&app, &menu_window, &menu_screen.id, point);
+        };
         let prepared = interaction::install(&window, menu).map_err(|e| e.to_string());
         let listening = if matches!(page, Page::Default) {
-            let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log) };
+            let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log), screen: screen.id.clone() };
+            self.follow_drops(&window, &screen);
             messages::install(&window, desk).map_err(|e| e.to_string())
         } else {
             Ok(())
@@ -409,6 +436,17 @@ impl Stage {
         prepared?;
         listening?;
         opened.map_err(|e| e.to_string())
+    }
+
+    /// Arquivos soltos na mesa viram atalhos.
+    fn follow_drops(&self, window: &WebviewWindow, screen: &Screen) {
+        let (engine, screen) = (Arc::clone(&self.engine), screen.clone());
+        window.on_window_event(move |event| {
+            let WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) = event else { return };
+            if !engine.drop_files(paths, &screen.id, (position.x / screen.scale, position.y / screen.scale)) {
+                crate::native::beep();
+            }
+        });
     }
 
     /// O endereço com os parâmetros `deskweb_*` de docs/API.md, no lugar dos que ele já tiver.
@@ -470,7 +508,9 @@ impl Stage {
             Page::Url(_) => self
                 .with_bridge(builder, screen, index)?
                 .on_new_window(|_, _| NewWindowResponse::Deny)
-                .on_download(|_, _| false),
+                .on_download(|_, _| false)
+                // Quem decide o que fazer com um arquivo solto é o site.
+                .disable_drag_drop_handler(),
             Page::Failed(url, _) => {
                 let language = self.engine.language();
                 let mut address = url.clone();

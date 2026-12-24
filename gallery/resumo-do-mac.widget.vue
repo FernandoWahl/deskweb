@@ -1,6 +1,6 @@
 <widget>
 {
-  "name": "Resumo do Mac",
+  "name": "Resumo do computador",
   "description": "CPU, memória, bateria e armazenamento em gráficos circulares",
   "icon": "circle.grid.2x2",
   "open": "app:com.apple.ActivityMonitor",
@@ -24,10 +24,10 @@
     },
     "ocultar_sem_bateria": {
       "type": "toggle",
-      "label": "Ocultar bateria em Mac de mesa",
+      "label": "Ocultar bateria em computador de mesa",
       "default": false,
       "group": "Exibição",
-      "help": "Em Mac mini, iMac, Mac Studio e Mac Pro, esconde o círculo de bateria."
+      "help": "Em Mac mini, iMac, PC de mesa e outros sem bateria, esconde o círculo de bateria."
     },
     "alerta_disco": {
       "type": "number",
@@ -119,7 +119,8 @@ const metricas = computed(() => {
       pct,
       centro: `${Math.round(pct)}%`,
       cor,
-      detalhe: largo.value ? `Apps ${u}% · Sist. ${sys}%` : `Apps ${u}%`,
+      // O Windows não separa apps e sistema.
+      detalhe: c.user == null ? `${c.count} núcleos` : largo.value ? `Apps ${u}% · Sist. ${sys}%` : `Apps ${u}%`,
     })
   } else {
     lista.push({ id: 'cpu', nome: 'CPU', curto: 'CPU', ativo: false, pct: 0, centro: '—', cor: '#0a84ff', detalhe: 'Desligado' })

@@ -3,6 +3,7 @@
 mod agents;
 mod backup;
 mod bridge;
+mod desk_menu;
 mod engine;
 mod interaction;
 mod layer;
@@ -20,6 +21,7 @@ mod stage;
 mod texts;
 mod tray;
 mod updates;
+mod widgets;
 
 use deskweb_core::http::Client;
 use agents::Agents;
@@ -81,6 +83,21 @@ fn main() {
             backup::undo_restore,
             backup::delete_undo,
             backup::close_backup,
+            widgets::read_widgets,
+            widgets::add_widget,
+            widgets::remove_widget,
+            widgets::set_grid,
+            widgets::edit_widgets,
+            widgets::set_desktop_icons,
+            widgets::read_widget_options,
+            widgets::set_widget_options,
+            widgets::open_widget_file,
+            widgets::show_widget_file,
+            widgets::open_widgets_folder,
+            widgets::delete_widget,
+            widgets::open_widget_options,
+            settings_window::open_settings_at,
+            settings_window::fit_window,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -114,6 +131,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     app.manage(Arc::clone(&engine));
     app.manage(Arc::clone(&log));
+    app.manage(desk_menu::DeskMenu::default());
     let updates = Updates::new(Arc::clone(&engine), Arc::clone(&log), app.handle().clone());
     app.manage(Arc::clone(&updates));
     tray::install(app)?;

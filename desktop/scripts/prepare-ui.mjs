@@ -61,5 +61,7 @@ copyFileSync(join(root, 'desktop/icons/icon.png'), join(ui, 'icon.png'))
 copyFileSync(join(root, 'desktop/pages/error.html'), join(ui, 'error.html'))
 copyFileSync(join(root, 'web/dist-settings/settings.html'), join(ui, 'settings.html'))
 copyFileSync(join(root, 'web/dist/index.html'), join(ui, 'index.html'))
+// O app compila os widgets da pessoa com ele.
+copyFileSync(join(root, 'web/dist-compiler/widget-compiler.js'), join(ui, 'widget-compiler.js'))
 writeFileSync(join(ui, 'wallpapers.json'), JSON.stringify(wallpapers))
 console.log(`desktop/ui: página e ${wallpapers.length} papéis de parede`)

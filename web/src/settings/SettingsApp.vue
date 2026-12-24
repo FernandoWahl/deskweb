@@ -18,11 +18,13 @@ import ProfileBanner from './ProfileBanner.vue'
 import ProfilesPane from './ProfilesPane.vue'
 import ScreensPane from './ScreensPane.vue'
 import WallpapersPane from './WallpapersPane.vue'
+import WidgetsPane from './WidgetsPane.vue'
 import './style.css'
 
 const READY: Record<string, Component> = {
   wallpapers: WallpapersPane,
   lockScreen: LockScreenPane,
+  widgets: WidgetsPane,
   metrics: MetricsPane,
   screens: ScreensPane,
   agents: AgentsPane,
@@ -58,10 +60,10 @@ function select(pane: typeof current.value) {
 const load = () => void model.load()
 let timer: ReturnType<typeof setInterval> | undefined
 // A bandeja abre a janela já numa tela (desktop/src/settings_window.rs).
-const host = window as unknown as { deskwebPane?: string; deskwebGo?: typeof go }
+const host = window as unknown as { deskwebArguments?: { pane?: string }; deskwebGo?: typeof go }
 onMounted(() => {
   host.deskwebGo = go
-  go(host.deskwebPane ?? '')
+  go(host.deskwebArguments?.pane ?? '')
   load()
   void model.refreshStatus()
   window.addEventListener('focus', load)

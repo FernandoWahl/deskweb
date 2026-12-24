@@ -3,7 +3,7 @@
 use crate::agents::Agents;
 use crate::engine::Engine;
 use crate::log::Log;
-use crate::native::dialog::{self, FileKind};
+use crate::native::{self, dialog::{self, FileKind}};
 use crate::settings_window;
 use crate::texts::t;
 use deskweb_core::backup::{Backup, BackupError, EXTENSION, Section, is_encrypted};
@@ -175,13 +175,6 @@ fn counts(backup: &Backup) -> Value {
     Value::Object(Section::ALL.into_iter().filter_map(entry).collect::<Map<_, _>>())
 }
 
-fn owner(window: &WebviewWindow) -> isize {
-    #[cfg(windows)]
-    return window.hwnd().map_or(0, |handle| handle.0 as isize);
-    #[cfg(not(windows))]
-    return { let _ = window; 0 };
-}
-
 const KIND: FileKind = FileKind { name: "DeskWeb", extension: EXTENSION };
 
 #[tauri::command(async)]
@@ -198,7 +191,7 @@ pub fn create_backup(
     password: &str,
 ) -> Result<Option<PathBuf>, String> {
     let day = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
-    let Some(path) = dialog::save_file(owner(&window), KIND, &format!("DeskWeb {day}.{EXTENSION}"))? else { return Ok(None) };
+    let Some(path) = dialog::save_file(native::window_handle(&window), KIND, &format!("DeskWeb {day}.{EXTENSION}"))? else { return Ok(None) };
     let save = || -> Result<(), String> {
         let backup = backups.engine.backup()?.keeping(&sections);
         let data = backup.encode(password).map_err(|e| format!("{e:?}"))?;
@@ -218,12 +211,12 @@ pub fn show_backup(path: PathBuf) -> Result<(), String> {
     if path.extension().is_none_or(|e| e != EXTENSION) || !path.is_file() {
         return Err("não é um backup".into());
     }
-    crate::native::show_in_folder(&path)
+    native::show_in_folder(&path)
 }
 
 #[tauri::command(async)]
 pub fn choose_backup(window: WebviewWindow, backups: State<'_, Arc<Backups>>) -> Result<Value, String> {
-    if let Some(path) = dialog::open_file(owner(&window), KIND)? {
+    if let Some(path) = dialog::open_file(native::window_handle(&window), KIND)? {
         backups.open(&path);
     }
     Ok(backups.view())

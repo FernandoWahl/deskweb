@@ -2,6 +2,7 @@
 import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
 import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
+import type { ScreenLayer, Values, WidgetOptionsView, WidgetsView } from './widgets'
 import type { Meeting, ProfilesView, Schedule } from './profiles'
 
 export type OptionValues = Record<string, unknown>
@@ -40,7 +41,7 @@ export interface LockScreenStatus {
 /** O arquivo de ajustes: `page` tem os mesmos campos do Mac; aqui só os que esta janela edita. */
 export interface Settings {
   enabled: boolean
-  page: { opacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy; lockScreen: LockScreenSettings }
+  page: { opacity: number; widgetOpacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy; lockScreen: LockScreenSettings }
   metrics: { interval: number; groups: string[]; nowPlaying: boolean }
   /** Usada por toda tela sem URL própria; sem ela, a página padrão. */
   defaultURL: string | null
@@ -188,4 +189,24 @@ export const restoreBackup = (sections: string[]) => invoke<BackupView>('restore
 export const undoRestore = () => invoke<BackupView>('undo_restore')
 export const deleteUndo = () => invoke<BackupView>('delete_undo')
 export const closeBackup = () => invoke<BackupView>('close_backup')
+/** Sem `profile`, os do ativo. */
+export const readWidgets = (profile?: string) => invoke<WidgetsView>('read_widgets', { profile })
+/** Um widget posto numa tela. */
+export interface WidgetPlace extends Record<string, unknown> {
+  instance: string
+  screen: string
+  profile?: string
+}
+/** O id é nulo quando não há espaço livre. */
+export const addWidget = (place: { widget: string; screen: string; profile?: string }) => invoke<[id: string | null, view: WidgetsView]>('add_widget', place)
+export const removeWidget = (place: WidgetPlace) => invoke<WidgetsView>('remove_widget', place)
+export const setGrid = (args: { screen: string; choice: { [K in keyof ScreenLayer]: ScreenLayer[K] | null }; profile?: string }) => invoke<WidgetsView>('set_grid', args)
+export const editWidgets = (on: boolean) => invoke<void>('edit_widgets', { on })
+export const setDesktopIcons = (on: boolean, profile?: string) => invoke<WidgetsView>('set_desktop_icons', { on, profile })
+export const readWidgetOptions = (place: WidgetPlace) => invoke<WidgetOptionsView | null>('read_widget_options', place)
+export const setWidgetOptions = (args: WidgetPlace & { options: Values }) => invoke<void>('set_widget_options', args)
+/** Na janela própria, por cima da mesa. */
+export const openWidgetOptions = (place: WidgetPlace) => invoke<void>('open_widget_options', place)
+export const fitWindow = (height: number) => invoke<void>('fit_window', { height })
+export const openSettingsAt = (pane: string) => invoke<void>('open_settings_at', { pane })
 export const closeWindow = () => invoke<void>('close_window')

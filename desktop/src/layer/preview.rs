@@ -58,3 +58,11 @@ pub fn monitor_identity(_: &str) -> Option<(String, String)> {
 pub fn with_menu_keyboard<T>(_: &WebviewWindow, show: impl FnOnce() -> T) -> T {
     show()
 }
+
+pub fn toggle_icons() -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
+pub fn cursor() -> Option<(i32, i32)> {
+    None
+}

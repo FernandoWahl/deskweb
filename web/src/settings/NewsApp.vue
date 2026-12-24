@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { setFormat } from '../i18n/format'
 import { t } from '../i18n/messages'
-import { closeWindow, openNewsPage, readNews, readSettings } from './app'
+import { closeWindow, openNewsPage, readNews } from './app'
 import { parseNotes } from './notes'
-import './style.css'
+import { followLanguage } from './window'
 
 const news = ref<{ version: string; notes: string } | null>(null)
 const blocks = computed(() => parseNotes(news.value?.notes ?? ''))
 
 onMounted(async () => {
-  const { format } = await readSettings()
-  setFormat(format)
-  document.documentElement.lang = format.locale
+  await followLanguage()
   news.value = await readNews()
 })
 </script>

@@ -48,7 +48,7 @@ const estado = computed(() => {
         <span>{{ estado }}</span>
       </div>
     </template>
-    <p v-else-if="power">Este Mac não tem bateria.</p>
+    <p v-else-if="power">Este computador não tem bateria.</p>
     <p v-else>Ligue Energia em Ajustes › Monitoramento.</p>
   </div>
 </template>

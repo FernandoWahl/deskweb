@@ -21,6 +21,9 @@ function compile(file: string): CompiledWidget {
   return result
 }
 
+const fixture = (name: string) => JSON.parse(readFileSync(join(__dirname, '../../../contract/fixtures', name), 'utf8'))
+const windows = { system: fixture('system-windows.json'), context: fixture('context-windows.json') }
+
 const GB = 1024 ** 3
 const system = {
   cpu: { usage: 23, user: 15, system: 8, cores: [20, 30], load: [1, 1, 1], count: 8, thermal: 'nominal' },
@@ -67,6 +70,10 @@ describe('galeria', () => {
         const props = { size: { cols, rows, width: cols * 120, height: rows * 120 }, options: defaultOptions(widget.manifest), format: createFormatter(DEFAULT_FORMAT), ...data }
         const html = await renderToString(Vue.createSSRApp({ render: () => Vue.h(component, props) }))
         expect(html).toContain('class="card')
+      }
+      if (widget.manifest.platform !== 'mac') {
+        const props = { size: { cols, rows, width: cols * 120, height: rows * 120 }, options: defaultOptions(widget.manifest), format: createFormatter(DEFAULT_FORMAT), ...windows }
+        expect(await renderToString(Vue.createSSRApp({ render: () => Vue.h(component, props) }))).not.toMatch(/NaN|undefined|\bMac\b|macOS/)
       }
     }
   })

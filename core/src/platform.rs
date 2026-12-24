@@ -28,6 +28,10 @@ pub trait Platform: Send + Sync {
     fn space(&self) -> Option<Space> {
         None
     }
+    /// Os ícones da área de trabalho estão à mostra.
+    fn desktop_icons(&self) -> bool {
+        true
+    }
 }
 
 /// Falta permissão do sistema.

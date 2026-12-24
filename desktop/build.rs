@@ -47,6 +47,21 @@ fn main() {
         "undo_restore",
         "delete_undo",
         "close_backup",
+        "read_widgets",
+        "add_widget",
+        "remove_widget",
+        "set_grid",
+        "edit_widgets",
+        "set_desktop_icons",
+        "read_widget_options",
+        "set_widget_options",
+        "open_widget_file",
+        "show_widget_file",
+        "open_widgets_folder",
+        "delete_widget",
+        "open_widget_options",
+        "open_settings_at",
+        "fit_window",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

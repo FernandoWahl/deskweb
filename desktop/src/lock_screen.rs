@@ -46,6 +46,11 @@ impl LockScreen {
     }
 
     /// Chamada a cada segundo com a tela principal. `just_locked`: o computador acabou de ser bloqueado.
+    /// Tira outra foto na próxima passada.
+    pub fn refresh_now(&self) {
+        self.photo.lock().unwrap().asked = true;
+    }
+
     pub fn follow(self: &Arc<Self>, screen: Option<(Screen, (u32, u32))>, just_locked: bool) {
         let settings = self.engine.with_settings(|s| s.lock_screen.clone());
         let mut photo = self.photo.lock().unwrap();
@@ -152,5 +157,5 @@ pub fn read_lock_screen(lock_screen: State<'_, Arc<LockScreen>>) -> Value {
 
 #[tauri::command]
 pub fn refresh_lock_screen(lock_screen: State<'_, Arc<LockScreen>>) {
-    lock_screen.photo.lock().unwrap().asked = true;
+    lock_screen.refresh_now();
 }

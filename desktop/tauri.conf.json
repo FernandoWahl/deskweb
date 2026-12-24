@@ -10,7 +10,7 @@
       "capabilities": [
         {
           "identifier": "ajustes",
-          "windows": ["ajustes", "novidades"],
+          "windows": ["ajustes", "novidades", "opcoes", "adicionar"],
           "permissions": [
             "allow-read-settings",
             "allow-save-settings",
@@ -51,7 +51,22 @@
             "allow-restore-backup",
             "allow-undo-restore",
             "allow-delete-undo",
-            "allow-close-backup"
+            "allow-close-backup",
+            "allow-read-widgets",
+            "allow-add-widget",
+            "allow-remove-widget",
+            "allow-set-grid",
+            "allow-edit-widgets",
+            "allow-set-desktop-icons",
+            "allow-read-widget-options",
+            "allow-set-widget-options",
+            "allow-open-widget-file",
+            "allow-show-widget-file",
+            "allow-open-widgets-folder",
+            "allow-delete-widget",
+            "allow-open-widget-options",
+            "allow-open-settings-at",
+            "allow-fit-window"
           ]
         }
       ]

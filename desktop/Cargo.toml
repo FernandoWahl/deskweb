@@ -20,6 +20,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 [target.'cfg(windows)'.dependencies]
 # A mesma versão que o Tauri usa.
 base64 = "0.23"
+# A mesma versão que o Tauri usa.
+png = "0.18"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "ApplicationModel",
@@ -41,7 +43,11 @@ windows = { version = "0.62", features = [
   "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
+  "Win32_System_DataExchange",
+  "Win32_System_Diagnostics_Debug",
   "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
   "Win32_System_Performance",
   "Win32_System_Power",
   "Win32_System_Registry",

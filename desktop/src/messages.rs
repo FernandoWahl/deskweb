@@ -2,32 +2,52 @@
 
 use crate::engine::Engine;
 use crate::log::Log;
-use crate::{interaction, media, native};
+use crate::{desk_menu, media, native, settings_window};
+use deskweb_core::links;
 use deskweb_core::now_playing::Command;
 use serde_json::Value;
 use std::sync::Arc;
-use tauri::{AppHandle, Url, WebviewWindow};
+#[cfg(windows)]
+use tauri::Url;
+use tauri::{AppHandle, WebviewWindow};
 
 #[derive(Debug, PartialEq)]
 enum Message {
     /// Botão da tela de boas-vindas.
     OpenWallpaperGallery,
-    /// `deskweb.open(url)`
-    Open(Url),
+    /// `deskweb.open(url)`, já no equivalente do Windows.
+    Open(String),
     /// `deskweb.openApp(programa)`: a sessão de um agente leva à janela em que ele roda.
     OpenApp(String),
     /// `deskweb.media(ação, posição)`
     Media(Command),
+    /// Nova disposição, depois de arrastar ou redimensionar.
+    Layout(Vec<Value>),
+    /// Esc ou "Concluir".
+    DoneEditing,
+    /// Os três seguintes só valem editando. Levam o id do widget na tela.
+    OpenOptions(String),
+    RemoveWidget(String),
+    AddWidget,
+    /// Clique num atalho.
+    OpenShortcut(String),
 }
 
 impl Message {
     /// Qualquer outra coisa é ignorada.
     fn parse(body: &Value) -> Option<Self> {
+        let id = || body["id"].as_str().filter(|id| (1..=200).contains(&id.len())).map(str::to_owned);
         Some(match body["type"].as_str()? {
             "openWallpaperGallery" => Self::OpenWallpaperGallery,
-            "open" => Self::Open(Url::parse(body["url"].as_str()?).ok()?),
-            "openApp" => Self::OpenApp(body["id"].as_str().filter(|id| !id.is_empty())?.to_owned()),
+            "open" => Self::Open(links::url(body["url"].as_str()?)?.to_owned()),
+            "openApp" => Self::OpenApp(id()?),
             "media" => Self::Media(Command::parse(body["action"].as_str()?, &body["position"])?),
+            "layout" => Self::Layout(body["items"].as_array()?.clone()),
+            "doneEditing" => Self::DoneEditing,
+            "openOptions" => Self::OpenOptions(id()?),
+            "removeWidget" => Self::RemoveWidget(id()?),
+            "addWidget" => Self::AddWidget,
+            "openShortcut" => Self::OpenShortcut(id()?),
             _ => return None,
         })
     }
@@ -37,17 +57,39 @@ pub struct Desk {
     pub app: AppHandle,
     pub engine: Arc<Engine>,
     pub log: Arc<Log>,
+    /// Id da tela em que a página está.
+    pub screen: String,
 }
 
 impl Desk {
     fn receive(&self, body: &Value) {
-        match Message::parse(body) {
-            Some(Message::OpenWallpaperGallery) => crate::settings_window::open(&self.app),
-            Some(Message::Open(url)) => interaction::open_externally(&url),
-            Some(Message::OpenApp(program)) => _ = native::bring_to_front(&program),
-            Some(Message::Media(command)) if self.engine.wants_now_playing() => media::send(command, Arc::clone(&self.log)),
-            Some(Message::Media(_)) | None => {}
+        let Some(message) = Message::parse(body) else { return };
+        if let Err(error) = self.follow(message) {
+            self.log.write(&format!("pedido da página: {error}"));
         }
+    }
+
+    fn follow(&self, message: Message) -> Result<(), String> {
+        let Self { app, engine, screen, .. } = self;
+        let editing = engine.is_editing();
+        match message {
+            Message::OpenWallpaperGallery => settings_window::open_at(app, "gallery"),
+            Message::Open(url) => native::open(url.as_ref())?,
+            Message::OpenApp(id) => match links::app(&id) {
+                Some(target) => native::open(target.as_ref())?,
+                None => _ = native::bring_to_front(&id),
+            },
+            Message::Media(command) if engine.wants_now_playing() && !editing => media::send(command, Arc::clone(&self.log)),
+            Message::Layout(items) if editing => engine.arrange_widgets(&items, screen)?,
+            Message::DoneEditing => engine.set_editing(false),
+            Message::OpenOptions(id) if editing => settings_window::open_widget_options(app, screen, &id),
+            Message::RemoveWidget(id) if editing => engine.remove_widget(&id, screen, None)?,
+            Message::AddWidget if editing => settings_window::open_picker(app, screen),
+            // Editando, o clique é para arrastar.
+            Message::OpenShortcut(id) if !editing => desk_menu::open_shortcut(engine, &id, screen)?,
+            _ => {}
+        }
+        Ok(())
     }
 }
 
@@ -66,7 +108,7 @@ pub fn install(window: &WebviewWindow, desk: Desk) -> tauri::Result<()> {
                 event.Source(&mut source)?;
                 event.TryGetWebMessageAsString(&mut text)?;
             }
-            let from_app = Url::parse(&take_pwstr(source)).is_ok_and(|url| interaction::is_app_page(&url));
+            let from_app = Url::parse(&take_pwstr(source)).is_ok_and(|url| crate::interaction::is_app_page(&url));
             let message: Value = serde_json::from_str(&take_pwstr(text)).unwrap_or_default();
             if from_app && message["deskweb"].is_object() {
                 desk.receive(&message["deskweb"]);
@@ -94,7 +136,9 @@ mod tests {
         assert_eq!(Message::parse(&json!({ "type": "openWallpaperGallery" })), Some(Message::OpenWallpaperGallery));
         assert_eq!(Message::parse(&json!({ "type": "media", "action": "seek", "position": 3 })), Some(Message::Media(Command::Seek(3.0))));
         assert!(matches!(Message::parse(&json!({ "type": "open", "url": "https://a.com" })), Some(Message::Open(_))));
-        for bad in [json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" })] {
+        assert_eq!(Message::parse(&json!({ "type": "openOptions", "id": "a" })), Some(Message::OpenOptions("a".into())));
+        assert_eq!(Message::parse(&json!({ "type": "layout", "items": [] })), Some(Message::Layout(vec![])));
+        for bad in [json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" }), json!({ "type": "removeWidget", "id": "" })] {
             assert_eq!(Message::parse(&bad), None);
         }
     }

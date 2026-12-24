@@ -93,6 +93,24 @@ pub fn show_in_folder(_: &std::path::Path) -> Result<(), String> {
     Err("só no Windows".into())
 }
 
+pub fn open(target: &std::ffi::OsStr) -> Result<(), String> {
+    std::process::Command::new("open").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+pub fn beep() {}
+
+pub fn recycle(_: &std::path::Path) -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
+pub fn file_icon(_: &str) -> Option<String> {
+    None
+}
+
+pub fn copy_image(_: &[u8]) -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
 pub mod dialog {
     use std::path::PathBuf;
 
@@ -106,6 +124,14 @@ pub mod dialog {
     }
 
     pub fn open_file(_: isize, _: FileKind) -> Result<Option<PathBuf>, String> {
+        Err("só no Windows".into())
+    }
+
+    pub fn open_program(_: isize, _: &str) -> Result<Option<PathBuf>, String> {
+        Err("só no Windows".into())
+    }
+
+    pub fn open_folder(_: isize) -> Result<Option<PathBuf>, String> {
         Err("só no Windows".into())
     }
 }

@@ -9,6 +9,7 @@ use crate::lock_screen::LockScreenSettings;
 use crate::profile_automation::ProfileSchedule;
 use crate::profiles::{Profile, new_id};
 use crate::time::Seconds;
+use crate::widgets::ScreenWidgets;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -390,6 +391,33 @@ impl Settings {
         self.load_active();
     }
 
+    /// Widgets da tela num perfil (o ativo, se ele não existir).
+    pub fn screen_widgets(&self, profile: &str, screen: &str) -> ScreenWidgets {
+        let profile = self.profile(profile).or(self.profile(&self.active));
+        ScreenWidgets::from_value(profile.and_then(|p| p.widgets.get(screen)).unwrap_or(&Value::Null))
+    }
+
+    pub fn set_screen_widgets(&mut self, profile: &str, screen: &str, widgets: &ScreenWidgets) -> serde_json::Result<()> {
+        let widgets = serde_json::to_value(widgets)?;
+        self.edit_profile(profile, |p| _ = p.widgets.insert(screen.to_owned(), widgets));
+        Ok(())
+    }
+
+    /// Em quantas telas, de todos os perfis, um widget aparece.
+    pub fn screens_using(&self, widget: &str) -> usize {
+        let screens = self.stored.iter().flat_map(|p| p.widgets.values());
+        screens.filter(|s| ScreenWidgets::from_value(s).widgets.iter().any(|w| w.widget == widget)).count()
+    }
+
+    /// O widget foi apagado: sai de todas as telas de todos os perfis.
+    pub fn forget_widget(&mut self, widget: &str) {
+        for screen in self.stored.iter_mut().flat_map(|p| p.widgets.values_mut()) {
+            if let Some(items) = screen["widgets"].as_array_mut() {
+                items.retain(|item| item["widget"] != widget);
+            }
+        }
+    }
+
     /// Cópia de `source`, ou em branco. Fica no fim da lista; devolve o id.
     pub fn create_profile(&mut self, name: &str, symbol: &str, color: &str, source: Option<&str>) -> String {
         self.store_active();
@@ -509,6 +537,7 @@ pub(crate) fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::testing::{TempFolder, fixture};
+    use crate::widgets::{Placement, Size};
 
     fn file(folder: &TempFolder) -> SettingsFile {
         SettingsFile::new(folder.path().join("DeskWeb/settings.json"))
@@ -609,6 +638,23 @@ mod tests {
         let saved = settings.profile(&other).unwrap();
         assert_eq!(saved.page.city, "Natal");
         assert!(saved.urls.is_empty() && settings.pages.urls.is_empty(), "tela esquecida");
+    }
+
+    #[test]
+    fn widgets_belong_to_a_screen_of_a_profile() {
+        let mut settings = Settings::default();
+        let other = settings.create_profile("Trabalho", "briefcase", "red", None);
+        let mut screen = settings.screen_widgets("default", "a");
+        screen.widgets.push(Placement::new("user:cpu", (1, 0), Size { w: 1, h: 1 }));
+        for profile in ["default", &other] {
+            settings.set_screen_widgets(profile, "a", &screen).unwrap();
+        }
+        let mut settings = Settings::from_value(&settings.to_value().unwrap());
+        assert_eq!(settings.screen_widgets("default", "a"), screen);
+        assert_eq!(settings.screen_widgets("default", "b"), ScreenWidgets::default());
+        assert_eq!(settings.screens_using("user:cpu"), 2);
+        settings.forget_widget("user:cpu");
+        assert_eq!((settings.screens_using("user:cpu"), settings.screen_widgets(&other, "a").widgets.len()), (0, 0));
     }
 
     #[test]

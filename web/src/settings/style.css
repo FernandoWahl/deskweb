@@ -47,7 +47,8 @@ main > footer span { flex: 1; color: var(--dim); }
 .tabs button[aria-selected='true'] { border-color: var(--line); background: var(--card); font-weight: 600; }
 .empty .icon { font-size: 30px; }
 
-button, select, input[type='text'], input[type='search'], input[type='number'], input[type='password'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; }
+button, select, textarea, input[type='text'], input[type='date'], input[type='time'], input[type='search'], input[type='number'], input[type='password'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; }
+textarea { width: 100%; resize: vertical; }
 button { flex: none; white-space: nowrap; }
 button:not(:disabled):hover { background: var(--hover); }
 button:disabled { opacity: 0.5; }

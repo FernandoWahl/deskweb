@@ -9,6 +9,7 @@ use crate::open_meteo::Weather;
 use crate::platform::{Platform, Space};
 use crate::satellite::Orbit;
 use crate::settings::{PageSettings, Settings};
+use crate::widgets::Layer;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,8 +41,9 @@ pub struct Context {
     pub wallpaper: Option<PageWallpaper>,
     /// Só na página padrão, com a função ligada.
     pub now_playing: Option<NowPlaying>,
+    /// Só na página padrão.
+    pub widgets: Option<Layer>,
     /// Ainda sem fonte no Windows.
-    pub widgets: Option<()>,
     pub calendar: Option<()>,
     pub reminders: Option<()>,
     pub iss: Option<Orbit>,

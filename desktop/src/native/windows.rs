@@ -107,6 +107,11 @@ impl Platform for Native {
         wifi::name()
     }
 
+    fn desktop_icons(&self) -> bool {
+        let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+        registry_number(HKEY_CURRENT_USER, key, w!("HideIcons")) != Some(1)
+    }
+
     fn space(&self) -> Option<Space> {
         // Não há API pública para isso; o Explorer guarda aqui. Sem as chaves (nunca abriu a Visão de tarefas), nada.
         let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops");

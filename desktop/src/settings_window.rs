@@ -9,39 +9,41 @@ use deskweb_core::backup::EXTENSION;
 use deskweb_core::cities::City;
 use deskweb_core::format::{FormatSettings, ResolvedFormat};
 use deskweb_core::settings::Settings;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, DragDropEvent, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 /// Janela com uma tela de `settings.html`.
 #[derive(Clone, Copy)]
 struct View {
     label: &'static str,
-    /// Tela do menu lateral em que abre; vazio é a primeira.
-    pane: &'static str,
     title: &'static str,
     size: (f64, f64),
     resizable: bool,
+    /// Fica por cima das outras: as que nascem do modo de edição da mesa.
+    floating: bool,
 }
 
-const SETTINGS: View = View { label: "ajustes", pane: "", title: "Ajustes do DeskWeb", size: (960.0, 720.0), resizable: true };
-const NEWS: View = View { label: "novidades", pane: "", title: "O que há de novo", size: (460.0, 460.0), resizable: false };
+const SETTINGS: View = View { label: "ajustes", title: "Ajustes do DeskWeb", size: (960.0, 720.0), resizable: true, floating: false };
+const NEWS: View = View { label: "novidades", title: "O que há de novo", size: (460.0, 460.0), resizable: false, floating: false };
+const WIDGET_OPTIONS: View = View { label: "opcoes", title: "Opções do widget", size: (560.0, 420.0), resizable: false, floating: true };
+const PICKER: View = View { label: "adicionar", title: "Adicionar widgets", size: (560.0, 600.0), resizable: true, floating: true };
 #[cfg(test)]
-pub const TITLES: [&str; 2] = [SETTINGS.title, NEWS.title];
+pub const TITLES: [&str; 4] = [SETTINGS.title, NEWS.title, WIDGET_OPTIONS.title, PICKER.title];
 
 /// Mostra a janela, ou traz para a frente a que já está aberta.
 pub fn open(app: &AppHandle) {
-    open_view(app, SETTINGS);
+    open_with(app, SETTINGS, json!({}));
 }
 
 /// Abre já numa das telas do menu lateral, pelo id dela.
-pub fn open_at(app: &AppHandle, pane: &'static str) {
+pub fn open_at(app: &AppHandle, pane: &str) {
     if let Some(window) = app.get_webview_window(SETTINGS.label) {
         // Só falha com a janela fechando.
-        let _ = window.eval(format!("window.deskwebGo('{pane}')"));
+        let _ = window.eval(format!("window.deskwebGo({})", json!(pane)));
     }
-    open_view(app, View { pane, ..SETTINGS });
+    open_with(app, SETTINGS, json!({ "pane": pane }));
 }
 
 /// A página relê os dados ao voltar a ser usada; isto pede o mesmo com ela já na frente.
@@ -72,33 +74,46 @@ fn follow_drops(app: &AppHandle, window: &WebviewWindow) {
 }
 
 pub fn open_news(app: &AppHandle) {
-    open_view(app, NEWS);
+    open_with(app, NEWS, json!({}));
 }
 
-fn open_view(app: &AppHandle, view: View) {
+pub fn open_widget_options(app: &AppHandle, screen: &str, instance: &str) {
+    open_with(app, WIDGET_OPTIONS, json!({ "screen": screen, "instance": instance }));
+}
+
+pub fn open_picker(app: &AppHandle, screen: &str) {
+    open_with(app, PICKER, json!({ "screen": screen }));
+}
+
+/// `arguments` diz à página do que ela trata: a tela do menu lateral, o widget…
+fn open_with(app: &AppHandle, view: View, arguments: Value) {
     let app = app.clone();
     // Criar janela na thread principal, dentro de um evento, trava no Windows.
     std::thread::spawn(move || {
-        if let Err(error) = show(&app, &view) {
+        if let Err(error) = show(&app, &view, &arguments) {
             app.state::<Arc<Log>>().write(&format!("a janela {} não abriu: {error}", view.label));
         }
     });
 }
 
-fn show(app: &AppHandle, view: &View) -> tauri::Result<()> {
+fn show(app: &AppHandle, view: &View, arguments: &Value) -> tauri::Result<()> {
+    let arguments = format!("window.deskwebArguments = {arguments};");
     if let Some(window) = app.get_webview_window(view.label) {
+        window.eval(format!("{arguments} window.dispatchEvent(new Event('deskweb:arguments'))"))?;
         window.unminimize()?;
         return window.set_focus();
     }
     let language = app.state::<Arc<Engine>>().language();
     let (width, height) = view.size;
     let builder = WebviewWindowBuilder::new(app, view.label, WebviewUrl::App("settings.html".into()))
-        .initialization_script(format!("window.deskwebView = '{}'; window.deskwebPane = '{}';", view.label, view.pane))
+        .initialization_script(format!("window.deskwebView = '{}'; {arguments}", view.label))
         .title(t(&language, view.title))
         .inner_size(width, height)
-        .min_inner_size(width.min(820.0), height.min(560.0))
+        .min_inner_size(if view.floating { 360.0 } else { width.min(820.0) }, if view.floating { 200.0 } else { height.min(560.0) })
         .resizable(view.resizable)
-        .maximizable(view.resizable)
+        .maximizable(view.resizable && !view.floating)
+        .minimizable(!view.floating)
+        .always_on_top(view.floating)
         .center();
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::stage::BROWSER_ARGS);
@@ -176,6 +191,23 @@ pub fn start_with_system(on: bool) -> Result<bool, String> {
 #[tauri::command(async)]
 pub fn find_city(engine: State<'_, Arc<Engine>>, name: String) -> Result<Vec<City>, String> {
     engine.find_city(&name)
+}
+
+/// A janela fica do tamanho do que ela mostra, sem passar da tela.
+#[tauri::command(async)]
+pub fn fit_window(window: WebviewWindow, height: f64) -> Result<(), String> {
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let monitor = window.current_monitor().map_err(|e| e.to_string())?;
+    let limit = monitor.map_or(height, |m| f64::from(m.work_area().size.height) / scale - 80.0);
+    let width = f64::from(window.inner_size().map_err(|e| e.to_string())?.width) / scale;
+    window.set_size(LogicalSize::new(width, height.min(limit).max(200.0))).map_err(|e| e.to_string())?;
+    window.center().map_err(|e| e.to_string())
+}
+
+/// De uma janela pequena para uma das telas dos ajustes.
+#[tauri::command(async)]
+pub fn open_settings_at(app: AppHandle, pane: String) {
+    open_at(&app, &pane);
 }
 
 /// `window.close()` da página deixaria a moldura vazia.

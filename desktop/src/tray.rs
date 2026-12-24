@@ -1,9 +1,8 @@
 //! Ícone perto do relógio e o menu dele. O menu é refeito a cada mudança, já no idioma e com os vistos certos.
 
 use crate::engine::{Engine, Reload};
-use crate::layer;
 use crate::log::Log;
-use crate::settings_window;
+use crate::{desk_menu, settings_window};
 use crate::shortcuts::Shortcut;
 use crate::texts::t;
 use crate::updates::Updates;
@@ -13,7 +12,7 @@ use deskweb_core::settings::Settings;
 use std::sync::Arc;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
-use tauri::{App, AppHandle, Manager, WebviewWindow, Wry};
+use tauri::{App, AppHandle, Manager, Wry};
 
 const TRAY: &str = "deskweb";
 const WALLPAPER: &str = "papel:";
@@ -45,25 +44,9 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
-/// O mesmo menu, no botão direito sobre a página (modo interação).
-pub fn popup(app: &AppHandle, window: &WebviewWindow) {
-    let (handle, window) = (app.clone(), window.clone());
-    // Depois que o WebView2 terminar de avisar: o menu prende a thread enquanto está aberto.
-    std::thread::spawn(move || {
-        let shown = handle.clone().run_on_main_thread(move || {
-            if let Err(error) = menu(&handle).and_then(|menu| layer::with_menu_keyboard(&window, || window.popup_menu(&menu))) {
-                handle.state::<Arc<Log>>().write(&format!("menu da página não abriu: {error}"));
-            }
-        });
-        // Só falha com o app fechando.
-        drop(shown);
-    });
-}
-
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let engine = app.state::<Arc<Engine>>();
     let language = engine.language();
-    let active = engine.active_id();
     let enabled = engine.is_enabled();
 
     let reason = engine.pause_reason();
@@ -83,28 +66,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         None => t(&language, "Animando"),
     };
     menu.append(&MenuItem::new(app, header, false, None::<&str>)?)?;
-    let (profiles, active_profile, why, chosen) = engine.profile_menu();
-    let mut title = String::new();
-    let submenu = Submenu::new(app, "", true)?;
-    if chosen {
-        submenu.append(&item("regras", t(&language, "Voltar à troca automática"))?)?;
-        submenu.append(&PredefinedMenuItem::separator(app)?)?;
-    }
-    for (id, name) in &profiles {
-        let checked = *id == active_profile;
-        let name = profile_name(&language, id, name);
-        if checked {
-            title = t(&language, "Perfil: %@").replace("%@", name);
-        }
-        submenu.append(&CheckMenuItem::with_id(app, format!("{PROFILE}{id}"), name, true, checked, None::<&str>)?)?;
-    }
-    submenu.append(&PredefinedMenuItem::separator(app)?)?;
-    submenu.append(&item("perfis", t(&language, "Gerenciar perfis…"))?)?;
-    if let Some(why) = why_text(&engine, &language, &why) {
-        title = format!("{title} · {why}");
-    }
-    submenu.set_text(title)?;
-    let profiles_menu = submenu;
+    let profiles_menu = profiles_menu(app, &engine, &language)?;
     if enabled {
         if reason.is_some() {
             menu.append(&item("retomar", t(&language, "Retomar agora"))?)?;
@@ -115,13 +77,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
         menu.append(&profiles_menu)?;
 
-        let wallpapers = Submenu::new(app, t(&language, "Papel de parede"), true)?;
-        for (id, name) in engine.wallpapers() {
-            let checked = Some(id) == active;
-            let id = format!("{WALLPAPER}{id}");
-            wallpapers.append(&CheckMenuItem::with_id(app, id, t(&language, name), true, checked, None::<&str>)?)?;
-        }
-        menu.append(&wallpapers)?;
+        menu.append(&wallpapers_menu(app, &engine, &language)?)?;
         let pinned = engine.is_interaction_pinned();
         let title = t(&language, if pinned { "Modo interação (sempre ligado)" } else { "Modo interação" });
         // O texto depois da tabulação fica à direita, como atalho. Quem escuta as teclas é shortcuts.rs.
@@ -139,6 +95,45 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menu.append(&item("novidades", t(&language, "O que há de novo…"))?)?;
     menu.append(&item("sair", t(&language, "Sair do DeskWeb"))?)?;
     Ok(menu)
+}
+
+/// "Perfil: Trabalho · por regra até 15:00", com todos dentro.
+pub fn profiles_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri::Result<Submenu<Wry>> {
+    let (profiles, active_profile, why, chosen) = engine.profile_menu();
+    let mut title = String::new();
+    let submenu = Submenu::new(app, "", true)?;
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    if chosen {
+        submenu.append(&item("regras", t(language, "Voltar à troca automática"))?)?;
+        submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    for (id, name) in &profiles {
+        let checked = *id == active_profile;
+        let name = profile_name(language, id, name);
+        if checked {
+            title = t(language, "Perfil: %@").replace("%@", name);
+        }
+        submenu.append(&CheckMenuItem::with_id(app, format!("{PROFILE}{id}"), name, true, checked, None::<&str>)?)?;
+    }
+    submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    submenu.append(&item("perfis", t(language, "Gerenciar perfis…"))?)?;
+    if let Some(why) = why_text(engine, language, &why) {
+        title = format!("{title} · {why}");
+    }
+    submenu.set_text(title)?;
+    Ok(submenu)
+}
+
+/// "Papel de parede", com um visto no que está em uso.
+pub fn wallpapers_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri::Result<Submenu<Wry>> {
+    let active = engine.active_id();
+    let submenu = Submenu::new(app, t(language, "Papel de parede"), true)?;
+    for (id, name) in engine.wallpapers() {
+        let checked = Some(id) == active;
+        let id = format!("{WALLPAPER}{id}");
+        submenu.append(&CheckMenuItem::with_id(app, id, t(language, name), true, checked, None::<&str>)?)?;
+    }
+    Ok(submenu)
 }
 
 /// O Padrão tem o nome traduzido até a pessoa renomear.
@@ -170,6 +165,7 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "perfis" => settings_window::open_at(app, "profiles"),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),
+        id if desk_menu::on_click(app, id) => {}
         id => {
             if let Some(wallpaper) = id.strip_prefix(WALLPAPER) {
                 save(&engine, |s| s.page.wallpaper_id = Some(wallpaper.to_owned()));

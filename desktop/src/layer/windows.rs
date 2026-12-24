@@ -263,6 +263,20 @@ pub fn restore_wallpaper() {
     }
 }
 
+/// Mostra ou esconde os ícones da área de trabalho.
+pub fn toggle_icons() -> Result<(), String> {
+    let host = Host::find()?;
+    crate::native::toggle_desktop_icons(host.icons);
+    Ok(())
+}
+
+/// Onde o mouse está, em pixels físicos.
+pub fn cursor() -> Option<(i32, i32)> {
+    let mut point = POINT::default();
+    unsafe { GetCursorPos(&mut point) }.ok()?;
+    Some((point.x, point.y))
+}
+
 pub fn system_version() -> String {
     let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
     if unsafe { RtlGetVersion(&mut info) }.is_err() {

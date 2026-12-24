@@ -209,7 +209,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - pausa com a tela bloqueada, para não gastar CPU à toa;
 - português, inglês e espanhol, com as traduções de `locales/`.
 
-**Fica para depois, no Windows:** widgets e galeria, tocando agora, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura.
+**Ficou para depois, no Windows:** o que está na lista abaixo.
 
 ### Depois da prévia
 
@@ -235,6 +235,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 **Perfis no Windows:** o arquivo de ajustes guarda a lista no formato do Mac, com o perfil ativo também nos campos de antes, então quem já usava fica com tudo no Padrão. As regras de Wi-Fi precisam da Localização ligada, porque sem ela o Windows 11 não informa o nome da rede.
 
 **Backup no Windows:** é o mesmo arquivo `.deskwebbackup` do Mac, nos dois sentidos. Os exemplos em `contract/fixtures/` (`mac.deskwebbackup` e `windows.deskwebbackup`) são abertos pelos testes do outro sistema. O instalador registra a extensão; com o app já aberto, a segunda cópia entrega o arquivo à primeira e sai. Os arquivos ficam em `%APPDATA%\app.deskweb.desktop\widgets` e `papeis-de-parede`, com `galeria.json` ao lado.
+
+**Widgets no Windows:** o compilador de widgets do Mac (`widget-compiler.js`) roda dentro do app em um motor JavaScript próprio (QuickJS), sem navegador, e a biblioteca é a pasta `%APPDATA%\app.deskweb.desktop\widgets`, relida a cada 3 s. A grade segue as regras do Mac, com o espaço dos ícones à esquerda, onde o Windows os põe. Atalhos de apps, pastas e arquivos usam os ícones do Explorador; o que se arrasta para a mesa vira atalho, e a Lixeira é a do Windows. Os links dos widgets para apps do Mac abrem o equivalente (Monitor de Atividade → Gerenciador de Tarefas, por exemplo). Um teste desenha toda a galeria com os dados que o Windows envia.
 
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 

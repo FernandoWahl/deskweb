@@ -11,6 +11,7 @@ import { FOOTER, GROUPS } from './panes'
 import { SECTIONS } from './params'
 import { parseNotes } from './notes'
 import SettingsApp from './SettingsApp.vue'
+import { fitsSegmented, isMissing, matches, sections, type WidgetsView } from './widgets'
 
 const options: Record<string, WallpaperOptionDef> = {
   weather: { type: 'toggle', label: 'Clima ao vivo', group: 'Clima', default: false },
@@ -29,6 +30,32 @@ describe('opções do papel de parede', () => {
     const all = [{ value: 'cpu' }, { value: 'disk' }, { value: 'power' }]
     expect(toggled(all, ['power'], 'cpu')).toEqual(['cpu', 'power'])
     expect(toggled(all, ['cpu', 'power'], 'cpu')).toEqual(['power'])
+  })
+})
+
+describe('widgets', () => {
+  const option = (key: string, group?: string) => ({ key, group, type: 'text' as const, label: key, default: '' })
+
+  it('separa as opções por seção, na ordem em que aparecem', () => {
+    const list = sections([option('a', 'Conta'), option('b'), option('c', 'Conta')])
+    expect(list.map((s) => [s.title, s.options.map((o) => o.key)])).toEqual([['Conta', ['a', 'c']], [undefined, ['b']]])
+  })
+
+  it('cobra o campo obrigatório vazio', () => {
+    expect(isMissing({ ...option('a'), required: true }, '  ')).toBe(true)
+    expect(isMissing({ ...option('a'), required: true }, 'x')).toBe(false)
+    expect(isMissing(option('a'), '')).toBe(false)
+  })
+
+  it('usa botões só para poucas escolhas curtas', () => {
+    expect(fitsSegmented([{ label: 'Dia' }, { label: 'Semana' }])).toBe(true)
+    expect(fitsSegmented([{ label: 'Uma escolha comprida demais' }, { label: 'Outra comprida' }])).toBe(false)
+  })
+
+  it('busca por palavras, sem ligar para acento', () => {
+    expect(matches('memoria uso', 'Uso de Memória')).toBe(true)
+    expect(matches('disco', 'Uso de Memória')).toBe(false)
+    expect(matches('', 'Qualquer')).toBe(true)
   })
 })
 
@@ -94,6 +121,7 @@ describe('janela de ajustes', () => {
     enabled: true,
     page: {
       opacity: 1,
+      widgetOpacity: 1,
       wallpaperId: 'mar',
       wallpaperOptions: { weather: true, city: { city: 'Recife', lat: -8, lon: -35 } },
       formats: { language: 'system', date: 'auto', hour: 'system', temperature: 'celsius' },
@@ -118,6 +146,19 @@ describe('janela de ajustes', () => {
     connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
   }
   const status = { enabled: true, reason: null, system: {} }
+  const manifest = {
+    name: 'Nota', description: 'Texto livre', icon: 'note', size: { default: { w: 2, h: 2 } }, network: false,
+    options: [{ key: 'texto', type: 'text', label: 'Texto', default: '', required: true }],
+  }
+  const widgets = {
+    loaded: true, desktopIcons: true, editing: false, enabled: true,
+    library: [{ id: 'user:nota', file: 'nota.widget.vue', title: 'Nota', screens: 1, manifest }],
+    screens: [{
+      screen: { id: 'dell', name: 'DELL P2419H', index: 1 }, layer: { iconColumns: 1, iconRows: null }, showsUrl: false,
+      grid: { columns: 12, rows: 6, cell: 100, reserved: { x: 11, y: 0, w: 1, h: 6 } },
+      items: [{ id: 'i1', widget: 'user:nota', x: 0, y: 1, w: 2, h: 2 }, { id: 'i2', widget: 'user:sumiu', x: 3, y: 0, w: 1, h: 1 }],
+    }],
+  } as unknown as WidgetsView
 
   async function open(answers: Record<string, (args: never) => unknown> = {}) {
     const all: Record<string, (args: never) => unknown> = {
@@ -127,6 +168,7 @@ describe('janela de ajustes', () => {
       preview_format: () => format,
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
+      read_widgets: () => widgets,
       read_lock_screen: () => ({ updated: null, working: false, error: null }),
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
@@ -170,6 +212,32 @@ describe('janela de ajustes', () => {
     await vi.waitFor(() => expect(saved()).toHaveLength(1))
     expect(saved()[0]!.page.wallpaperId).toBe('relogio')
     expect(saved()[0]!.metrics).toEqual(settings.metrics)
+  })
+
+  it('mostra os widgets da tela, edita as opções e põe outro', async () => {
+    const view = { manifest, chosen: { texto: '' }, defaults: { texto: '' }, accounts: [], size: { w: 2, h: 2 } }
+    const { root, button, click, invoke } = await open({
+      read_widget_options: () => view, set_widget_options: () => undefined, add_widget: () => [null, widgets],
+    })
+    await click('Widgets')
+    await vi.waitFor(() => expect(root.textContent).toContain('2 × 2 quadros · coluna 1, linha 2'))
+    expect(root.textContent).toContain('Arquivo não encontrado')
+
+    await click('Opções…')
+    await vi.waitFor(() => expect(root.textContent).toContain('Preencha Texto'))
+    const field = root.querySelector<HTMLInputElement>('dialog input')!
+    field.value = 'Oi'
+    field.dispatchEvent(new Event('input'))
+    await nextTick()
+    root.querySelector<HTMLButtonElement>('dialog button[type=submit]')!.click()
+    await vi.waitFor(() => expect(root.querySelector('dialog')).toBeNull())
+    expect(invoke).toHaveBeenCalledWith('set_widget_options', { instance: 'i1', screen: 'dell', profile: 'default', options: { texto: 'Oi' } })
+
+    const add = root.querySelector<HTMLSelectElement>('select[aria-label="Adicionar widget"]')!
+    add.value = 'user:nota'
+    add.dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(root.textContent).toContain('Não há espaço livre para Nota'))
+    expect(button('Salvar').disabled).toBe(true)
   })
 
   it('mantém o modo interação ligado na hora, sem Salvar', async () => {
