@@ -1,0 +1,133 @@
+# O Sonar roda primeiro: se ele falhar ou o quality gate reprovar, o resto não começa.
+# Testes nos três lados (páginas, Mac e Windows) e o instalador do Windows, guardado como artefato da execução.
+# Não publica nada: o release continua em scripts/release.sh.
+name: CI
+
+on:
+  push:
+    branches: [main] # as outras branches rodam pelo pull request, uma vez só
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sonar:
+    name: Sonar
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  web:
+    name: Páginas
+    needs: sonar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run typecheck
+      - run: npm --prefix web test
+
+  mac:
+    name: Mac
+    needs: sonar
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Compilador de widgets, usado pelos testes
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build:compiler
+      - run: swift test --parallel
+      - name: Traduções
+        run: ./scripts/check-strings.sh
+
+  windows-installer:
+    name: Instalador do Windows
+    needs: sonar
+    # Linux, e não macOS: tem o mesmo compilador (mingw-w64) e não depende da fila de Macs do GitHub.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends zsh zip nsis gcc-mingw-w64-x86-64
+          rustup toolchain install stable --profile minimal --component clippy --target x86_64-pc-windows-gnu
+          rustup default stable
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: instalador-${{ hashFiles('Cargo.lock') }}
+      - run: ./scripts/build-desktop.sh
+        env:
+          SKIP_TESTS: 1 # rodam no job do Windows
+      - run: cargo clippy --locked --workspace --target x86_64-pc-windows-gnu -- -D warnings
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DeskWeb-windows
+          path: build/windows/DeskWeb-*-setup.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-ui
+          path: desktop/ui
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Windows
+    needs: windows-installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: DeskWeb-windows
+          path: instalador
+      - name: Instalar, abrir, atualizar e desinstalar
+        shell: powershell
+        run: ./desktop/scripts/testar-instalador.ps1 -Setup (Get-Item instalador/*-setup.exe).FullName
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-ui
+          path: desktop/ui
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: testes-windows-${{ hashFiles('Cargo.lock') }}
+      - name: Testes do Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo test --locked --workspace

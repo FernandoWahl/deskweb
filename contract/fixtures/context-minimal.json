@@ -1,0 +1,58 @@
+{
+  "platform": "macos",
+  "screen": {
+    "id": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+    "name": "Tela de exemplo",
+    "index": 1
+  },
+  "interactive": false,
+  "settings": {
+    "opacity": 1,
+    "widgetOpacity": 0.9,
+    "clock": true,
+    "seconds": false,
+    "date": true,
+    "context": false,
+    "template": "sky",
+    "city": "São Paulo",
+    "latitude": -23.55,
+    "longitude": -46.63,
+    "info": true,
+    "infoBottom": 24,
+    "skyContext": false,
+    "skyClock": true,
+    "skyDate": true,
+    "skyPlace": true,
+    "landscape": "mountains",
+    "sunPath": true,
+    "weather": true,
+    "weatherEffects": true,
+    "weatherInfo": true,
+    "panelGroups": [
+      "cpu",
+      "memory"
+    ],
+    "panelLayout": "grid",
+    "panelClock": true,
+    "panelCharts": true,
+    "panelAlerts": true
+  },
+  "format": {
+    "locale": "pt-BR",
+    "language": "pt",
+    "hourCycle": "h23",
+    "temperatureUnit": "celsius",
+    "windUnit": "kmh",
+    "dateStyle": "auto",
+    "firstWeekday": 1
+  },
+  "reducedMotion": false,
+  "calm": false,
+  "weather": null,
+  "widgets": null,
+  "calendar": null,
+  "reminders": null,
+  "wallpaper": null,
+  "nowPlaying": null,
+  "iss": null
+}

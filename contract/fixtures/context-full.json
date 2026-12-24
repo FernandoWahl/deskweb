@@ -1,0 +1,259 @@
+{
+  "platform": "macos",
+  "screen": {
+    "id": "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+    "name": "Tela de exemplo",
+    "index": 1
+  },
+  "space": {
+    "index": 2,
+    "id": 17,
+    "count": 4,
+    "fullscreen": false
+  },
+  "interactive": false,
+  "settings": {
+    "opacity": 1,
+    "widgetOpacity": 0.9,
+    "clock": true,
+    "seconds": false,
+    "date": true,
+    "context": false,
+    "template": "sky",
+    "city": "São Paulo",
+    "latitude": -23.55,
+    "longitude": -46.63,
+    "info": true,
+    "infoBottom": 24,
+    "skyContext": false,
+    "skyClock": true,
+    "skyDate": true,
+    "skyPlace": true,
+    "landscape": "mountains",
+    "sunPath": true,
+    "weather": true,
+    "weatherEffects": true,
+    "weatherInfo": true,
+    "panelGroups": [
+      "cpu",
+      "memory"
+    ],
+    "panelLayout": "grid",
+    "panelClock": true,
+    "panelCharts": true,
+    "panelAlerts": true,
+    "wallpaperId": "user:exemplo",
+    "wallpaperOptions": {
+      "cor": "#ff9f0a",
+      "linhas": 3,
+      "animado": true
+    }
+  },
+  "weather": {
+    "temperature": 21.5,
+    "apparent": 22.1,
+    "code": 61,
+    "windSpeed": 12.4,
+    "windGusts": 28.1,
+    "isDay": true,
+    "rainRecently": true,
+    "updatedAt": "2026-12-23T15:00:00Z",
+    "hourly": [
+      {
+        "time": "2026-12-23T12:00",
+        "temperature": 21.5,
+        "apparent": 22.1,
+        "code": 61,
+        "precipitationProbability": 80,
+        "precipitation": 1.2,
+        "windSpeed": 12.4,
+        "isDay": true
+      }
+    ],
+    "daily": [
+      {
+        "date": "2026-12-23",
+        "code": 61,
+        "max": 26.3,
+        "min": 18.2,
+        "precipitationProbability": 85,
+        "precipitation": 9.4,
+        "sunrise": "2026-12-23T05:17",
+        "sunset": "2026-12-23T18:52"
+      }
+    ]
+  },
+  "widgets": {
+    "grid": {
+      "columns": 20,
+      "rows": 12,
+      "cell": 80,
+      "cellWidth": 81.5,
+      "gapX": 12.5,
+      "gapY": 12,
+      "originX": 16,
+      "originY": 40,
+      "reserved": {
+        "id": "icons",
+        "widget": "icons",
+        "x": 18,
+        "y": 0,
+        "w": 2,
+        "h": 6,
+        "options": {}
+      }
+    },
+    "items": [
+      {
+        "id": "w1",
+        "widget": "user:exemplo",
+        "x": 0,
+        "y": 0,
+        "w": 2,
+        "h": 2,
+        "options": {
+          "titulo": "Exemplo",
+          "limite": 5,
+          "compacto": false
+        }
+      }
+    ],
+    "editing": false,
+    "definitions": {
+      "user:exemplo": {
+        "name": "Exemplo",
+        "code": "return {}",
+        "css": ".a{}",
+        "min": {
+          "w": 1,
+          "h": 1
+        },
+        "max": {
+          "w": 4,
+          "h": 4
+        },
+        "defaults": {
+          "titulo": "Exemplo"
+        },
+        "error": "Linha 18: exemplo",
+        "open": "https://example.com"
+      }
+    },
+    "shortcuts": {
+      "w1": {
+        "kind": "app",
+        "name": "Exemplo",
+        "icon": "data:image/png;base64,AAAA",
+        "missing": false
+      }
+    }
+  },
+  "format": {
+    "locale": "pt-BR",
+    "language": "pt",
+    "hourCycle": "h23",
+    "temperatureUnit": "celsius",
+    "windUnit": "kmh",
+    "dateStyle": "auto",
+    "firstWeekday": 1
+  },
+  "reducedMotion": false,
+  "calm": false,
+  "agents": [
+    {
+      "id": "claude:1",
+      "source": "claude",
+      "project": "exemplo",
+      "cwd": "/tmp/exemplo",
+      "state": "waiting",
+      "detail": "Aguardando",
+      "since": 1798000000000,
+      "updated": 1798000001000,
+      "app": "com.example.terminal"
+    }
+  ],
+  "inbox": [
+    {
+      "id": "c1",
+      "title": "Exemplo",
+      "text": "Texto",
+      "level": "info",
+      "source": "teste",
+      "icon": "bell",
+      "created": 1798000000000,
+      "updated": 1798000001000,
+      "expires": 1798000002000,
+      "url": "https://example.com"
+    }
+  ],
+  "calendar": {
+    "access": "granted",
+    "events": [
+      {
+        "id": "e1",
+        "title": "Reunião",
+        "start": 1798000000000,
+        "end": 1798003600000,
+        "allDay": false,
+        "busy": true,
+        "calendar": "Exemplo",
+        "color": "#0a84ff",
+        "location": "Sala 1",
+        "meeting": "https://example.com/reuniao"
+      }
+    ]
+  },
+  "reminders": {
+    "access": "granted",
+    "items": [
+      {
+        "id": "r1",
+        "title": "Lembrete",
+        "due": 1798000000000,
+        "dueTime": true,
+        "priority": 1,
+        "list": "Exemplo",
+        "color": "#ff9f0a"
+      }
+    ]
+  },
+  "wallpaper": {
+    "id": "user:exemplo",
+    "name": "Exemplo",
+    "code": "return {}",
+    "css": ".a{}",
+    "options": {
+      "cor": "#ff9f0a",
+      "linhas": 3,
+      "animado": true
+    },
+    "error": "Linha 3: exemplo"
+  },
+  "accounts": {
+    "conta-1": "https://example.com"
+  },
+  "nowPlaying": {
+    "app": {
+      "name": "Música",
+      "bundleId": "com.example.music"
+    },
+    "title": "Faixa",
+    "artist": "Artista",
+    "album": "Álbum",
+    "kind": "music",
+    "playing": true,
+    "rate": 1,
+    "duration": 240,
+    "elapsed": 30.5,
+    "elapsedAt": 1798000000000,
+    "artwork": "data:image/jpeg;base64,AAAA",
+    "artworkWidth": 320,
+    "artworkHeight": 320
+  },
+  "iss": {
+    "name": "ISS (ZARYA)",
+    "line1": "1 25544U 98067A   26357.50000000  .00016717  00000-0  10270-3 0  9005",
+    "line2": "2 25544  51.6400 208.9163 0006317  69.9862  25.2906 15.49560000000001",
+    "fetched": "2026-12-23T12:00:00Z"
+  }
+}

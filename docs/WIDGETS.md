@@ -12,7 +12,7 @@ A tela é dividida numa grade de quadros quase quadrados (de 80 a 112 pt cada, p
 
 ## Começo rápido
 
-1. Em **Ajustes › Galeria de widgets**, clique em **Novo widget…**, escolha um modelo (Em branco é o mais simples) e dê um nome. Ou salve o arquivo direto na pasta dos widgets: `~/Library/Application Support/DeskWeb/widgets`. Também dá para usar **Importar** ou arrastar o arquivo para a Biblioteca.
+1. Em **Ajustes › Galeria de widgets**, clique em **Novo widget…**, escolha um modelo (Em branco é o mais simples) e dê um nome. Ou salve o arquivo direto na pasta dos widgets: `~/Library/Application Support/DeskWeb/widgets` no Mac, `%APPDATA%\app.deskweb.desktop\widgets` no Windows. Também dá para usar **Importar** ou arrastar o arquivo para a Biblioteca.
 2. Edite e salve. O DeskWeb recompila sozinho: o widget nas telas muda na hora, e um erro aparece na Biblioteca com a linha.
 3. Em **Widgets**, numa tela, use **Adicionar widget**: se o widget tiver opções, a tela de Opções abre na hora. Em **Editar posições** dá para arrastar e mudar o tamanho na própria tela e também abrir as opções (engrenagem), remover (×) e adicionar outro widget.
 4. Se o widget tiver opções, o botão **Opções…** aparece ao lado dele, em cada tela.
@@ -72,6 +72,7 @@ Contém um JSON com a configuração. O app lê este bloco para listar o widget,
 | `size.min` / `size.max` | Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão `[1, 1]` e `[12, 12]`. |
 | `options` | Objeto `{ "chave": { "type": ... } }` com os campos de Opções… (abaixo). |
 | `network` | `true` se o widget acessa a internet. Ao importar, o app avisa. Padrão `false`. |
+| `platform` | `"mac"` ou `"windows"` se o widget só funciona em um dos sistemas, por usar um dado ou app que não existe no outro. Padrão `"all"`: os dois. No sistema errado ele não aparece na galeria e, se já estiver numa tela, mostra um aviso no lugar. |
 | `author` | Quem fez o widget (até 60 caracteres). Aparece na Biblioteca e em Opções…. |
 | `github` | Usuário do GitHub de quem fez, como `"FernandoWahl"` (aceita `"@nome"` e o endereço do perfil). Vira um link para o perfil. |
 | `open` | O que um clique no widget abre, no modo interação (0.29): um link (`https:`, `mailto:`, `x-apple.systempreferences:...`) ou um app pelo id, como `"app:com.apple.ActivityMonitor"`. Cliques em links, botões e campos do próprio widget não contam. |

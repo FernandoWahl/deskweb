@@ -65,7 +65,13 @@ export interface WidgetManifest {
   /** O que abre ao clicar no widget (fora de um link dele): um link (`https:`, `x-apple.systempreferences:`...)
    *  ou um app pelo id (`app:com.apple.ActivityMonitor`). */
   open?: string
+  /** Só funciona neste sistema; sem valor, funciona nos dois. */
+  platform?: Platform
 }
+
+/** Sistemas em que o DeskWeb roda. */
+export type Platform = 'mac' | 'windows'
+const PLATFORMS: unknown[] = ['mac', 'windows', 'all']
 
 const OPEN_SCHEMES = ['http', 'https', 'mailto', 'tel', 'x-apple.systempreferences', 'ical', 'x-apple-reminderkit', 'message']
 const BUNDLE_ID = /^[A-Za-z0-9._-]{3,200}$/
@@ -252,6 +258,8 @@ export function parseManifest(source: string): WidgetManifest {
   const github = raw.github === undefined ? undefined : githubUser(text(raw.github, 'github'))
   const open = raw.open === undefined ? undefined : text(raw.open, 'open').trim() || undefined
   if (open && !validOpen(open)) fail('"open" precisa ser um link (https:, mailto:, x-apple.systempreferences:...) ou "app:<id do app>"')
+  if (raw.platform !== undefined && !PLATFORMS.includes(raw.platform)) fail('"platform" precisa ser "mac", "windows" ou "all"')
+  const platform = raw.platform === undefined || raw.platform === 'all' ? undefined : (raw.platform as Platform)
   return {
     name,
     description: text(raw.description, 'description', ''),
@@ -262,6 +270,7 @@ export function parseManifest(source: string): WidgetManifest {
     ...(author ? { author } : {}),
     ...(github ? { github } : {}),
     ...(open ? { open } : {}),
+    ...(platform ? { platform } : {}),
   }
 }
 

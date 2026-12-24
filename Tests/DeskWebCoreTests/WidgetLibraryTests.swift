@@ -55,6 +55,16 @@ final class WidgetLibraryTests: XCTestCase {
         XCTAssertFalse(widget.css.isEmpty)
     }
 
+    func testWidgetForWindowsOnlyShowsAWarning() throws {
+        let source = { (platform: String) in "<widget>{\"name\": \"x\", \"platform\": \"\(platform)\"}</widget>\n<template><p>oi</p></template>" }
+        _ = try write("so-windows.widget.vue", source("windows"))
+        _ = try write("so-mac.widget.vue", source("mac"))
+        let library = library()
+        library.reload()
+        XCTAssertNotNil(library.widget(id: "user:so-mac")?.compiled)
+        XCTAssertNotNil(library.widget(id: "user:so-windows")?.error)
+    }
+
     func testCompileErrorHasLine() throws {
         let source = "<widget>\n{ \"name\": \"X\" }\n</widget>\n<script setup>\nimport axios from 'axios'\n</script>\n<template><i/></template>"
         guard case .failure(let error) = try compiler().compile(source, filename: "x.widget.vue") else { return XCTFail("devia falhar") }

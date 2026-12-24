@@ -46,6 +46,7 @@ struct WidgetGuidePane: View {
                     ("size.min / size.max", "Menor e maior tamanho ao redimensionar, de 1 a 12. Padrão [1, 1] e [12, 12]."),
                     ("options", "Objeto { \"chave\": { \"type\": ... } }: os campos de Opções… (abaixo)."),
                     ("network", "true se o widget acessa a internet. Ao importar, o app avisa. Padrão false."),
+                    ("platform", "\"mac\" ou \"windows\" se o widget só funciona em um dos sistemas. Padrão \"all\": os dois."),
                     ("author", "Quem fez o widget (opcional). Aparece na Biblioteca e em Opções…."),
                     ("github", "Usuário do GitHub de quem fez, como \"FernandoWahl\" (opcional). Vira um link para o perfil."),
                 ])

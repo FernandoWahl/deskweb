@@ -1,0 +1,30 @@
+[package]
+name = "deskweb-core"
+version.workspace = true
+edition = "2024"
+description = "Núcleo do DeskWeb para Windows: ajustes, clima, métricas e contexto das páginas"
+license-file = "../LICENSE.md"
+publish = false
+
+[dependencies]
+aes-gcm = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform"] }
+pbkdf2 = "0.13"
+percent-encoding = "2"
+# Roda o compilador de widgets (web/src/compiler), que é o mesmo do Mac.
+rquickjs = { version = "0.15", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+sysinfo = { version = "0.40", default-features = false, features = ["disk", "network", "system"] }
+unicode-normalization = "0.1"
+# TLS do próprio sistema: respeita certificados instalados por empresas e VPN.
+ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+url = "2"
+zip = { version = "9", default-features = false }
+
+[dev-dependencies]
+# Os testes no Mac usam os fusos do sistema; no Windows, a base vai embutida.
+jiff = { version = "1", default-features = false, features = ["tzdb-zoneinfo"] }

@@ -1,7 +1,7 @@
 <widget>
 {
   "name": "Agenda",
-  "description": "Seus próximos eventos dos calendários do Mac (iCloud, Google, Exchange…)",
+  "description": "Seus próximos eventos, dos calendários que você já usa (iCloud, Google, Outlook…)",
   "icon": "calendar.day.timeline.left",
   "open": "app:com.apple.iCal",
   "size": { "default": [3, 3], "min": [2, 2], "max": [4, 6] },

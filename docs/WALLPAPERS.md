@@ -10,12 +10,15 @@ Um papel de parede do DeskWeb é um **componente Vue 3 em arquivo único** com e
 Os papéis de parede instalados ficam em:
 
 ```
-~/Library/Application Support/DeskWeb/wallpapers/
+~/Library/Application Support/DeskWeb/wallpapers/       (Mac)
+%APPDATA%\app.deskweb.desktop\papeis-de-parede\         (Windows)
 ```
+
+O formato do arquivo é o mesmo nos dois sistemas.
 
 Sempre que você cria ou edita um `.wallpaper.vue` nessa pasta, o DeskWeb recompila automaticamente e atualiza a tela ao vivo (sem precisar reiniciar o app).
 
-> Veja também os modelos prontos em [`web/wallpaper-templates/`](../web/wallpaper-templates/) e os 11 papéis de parede oficiais em [`wallpapers/`](../wallpapers/).
+> Veja também os modelos prontos em [`web/wallpaper-templates/`](../web/wallpaper-templates/) e os 12 papéis de parede oficiais em [`wallpapers/`](../wallpapers/).
 
 ---
 
@@ -97,7 +100,7 @@ const cpu = computed(() => Math.round(props.system?.cpu?.usage ?? 0))
 ### Tela de bloqueio (`lockScreen`)
 
 Com **Ajustes › Tela de bloqueio** ligado, o app abre o papel de parede numa janela escondida, tira uma foto
-parada e a põe como papel de parede do macOS (é o que a tela de bloqueio e a de login mostram). Só papéis de
+parada e a põe como papel de parede do macOS ou, no Windows, como imagem da tela de bloqueio (no Mac, é o que a tela de bloqueio e a de login mostram). Só papéis de
 parede com `lockScreen` entram; numa foto que fica minutos parada, relógio, segundos, CPU ou contagens erram,
 por isso relógios e painéis não declaram o campo.
 

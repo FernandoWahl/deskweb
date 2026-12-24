@@ -1,0 +1,464 @@
+[
+  {
+    "name": "nublado, sem previsão completa",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 3,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 3,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "choveu na hora anterior",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 1,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          0,
+          0,
+          1.2,
+          0
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 1,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": true,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "chuva de três horas atrás já não conta",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 1,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          2,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 1,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "a hora em curso não é antes",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 1,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          0,
+          0,
+          0,
+          3
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 1,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 3
+        }
+      ]
+    }
+  },
+  {
+    "name": "ainda chovendo não é chuva recente",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 61,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0.4
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          0,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 61,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 1
+        }
+      ]
+    }
+  },
+  {
+    "name": "neve não impede o arco-íris",
+    "response": {
+      "latitude": -23.5,
+      "longitude": -46.625,
+      "current": {
+        "time": "2026-12-11T14:15",
+        "interval": 900,
+        "temperature_2m": 23.4,
+        "apparent_temperature": 24.1,
+        "weather_code": 71,
+        "wind_speed_10m": 12.0,
+        "wind_gusts_10m": 31.5,
+        "is_day": 1,
+        "precipitation": 0
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T11:00",
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00"
+        ],
+        "precipitation": [
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "apparent": 24.1,
+      "code": 71,
+      "windSpeed": 12,
+      "windGusts": 31.5,
+      "isDay": true,
+      "rainRecently": true,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "precipitation": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "previsão completa, com falhas nas listas",
+    "response": {
+      "current": {
+        "time": "2026-12-11T14:15",
+        "temperature_2m": 23.4,
+        "weather_code": 3,
+        "is_day": 0,
+        "precipitation": 0,
+        "wind_speed_10m": 10
+      },
+      "hourly": {
+        "time": [
+          "2026-12-11T12:00",
+          "2026-12-11T13:00",
+          "2026-12-11T14:00",
+          "2026-12-11T15:00"
+        ],
+        "temperature_2m": [
+          22,
+          23,
+          23.4,
+          24.5
+        ],
+        "apparent_temperature": [
+          22,
+          23,
+          24,
+          25
+        ],
+        "weather_code": [
+          3,
+          3,
+          3,
+          61
+        ],
+        "precipitation_probability": [
+          0,
+          0,
+          10,
+          70
+        ],
+        "precipitation": [
+          0,
+          0,
+          0,
+          1.2
+        ],
+        "wind_speed_10m": [
+          10,
+          11,
+          12,
+          null
+        ],
+        "is_day": [
+          1,
+          1,
+          1,
+          0
+        ]
+      },
+      "daily": {
+        "time": [
+          "2026-12-11",
+          "2026-12-12"
+        ],
+        "weather_code": [
+          61,
+          0
+        ],
+        "temperature_2m_max": [
+          26,
+          29
+        ],
+        "temperature_2m_min": [
+          18
+        ],
+        "precipitation_probability_max": [
+          70,
+          5
+        ],
+        "precipitation_sum": [
+          4.1,
+          0
+        ],
+        "sunrise": [
+          "2026-12-11T05:12",
+          "2026-12-12T05:12"
+        ],
+        "sunset": [
+          "2026-12-11T18:40",
+          "2026-12-12T18:41"
+        ]
+      }
+    },
+    "expected": {
+      "temperature": 23.4,
+      "code": 3,
+      "windSpeed": 10,
+      "windGusts": 10,
+      "isDay": false,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15",
+      "hourly": [
+        {
+          "time": "2026-12-11T14:00",
+          "temperature": 23.4,
+          "apparent": 24,
+          "code": 3,
+          "precipitationProbability": 10,
+          "precipitation": 0,
+          "windSpeed": 12,
+          "isDay": true
+        },
+        {
+          "time": "2026-12-11T15:00",
+          "temperature": 24.5,
+          "apparent": 25,
+          "code": 61,
+          "precipitationProbability": 70,
+          "precipitation": 1.2,
+          "isDay": false
+        }
+      ],
+      "daily": [
+        {
+          "date": "2026-12-11",
+          "code": 61,
+          "max": 26,
+          "min": 18,
+          "precipitationProbability": 70,
+          "precipitation": 4.1,
+          "sunrise": "2026-12-11T05:12",
+          "sunset": "2026-12-11T18:40"
+        },
+        {
+          "date": "2026-12-12",
+          "code": 0,
+          "max": 29,
+          "precipitationProbability": 5,
+          "precipitation": 0,
+          "sunrise": "2026-12-12T05:12",
+          "sunset": "2026-12-12T18:41"
+        }
+      ]
+    }
+  },
+  {
+    "name": "só o obrigatório",
+    "response": {
+      "current": {
+        "time": "2026-12-11T14:15",
+        "temperature_2m": -2,
+        "weather_code": 71
+      }
+    },
+    "expected": {
+      "temperature": -2,
+      "code": 71,
+      "windSpeed": 0,
+      "windGusts": 0,
+      "isDay": true,
+      "rainRecently": false,
+      "updatedAt": "2026-12-11T14:15"
+    }
+  },
+  {
+    "name": "erro da API",
+    "response": {
+      "error": true,
+      "reason": "x"
+    },
+    "expected": null
+  }
+]

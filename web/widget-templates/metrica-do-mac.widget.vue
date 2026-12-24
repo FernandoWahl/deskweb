@@ -1,6 +1,6 @@
 <widget>
 {
-  "name": "Métrica do Mac",
+  "name": "Métrica do computador",
   "description": "Um número do Monitoramento, com barra",
   "icon": "gauge.with.dots.needle.33percent",
   "size": { "default": [2, 1], "min": [1, 1], "max": [4, 2] },

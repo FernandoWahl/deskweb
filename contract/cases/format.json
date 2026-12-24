@@ -1,0 +1,487 @@
+[
+  {
+    "name": "igual ao sistema em português",
+    "settings": {},
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-BR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "igual ao sistema em inglês",
+    "settings": {},
+    "system": {
+      "languages": [
+        "en-US"
+      ],
+      "region": "US",
+      "uses24Hour": false
+    },
+    "expected": {
+      "locale": "en-US",
+      "language": "en",
+      "hourCycle": "h12",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "segundo idioma da lista, região do sistema",
+    "settings": {},
+    "system": {
+      "languages": [
+        "de-DE",
+        "es-ES"
+      ],
+      "region": "DE",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "es-DE",
+      "language": "es",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "idioma que não temos vira inglês",
+    "settings": {},
+    "system": {
+      "languages": [
+        "fr-FR"
+      ],
+      "region": "FR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "en-FR",
+      "language": "en",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "idioma escolhido usa a região dele",
+    "settings": {
+      "language": "es"
+    },
+    "system": {
+      "languages": [
+        "en-US"
+      ],
+      "region": "US",
+      "uses24Hour": false
+    },
+    "expected": {
+      "locale": "es-ES",
+      "language": "es",
+      "hourCycle": "h12",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "idioma que não está instalado segue o sistema",
+    "settings": {
+      "language": "xx"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-BR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "tudo escolhido",
+    "settings": {
+      "language": "en",
+      "region": "gb",
+      "date": "iso",
+      "hour": "h12",
+      "temperature": "fahrenheit",
+      "firstWeekday": 7
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "en-GB",
+      "language": "en",
+      "hourCycle": "h12",
+      "temperatureUnit": "fahrenheit",
+      "windUnit": "mph",
+      "dateStyle": "iso",
+      "firstWeekday": 7
+    }
+  },
+  {
+    "name": "valores inválidos voltam ao padrão",
+    "settings": {
+      "language": "Português",
+      "region": "BRA",
+      "date": "x",
+      "hour": 25,
+      "temperature": "kelvin",
+      "firstWeekday": 9
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-BR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "sem região no sistema",
+    "settings": {},
+    "system": {
+      "languages": [
+        "es-MX"
+      ],
+      "region": null,
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "es-ES",
+      "language": "es",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em BR",
+    "settings": {
+      "region": "BR"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-BR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "primeiro dia da semana em PT",
+    "settings": {
+      "region": "PT"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-PT",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "primeiro dia da semana em US",
+    "settings": {
+      "region": "US"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-US",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "primeiro dia da semana em GB",
+    "settings": {
+      "region": "GB"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-GB",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em CA",
+    "settings": {
+      "region": "CA"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-CA",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "primeiro dia da semana em AU",
+    "settings": {
+      "region": "AU"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-AU",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em IE",
+    "settings": {
+      "region": "IE"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-IE",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em ES",
+    "settings": {
+      "region": "ES"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-ES",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em MX",
+    "settings": {
+      "region": "MX"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-MX",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 1
+    }
+  },
+  {
+    "name": "primeiro dia da semana em AR",
+    "settings": {
+      "region": "AR"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-AR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em DE",
+    "settings": {
+      "region": "DE"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-DE",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em FR",
+    "settings": {
+      "region": "FR"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-FR",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  },
+  {
+    "name": "primeiro dia da semana em IT",
+    "settings": {
+      "region": "IT"
+    },
+    "system": {
+      "languages": [
+        "pt-BR"
+      ],
+      "region": "BR",
+      "uses24Hour": true
+    },
+    "expected": {
+      "locale": "pt-IT",
+      "language": "pt",
+      "hourCycle": "h23",
+      "temperatureUnit": "celsius",
+      "windUnit": "kmh",
+      "dateStyle": "auto",
+      "firstWeekday": 2
+    }
+  }
+]

@@ -22,11 +22,13 @@ for path in glob.glob(f"{out}/*.stringsdata"):
 # Papéis de parede da galeria usam o mesmo t() (de 'deskweb/format').
 page_files = [p for p in glob.glob(f"{root}/web/src/**/*.*", recursive=True) if re.search(r"\.(ts|vue)$", p) and ".test." not in p]
 page_files += glob.glob(f"{root}/wallpapers/*.wallpaper.vue")
+# Partes do app do Windows com textos próprios; os testes de desktop/src/texts.rs cobram as traduções delas.
+windows_files = glob.glob(f"{root}/desktop/src/*.rs") + glob.glob(f"{root}/core/src/*.rs") + [f"{root}/desktop/scripts/prepare-ui.mjs"]
 for path in page_files:
     keys.update(m.group(1).replace("\\'", "'") for m in re.finditer(r"\bt\('((?:[^'\\]|\\.)+)'", open(path).read()))
 keys.discard("")
 # Textos das páginas guardados em variáveis (t(rotulo)): contam como usados se aparecem entre aspas no código web.
-web_source = "\n".join(open(p).read() for p in page_files)
+web_source = "\n".join(open(p).read() for p in page_files + windows_files)
 in_web = lambda key: f"'{key}'" in web_source or f'"{key}"' in web_source
 marks = lambda text: sorted(re.findall(r"%(?:\d+\$)?(?:lld|ld|d|@|f|\.\d+f)|\{\w+\}", text))
 failed = False

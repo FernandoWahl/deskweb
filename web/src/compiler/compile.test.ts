@@ -205,3 +205,15 @@ describe('"open" do manifesto', () => {
     }
   })
 })
+
+describe('"platform" do manifesto', () => {
+  const platformOf = (value?: string) => parseManifest(JSON.stringify({ name: 'x', platform: value })).platform
+
+  it('guarda só a restrição a um sistema', () => {
+    expect(platformOf('mac')).toBe('mac')
+    expect(platformOf('windows')).toBe('windows')
+    expect(platformOf('all')).toBeUndefined()
+    expect(platformOf()).toBeUndefined()
+    expect(() => platformOf('linux')).toThrow('"platform" precisa ser')
+  })
+})

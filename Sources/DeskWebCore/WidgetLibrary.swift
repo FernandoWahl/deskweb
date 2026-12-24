@@ -96,6 +96,11 @@ public struct WidgetOptionSpec: Codable, Equatable, Identifiable {
     }
 }
 
+/// Campo `platform` do manifesto e do índice da galeria.
+public enum WidgetPlatform {
+    public static func runsHere(_ platform: String?) -> Bool { platform.map { ["mac", "all"].contains($0) } ?? true }
+}
+
 /// Configuração já validada pelo compilador (opções em lista, na ordem do arquivo).
 public struct WidgetManifest: Codable, Equatable {
     public struct Sizes: Codable, Equatable {
@@ -118,6 +123,8 @@ public struct WidgetManifest: Codable, Equatable {
     public var github: String?
     /// O que abre ao clicar no widget: um link ou `app:<id do app>` (opcional).
     public var open: String?
+    /// Só funciona neste sistema ("mac" ou "windows"); nil = funciona nos dois.
+    public var platform: String?
 
     /// Perfil do autor no GitHub, só com um usuário válido.
     public var authorURL: URL? { GitHubProfile.url(from: github) }
@@ -436,7 +443,7 @@ public final class WidgetLibrary {
         let result: Result<CompiledWidget, WidgetCompileError>
         do {
             let source = try String(contentsOf: url, encoding: .utf8)
-            result = try loadedCompiler().compile(source, filename: url.lastPathComponent)
+            result = try loadedCompiler().compile(source, filename: url.lastPathComponent).flatMap(Self.runningHere)
         } catch let error as WidgetCompileError {
             result = .failure(error)
         } catch {
@@ -444,6 +451,14 @@ public final class WidgetLibrary {
         }
         cache[url] = (current, result)
         return result
+    }
+
+    /// Um widget feito só para o Windows fica com o aviso no lugar, em vez de mostrar dados que não existem aqui.
+    private static func runningHere(_ widget: CompiledWidget) -> Result<CompiledWidget, WidgetCompileError> {
+        guard WidgetPlatform.runsHere(widget.manifest.platform) else {
+            return .failure(WidgetCompileError(message: String(localized: "Este widget só funciona no Windows", bundle: .ui)))
+        }
+        return .success(widget)
     }
 
     private func loadedCompiler() throws -> WidgetCompiler {

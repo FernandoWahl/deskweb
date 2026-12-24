@@ -31,6 +31,21 @@ final class BackupTests: XCTestCase {
         try BackupFile.encode(sample(), password: password, iterations: 1000)
     }
 
+    /// O mesmo arquivo nos dois sistemas: o do Windows vem de core/src/backup.rs, e o do Mac é aberto por ele.
+    func testOpensTheFileMadeOnWindows() throws {
+        let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../contract/fixtures")
+        if ProcessInfo.processInfo.environment["DESKWEB_REFAZER_EXEMPLOS"] != nil {
+            try encrypted().write(to: fixtures.appendingPathComponent("mac.deskwebbackup"))
+        }
+        let data = try Data(contentsOf: fixtures.appendingPathComponent("windows.deskwebbackup"))
+        let backup = try BackupFile.decode(data, password: "senha comprida")
+        XCTAssertEqual(backup.sections, BackupSection.allCases)
+        XCTAssertEqual(backup.profiles?.active, "casa")
+        XCTAssertEqual(backup.profiles?.profiles[1].urls["A"], "https://a.test")
+        XCTAssertEqual(backup.settings?.agents.token, "")
+        XCTAssertEqual(backup.accounts?.first?.key, "chave-ficticia")
+    }
+
     // MARK: ZIP
 
     func testZipRoundTripAndCRC() throws {

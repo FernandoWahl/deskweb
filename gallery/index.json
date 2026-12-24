@@ -6,7 +6,7 @@
       "name": "CPU",
       "description": "Uso da CPU agora e o gráfico do último minuto",
       "category": "mac",
-      "version": "1.1",
+      "version": "1.2",
       "file": "cpu.widget.vue",
       "icon": "cpu",
       "size": [
@@ -20,23 +20,23 @@
         "en": {
           "name": "CPU",
           "description": "Current CPU usage and a chart of the last minute",
-          "changes": "In interaction mode, clicking the widget opens Activity Monitor."
+          "changes": "On Windows, shows only what the system reports."
         },
         "es": {
           "name": "CPU",
           "description": "Uso de CPU actual y el gráfico del último minuto",
-          "changes": "En el modo interacción, un clic en el widget abre el Monitor de Actividad."
+          "changes": "En Windows, muestra solo lo que informa el sistema."
         }
       },
       "preview": "previews/cpu.png",
-      "changes": "No modo interação, um clique no widget abre o Monitor de Atividade."
+      "changes": "No Windows, mostra só o que o sistema informa."
     },
     {
       "id": "memoria",
       "name": "Memória",
       "description": "Uso de memória, pressão e como ela está dividida",
       "category": "mac",
-      "version": "1.2",
+      "version": "1.3",
       "file": "memoria.widget.vue",
       "icon": "memorychip",
       "size": [
@@ -51,15 +51,15 @@
         "en": {
           "name": "Memory",
           "description": "Memory usage, pressure and how it is split",
-          "changes": "In interaction mode, clicking the widget opens Activity Monitor."
+          "changes": "On Windows, shows only what the system reports."
         },
         "es": {
           "name": "Memoria",
           "description": "Uso de memoria, presión y cómo se reparte",
-          "changes": "En el modo interacción, un clic en el widget abre el Monitor de Actividad."
+          "changes": "En Windows, muestra solo lo que informa el sistema."
         }
       },
-      "changes": "No modo interação, um clique no widget abre o Monitor de Atividade."
+      "changes": "No Windows, mostra só o que o sistema informa."
     },
     {
       "id": "rede",
@@ -126,7 +126,7 @@
       "name": "Bateria",
       "description": "Carga, tempo restante e se está na tomada",
       "category": "mac",
-      "version": "1.2",
+      "version": "1.3",
       "file": "bateria.widget.vue",
       "icon": "battery.75percent",
       "size": [
@@ -141,22 +141,22 @@
         "en": {
           "name": "Battery",
           "description": "Charge, time remaining and whether it is plugged in",
-          "changes": "In interaction mode, clicking the widget opens Battery settings."
+          "changes": "Wording that fits both Mac and Windows."
         },
         "es": {
           "name": "Batería",
           "description": "Carga, tiempo restante y si está enchufada",
-          "changes": "En el modo interacción, un clic en el widget abre los ajustes de Batería."
+          "changes": "Textos que valen para Mac y Windows."
         }
       },
-      "changes": "No modo interação, um clique no widget abre os ajustes de Bateria."
+      "changes": "Textos que valem para Mac e Windows."
     },
     {
       "id": "resumo-do-mac",
-      "name": "Resumo do Mac",
+      "name": "Resumo do computador",
       "description": "CPU, memória, bateria e armazenamento em gráficos circulares",
       "category": "mac",
-      "version": "1.1",
+      "version": "1.2",
       "file": "resumo-do-mac.widget.vue",
       "icon": "circle.grid.2x2",
       "size": [
@@ -168,18 +168,18 @@
       "github": "FernandoWahl",
       "localized": {
         "en": {
-          "name": "Mac Summary",
+          "name": "Computer Summary",
           "description": "CPU, memory, battery and storage in ring charts",
-          "changes": "In interaction mode, clicking each gauge opens its app: CPU and memory in Activity Monitor, battery in Battery settings, disk in Disk Utility."
+          "changes": "On Windows, shows only what the system reports."
         },
         "es": {
-          "name": "Resumen del Mac",
+          "name": "Resumen del equipo",
           "description": "CPU, memoria, batería y almacenamiento en gráficos circulares",
-          "changes": "En el modo interacción, un clic en cada indicador abre su app: CPU y memoria en el Monitor de Actividad, batería en los Ajustes de Batería, disco en la Utilidad de Discos."
+          "changes": "En Windows, muestra solo lo que informa el sistema."
         }
       },
       "preview": "previews/resumo-do-mac.png",
-      "changes": "No modo interação, um clique em cada mostrador abre o app dele: CPU e memória no Monitor de Atividade, bateria nos Ajustes de Bateria, disco no Utilitário de Disco."
+      "changes": "No Windows, mostra só o que o sistema informa."
     },
     {
       "id": "app-em-foco",
@@ -254,6 +254,7 @@
         1
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {
@@ -334,9 +335,9 @@
     {
       "id": "trafego",
       "name": "Tráfego da sessão",
-      "description": "Total baixado e enviado desde que o Mac ligou, com VPN e IP local",
+      "description": "Total baixado e enviado desde que o computador ligou, com VPN e IP local",
       "category": "mac",
-      "version": "1.1",
+      "version": "1.2",
       "file": "trafego.widget.vue",
       "icon": "arrow.up.arrow.down.circle",
       "size": [
@@ -349,24 +350,24 @@
       "localized": {
         "en": {
           "name": "Session traffic",
-          "description": "Total downloaded and uploaded since the Mac started, with VPN and local IP",
-          "changes": "In interaction mode, clicking the widget opens Activity Monitor."
+          "description": "Total downloaded and uploaded since the computer started, with VPN and local IP",
+          "changes": "Wording that fits both Mac and Windows."
         },
         "es": {
           "name": "Tráfico de la sesión",
-          "description": "Total descargado y enviado desde que el Mac se encendió, con VPN e IP local",
-          "changes": "En el modo interacción, un clic en el widget abre el Monitor de Actividad."
+          "description": "Total descargado y enviado desde que el equipo se encendió, con VPN e IP local",
+          "changes": "Textos que valen para Mac y Windows."
         }
       },
       "preview": "previews/trafego.png",
-      "changes": "No modo interação, um clique no widget abre o Monitor de Atividade."
+      "changes": "Textos que valem para Mac e Windows."
     },
     {
       "id": "sobre-este-mac",
-      "name": "Sobre este Mac",
-      "description": "Nome, chip, versão do macOS, modelo e há quanto tempo o Mac está ligado",
+      "name": "Sobre este computador",
+      "description": "Nome, chip, versão do sistema, modelo e há quanto tempo está ligado",
       "category": "mac",
-      "version": "1.1",
+      "version": "1.2",
       "file": "sobre-este-mac.widget.vue",
       "icon": "laptopcomputer",
       "size": [
@@ -378,18 +379,18 @@
       "github": "FernandoWahl",
       "localized": {
         "en": {
-          "name": "About this Mac",
-          "description": "Name, chip, macOS version, model and how long the Mac has been on",
-          "changes": "In interaction mode, clicking the widget opens System Information."
+          "name": "About this computer",
+          "description": "Name, chip, system version, model and how long it has been on",
+          "changes": "Wording that fits both Mac and Windows."
         },
         "es": {
-          "name": "Acerca de este Mac",
-          "description": "Nombre, chip, versión de macOS, modelo y cuánto tiempo lleva encendido el Mac",
-          "changes": "En el modo interacción, un clic en el widget abre la Información del Sistema."
+          "name": "Acerca de este equipo",
+          "description": "Nombre, chip, versión del sistema, modelo y cuánto tiempo lleva encendido",
+          "changes": "Textos que valen para Mac y Windows."
         }
       },
       "preview": "previews/sobre-este-mac.png",
-      "changes": "No modo interação, um clique no widget abre as Informações do Sistema."
+      "changes": "Textos que valem para Mac e Windows."
     },
     {
       "id": "som",
@@ -434,6 +435,7 @@
         1
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {
@@ -691,7 +693,7 @@
     {
       "id": "agenda",
       "name": "Agenda",
-      "description": "Seus próximos eventos dos calendários do Mac (iCloud, Google, Exchange…)",
+      "description": "Seus próximos eventos, dos calendários que você já usa (iCloud, Google, Outlook…)",
       "category": "time",
       "version": "1.1",
       "file": "agenda.widget.vue",
@@ -706,12 +708,12 @@
       "localized": {
         "en": {
           "name": "Agenda",
-          "description": "Your upcoming events from the Mac calendars (iCloud, Google, Exchange…)",
+          "description": "Your upcoming events, from the calendars you already use (iCloud, Google, Outlook…)",
           "changes": "Join button on meetings with a link (Meet, Zoom, Teams, Webex) and, in interaction mode, clicking the widget opens Calendar."
         },
         "es": {
           "name": "Agenda",
-          "description": "Tus próximos eventos de los calendarios del Mac (iCloud, Google, Exchange…)",
+          "description": "Tus próximos eventos, de los calendarios que ya usas (iCloud, Google, Outlook…)",
           "changes": "Botón Entrar en las reuniones con enlace (Meet, Zoom, Teams, Webex) y, en el modo interacción, un clic en el widget abre Calendario."
         }
       },
@@ -839,6 +841,7 @@
         3
       ],
       "network": false,
+      "platform": "mac",
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
       "localized": {
@@ -1279,9 +1282,9 @@
     {
       "id": "tocando-agora",
       "name": "Tocando agora",
-      "description": "Música ou vídeo tocando no Mac, com capa, tempo e controles",
+      "description": "Música ou vídeo tocando no computador, com capa, tempo e controles",
       "category": "mac",
-      "version": "1.0",
+      "version": "1.1",
       "file": "tocando-agora.widget.vue",
       "icon": "play.circle",
       "size": [
@@ -1294,14 +1297,17 @@
       "localized": {
         "en": {
           "name": "Now Playing",
-          "description": "Music or video playing on the Mac, with artwork, time and controls"
+          "description": "Music or video playing on the computer, with artwork, time and controls",
+          "changes": "Wording that fits both Mac and Windows."
         },
         "es": {
           "name": "Reproduciendo",
-          "description": "Música o video que suena en el Mac, con portada, tiempo y controles"
+          "description": "Música o video que suena en el equipo, con portada, tiempo y controles",
+          "changes": "Textos que valen para Mac y Windows."
         }
       },
-      "preview": "previews/tocando-agora.png"
+      "preview": "previews/tocando-agora.png",
+      "changes": "Textos que valem para Mac e Windows."
     },
     {
       "id": "capa",

@@ -1,7 +1,7 @@
 <widget>
 {
-  "name": "Sobre este Mac",
-  "description": "Nome, chip, versão do macOS, modelo e há quanto tempo o Mac está ligado",
+  "name": "Sobre este computador",
+  "description": "Nome, chip, versão do sistema, modelo e há quanto tempo está ligado",
   "icon": "laptopcomputer",
   "open": "app:com.apple.SystemProfiler",
   "size": { "default": [2, 1], "min": [2, 1], "max": [3, 2] },
@@ -18,6 +18,9 @@ import { computed } from 'vue'
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
 const mac = computed(() => props.system && props.system.system)
+
+/** No Windows a versão já vem com o nome. */
+const sistema = computed(() => (/^\d/.test(mac.value.osVersion) ? `macOS ${mac.value.osVersion}` : mac.value.osVersion))
 
 function duracao(segundos) {
   const min = Math.floor((segundos || 0) / 60)
@@ -46,7 +49,7 @@ const ligadoDesde = computed(() => {
         </svg>
         <div class="nome">
           <b>{{ mac.hostname }}</b>
-          <small>{{ mac.chip }} · macOS {{ mac.osVersion }}</small>
+          <small>{{ mac.chip }} · {{ sistema }}</small>
         </div>
       </div>
       <ul>

@@ -1,14 +1,14 @@
 # SonarQube Cloud: análise do código (Swift, TypeScript e Vue) com cobertura dos testes.
-# Roda em push na main e em pull request. Precisa do segredo SONAR_TOKEN no repositório e da
+# Chamado pelo ci.yml, antes de todo o resto; falha se o quality gate reprovar. Precisa do segredo SONAR_TOKEN no repositório e da
 # análise automática desligada no projeto do SonarQube Cloud (as duas não podem rodar juntas).
 # Configuração da análise: sonar-project.properties. Cobertura: scripts/coverage-sonar.sh.
 name: Sonar
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened]
+  workflow_call:
+    secrets:
+      SONAR_TOKEN: # vazio em pull request de fork
+        required: false
 
 permissions:
   contents: read
@@ -42,5 +42,7 @@ jobs:
         # Pull requests de forks não recebem o segredo; a análise roda só no repositório.
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         uses: SonarSource/sonarqube-scan-action@v8
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

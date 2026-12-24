@@ -1,0 +1,104 @@
+{
+  "platform": "windows",
+  "screen": {
+    "id": "monitor-1",
+    "name": "Tela de exemplo",
+    "index": 1
+  },
+  "space": {
+    "index": 2,
+    "id": 42,
+    "count": 3,
+    "fullscreen": false
+  },
+  "interactive": false,
+  "settings": {
+    "opacity": 1,
+    "widgetOpacity": 0.9,
+    "clock": true,
+    "seconds": false,
+    "date": true,
+    "context": false,
+    "template": "sky",
+    "city": "São Paulo",
+    "latitude": -23.55,
+    "longitude": -46.63,
+    "info": true,
+    "infoBottom": 24,
+    "skyContext": false,
+    "skyClock": true,
+    "skyDate": true,
+    "skyPlace": true,
+    "landscape": "mountains",
+    "sunPath": true,
+    "weather": true,
+    "weatherEffects": true,
+    "weatherInfo": true,
+    "panelGroups": [
+      "cpu",
+      "memory"
+    ],
+    "panelLayout": "grid",
+    "panelClock": true,
+    "panelCharts": true,
+    "panelAlerts": true
+  },
+  "format": {
+    "locale": "pt-BR",
+    "language": "pt",
+    "hourCycle": "h23",
+    "temperatureUnit": "celsius",
+    "windUnit": "kmh",
+    "dateStyle": "auto",
+    "firstWeekday": 1
+  },
+  "reducedMotion": false,
+  "calm": false,
+  "agents": [],
+  "inbox": [],
+  "weather": {
+    "temperature": 21.5,
+    "apparent": 22.1,
+    "code": 61,
+    "windSpeed": 12.4,
+    "windGusts": 28.1,
+    "isDay": true,
+    "rainRecently": true,
+    "updatedAt": "2026-12-23T15:00:00Z",
+    "hourly": [
+      {
+        "time": "2026-12-23T12:00",
+        "temperature": 21.5,
+        "apparent": 22.1,
+        "code": 61,
+        "precipitationProbability": 80,
+        "precipitation": 1.2,
+        "windSpeed": 12.4,
+        "isDay": true
+      }
+    ],
+    "daily": [
+      {
+        "date": "2026-12-23",
+        "code": 61,
+        "max": 26.3,
+        "min": 18.2,
+        "precipitationProbability": 85,
+        "precipitation": 9.4,
+        "sunrise": "2026-12-23T05:17",
+        "sunset": "2026-12-23T18:52"
+      }
+    ]
+  },
+  "widgets": null,
+  "calendar": null,
+  "reminders": null,
+  "wallpaper": null,
+  "nowPlaying": null,
+  "iss": {
+    "name": "ISS (ZARYA)",
+    "line1": "1 25544U 98067A   26357.50000000  .00016717  00000-0  10270-3 0  9005",
+    "line2": "2 25544  51.6400 208.9163 0006317  69.9862  25.2906 15.49560000000001",
+    "fetched": "2026-12-23T12:00:00Z"
+  }
+}

@@ -67,6 +67,8 @@ public struct DeskContext: Codable, Equatable {
 
     public static let queryPrefix = "deskweb_"
 
+    /// Sistema em que o app roda: `macos` ou `windows` (contract/README.md).
+    public var platform: String
     public var screen: Screen
     public var space: Space?
     public var interactive: Bool
@@ -106,7 +108,8 @@ public struct DeskContext: Codable, Equatable {
                 reducedMotion: Bool = false, calm: Bool = false, agents: [AgentSession]? = nil, inbox: [InboxCard]? = nil,
                 calendar: CalendarFeed? = nil, reminders: RemindersFeed? = nil,
                 wallpaper: WallpaperPageDefinition? = nil, accounts: [String: String]? = nil,
-                nowPlaying: NowPlaying? = nil, iss: OrbitElements? = nil) {
+                nowPlaying: NowPlaying? = nil, iss: OrbitElements? = nil, platform: String = "macos") {
+        self.platform = platform
         self.screen = screen
         self.space = space
         self.interactive = interactive

@@ -1,5 +1,7 @@
 # Desenvolvimento
 
+> Esta página trata do app do Mac e do lançamento dos dois. O app do Windows está em [desktop/README.md](../desktop/README.md), e as decisões dele em [MULTIPLATAFORMA.md](MULTIPLATAFORMA.md).
+
 Como o DeskWeb funciona por dentro, como gerar o app e como lançar uma versão. Visão geral no [README](../README.md).
 
 ## Como funciona
@@ -39,7 +41,7 @@ open build/DeskWeb.app
 Sair: menu do ícone → "Sair do DeskWeb" (ou `pkill -x DeskWeb`).
 
 ### Qualidade (SonarQube Cloud)
-A cada push na `main` e em pull request, o workflow `.github/workflows/sonar.yml` roda os testes com cobertura e manda a análise para o [SonarQube Cloud](https://sonarcloud.io) (organização e projeto em `sonar-project.properties`). Para ver a cobertura localmente:
+A cada push na `main` e em pull request, o CI (`.github/workflows/ci.yml`) chama primeiro o `.github/workflows/sonar.yml`. Se ele falhar ou o quality gate reprovar, os outros testes não começam. Ele roda os testes com cobertura e manda a análise para o [SonarQube Cloud](https://sonarcloud.io) (organização e projeto em `sonar-project.properties`). Para ver a cobertura localmente:
 ```zsh
 ./scripts/coverage-sonar.sh   # coverage/swift.xml (núcleo Swift) e coverage/web.info (páginas)
 open web/coverage/lcov-report/index.html
@@ -47,9 +49,9 @@ open web/coverage/lcov-report/index.html
 A cobertura conta o núcleo (`DeskWebCore`) e as páginas; as telas do app (`Sources/DeskWeb`), o Lab e os scripts ficam de fora. O token fica só no segredo `SONAR_TOKEN` do repositório.
 
 ### Lançar uma versão
-1. Suba `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data).
-2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64) e `dist/DeskWeb-<versão>.dmg` com o `.sha256`.
-3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG anexado. O repositório vem de `DeskWebRepository` no `Info.plist`.
+1. Suba a versão do Mac e do Windows para o mesmo número: `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data) e `version` em `Cargo.toml`; depois, `cargo check` para atualizar o `Cargo.lock`.
+2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64), `dist/DeskWeb-<versão>.dmg` e `dist/DeskWeb-<versão>-setup.exe` (Windows), cada um com o `.sha256`.
+3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG e o instalador do Windows anexados. O repositório vem de `DeskWebRepository` no `Info.plist`.
 
 Assinatura: o build assina com o certificado autoassinado "DeskWeb Self-Signed" do Keychain (outro nome em `DESKWEB_SIGN_IDENTITY`; `-` força ad-hoc). Com o mesmo certificado, o macOS mantém as permissões (Localização, Calendários, Lembretes) entre versões; sem ele, o build sai ad-hoc e cada versão pede tudo de novo. O certificado vale até 2036. Guarde o backup (`.p12`): perder ou trocar o certificado faz todo mundo conceder as permissões mais uma vez.
 

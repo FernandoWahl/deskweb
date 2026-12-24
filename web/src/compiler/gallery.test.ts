@@ -11,7 +11,7 @@ import { defaultOptions } from './manifest'
 
 const GALLERY = join(__dirname, '../../../gallery')
 const index = JSON.parse(readFileSync(join(GALLERY, 'index.json'), 'utf8')) as {
-  widgets: { id: string; name: string; description: string; category: string; version: string; file: string; icon: string; size: number[]; network: boolean }[]
+  widgets: { id: string; name: string; description: string; category: string; version: string; file: string; icon: string; size: number[]; network: boolean; platform?: string }[]
 }
 const files = readdirSync(GALLERY).filter((f) => f.endsWith('.widget.vue'))
 
@@ -20,6 +20,9 @@ function compile(file: string): CompiledWidget {
   if (!result.ok) throw new Error(`${file} não compilou: ${result.message} (linha ${result.line})`)
   return result
 }
+
+const fixture = (name: string) => JSON.parse(readFileSync(join(__dirname, '../../../contract/fixtures', name), 'utf8'))
+const windows = { system: fixture('system-windows.json'), context: fixture('context-windows.json') }
 
 const GB = 1024 ** 3
 const system = {
@@ -60,12 +63,17 @@ describe('galeria', () => {
     expect(widget.manifest.icon).toBe(entry.icon)
     expect([widget.manifest.size.default.w, widget.manifest.size.default.h]).toEqual(entry.size)
     expect(widget.manifest.network).toBe(entry.network)
+    expect(widget.manifest.platform).toBe(entry.platform)
     const component = new Function('Vue', widget.code)(Vue)
     for (const { w: cols, h: rows } of [widget.manifest.size.min, widget.manifest.size.default, widget.manifest.size.max]) {
       for (const data of [{ system, context }, { system: {}, context: null }]) {
         const props = { size: { cols, rows, width: cols * 120, height: rows * 120 }, options: defaultOptions(widget.manifest), format: createFormatter(DEFAULT_FORMAT), ...data }
         const html = await renderToString(Vue.createSSRApp({ render: () => Vue.h(component, props) }))
         expect(html).toContain('class="card')
+      }
+      if (widget.manifest.platform !== 'mac') {
+        const props = { size: { cols, rows, width: cols * 120, height: rows * 120 }, options: defaultOptions(widget.manifest), format: createFormatter(DEFAULT_FORMAT), ...windows }
+        expect(await renderToString(Vue.createSSRApp({ render: () => Vue.h(component, props) }))).not.toMatch(/NaN|undefined|\bMac\b|macOS/)
       }
     }
   })

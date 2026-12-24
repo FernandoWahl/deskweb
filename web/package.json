@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "vue-tsc --noEmit",
+    "build:settings": "vite build --config vite.settings.config.ts",
     "build:compiler": "vite build --config vite.compiler.config.ts",
     "coverage": "vitest run --coverage"
   },

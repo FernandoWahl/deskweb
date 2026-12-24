@@ -4,7 +4,7 @@
 
 <h1 align="center">DeskWeb</h1>
 
-<p align="center">Any web page as your macOS wallpaper, with one URL per display.</p>
+<p align="center">Any web page as your macOS or Windows 11 wallpaper, with one URL per display.</p>
 
 <p align="center">
   <a href="https://github.com/FernandoWahl/deskweb/releases">Download</a> ·
@@ -19,14 +19,14 @@
 
 ## What it is
 
-DeskWeb lives in the menu bar and puts a web page behind the Finder icons, in place of the wallpaper. It can be a website, a dashboard, a project of yours on `localhost` or an HTML file. Each display has its own URL, and the page knows which screen and which desktop (Space) it is on.
+DeskWeb lives in the Mac menu bar (or the Windows tray, near the clock) and puts a web page behind the desktop icons, in place of the wallpaper. It can be a website, a dashboard, a project of yours on `localhost` or an HTML file. Each display has its own URL, and the page knows which screen and which desktop (Space) it is on.
 
 With no URL set, it shows one of the pages that come with the app:
 
 | Page | What it shows |
 |---|---|
 | **Live Sky** | The sky where you are, at the right time: color by the sun's height, sun and moon on their arc, moon phase, sunrise and sunset, current weather and landscapes (mountains, dunes, sea, city…) |
-| **Mac Panel** | CPU, memory, network, disk, power, system and Docker in cards that update on their own |
+| **Mac Panel** (**System panel** on Windows) | CPU, memory, network, disk, power, system and Docker in cards that update on their own |
 | **Classic Clock** | Clock, date and the number of the screen and desktop |
 
 The Sky has 10 landscapes, and each one changes with the time, weather, season and moon:
@@ -48,11 +48,13 @@ A full day on each wallpaper, from before dawn to the next night:
 
 ## Widgets
 
-The gallery has 43 ready-made widgets (Settings › Widget Gallery), installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+The gallery has 47 ready-made widgets (Settings › Widget Gallery), 44 of them also on Windows, installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
 
 ![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 
 ## Features
+
+These work on both systems and are described with the Mac names and shortcuts; see [Differences on Windows](#differences-on-windows) for what changes.
 
 - **One URL per display**, remembered when the display is reconnected.
 - **Widgets** on a grid over the page: the ones from the gallery (clock, CPU, weather, GitLab and more) and any you write in a `.widget.vue` file (with a guide in Settings and in [docs/WIDGETS.md](docs/WIDGETS.md), in Portuguese).
@@ -61,15 +63,25 @@ The gallery has 43 ready-made widgets (Settings › Widget Gallery), installed w
 - **Apps, folders and files on the desktop**: drag them from Finder or the Dock onto the desktop in interaction mode, or use Add app… and Add folder… on right-click. A click opens them; a folder's menu lists its contents and opens it in Terminal. Widgets have links too: PRs, MRs, pipelines, kanban cards and meetings (Join button) open in the browser, and Mac widgets open the matching app or setting.
 - **Backup and restore** (Settings › Backup, or at the end of the welcome tour): choose what to save (profiles, wallpapers, widgets, settings and accounts) in a `.deskwebbackup` file. With accounts, a password is required and the file is encrypted. The last restore can be undone.
 - **Language and formats**: English, Portuguese and Spanish; date, 12/24 h time and °C/°F. Changes apply right away, Settings included.
-- **Widget gallery**: 43 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
+- **Widget gallery**: 47 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
 - **Accounts**: add the address and key for GitHub, GitLab and Kanbanize once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal). They also switch on their own by Wi-Fi network and time of day, and each profile chooses what to do during calendar meetings (less motion, another profile or pause).
 - **Power**: pauses the page when the desktop is covered, on battery, in Low Power Mode or when the Mac is hot, and reduces motion off the charger. Each rule can be turned off.
 - **Lock screen**: a still picture of the sky, without the clock or the info bar, becomes the macOS wallpaper and shows on the lock and login screens. It updates every 2, 5, 10 or 15 minutes and when locking; turning it off brings back the previous wallpaper.
-- **Light**: turning it off closes every page. Everything runs on your Mac; the network is used only by the pages you open and by the weather, when on.
+- **Light**: turning it off closes every page. Everything runs on your computer; the network is used only by the pages you open and by the weather, when on.
+
+### Differences on Windows
+
+- **Calendar**: each calendar is added by its `.ics` address (Google, Outlook, iCloud or other), in Settings › Monitoring › Agenda.
+- **Lock screen**: the picture is used only on the lock screen; the Windows wallpaper doesn't change.
+- **Mac only**: the reminders, thermal state and swap memory widgets.
+- **Profiles by Wi-Fi**: they need Windows Location turned on; without it, Windows doesn't tell apps the network name.
+- **Backup**: the `.deskwebbackup` file opens on both systems.
 
 ## Install
+
+### On a Mac
 
 With [Homebrew](https://brew.sh):
 
@@ -89,21 +101,31 @@ The cask already clears the app with Gatekeeper; then just do step 3. Without Ho
 
 Requires macOS 13 (Ventura) or newer, on Apple Silicon or Intel Macs.
 
+### On Windows
+
+1. Download `DeskWeb-<version>-setup.exe` from [Releases](https://github.com/FernandoWahl/deskweb/releases) and open it. It installs for your user only and doesn't ask for an administrator.
+2. The installer has no digital signature, so SmartScreen may warn you: click **More info › Run anyway**.
+3. The icon shows up in the tray, near the clock (maybe under the **^** arrow). Settings are under **Settings…** (`Ctrl+Alt+Win+A`), and in **General and About** you can turn on **Open at login**.
+
+Requires 64-bit Windows 11 and the Microsoft Edge WebView2 Runtime, which comes with Windows 11. Windows 10 is not supported.
+
+To remove it, use **Settings › Apps** in Windows: your previous wallpaper comes back, and the uninstaller asks whether to delete your settings too.
+
 ### Updates
 
-The app checks this repository's releases once a day. When there's a new version, the menu bar icon gets a dot and the menu shows **Update available**, which opens the release page. Download the new DMG and replace the app in Applications. The automatic check can be turned off in **Settings › About**.
+The app checks this repository's releases once a day. When there's a new version, the icon's menu shows **Update available**. On a Mac, download the new DMG and replace the app in Applications. On Windows, download the new installer and run it over the old version: it closes the app, updates it and keeps your settings. The automatic check can be turned off in **Settings › General and About**.
 
 ## Shortcuts
 
-| Shortcut | What it does |
-|---|---|
-| `⌃⌥⌘I` | Turns interaction mode on and off |
-| `⌃⌥⌘A` | Opens Settings |
-| `⌘R` (with the menu open) | Reloads every page |
+| Mac | Windows | What it does |
+|---|---|---|
+| `⌃⌥⌘I` | `Ctrl+Alt+Win+I` | Turns interaction mode on and off |
+| `⌃⌥⌘A` | `Ctrl+Alt+Win+A` | Opens Settings |
+| `⌘R` (with the menu open) | **Reload pages**, in the tray menu | Reloads every page |
 
 ## For page authors
 
-The page gets screen, desktop, language, formats and Mac metrics in `window.deskweb`, with the `deskweb:change` event on every change:
+The page gets screen, desktop, language, formats and computer metrics in `window.deskweb`, with the `deskweb:change` event on every change:
 
 ```js
 addEventListener('deskweb:change', (e) => {
@@ -142,16 +164,18 @@ URLs keep the state (for example `lab.html?tab=wallpaper&wallpaper=ceu-mar&cmp=1
 
 ## Development
 
-The app is Swift (AppKit and SwiftUI) with Swift Package Manager; the built-in pages are Vue 3 + Vite.
+The Mac app is Swift (AppKit and SwiftUI) with Swift Package Manager; the Windows app is Rust with Tauri ([desktop/README.md](desktop/README.md), in Portuguese); the built-in pages are Vue 3 + Vite.
 
 ```zsh
-swift test                    # app tests
+swift test                    # Mac app tests
+cargo test --workspace        # Windows app tests (they also run on a Mac)
 npm --prefix web ci && npm --prefix web test   # page tests
 ./scripts/build-app.sh        # builds build/DeskWeb.app
 open build/DeskWeb.app
+./scripts/build-desktop.sh    # builds the Windows installer in build/windows/
 ```
 
-You need Xcode (or the Command Line Tools) and Node.js. Details, code layout and how to ship a release: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+You need Xcode (or the Command Line Tools) and Node.js; for Windows, also Rust, mingw-w64 and makensis. Details, code layout and how to ship a release: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
 
 ## Translations
 

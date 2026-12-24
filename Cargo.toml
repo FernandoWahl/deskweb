@@ -1,0 +1,13 @@
+# Partes em Rust do DeskWeb para Windows. O app do Mac é o Package.swift ao lado.
+[workspace]
+members = ["core", "desktop"]
+resolver = "3"
+
+# A mesma do Mac (CFBundleShortVersionString em Resources/Info.plist): os dois saem no mesmo release.
+# Um teste do núcleo falha se elas divergirem.
+[workspace.package]
+version = "0.32.2"
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -3,7 +3,7 @@
   "name": "Painel do Mac",
   "description": "Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.",
   "category": "system",
-  "version": "1.3",
+  "version": "1.4",
   "icon": "gauge.with.dots.needle.67percent",
   "capabilities": ["system", "network"],
   "interactive": true,
@@ -314,10 +314,12 @@ const docker = computed(() => props.system?.docker)
 
 // ——— Cabeçalho e faixa de status ———
 
+/** O app do Mac manda só o número da versão; o do Windows, o nome inteiro ("Windows 11 Pro"). */
+const osName = computed(() => (props.context?.platform === 'windows' ? sys.value?.osVersion : `macOS ${sys.value?.osVersion}`))
 const macLine = computed(() => {
   const s = sys.value
   if (!s) return ''
-  return [s.hostname, s.chip, `macOS ${s.osVersion}`, s.model].filter(Boolean).join(' · ')
+  return [s.hostname, s.chip, osName.value, s.model].filter(Boolean).join(' · ')
 })
 const uptimeLabel = computed(() => (sys.value ? t('Ligado há {time}', { time: formatDuration(sys.value.uptime) }) : ''))
 const headerVisible = computed(() => showHeader.value && !!sys.value)
@@ -541,10 +543,10 @@ const volumeLabel = computed(() => {
                 <small v-if="g.label">{{ g.label }}</small>
               </div>
             </div>
-            <div class="kv"><span>{{ t('Apps · sistema') }}</span><b>{{ formatPercent(cpu.user) }} · {{ formatPercent(cpu.system) }}</b></div>
+            <div v-if="cpu.user != null" class="kv"><span>{{ t('Apps · sistema') }}</span><b>{{ formatPercent(cpu.user) }} · {{ formatPercent(cpu.system) }}</b></div>
             <div v-if="!compactCards" class="kv">
               <span>{{ coresLabel }}</span>
-              <b>{{ t('carga {load}', { load: loadLabel }) }}</b>
+              <b v-if="cpu.load">{{ t('carga {load}', { load: loadLabel }) }}</b>
             </div>
             <div v-if="THERMAL[cpu.thermal] && !(alerts.cpu && cpu.thermal !== 'nominal' && cpu.thermal !== 'fair')" class="kv">
               <span>{{ t('Estado térmico') }}</span>
@@ -561,11 +563,11 @@ const volumeLabel = computed(() => {
               </svg>
               <div>
                 <div class="big mid">{{ formatBytes(memory.used) }} <small>{{ t('de {total}', { total: formatBytes(memory.total, 0) }) }}</small></div>
-                <span v-if="!alerts.memory" class="chip" :class="memory.pressure">● {{ PRESSURE[memory.pressure] ? t(PRESSURE[memory.pressure]) : memory.pressure }}</span>
+                <span v-if="!alerts.memory && memory.pressure" class="chip" :class="memory.pressure">● {{ PRESSURE[memory.pressure] ? t(PRESSURE[memory.pressure]) : memory.pressure }}</span>
               </div>
             </div>
-            <div class="kv"><span>{{ t('Apps') }}</span><b>{{ formatBytes(memory.app) }}</b></div>
-            <div class="kv"><span>{{ t('Fixa · comprimida') }}</span><b>{{ formatBytes(memory.wired) }} · {{ formatBytes(memory.compressed) }}</b></div>
+            <div v-if="memory.app != null" class="kv"><span>{{ t('Apps') }}</span><b>{{ formatBytes(memory.app) }}</b></div>
+            <div v-if="memory.wired != null" class="kv"><span>{{ t('Fixa · comprimida') }}</span><b>{{ formatBytes(memory.wired) }} · {{ formatBytes(memory.compressed) }}</b></div>
             <div v-if="!compactCards" class="kv">
               <span>{{ t('Swap') }}</span>
               <b>{{ t('{used} de {total}', { used: formatBytes(memory.swapUsed), total: formatBytes(memory.swapTotal, 0) }) }}</b>
@@ -632,7 +634,7 @@ const volumeLabel = computed(() => {
 
           <template v-else-if="group === 'system' && sys">
             <div class="big name">{{ sys.hostname }}</div>
-            <div class="sub">macOS {{ sys.osVersion }} · {{ sys.chip }}</div>
+            <div class="sub">{{ osName }} · {{ sys.chip }}</div>
             <div class="meta">{{ t('{model} · ligado há {time}', { model: sys.model, time: formatDuration(sys.uptime) }) }}</div>
           </template>
 
@@ -793,7 +795,8 @@ const volumeLabel = computed(() => {
   color: rgba(var(--ink), 0.72);
 }
 .corner .mac { justify-content: flex-start; }
-.mac .uptime { color: rgba(var(--ink), 0.5); }
+/* Sempre na linha de baixo, com o alinhamento do cabeçalho. */
+.mac .uptime { flex-basis: 100%; color: rgba(var(--ink), 0.5); }
 .status {
   display: flex;
   flex-wrap: wrap;
@@ -887,6 +890,9 @@ header {
 }
 .big small { font-size: 14px; color: rgba(var(--ink), 0.5); font-weight: 400; }
 .big.mid { font-size: 22px; white-space: nowrap; }
+/* Ao lado do anel falta largura em telas pequenas: o total desce em vez de ser cortado. */
+.ring-row .big.mid { white-space: normal; }
+.ring-row .big.mid small { white-space: nowrap; }
 .big .unit { margin-left: 2px; font-size: 18px; color: rgba(var(--ink), 0.75); }
 .spark { width: 100%; height: 36px; display: block; margin: 2px 0; }
 .kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: rgba(var(--ink), 0.55); }

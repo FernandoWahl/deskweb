@@ -15,6 +15,7 @@
     "listas": { "type": "text", "label": "Listas", "placeholder": "Mercado, Trabalho", "group": "Filtro",
       "help": "Nomes separados por vírgula, como aparecem no app Lembretes. Vazio: todas." }
   },
+  "platform": "mac",
   "author": "Fernando Wahl",
   "github": "FernandoWahl"
 }

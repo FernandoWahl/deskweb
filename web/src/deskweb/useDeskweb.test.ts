@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDeskweb } from './useDeskweb'
 import { installMock, mockSnapshot } from './mock'
 import type { DeskwebAPI } from './types'
+import full from '../../../contract/fixtures/context-full.json'
 
 describe('createDeskweb', () => {
   afterEach(() => {
@@ -13,6 +14,15 @@ describe('createDeskweb', () => {
     expect(state.context.value).toBeNull()
     expect(state.system.value).toEqual({})
     expect(state.version.value).toBeNull()
+    state.stop()
+  })
+
+  it('repassa à página todos os campos do contrato', () => {
+    // `accounts` fica só em window.deskweb: quem usa são os cliques dos widgets, não a página.
+    const { accounts: _, ...expected } = full
+    window.deskweb = { ...full, version: '1', system: {} } as unknown as DeskwebAPI
+    const state = createDeskweb(window)
+    expect(state.context.value).toEqual(expected)
     state.stop()
   })
 

@@ -1,7 +1,7 @@
 <widget>
 {
   "name": "Tocando agora",
-  "description": "Música ou vídeo tocando no Mac, com capa, tempo e controles",
+  "description": "Música ou vídeo tocando no computador, com capa, tempo e controles",
   "icon": "play.circle",
   "size": { "default": [3, 2], "min": [2, 1], "max": [5, 3] },
   "options": {

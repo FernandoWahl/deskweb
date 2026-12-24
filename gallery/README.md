@@ -10,7 +10,7 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 | Campo | O que é |
 |---|---|
 | `id` | Minúsculas, números e `-`; vira o nome do arquivo instalado |
-| `name`, `description`, `icon`, `size`, `network` | Os mesmos do bloco `<widget>` (o teste confere) |
+| `name`, `description`, `icon`, `size`, `network`, `platform` | Os mesmos do bloco `<widget>` (o teste confere) |
 | `category` | `mac`, `sky`, `time` ou `productivity` |
 | `version` | `1.0`, `1.1`... Subir a versão avisa quem instalou |
 | `file` | O arquivo nesta pasta |
