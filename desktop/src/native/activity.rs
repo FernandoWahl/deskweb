@@ -3,7 +3,7 @@
 use super::windows::text;
 use deskweb_core::platform::Activity;
 use std::sync::{Mutex, OnceLock};
-use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eMultimedia, eRender};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
@@ -13,8 +13,11 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetForegroundWindow, GetWindowThreadProcessId};
-use windows::core::{HSTRING, PWSTR, w};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowExW, GetForegroundWindow, GetWindowTextLengthW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    SW_RESTORE, SetForegroundWindow, ShowWindow,
+};
+use windows::core::{BOOL, HSTRING, PWSTR, w};
 
 pub fn activity() -> Activity {
     let app = front_app();
@@ -53,6 +56,33 @@ fn front_app() -> Option<(String, String)> {
     let name = description(&path).unwrap_or_else(|| id.trim_end_matches(".exe").to_owned());
     *last = Some((path, name.clone()));
     Some((name, id))
+}
+
+/// Traz para a frente uma janela do programa ("WindowsTerminal.exe"). Devolve se achou.
+pub fn bring_to_front(program: &str) -> bool {
+    struct Search<'a> {
+        program: &'a str,
+        found: Option<HWND>,
+    }
+    unsafe extern "system" fn check(window: HWND, search: LPARAM) -> BOOL {
+        let search = unsafe { &mut *(search.0 as *mut Search) };
+        let has_title = unsafe { IsWindowVisible(window).as_bool() && GetWindowTextLengthW(window) > 0 };
+        let is_it = || process_path(window).is_some_and(|p| p.rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(search.program)));
+        if has_title && is_it() {
+            search.found = Some(window);
+        }
+        search.found.is_none().into()
+    }
+    let mut search = Search { program, found: None };
+    unsafe {
+        // Também dá "erro" quando a busca para antes do fim.
+        let _ = EnumWindows(Some(check), LPARAM(&raw mut search as isize));
+        let Some(window) = search.found else { return false };
+        if IsIconic(window).as_bool() {
+            let _ = ShowWindow(window, SW_RESTORE);
+        }
+        SetForegroundWindow(window).as_bool()
+    }
 }
 
 fn process_path(window: HWND) -> Option<String> {

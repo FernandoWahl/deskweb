@@ -1411,5 +1411,14 @@
   "Total de mesas": "Total de mesas",
   "agora: {title} — {who} ({state})": "ahora: {title} — {who} ({state})",
   "Música ou vídeo de qualquer app (Spotify, YouTube no navegador, Media Player…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.": "Música o vídeo de cualquier app (Spotify, YouTube en el navegador, Reproductor multimedia…), con carátula, minutaje y los controles de reproducir, pausar, avanzar e ir a un punto.",
-  "Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.": "Va solo a la página predeterminada, en window.deskweb.nowPlaying: las páginas por URL no lo reciben. DeskWeb lee los mismos controles multimedia que Windows muestra junto al volumen."
+  "Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.": "Va solo a la página predeterminada, en window.deskweb.nowPlaying: las páginas por URL no lo reciben. DeskWeb lee los mismos controles multimedia que Windows muestra junto al volumen.",
+  "Copiado.": "Copiado.",
+  "Ouvindo na porta {port}": "Escuchando en el puerto {port}",
+  "Só neste computador (127.0.0.1). Desligado, nada escuta na rede.": "Solo en este ordenador (127.0.0.1). Apagado, nada escucha en la red.",
+  "Avisos do DeskWeb removidos.": "Avisos de DeskWeb eliminados.",
+  "A porta {porta} já está em uso por outro programa. Escolha outra.": "El puerto {porta} ya está en uso por otro programa. Elige otro.",
+  "Tela {tela} mostrando outra página (por um agente)": "Pantalla {tela} mostrando otra página (por un agente)",
+  "Tela {tela} voltou à página padrão (por um agente)": "La pantalla {tela} volvió a la página predeterminada (por un agente)",
+  "O ~/{arquivo} não está no formato esperado. Não mexi nele.": "El ~/{arquivo} no tiene el formato esperado. No lo toqué.",
+  "O ~/.codex/config.toml já tem um notify de outro programa ({linha}). Não mexi nele.": "El ~/.codex/config.toml ya tiene un notify de otro programa ({linha}). No lo toqué."
 }

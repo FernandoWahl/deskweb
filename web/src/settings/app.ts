@@ -1,6 +1,6 @@
 // Conversa com o app do Windows (desktop/src/settings_window.rs).
 import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
-import type { NowPlaying, DeskFormat, SystemSnapshot } from '../deskweb/types'
+import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
 export type OptionValues = Record<string, unknown>
 
@@ -98,6 +98,25 @@ export interface Updates {
   detail: number | string | null
 }
 
+export interface AgentSettings {
+  enabled: boolean
+  port: number
+  token: string
+  forgetAfterMinutes: number
+  allowCards: boolean
+  allowWidgets: boolean
+  allowScreens: boolean
+}
+
+export interface AgentsView {
+  settings: AgentSettings
+  status: { running: boolean; error?: string }
+  /** Por agente: o DeskWeb já está no arquivo de ajustes dele? */
+  installed: Record<string, boolean>
+  sessions: AgentSession[]
+  cards: InboxCard[]
+}
+
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 
 const invoke: Invoke = (command, args) =>
@@ -122,4 +141,10 @@ export const readNews = () => invoke<{ version: string; notes: string }>('read_n
 export const openNewsPage = () => invoke<void>('open_release')
 export const readLockScreen = () => invoke<LockScreenStatus>('read_lock_screen')
 export const refreshLockScreen = () => invoke<void>('refresh_lock_screen')
+export const readAgents = () => invoke<AgentsView>('read_agents')
+export const saveAgents = (settings: AgentSettings) => invoke<AgentsView>('save_agents', { settings })
+export const newAgentToken = () => invoke<AgentsView>('new_agent_token')
+export const setAgentHooks = (agent: string, on: boolean) => invoke<AgentsView>('set_agent_hooks', { agent, on })
+export const forgetAgents = () => invoke<AgentsView>('forget_agents')
+export const removeCards = (id?: string) => invoke<AgentsView>('remove_cards', { id })
 export const closeWindow = () => invoke<void>('close_window')

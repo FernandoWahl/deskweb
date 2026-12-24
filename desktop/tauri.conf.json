@@ -30,7 +30,13 @@
             "allow-read-news",
             "allow-close-window",
             "allow-read-lock-screen",
-            "allow-refresh-lock-screen"
+            "allow-refresh-lock-screen",
+            "allow-read-agents",
+            "allow-save-agents",
+            "allow-new-agent-token",
+            "allow-set-agent-hooks",
+            "allow-forget-agents",
+            "allow-remove-cards"
           ]
         }
       ]

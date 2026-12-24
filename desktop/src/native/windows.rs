@@ -23,6 +23,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
+use windows::Win32::Storage::FileSystem::GetShortPathNameW;
 use windows::core::{BOOL, PCWSTR, PWSTR, w};
 
 pub struct Native;
@@ -294,4 +295,11 @@ fn read_all(stream: &IStream) -> windows::core::Result<Vec<u8>> {
         image.truncate(read as usize);
         Ok(image)
     }
+}
+
+/// Caminho curto ("C:\\Users\\JOAOSI~1"), sem espaços nem acentos. Alguns discos não têm.
+pub fn short_path(path: &str) -> Option<String> {
+    let mut buffer = [0u16; 1024];
+    let size = unsafe { GetShortPathNameW(&windows::core::HSTRING::from(path), Some(&mut buffer)) } as usize;
+    (size > 0 && size < buffer.len()).then(|| String::from_utf16_lossy(&buffer[..size]))
 }

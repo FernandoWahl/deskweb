@@ -1411,5 +1411,14 @@
   "Total de mesas": "Total desks",
   "agora: {title} — {who} ({state})": "now: {title} — {who} ({state})",
   "Música ou vídeo de qualquer app (Spotify, YouTube no navegador, Media Player…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.": "Music or video from any app (Spotify, YouTube in the browser, Media Player…), with artwork, timing and controls to play, pause, skip and seek.",
-  "Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.": "Goes only to the built-in page, in window.deskweb.nowPlaying: pages by URL do not get it. DeskWeb reads the same media controls Windows shows next to the volume."
+  "Vai só para a página padrão, em window.deskweb.nowPlaying: páginas por URL não recebem. O DeskWeb lê os mesmos controles de mídia que o Windows mostra junto do volume.": "Goes only to the built-in page, in window.deskweb.nowPlaying: pages by URL do not get it. DeskWeb reads the same media controls Windows shows next to the volume.",
+  "Copiado.": "Copied.",
+  "Ouvindo na porta {port}": "Listening on port {port}",
+  "Só neste computador (127.0.0.1). Desligado, nada escuta na rede.": "On this computer only (127.0.0.1). When off, nothing listens on the network.",
+  "Avisos do DeskWeb removidos.": "DeskWeb notices removed.",
+  "A porta {porta} já está em uso por outro programa. Escolha outra.": "Port {porta} is already in use by another program. Choose another one.",
+  "Tela {tela} mostrando outra página (por um agente)": "Screen {tela} showing another page (by an agent)",
+  "Tela {tela} voltou à página padrão (por um agente)": "Screen {tela} is back to the built-in page (by an agent)",
+  "O ~/{arquivo} não está no formato esperado. Não mexi nele.": "~/{arquivo} is not in the expected format. I left it alone.",
+  "O ~/.codex/config.toml já tem um notify de outro programa ({linha}). Não mexi nele.": "~/.codex/config.toml already has a notify from another program ({linha}). I left it alone."
 }

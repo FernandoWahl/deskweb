@@ -26,6 +26,12 @@ fn main() {
         "close_window",
         "read_lock_screen",
         "refresh_lock_screen",
+        "read_agents",
+        "save_agents",
+        "new_agent_token",
+        "set_agent_hooks",
+        "forget_agents",
+        "remove_cards",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

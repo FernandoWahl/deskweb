@@ -189,6 +189,35 @@ describe('janela de ajustes', () => {
     expect(input.checked).toBe(true)
   })
 
+  it('liga a conexão dos agentes e instala os avisos', async () => {
+    const view = {
+      settings: { enabled: false, port: 47823, token: 'dw_0123456789abcdef', forgetAfterMinutes: 30, allowCards: true, allowWidgets: true, allowScreens: false },
+      status: { running: false },
+      installed: { claude: false, codex: false, cursor: false, agy: false },
+      sessions: [{ id: 'claude:1', source: 'claude', project: 'loja', state: 'waiting', detail: 'Permissão', since: 1, updated: 1 }],
+      cards: [],
+    }
+    const saved: unknown[] = []
+    const { root, click } = await open({
+      read_agents: () => view,
+      save_agents: ({ settings }: { settings: typeof view.settings }) => {
+        saved.push(settings)
+        return { ...view, settings, status: { running: true } }
+      },
+      set_agent_hooks: () => Promise.reject('arquivo quebrado'),
+    })
+    await click('Agentes de IA')
+    await vi.waitFor(() => expect(root.querySelector('#agents-on')).toBeTruthy())
+    expect(root.textContent).not.toContain('Agentes de código')
+    root.querySelector<HTMLInputElement>('#agents-on')!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Ouvindo na porta 47823'))
+    expect(saved).toMatchObject([{ enabled: true, port: 47823 }])
+    expect(root.textContent).toContain('dw_••••••••••••cdef')
+    expect(root.textContent).toContain('Permissão')
+    root.querySelector<HTMLButtonElement>('[data-install=claude]')!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Não deu certo: arquivo quebrado'))
+  })
+
   it('mostra o que está tocando depois de ligado', async () => {
     const { root, click } = await open({
       read_status: () => ({

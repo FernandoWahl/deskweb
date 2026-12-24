@@ -1,5 +1,6 @@
 //! Ajustes em disco. `page` tem o mesmo formato de `PageSettings.swift`, para o backup servir nos dois sistemas.
 
+use crate::agents::AgentSettings;
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
 use crate::lock_screen::LockScreenSettings;
@@ -230,6 +231,7 @@ pub struct Settings {
     pub interaction_pinned: bool,
     pub updates: UpdateSettings,
     pub lock_screen: LockScreenSettings,
+    pub agents: AgentSettings,
 }
 
 impl Default for Settings {
@@ -250,6 +252,7 @@ impl Settings {
             interaction_pinned: read(value, "interactionPinned").unwrap_or(false),
             updates: UpdateSettings::from_value(&value["updates"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
+            agents: AgentSettings::from_value(&value["agents"]),
         }
     }
 
@@ -262,6 +265,7 @@ impl Settings {
         let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
         value["interactionPinned"] = json!(self.interaction_pinned);
         value["updates"] = json!(self.updates);
+        value["agents"] = json!(self.agents);
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);

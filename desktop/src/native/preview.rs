@@ -80,3 +80,11 @@ pub mod media {
         Err("só no Windows")
     }
 }
+
+pub fn bring_to_front(_: &str) -> bool {
+    false
+}
+
+pub fn short_path(path: &str) -> Option<String> {
+    Some(path.to_owned())
+}

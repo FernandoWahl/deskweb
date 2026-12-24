@@ -1,0 +1,243 @@
+//! Servidor MCP em `POST /mcp`: agentes leem e mexem na mesa (MCPServer.swift). Os textos são os mesmos do Mac.
+
+use crate::agents::AgentSettings;
+use crate::inbox::CardInput;
+use crate::local_api::{ActionResult, Desk};
+use serde_json::{Map, Value, json};
+
+const VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
+const INSTRUCTIONS: &str = "DeskWeb shows a web page as the desktop wallpaper, with a grid of widgets on top. \
+Use get_desk first to see screens, profiles, widgets and cards. \
+To write a widget, read get_widget_guide, then save_widget; if it returns a compile error, fix the line and save again \
+with replace set to the same id. Widgets only appear on screens showing a built-in page (not a custom URL). \
+Cards (post_card) are short notices on the desktop: use an id to update the same card instead of creating many.";
+
+/// Responde uma mensagem JSON-RPC. Nada: era uma notificação.
+pub fn answer(body: &[u8], desk: &dyn Desk, app_version: &str) -> Option<Value> {
+    let Some(message) = serde_json::from_slice::<Value>(body).ok().filter(Value::is_object) else {
+        return Some(failure(&Value::Null, -32700, "Parse error"));
+    };
+    let id = &message["id"];
+    let Some(method) = message["method"].as_str() else {
+        return message.get("id").map(|id| failure(id, -32600, "Invalid Request"));
+    };
+    if id.is_null() {
+        return None;
+    }
+    let params = &message["params"];
+    let result = match method {
+        "initialize" => {
+            let asked = params["protocolVersion"].as_str().unwrap_or_default();
+            json!({
+                "protocolVersion": VERSIONS.iter().find(|v| **v == asked).unwrap_or(&VERSIONS[0]),
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": { "name": "deskweb", "title": "DeskWeb", "version": app_version },
+                "instructions": INSTRUCTIONS,
+            })
+        }
+        "ping" => json!({}),
+        "tools/list" => json!({ "tools": tools(&desk.settings()) }),
+        "tools/call" => {
+            let Some(name) = params["name"].as_str() else { return Some(failure(id, -32602, "Missing tool name")) };
+            let (text, is_error) = match call(name, &params["arguments"], desk) {
+                Ok(text) => (text, false),
+                Err(text) => (text, true),
+            };
+            json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+        }
+        _ => return Some(failure(id, -32601, &format!("Method not found: {method}"))),
+    };
+    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+}
+
+fn failure(id: &Value, code: i32, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Hint {
+    ReadOnly,
+    Changes,
+    Destructive,
+}
+
+fn tool(name: &str, description: &str, hint: Hint, required: &[&str], properties: Value) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": { "type": "object", "properties": properties, "required": required },
+        "annotations": {
+            "readOnlyHint": hint == Hint::ReadOnly,
+            "destructiveHint": hint == Hint::Destructive,
+            "openWorldHint": false,
+        },
+    })
+}
+
+fn text(description: &str) -> Value {
+    json!({ "type": "string", "description": description })
+}
+
+/// O ajuste que libera a ferramenta.
+fn is_allowed(tool: &str, settings: &AgentSettings) -> bool {
+    match tool {
+        "post_card" | "remove_card" => settings.allow_cards,
+        "get_widget_guide" | "read_widget" | "save_widget" | "add_widget_to_screen" | "remove_widget_from_screen" => settings.allow_widgets,
+        "set_screen_url" | "activate_profile" => settings.allow_screens,
+        _ => true,
+    }
+}
+
+fn tools(settings: &AgentSettings) -> Vec<Value> {
+    use Hint::{Changes, Destructive, ReadOnly};
+    let screen = text("Screen id or index (1 = main). Default: main screen.");
+    let all = [
+        tool("get_desk", "Screens (id, index, name, URL), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.", ReadOnly, &[], json!({})),
+        tool("post_card", "Show a card in the desktop inbox. The same id updates the card. Cards with ttl disappear after that many seconds.", Changes, &["title"], json!({
+            "title": text("Short title (up to 120 characters)."),
+            "text": text("One or two lines of detail."),
+            "level": { "type": "string", "enum": ["info", "ok", "warning", "error"] },
+            "id": text("Stable id to update this card later."),
+            "ttl": { "type": "number", "description": "Seconds until it disappears. Omit to keep it." },
+            "source": text("Who sent it, e.g. the project name."),
+            "url": text("Link opened when the card is clicked (https:, mailto:...)."),
+        })),
+        tool("remove_card", "Remove a card from the desktop inbox.", Destructive, &["id"], json!({ "id": text("Card id.") })),
+        tool("get_widget_guide", "Full guide to writing a DeskWeb widget (.widget.vue): manifest, props, sizes, options, data available.", ReadOnly, &[], json!({})),
+        tool("read_widget", "Source code of a widget in the library (id from get_desk).", ReadOnly, &["id"], json!({ "id": text("Widget id.") })),
+        tool("save_widget", "Create a widget file in the library, or replace one (replace = its id). Returns compile errors with the line number.", Changes, &["source"], json!({
+            "name": text("File name for a new widget, e.g. 'Dollar and bitcoin'."),
+            "source": text("Full .widget.vue source."),
+            "replace": text("Id of an existing user widget to overwrite."),
+        })),
+        tool("add_widget_to_screen", "Place a library widget on a screen, in the first free spot.", Changes, &["widget"], json!({
+            "widget": text("Widget id from get_desk (e.g. 'user:dolar')."),
+            "screen": screen,
+            "options": { "type": "object", "description": "Option values by key, as in the widget manifest." },
+        })),
+        tool("remove_widget_from_screen", "Remove a placed widget (instance id from get_desk) from a screen.", Destructive, &["instance"], json!({
+            "instance": text("Instance id."),
+            "screen": screen,
+        })),
+        tool("set_screen_url", "Show a web page on a screen, or go back to the built-in page with url empty.", Changes, &[], json!({
+            "screen": screen,
+            "url": text("http(s) URL, localhost or a file path. Empty = built-in page."),
+        })),
+        tool("activate_profile", "Switch the active profile (page, widgets and URLs change together).", Changes, &["profile"], json!({
+            "profile": text("Profile id or name."),
+        })),
+    ];
+    all.into_iter().filter(|t| is_allowed(t["name"].as_str().unwrap_or_default(), settings)).collect()
+}
+
+fn call(name: &str, args: &Value, desk: &dyn Desk) -> ActionResult<String> {
+    if !is_allowed(name, &desk.settings()) {
+        return Err("This tool is turned off in DeskWeb › Settings › Agents.".into());
+    }
+    let optional = |key: &str| args[key].as_str().filter(|v| !v.trim().is_empty());
+    let required = |key: &str| optional(key).ok_or_else(|| format!("Missing {key}"));
+    // O agente pode mandar o número da tela sem aspas.
+    let screen = args["screen"].as_u64().map(|n| n.to_string()).or_else(|| optional("screen").map(str::to_owned));
+    let screen = screen.as_deref();
+    let pretty = |value: Value| format!("{value:#}");
+    Ok(match name {
+        "get_desk" => pretty(desk.describe()),
+        "post_card" => {
+            let input = CardInput::parse(args).map_err(|error| format!("Invalid card: {error:?}"))?;
+            let source = input.source.or_else(|| Some("MCP".into()));
+            pretty(json!({ "id": desk.post_card(CardInput { source, ..input }).id, "posted": true }))
+        }
+        "remove_card" => {
+            let id = required("id")?;
+            if !desk.remove_card(id) {
+                return Err(format!("No card with id {id}"));
+            }
+            pretty(json!({ "removed": id }))
+        }
+        "get_widget_guide" => desk.widget_guide(),
+        "read_widget" => desk.read_widget(required("id")?)?,
+        "save_widget" => {
+            let (source, replacing, name) = (required("source")?, optional("replace"), optional("name").unwrap_or_default());
+            if replacing.is_none() && name.is_empty() {
+                return Err("Give a name for a new widget".into());
+            }
+            let saved = desk.save_widget(name, source, replacing)?;
+            let mut result = json!({ "id": saved.id, "file": saved.file, "compiled": saved.error.is_none() });
+            if let Some(error) = saved.error {
+                result["error"] = error.into();
+                return Err(pretty(result));
+            }
+            pretty(result)
+        }
+        "add_widget_to_screen" => {
+            let options: Option<&Map<String, Value>> = args["options"].as_object();
+            pretty(desk.add_widget(required("widget")?, screen, options)?)
+        }
+        "remove_widget_from_screen" => {
+            desk.remove_widget(required("instance")?, screen)?;
+            pretty(json!({ "removed": true }))
+        }
+        "set_screen_url" => pretty(desk.set_screen_url(screen, optional("url"))?),
+        "activate_profile" => pretty(desk.activate_profile(required("profile")?)?),
+        _ => return Err(format!("Unknown tool: {name}")),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::local_api::tests::{FakeDesk, ask};
+
+    fn rpc(desk: &FakeDesk, method: &str, params: Value) -> Value {
+        ask(desk, "POST /mcp", &[], &json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string()).1
+    }
+
+    fn use_tool(desk: &FakeDesk, name: &str, args: Value) -> (String, bool) {
+        let result = &rpc(desk, "tools/call", json!({ "name": name, "arguments": args }))["result"];
+        (result["content"][0]["text"].as_str().unwrap().to_owned(), result["isError"] == true)
+    }
+
+    #[test]
+    fn handshake() {
+        let desk = FakeDesk::new();
+        let version = |asked: &str| rpc(&desk, "initialize", json!({ "protocolVersion": asked }))["result"]["protocolVersion"].clone();
+        assert_eq!(version("2025-03-26"), "2025-03-26");
+        assert_eq!(version("1999-01-01"), VERSIONS[0]);
+        assert_eq!(rpc(&desk, "nada/aqui", Value::Null)["error"]["code"], -32601);
+        assert_eq!(ask(&desk, "POST /mcp", &[], r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).0, 202);
+        assert_eq!(ask(&desk, "POST /mcp", &[], "oi").1["error"]["code"], -32700);
+        assert_eq!(ask(&desk, "GET /mcp", &[], "").0, 405);
+    }
+
+    #[test]
+    fn tools_follow_the_permissions() {
+        let mut desk = FakeDesk::new();
+        let names = |desk: &FakeDesk| rpc(desk, "tools/list", json!({}))["result"]["tools"].to_string();
+        assert!(names(&desk).contains("post_card") && names(&desk).contains("save_widget"));
+        assert!(!names(&desk).contains("set_screen_url"));
+        (desk.settings.allow_screens, desk.settings.allow_widgets) = (true, false);
+        assert!(names(&desk).contains("activate_profile") && !names(&desk).contains("save_widget"));
+        assert!(use_tool(&desk, "save_widget", json!({ "name": "x", "source": "y" })).0.contains("turned off"));
+    }
+
+    #[test]
+    fn cards_and_widgets() {
+        let desk = FakeDesk::new();
+        assert!(!use_tool(&desk, "post_card", json!({ "title": "Pronta", "id": "r" })).1);
+        assert_eq!(desk.cards()[0].source.as_deref(), Some("MCP"));
+        assert!(use_tool(&desk, "post_card", json!({ "text": "sem título" })).1);
+        assert!(!use_tool(&desk, "remove_card", json!({ "id": "r" })).1);
+        assert!(use_tool(&desk, "remove_card", json!({ "id": "r" })).1);
+
+        let saved = use_tool(&desk, "save_widget", json!({ "name": "Dólar", "source": "<widget>{}</widget>" }));
+        assert!(!saved.1 && saved.0.contains("user:dolar"));
+        let broken = use_tool(&desk, "save_widget", json!({ "replace": "user:dolar", "source": "erro" }));
+        assert!(broken.1 && broken.0.contains("Linha 3"));
+        assert!(use_tool(&desk, "save_widget", json!({ "source": "x" })).1, "widget novo sem nome");
+        assert!(use_tool(&desk, "read_widget", json!({ "id": "user:nada" })).0.contains("No widget"));
+        assert!(use_tool(&desk, "add_widget_to_screen", json!({ "widget": "clock", "screen": 2 })).0.contains("\"screen\": \"2\""));
+        assert_eq!(use_tool(&desk, "get_widget_guide", json!({})).0, "# Guia");
+        assert!(use_tool(&desk, "get_desk", Value::Null).0.contains("screens"));
+        assert!(use_tool(&desk, "outra", json!({})).1);
+    }
+}

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
 mod bridge;
 mod engine;
 mod interaction;
@@ -18,6 +19,7 @@ mod tray;
 mod updates;
 
 use deskweb_core::http::Client;
+use agents::Agents;
 use engine::Engine;
 use lock_screen::LockScreen;
 use log::Log;
@@ -53,6 +55,12 @@ fn main() {
             settings_window::close_window,
             lock_screen::read_lock_screen,
             lock_screen::refresh_lock_screen,
+            agents::read_agents,
+            agents::save_agents,
+            agents::new_agent_token,
+            agents::set_agent_hooks,
+            agents::forget_agents,
+            agents::remove_cards,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -93,6 +101,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         },
         move |shortcut| failed_log.write(&format!("{} não registrado: outro app pode estar usando", shortcut.display())),
     );
+    let agents = Agents::new(Arc::clone(&engine), Arc::clone(&log), paths.app_config_dir()?, paths.home_dir()?);
+    app.manage(Arc::clone(&agents));
     media::watch(Arc::clone(&engine), Arc::clone(&log));
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));

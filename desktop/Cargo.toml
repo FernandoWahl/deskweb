@@ -5,12 +5,14 @@ edition = "2024"
 description = "DeskWeb para Windows"
 license-file = "../LICENSE.md"
 publish = false
+default-run = "deskweb"
 
 [build-dependencies]
 tauri-build = "2"
 
 [dependencies]
 deskweb-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
 
@@ -38,6 +40,7 @@ windows = { version = "0.62", features = [
   "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Performance",
   "Win32_System_Power",
   "Win32_System_Registry",

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { t } from '../i18n/messages'
 import AboutPane from './AboutPane.vue'
+import AgentsPane from './AgentsPane.vue'
 import EnergyPane from './EnergyPane.vue'
 import GuidePane from './GuidePane.vue'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE, type Guide } from './guides'
@@ -20,6 +21,7 @@ const READY: Record<string, Component> = {
   lockScreen: LockScreenPane,
   metrics: MetricsPane,
   screens: ScreensPane,
+  agents: AgentsPane,
   params: ParamsPane,
   energy: EnergyPane,
   language: LanguagePane,

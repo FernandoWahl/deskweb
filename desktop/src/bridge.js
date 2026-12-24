@@ -66,6 +66,11 @@
       return false;
     }
   });
+  // deskweb.openApp(programa): traz para a frente a janela de um programa aberto ("WindowsTerminal.exe").
+  Object.defineProperty(api, 'openApp', {
+    enumerable: false,
+    value: function (id) { return post({ type: 'openApp', id: String(id || '') }); }
+  });
   // deskweb.media(acao, posicao): controla o que está tocando (Ajustes › Monitoramento › Tocando agora).
   Object.defineProperty(api, 'media', {
     enumerable: false,

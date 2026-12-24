@@ -2,12 +2,14 @@
 
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
+use deskweb_core::agents::AgentSession;
 use deskweb_core::catalog::{Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
 use deskweb_core::energy::{EnergyGate, PauseReason};
 use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
+use deskweb_core::inbox::Card;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::now_playing::NowPlaying;
 use deskweb_core::open_meteo;
@@ -63,6 +65,8 @@ pub struct Engine {
     metrics: Mutex<Metrics>,
     /// O erro é o motivo de o Windows não deixar ler.
     now_playing: Mutex<Result<Option<NowPlaying>, String>>,
+    /// Sessões de agentes e avisos (agents.rs).
+    board: Mutex<(Vec<AgentSession>, Vec<Card>)>,
     /// O contexto mudou e as páginas ainda não sabem.
     dirty: AtomicBool,
     reload: Mutex<Vec<Reload>>,
@@ -99,6 +103,7 @@ impl Engine {
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             now_playing: Mutex::new(Ok(None)),
+            board: Mutex::default(),
             dirty: AtomicBool::new(false),
             reload: Mutex::default(),
             wake: Default::default(),
@@ -246,6 +251,16 @@ impl Engine {
         }
     }
 
+    pub fn set_board(&self, sessions: Vec<AgentSession>, cards: Vec<Card>) {
+        *self.board.lock().unwrap() = (sessions, cards);
+        self.notify();
+    }
+
+    /// Telas ligadas agora, a principal primeiro.
+    pub fn connected(&self) -> Vec<Screen> {
+        self.connected.lock().unwrap().clone()
+    }
+
     /// Sem a capa, que a janela de ajustes não mostra.
     fn now_playing_summary(&self) -> Value {
         match &*self.now_playing.lock().unwrap() {
@@ -322,10 +337,11 @@ impl Engine {
             weather.code = code;
         }
         let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
+        let (agents, inbox) = self.board.lock().unwrap().clone();
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
-        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), now_playing, ..context })
+        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), now_playing, agents, inbox, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.

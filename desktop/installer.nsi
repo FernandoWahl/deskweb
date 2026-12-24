@@ -109,6 +109,7 @@ Section
   !insertmacro CLOSE_APP
   SetOutPath "$INSTDIR"
   File "${SOURCE}/deskweb.exe"
+  File "${SOURCE}/deskweb-hook.exe"
   File "${SOURCE}/WebView2Loader.dll"
   File "../LICENSE.md"
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -131,6 +132,10 @@ SectionEnd
 Section Uninstall
   !insertmacro CLOSE_APP
   ; Só o que o instalador pôs: a pasta pode ter sido escolhida pela pessoa e ter outras coisas.
+  ; Tira os avisos que o DeskWeb pôs no Claude Code, Codex, Cursor e Antigravity: eles chamariam um programa que não existe mais.
+  nsExec::Exec '"$INSTDIR\deskweb-hook.exe" --uninstall'
+  Pop $0
+  Delete "$INSTDIR\deskweb-hook.exe"
   Delete "$INSTDIR\WebView2Loader.dll"
   Delete "$INSTDIR\LICENSE.md"
   Delete "$INSTDIR\uninstall.exe"

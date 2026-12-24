@@ -11,14 +11,16 @@ mod wifi;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, starts_with_system};
+pub use self::activity::bring_to_front;
+#[cfg(windows)]
+pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, starts_with_system};
 
 #[cfg(not(windows))]
 mod preview;
 #[cfg(not(windows))]
 pub use preview::media;
 #[cfg(not(windows))]
-pub use preview::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, starts_with_system};
+pub use preview::{Native, bring_to_front, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, short_path, starts_with_system};
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 

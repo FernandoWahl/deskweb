@@ -54,6 +54,8 @@
   },
   "reducedMotion": false,
   "calm": false,
+  "agents": [],
+  "inbox": [],
   "weather": {
     "temperature": 21.5,
     "apparent": 22.1,

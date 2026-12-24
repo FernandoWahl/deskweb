@@ -2,7 +2,7 @@
 
 use crate::engine::Engine;
 use crate::log::Log;
-use crate::{interaction, media};
+use crate::{interaction, media, native};
 use deskweb_core::now_playing::Command;
 use serde_json::Value;
 use std::sync::Arc;
@@ -14,6 +14,8 @@ enum Message {
     OpenWallpaperGallery,
     /// `deskweb.open(url)`
     Open(Url),
+    /// `deskweb.openApp(programa)`: a sessão de um agente leva à janela em que ele roda.
+    OpenApp(String),
     /// `deskweb.media(ação, posição)`
     Media(Command),
 }
@@ -24,6 +26,7 @@ impl Message {
         Some(match body["type"].as_str()? {
             "openWallpaperGallery" => Self::OpenWallpaperGallery,
             "open" => Self::Open(Url::parse(body["url"].as_str()?).ok()?),
+            "openApp" => Self::OpenApp(body["id"].as_str().filter(|id| !id.is_empty())?.to_owned()),
             "media" => Self::Media(Command::parse(body["action"].as_str()?, &body["position"])?),
             _ => return None,
         })
@@ -41,6 +44,7 @@ impl Desk {
         match Message::parse(body) {
             Some(Message::OpenWallpaperGallery) => crate::settings_window::open(&self.app),
             Some(Message::Open(url)) => interaction::open_externally(&url),
+            Some(Message::OpenApp(program)) => _ = native::bring_to_front(&program),
             Some(Message::Media(command)) if self.engine.wants_now_playing() => media::send(command, Arc::clone(&self.log)),
             Some(Message::Media(_)) | None => {}
         }

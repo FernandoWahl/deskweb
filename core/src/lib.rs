@@ -1,6 +1,8 @@
 //! Núcleo do DeskWeb para Windows. Não conhece janela nem WebView: recebe do app o que é nativo (`Platform`)
 //! e devolve o contexto que as páginas leem em `window.deskweb` (contract/README.md).
 
+pub mod agent_hooks;
+pub mod agents;
 pub mod catalog;
 pub mod cities;
 pub mod context;
@@ -8,9 +10,14 @@ pub mod docker;
 pub mod energy;
 pub mod format;
 pub mod http;
+pub mod inbox;
+pub mod local_api;
+pub mod local_http;
 pub mod lock_screen;
+pub mod mcp;
 pub mod metrics;
 pub mod now_playing;
+pub mod ntfy;
 pub mod open_meteo;
 pub mod platform;
 pub mod query;

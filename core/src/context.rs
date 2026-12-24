@@ -1,7 +1,9 @@
 //! O contexto que a página recebe em `window.deskweb` (contract/README.md).
 
+use crate::agents::AgentSession;
 use crate::catalog::{PageWallpaper, Wallpaper};
 use crate::format::ResolvedFormat;
+use crate::inbox::Card;
 use crate::now_playing::NowPlaying;
 use crate::open_meteo::Weather;
 use crate::platform::{Platform, Space};
@@ -31,6 +33,9 @@ pub struct Context {
     pub format: ResolvedFormat,
     pub reduced_motion: bool,
     pub calm: bool,
+    /// Vazios com a conexão local desligada.
+    pub agents: Vec<AgentSession>,
+    pub inbox: Vec<Card>,
     pub weather: Option<Weather>,
     pub wallpaper: Option<PageWallpaper>,
     /// Só na página padrão, com a função ligada.
@@ -61,6 +66,8 @@ impl Context {
             weather: weather.cloned(),
             wallpaper: wallpaper.map(|w| w.for_page(settings.page.wallpaper_options.as_ref())),
             settings: settings.page.clone(),
+            agents: Vec::new(),
+            inbox: Vec::new(),
             widgets: None,
             calendar: None,
             reminders: None,

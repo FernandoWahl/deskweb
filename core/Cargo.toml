@@ -7,7 +7,10 @@ license-file = "../LICENSE.md"
 publish = false
 
 [dependencies]
+base64 = "0.23"
+getrandom = "0.4"
 jiff = { version = "1", default-features = false, features = ["std"] }
+percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { version = "0.40", default-features = false, features = ["disk", "network", "system"] }

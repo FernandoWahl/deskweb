@@ -23,7 +23,7 @@ node "$ROOT/desktop/scripts/prepare-ui.mjs"
 
 RELEASE="${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/release"
 mkdir -p "$OUT"
-cp "$RELEASE/deskweb.exe" "$RELEASE/WebView2Loader.dll" "$ROOT/desktop/scripts/medir-cpu.ps1" "$OUT/"
+cp "$RELEASE/deskweb.exe" "$RELEASE/deskweb-hook.exe" "$RELEASE/WebView2Loader.dll" "$ROOT/desktop/scripts/medir-cpu.ps1" "$OUT/"
 (cd "$OUT:h" && rm -f DeskWeb-windows.zip && zip -qr DeskWeb-windows.zip DeskWeb)
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/desktop/Cargo.toml" | head -1)"

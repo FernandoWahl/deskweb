@@ -220,8 +220,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 3. Aviso de versão nova e "O que há de novo" (prontos). Só conta o release que traz o instalador do Windows.
 4. Tela de bloqueio: foto do papel de parede da tela principal (pronta).
 5. Mesas virtuais, órbita da ISS e o resto do Painel: GPU, uso, sinal do Wi-Fi e Docker (pronto).
-6. Tocando agora (pronto). Agentes de IA vão junto com a API local, porque chegam por ela.
-7. API local e MCP.
+6. Tocando agora (pronto).
+7. Agentes de IA, API local e MCP (prontos; as ferramentas de widgets e de perfis do MCP respondem de verdade quando essas partes existirem).
 8. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
 9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
 10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
@@ -229,6 +229,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 **Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
 
 **Modo interação no Windows:** liga pela bandeja, por `Ctrl+Alt+Win+I` ou em Geral e Sobre (sempre ligado). A janela da página troca de lugar com os ícones: fica na frente deles e atrás de todas as outras janelas. Ligado pela bandeja ou pelo atalho, nada pausa; sempre ligado, as pausas de Energia continuam valendo. Na página padrão, um link abre no navegador; nas URLs da pessoa, só os que pedem janela nova. O botão direito abre o menu do DeskWeb, menos em campos de texto e quando a página trata o clique.
+
+**Agentes de IA no Windows:** a conexão local tem as mesmas rotas do Mac (`docs/API.md`). No lugar do script de shell, os agentes chamam o `deskweb-hook.exe`, instalado ao lado do app: é um programa de console porque o PowerShell não espera a resposta de um programa de janela. O comando vai sem aspas, com `/` e com o caminho curto da pasta, a única forma que vale em bash, cmd e PowerShell. O desinstalador tira os hooks. Porta e token ficam em `%APPDATA%\app.deskweb.desktop\agent-connection.json`.
 
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 

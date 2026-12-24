@@ -534,6 +534,7 @@ version = "0.0.1"
 dependencies = [
  "base64 0.23.1",
  "deskweb-core",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -545,7 +546,10 @@ dependencies = [
 name = "deskweb-core"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.4.4",
  "jiff",
+ "percent-encoding",
  "serde",
  "serde_json",
  "sysinfo",
