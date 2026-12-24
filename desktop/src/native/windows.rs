@@ -1,16 +1,25 @@
 use super::local_ip;
 use deskweb_core::format::SystemFormat;
 use deskweb_core::platform::{Appearance, Connection, Platform, Power};
+use std::sync::mpsc::channel;
+use std::time::Duration;
+use tauri::WebviewWindow;
+use webview2_com::CapturePreviewCompletedHandler;
+use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
 use windows::Networking::Connectivity::{NetworkConnectivityLevel, NetworkCostType, NetworkInformation};
+use windows::Storage::Streams::{DataReader, DataWriter, InMemoryRandomAccessStream};
+use windows::System::UserProfile::LockScreen;
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, GetUserDefaultGeoName, GetUserPreferredUILanguages, LOCALE_STIMEFORMAT, MUI_LANGUAGE_NAME,
 };
+use windows::Win32::System::Com::{IStream, STREAM_SEEK_END, STREAM_SEEK_SET};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
     RegSetKeyValueW,
 };
+use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
@@ -184,4 +193,79 @@ pub fn set_starts_with_system(on: bool) -> Result<(), String> {
         }
     };
     result.ok().map_err(|e| e.to_string())
+}
+
+/// A imagem que a tela de bloqueio mostra agora; vazia quando o Windows não a informa (nunca escolhida ou Destaque).
+pub fn lock_screen_image() -> Result<Vec<u8>, String> {
+    let read = || {
+        let stream = match LockScreen::GetImageStream() {
+            Err(error) if error.code().is_ok() => return Ok(Vec::new()), // veio nula, sem erro
+            other => other?,
+        };
+        let size = stream.Size()? as u32;
+        let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
+        reader.LoadAsync(size)?.join()?;
+        let mut image = vec![0; size as usize];
+        reader.ReadBytes(&mut image)?;
+        windows::core::Result::Ok(image)
+    };
+    read().map_err(|e| e.to_string())
+}
+
+/// Uma imagem vazia volta a que vem com o Windows.
+pub fn set_lock_screen_image(image: &[u8]) -> Result<(), String> {
+    let factory;
+    let image = if image.is_empty() {
+        let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        factory = std::fs::read(format!("{windows}\\Web\\Screen\\img100.jpg")).map_err(|e| e.to_string())?;
+        &factory
+    } else {
+        image
+    };
+    let write = || {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream.GetOutputStreamAt(0)?)?;
+        writer.WriteBytes(image)?;
+        writer.StoreAsync()?.join()?;
+        LockScreen::SetImageStreamAsync(&stream)?.join()
+    };
+    write().map_err(|e: windows::core::Error| e.to_string())
+}
+
+/// Foto da página em PNG. Não chamar na thread das janelas, que é quem a tira.
+pub fn capture(window: &WebviewWindow, timeout: Duration) -> Result<Vec<u8>, String> {
+    let (done, wait) = channel();
+    window
+        .with_webview(move |webview| {
+            let result = done.clone();
+            let start = move || unsafe {
+                let stream = SHCreateMemStream(None).ok_or_else(windows::core::Error::from_thread)?;
+                let image = stream.clone();
+                let finished = CapturePreviewCompletedHandler::create(Box::new(move |status| {
+                    // Quem espera já pode ter desistido.
+                    let _ = done.send(status.and_then(|()| read_all(&image)));
+                    Ok(())
+                }));
+                webview.controller().CoreWebView2()?.CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &stream, &finished)
+            };
+            if let Err(error) = start() {
+                let _ = result.send(Err(error));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let image = wait.recv_timeout(timeout).map_err(|_| "a foto não saiu a tempo".to_string())?;
+    image.map_err(|e| e.to_string())
+}
+
+fn read_all(stream: &IStream) -> windows::core::Result<Vec<u8>> {
+    let mut size = 0;
+    unsafe {
+        stream.Seek(0, STREAM_SEEK_END, Some(&mut size))?;
+        stream.Seek(0, STREAM_SEEK_SET, None)?;
+        let mut image = vec![0u8; size as usize];
+        let mut read = 0;
+        stream.Read(image.as_mut_ptr().cast(), size as u32, Some(&mut read)).ok()?;
+        image.truncate(read as usize);
+        Ok(image)
+    }
 }

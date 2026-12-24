@@ -6,6 +6,7 @@ import EnergyPane from './EnergyPane.vue'
 import GuidePane from './GuidePane.vue'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE, type Guide } from './guides'
 import LanguagePane from './LanguagePane.vue'
+import LockScreenPane from './LockScreenPane.vue'
 import MetricsPane from './MetricsPane.vue'
 import { createModel } from './model'
 import { FOOTER, GROUPS } from './panes'
@@ -16,6 +17,7 @@ import './style.css'
 
 const READY: Record<string, Component> = {
   wallpapers: WallpapersPane,
+  lockScreen: LockScreenPane,
   metrics: MetricsPane,
   screens: ScreensPane,
   params: ParamsPane,

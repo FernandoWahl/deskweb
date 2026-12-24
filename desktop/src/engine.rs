@@ -10,7 +10,7 @@ use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::open_meteo;
-use deskweb_core::platform::Platform;
+use deskweb_core::platform::{Platform, Power};
 use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
 use deskweb_core::url_input;
@@ -288,6 +288,21 @@ impl Engine {
         }
         let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
         serde_json::to_value(Context { interactive, ..context })
+    }
+
+    /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.
+    pub fn lock_screen_context(&self, screen: Screen) -> Option<Value> {
+        let state = self.state.lock().unwrap();
+        if state.settings.pages.url(&screen.id).is_some() {
+            return None;
+        }
+        let wallpaper = self.active(&state.settings)?.for_lock_screen(state.settings.page.wallpaper_options.as_ref())?;
+        let context = Context::new(screen, &state.settings, None, state.weather.latest(), &*self.platform);
+        serde_json::to_value(Context { reduced_motion: true, wallpaper: Some(wallpaper), ..context }).ok()
+    }
+
+    pub fn power(&self) -> Option<Power> {
+        self.platform.power()
     }
 
     pub fn snapshot(&self) -> Snapshot {

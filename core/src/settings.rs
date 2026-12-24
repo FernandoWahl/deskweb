@@ -2,6 +2,7 @@
 
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
+use crate::lock_screen::LockScreenSettings;
 use crate::time::Seconds;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -221,6 +222,7 @@ pub struct Settings {
     /// Modo interação sempre ligado, também depois de reabrir o app.
     pub interaction_pinned: bool,
     pub updates: UpdateSettings,
+    pub lock_screen: LockScreenSettings,
 }
 
 impl Default for Settings {
@@ -240,13 +242,15 @@ impl Settings {
             pages: ScreenPages::from_value(value),
             interaction_pinned: read(value, "interactionPinned").unwrap_or(false),
             updates: UpdateSettings::from_value(&value["updates"]),
+            lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
         }
     }
 
-    /// Como no Mac, formatos e energia ficam dentro de `page`.
+    /// Como no Mac, formatos, energia e tela de bloqueio ficam dentro de `page`.
     pub fn to_value(&self) -> serde_json::Result<Value> {
         let mut page = serde_json::to_value(&self.page)?;
         page["formats"] = serde_json::to_value(&self.formats)?;
+        page["lockScreen"] = serde_json::to_value(&self.lock_screen)?;
         page["energy"] = serde_json::to_value(&self.energy)?;
         let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
         value["interactionPinned"] = json!(self.interaction_pinned);

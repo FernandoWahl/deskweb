@@ -24,6 +24,8 @@ fn main() {
         "open_release",
         "read_news",
         "close_window",
+        "read_lock_screen",
+        "refresh_lock_screen",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

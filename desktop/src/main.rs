@@ -4,6 +4,7 @@ mod bridge;
 mod engine;
 mod interaction;
 mod layer;
+mod lock_screen;
 mod log;
 mod native;
 mod navigation;
@@ -16,6 +17,7 @@ mod updates;
 
 use deskweb_core::http::Client;
 use engine::Engine;
+use lock_screen::LockScreen;
 use log::Log;
 use shortcuts::Shortcut;
 use stage::Stage;
@@ -47,6 +49,8 @@ fn main() {
             updates::open_release,
             updates::read_news,
             settings_window::close_window,
+            lock_screen::read_lock_screen,
+            lock_screen::refresh_lock_screen,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -87,6 +91,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         },
         move |shortcut| failed_log.write(&format!("{} não registrado: outro app pode estar usando", shortcut.display())),
     );
-    Stage::new(app.handle().clone(), log, engine).watch();
+    let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
+    app.manage(Arc::clone(&lock_screen));
+    Stage::new(app.handle().clone(), log, engine, lock_screen).watch();
     Ok(())
 }

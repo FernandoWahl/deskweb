@@ -4,6 +4,7 @@ use crate::bridge;
 use crate::engine::{Engine, Reload};
 use crate::interaction;
 use crate::layer::{self, Area, Host};
+use crate::lock_screen::LockScreen;
 use crate::log::Log;
 use crate::navigation;
 use crate::texts::t;
@@ -75,14 +76,15 @@ pub struct Stage {
     app: AppHandle,
     log: Arc<Log>,
     engine: Arc<Engine>,
+    lock_screen: Arc<LockScreen>,
     placed: Mutex<Vec<Placed>>,
     /// Hora da última leitura das métricas enviada às páginas.
     sent: Mutex<Option<String>>,
 }
 
 impl Stage {
-    pub fn new(app: AppHandle, log: Arc<Log>, engine: Arc<Engine>) -> Arc<Self> {
-        Arc::new(Self { app, log, engine, placed: Mutex::default(), sent: Mutex::default() })
+    pub fn new(app: AppHandle, log: Arc<Log>, engine: Arc<Engine>, lock_screen: Arc<LockScreen>) -> Arc<Self> {
+        Arc::new(Self { app, log, engine, lock_screen, placed: Mutex::default(), sent: Mutex::default() })
     }
 
     /// Leva às páginas abertas o que mudou, sem recarregar.
@@ -105,6 +107,14 @@ impl Stage {
         if last != snapshot.updated_at {
             self.run_in_pages(|_| bridge::system(&snapshot));
         }
+    }
+
+    fn follow_lock_screen(&self, just_locked: bool) {
+        let main = self.placed.lock().unwrap().first().map(|p| {
+            let screen = PageScreen { id: p.screen.id.clone(), name: p.screen.name.clone(), index: p.index };
+            (screen, (p.screen.area.width as u32, p.screen.area.height as u32))
+        });
+        self.lock_screen.follow(main, just_locked);
     }
 
     fn run_in_pages(&self, script: impl Fn(&Placed) -> serde_json::Result<String>) {
@@ -140,6 +150,9 @@ impl Stage {
                 if locked != asleep {
                     asleep = locked;
                     stage.sleep(locked);
+                    if locked {
+                        stage.follow_lock_screen(true);
+                    }
                 }
                 if locked {
                     stage.engine.wait(TICK);
@@ -160,6 +173,7 @@ impl Stage {
                 }
                 stage.pause_pages(current.is_some());
                 stage.refresh_pages();
+                stage.follow_lock_screen(false);
                 stage.engine.wait(TICK);
             }
         });

@@ -1395,5 +1395,15 @@
   "Muitas consultas ao GitHub. Tente mais tarde.": "Demasiadas consultas a GitHub. Inténtalo más tarde.",
   "Versão {version} disponível.": "Versión {version} disponible.",
   "Você tem a versão mais recente (consultado {time}).": "Tienes la versión más reciente (consultado {time}).",
-  "Não consegui consultar: {error}": "No se pudo consultar: {error}"
+  "Não consegui consultar: {error}": "No se pudo consultar: {error}",
+  "A tela de bloqueio é do Windows: o app não desenha nela. Ligado, o DeskWeb tira de tempos em tempos uma foto do papel de parede da tela principal, sem relógio, data nem faixa de informações, e a põe como imagem da tela de bloqueio.": "La pantalla de bloqueo es de Windows: la app no dibuja en ella. Activado, DeskWeb hace de vez en cuando una foto del fondo de la pantalla principal, sin reloj, fecha ni franja de información, y la pone como imagen de la pantalla de bloqueo.",
+  "A tela de bloqueio mostra a imagem escolhida no Windows.": "La pantalla de bloqueo muestra la imagen elegida en Windows.",
+  "A tela de bloqueio fica com a última foto.": "La pantalla de bloqueo se queda con la última foto.",
+  "Ao desligar, volta a imagem que o Windows mostrava antes.": "Al desactivarlo, vuelve la imagen que Windows mostraba antes.",
+  "Só com o computador em uso: com a tela bloqueada, na economia de bateria ou com pouca bateria, espera.": "Solo con el ordenador en uso: con la pantalla bloqueada, en ahorro de batería o con poca batería, espera.",
+  "Refaz a foto quando o computador bloqueia.": "Rehace la foto cuando el ordenador se bloquea.",
+  "Só os Céus servem: Relógio e Painel mudam a todo instante e, com eles, a tela de bloqueio fica com a última foto. Se ela usava o Destaque do Windows, ao desligar volta a última imagem dele; para religá-lo, abra Configurações › Personalização › Tela de bloqueio.": "Solo sirven los Cielos: Reloj y Panel cambian a cada instante y, con ellos, la pantalla de bloqueo se queda con la última foto. Si usaba Contenido destacado de Windows, al desactivarlo vuelve su última imagen; para reactivarlo, abre Configuración › Personalización › Pantalla de bloqueo.",
+  "{name} serve para a tela de bloqueio": "{name} sirve para la pantalla de bloqueo",
+  "{name} não serve para a tela de bloqueio": "{name} no sirve para la pantalla de bloqueo",
+  "Última foto às {time}.": "Última foto a las {time}."
 }

@@ -98,6 +98,7 @@ describe('janela de ajustes', () => {
       wallpaperOptions: { weather: true, city: { city: 'Recife', lat: -8, lon: -35 } },
       formats: { language: 'system', date: 'auto', hour: 'system', temperature: 'celsius' },
       energy: { pauseWhenCovered: true, battery: 'low', pauseOnLowPower: true, pauseWhenHot: true, motion: 'full', batteryMotion: 'reduced' },
+      lockScreen: { enabled: false, interval: 5, refreshOnLock: true },
     },
     metrics: { interval: 2, groups: ['cpu', 'docker'] },
     defaultURL: null as string | null,
@@ -121,6 +122,7 @@ describe('janela de ajustes', () => {
       preview_format: () => format,
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
+      read_lock_screen: () => ({ updated: null, working: false, error: null }),
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
     }
@@ -185,6 +187,19 @@ describe('janela de ajustes', () => {
     input.click()
     await vi.waitFor(() => expect(root.textContent).toContain('disco cheio'))
     expect(input.checked).toBe(true)
+  })
+
+  it('liga a foto da tela de bloqueio só com um papel de parede que serve', async () => {
+    const { root, click, saved } = await open()
+    await click('Tela de bloqueio')
+    expect(root.textContent).toContain('Desligado')
+    root.querySelector<HTMLInputElement>('#lock-on')!.click()
+    await nextTick()
+    expect(root.textContent).toContain('Céu · Mar não serve para a tela de bloqueio')
+    await click('15 min')
+    await click('Salvar')
+    await vi.waitFor(() => expect(saved()).toHaveLength(1))
+    expect(saved()[0]!.page.lockScreen).toEqual({ enabled: true, interval: 15, refreshOnLock: true })
   })
 
   it('busca a cidade e guarda a escolhida', async () => {

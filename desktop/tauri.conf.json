@@ -28,7 +28,9 @@
             "allow-set-automatic-updates",
             "allow-open-release",
             "allow-read-news",
-            "allow-close-window"
+            "allow-close-window",
+            "allow-read-lock-screen",
+            "allow-refresh-lock-screen"
           ]
         }
       ]

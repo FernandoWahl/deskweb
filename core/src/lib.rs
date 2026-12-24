@@ -7,6 +7,7 @@ pub mod context;
 pub mod energy;
 pub mod format;
 pub mod http;
+pub mod lock_screen;
 pub mod metrics;
 pub mod open_meteo;
 pub mod platform;

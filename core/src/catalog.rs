@@ -83,6 +83,19 @@ impl Wallpaper {
         }
     }
 
+    /// Para a foto da tela de bloqueio: as opções de `lockScreen` no manifesto (sem relógio, sem faixa…) por cima das
+    /// escolhidas. Nada quando o papel de parede não serve para ela.
+    pub fn for_lock_screen(&self, chosen: Option<&Options>) -> Option<PageWallpaper> {
+        let lock_screen = self.manifest.document["lockScreen"].as_object()?;
+        let mut page = self.for_page(chosen);
+        for (key, value) in lock_screen.get("options").and_then(Value::as_object).into_iter().flatten() {
+            if let Some(option) = page.options.get_mut(key) {
+                *option = value.clone();
+            }
+        }
+        Some(page)
+    }
+
     /// Onde buscar o tempo; nada quando o papel de parede não usa clima ou a opção está desligada.
     pub fn weather_place(&self, page: &PageSettings) -> Option<Coordinate> {
         let options = self.options(page.wallpaper_options.as_ref());
@@ -171,6 +184,16 @@ pub mod tests {
         assert_eq!(options.len(), 6);
         assert_eq!(options["clock"], true);
         assert_eq!(options["height"], 90);
+    }
+
+    #[test]
+    fn lock_screen_options_win_over_the_chosen_ones() {
+        assert!(sky().for_lock_screen(None).is_none());
+        let mut lockable = sky();
+        lockable.manifest.document["lockScreen"] = json!({ "options": { "clock": false, "unknown": 1 } });
+        let page = lockable.for_lock_screen(Some(&chosen(json!({ "clock": true, "height": 50 })))).unwrap();
+        assert_eq!((&page.options["clock"], &page.options["height"]), (&json!(false), &json!(50)));
+        assert!(!page.options.contains_key("unknown"));
     }
 
     #[test]

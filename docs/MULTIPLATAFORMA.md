@@ -209,7 +209,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - pausa com a tela bloqueada, para não gastar CPU à toa;
 - português, inglês e espanhol, com as traduções de `locales/`.
 
-**Fica para depois, no Windows:** widgets e galeria, tocando agora, tela de bloqueio, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
+**Fica para depois, no Windows:** widgets e galeria, tocando agora, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura.
 
 ### Depois da prévia
 
@@ -218,7 +218,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 1. Telas e URLs e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
 2. Modo interação (pronto).
 3. Aviso de versão nova e "O que há de novo" (prontos). Só conta o release que traz o instalador do Windows.
-4. Tela de bloqueio.
+4. Tela de bloqueio: foto do papel de parede da tela principal (pronta).
 5. Mesas virtuais, órbita da ISS e o que falta no Painel (GPU, atividade, Docker).
 6. Tocando agora e agentes de IA.
 7. API local e MCP.

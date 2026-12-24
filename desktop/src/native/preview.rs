@@ -45,3 +45,15 @@ pub fn starts_with_system() -> bool {
 pub fn set_starts_with_system(_: bool) -> Result<(), String> {
     Err("só no Windows".into())
 }
+
+pub fn lock_screen_image() -> Result<Vec<u8>, String> {
+    Err("só no Windows".into())
+}
+
+pub fn set_lock_screen_image(_: &[u8]) -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
+pub fn capture(_: &tauri::WebviewWindow, _: std::time::Duration) -> Result<Vec<u8>, String> {
+    Err("só no Windows".into())
+}

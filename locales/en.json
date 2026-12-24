@@ -1395,5 +1395,15 @@
   "Muitas consultas ao GitHub. Tente mais tarde.": "Too many requests to GitHub. Try again later.",
   "Versão {version} disponível.": "Version {version} available.",
   "Você tem a versão mais recente (consultado {time}).": "You have the latest version (checked {time}).",
-  "Não consegui consultar: {error}": "Could not check: {error}"
+  "Não consegui consultar: {error}": "Could not check: {error}",
+  "A tela de bloqueio é do Windows: o app não desenha nela. Ligado, o DeskWeb tira de tempos em tempos uma foto do papel de parede da tela principal, sem relógio, data nem faixa de informações, e a põe como imagem da tela de bloqueio.": "The lock screen belongs to Windows: the app does not draw on it. When on, DeskWeb takes a photo of the main display’s wallpaper from time to time, without clock, date or info strip, and sets it as the lock screen picture.",
+  "A tela de bloqueio mostra a imagem escolhida no Windows.": "The lock screen shows the picture chosen in Windows.",
+  "A tela de bloqueio fica com a última foto.": "The lock screen keeps the last photo.",
+  "Ao desligar, volta a imagem que o Windows mostrava antes.": "When turned off, the picture Windows showed before comes back.",
+  "Só com o computador em uso: com a tela bloqueada, na economia de bateria ou com pouca bateria, espera.": "Only while the computer is in use: with the screen locked, in battery saver or with low battery, it waits.",
+  "Refaz a foto quando o computador bloqueia.": "Takes a new photo when the computer locks.",
+  "Só os Céus servem: Relógio e Painel mudam a todo instante e, com eles, a tela de bloqueio fica com a última foto. Se ela usava o Destaque do Windows, ao desligar volta a última imagem dele; para religá-lo, abra Configurações › Personalização › Tela de bloqueio.": "Only the Skies fit: Clock and Panel change all the time and, with them, the lock screen keeps the last photo. If it was using Windows Spotlight, turning this off brings back its last picture; to turn Spotlight on again, open Settings › Personalization › Lock screen.",
+  "{name} serve para a tela de bloqueio": "{name} works on the lock screen",
+  "{name} não serve para a tela de bloqueio": "{name} doesn’t work on the lock screen",
+  "Última foto às {time}.": "Last picture at {time}."
 }

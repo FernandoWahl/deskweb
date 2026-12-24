@@ -21,10 +21,24 @@ export interface Energy {
   batteryMotion: string
 }
 
+export interface LockScreenSettings {
+  enabled: boolean
+  /** Minutos entre as fotos. */
+  interval: number
+  refreshOnLock: boolean
+}
+
+export interface LockScreenStatus {
+  /** Hora da última foto (ms). */
+  updated: number | null
+  working: boolean
+  error: string | null
+}
+
 /** O arquivo de ajustes: `page` tem os mesmos campos do Mac; aqui só os que esta janela edita. */
 export interface Settings {
   enabled: boolean
-  page: { opacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy }
+  page: { opacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy; lockScreen: LockScreenSettings }
   metrics: { interval: number; groups: string[] }
   /** Usada por toda tela sem URL própria; sem ela, a página padrão. */
   defaultURL: string | null
@@ -104,4 +118,6 @@ export const setAutomaticUpdates = (on: boolean) => invoke<boolean>('set_automat
 export const openRelease = () => invoke<void>('open_release')
 export const readNews = () => invoke<{ version: string; notes: string }>('read_news')
 export const openNewsPage = () => invoke<void>('open_release')
+export const readLockScreen = () => invoke<LockScreenStatus>('read_lock_screen')
+export const refreshLockScreen = () => invoke<void>('refresh_lock_screen')
 export const closeWindow = () => invoke<void>('close_window')

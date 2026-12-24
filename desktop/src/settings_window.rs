@@ -82,8 +82,8 @@ pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value) -> Result<
     if settings.pages.all().any(|text| parse_url(text).is_none()) {
         return Err(t(&engine.language(), "URL inválida").to_string());
     }
-    let Settings { page, formats, energy, metrics, pages, .. } = settings;
-    engine.change(|current| *current = Settings { page, formats, energy, metrics, pages, ..current.clone() })?;
+    let Settings { page, formats, energy, metrics, pages, lock_screen, .. } = settings;
+    engine.change(|current| *current = Settings { page, formats, energy, metrics, pages, lock_screen, ..current.clone() })?;
     overview(&engine)
 }
 
