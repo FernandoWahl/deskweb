@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { setFormat } from '../i18n/format'
 import { t } from '../i18n/messages'
-import { activateProfile, readProfiles, readSettings, readStatus, saveSettings, type Overview, type Settings, type Status } from './app'
+import { activateProfile, readProfiles, readSettings, readStatus, saveSettings, setPaused, type Overview, type Settings, type Status } from './app'
 import type { ProfilesView } from './profiles'
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
@@ -40,7 +40,7 @@ export function createModel() {
       const next = await readSettings(chosen.value)
       if (!overview.value || !hasChanges.value) show(next)
     } catch (error) {
-      message.value = String(error)
+      report(error)
     }
   }
 
@@ -59,11 +59,19 @@ export function createModel() {
     message.value = ''
   }
 
+  function report(error: unknown) {
+    message.value = String(error)
+  }
+
+  async function pause(on: boolean) {
+    status.value = await setPaused(on)
+  }
+
   async function refreshStatus() {
     try {
       status.value = await readStatus()
     } catch (error) {
-      message.value = String(error)
+      report(error)
     }
   }
 
@@ -95,11 +103,11 @@ export function createModel() {
     try {
       profiles.value = await readProfiles()
     } catch (error) {
-      message.value = String(error)
+      report(error)
     }
   }
 
-  return { profiles, editing, editProfile, runProfiles, activate, refreshProfiles, overview, draft, status, message, hasChanges, wallpaperId, load, save, revert, refreshStatus }
+  return { report, pause, profiles, editing, editProfile, runProfiles, activate, refreshProfiles, overview, draft, status, message, hasChanges, wallpaperId, load, save, revert, refreshStatus }
 }
 
 export type Model = ReturnType<typeof createModel>

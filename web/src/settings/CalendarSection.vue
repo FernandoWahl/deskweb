@@ -20,7 +20,7 @@ const refresh = async () => (calendars.value = await readCalendars())
 useRefresh(refresh)
 
 const add = () => (editing.value = { id: '', name: '', url: '', color: COLORS[calendars.value.length % COLORS.length]! })
-async function saved() {
+async function finish() {
   // Quem acaba de pôr o primeiro quer ver a agenda.
   if (!calendars.value.length) on.value = true
   editing.value = undefined
@@ -71,7 +71,7 @@ function state({ events, problem }: CalendarRow) {
     <p v-if="error" class="bad" role="alert">{{ error }}</p>
     <small class="note">{{ t('Só a página padrão, onde ficam os widgets, recebe estes dados; páginas por URL, não. Widgets com acesso à internet também os veem: instale só os que você confia.') }}</small>
 
-    <CalendarEditor v-if="editing" :calendar="editing" @close="editing = undefined" @saved="saved" />
+    <CalendarEditor v-if="editing" :calendar="editing" @close="editing = undefined" @saved="finish" />
     <ModalBox v-if="removing" :title="t('Remover “{name}”?', { name: removing.name })" @close="removing = undefined">
       <p>{{ t('Os eventos dele saem dos widgets e deixam de contar nos perfis. O calendário em si não muda.') }}</p>
       <template #actions>

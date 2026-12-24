@@ -195,7 +195,7 @@ function setCell(side: 'min' | 'max', event: Event) {
 .none { color: var(--dim); }
 .grid { margin-top: 12px; }
 .buttons { display: flex; flex: none; align-items: center; gap: 8px; }
-.buttons button.icon { font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 14px; padding: 7px; }
+.buttons button.icon { font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif; font-size: 14px; padding: 7px; }
 .cell { gap: 12px; }
 .cell input { width: 70px; margin: 0 2px; }
 </style>

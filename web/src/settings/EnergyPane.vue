@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { setPaused } from './app'
 import type { Model } from './model'
 import SegmentedControl from './SegmentedControl.vue'
 import SettingRow from './SettingRow.vue'
@@ -20,10 +19,6 @@ const chip = computed(() => {
   if (!p?.hasBattery) return ''
   return `${p.pluggedIn ? t('Tomada') : t('Bateria')}${p.percent == null ? '' : ` · ${p.percent}%`}`
 })
-
-async function pause(on: boolean) {
-  props.model.status.value = await setPaused(on)
-}
 </script>
 
 <template>
@@ -40,8 +35,8 @@ async function pause(on: boolean) {
           </div>
           <span v-if="chip" class="badge">{{ chip }}</span>
           <template v-if="status.enabled">
-            <button v-if="status.reason" type="button" class="primary" @click="pause(false)">{{ t('Retomar agora') }}</button>
-            <button v-else type="button" @click="pause(true)">{{ t('Pausar agora') }}</button>
+            <button v-if="status.reason" type="button" class="primary" @click="model.pause(false)">{{ t('Retomar agora') }}</button>
+            <button v-else type="button" @click="model.pause(true)">{{ t('Pausar agora') }}</button>
           </template>
         </div>
       </div>

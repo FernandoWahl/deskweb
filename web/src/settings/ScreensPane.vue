@@ -33,7 +33,7 @@ async function reload(id: string) {
   try {
     await reloadScreen(id)
   } catch (error) {
-    props.model.message.value = String(error)
+    props.model.report(error)
   }
 }
 </script>

@@ -217,7 +217,7 @@ function deletionDetail({ local }: CatalogItem) {
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .top .intro { flex: 1 1 100%; }
-.top .icon { padding: 7px 9px; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 14px; }
+.top .icon { padding: 7px 9px; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif; font-size: 14px; }
 .banner { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .banner span { flex: 1; }
 .banner.warn { border-color: var(--warn); }

@@ -108,7 +108,7 @@ async function remove(account: AccountRow) {
 ul { margin: 0; padding: 0; list-style: none; }
 li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
 li + li { border-top: 1px solid var(--line); }
-.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 16px; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif; font-size: 16px; }
 .icon.plain { padding: 0; background: none; color: var(--dim); font-size: 14px; }
 .about { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .about small { overflow: hidden; text-overflow: ellipsis; }

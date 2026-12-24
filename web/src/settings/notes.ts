@@ -7,7 +7,7 @@ export interface Block {
 
 /** Negrito vira destaque; de um link fica só o texto. */
 function inline(text: string): Block['parts'] {
-  const plain = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`([^`]+)`/g, '$1')
+  const plain = text.replace(/\[([^[\]]+)\]\([^)[]*\)/g, '$1').replace(/`([^`]+)`/g, '$1')
   return plain
     .split('**')
     .map((part, i) => ({ text: part, bold: i % 2 === 1 }))
