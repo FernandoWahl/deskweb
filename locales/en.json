@@ -1513,5 +1513,13 @@
   "{n} widgets da galeria ainda não estão neste computador.": "{n} gallery widgets are not on this computer yet.",
   "{title} foi para a Lixeira.": "{title} was moved to the Recycle Bin.",
   "Este widget não está mais na galeria.": "This widget is no longer in the gallery.",
-  "Widgets do DeskWeb": "DeskWeb widgets"
+  "Widgets do DeskWeb": "DeskWeb widgets",
+  "Conectado como {who}": "Connected as {who}",
+  "Nova conta do {service}": "New {service} Account",
+  "Remover “{name}”?": "Remove “{name}”?",
+  "Usada por {uses} widgets. Eles vão pedir outra conta em Opções….": "Used by {uses} widgets. They will ask for another account in Options….",
+  "{uses} widgets": "{uses} widgets",
+  "As chaves ficam nos ajustes do app, neste computador. O app só chama o endereço de cada conta, e os widgets nunca recebem a chave. Widgets com acesso à internet podem usar qualquer conta: instale só os que você confia.": "Keys stay in the app's settings, on this computer. The app only calls each account's address, and widgets never receive the key. Widgets with internet access can use any account: install only the ones you trust.",
+  "Conectando…": "Connecting…",
+  "Usada por 1 widget. Ele vai pedir outra conta em Opções….": "Used by 1 widget. It will ask for another account in Options…."
 }

@@ -3,6 +3,7 @@ import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
 import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
 import type { ScreenLayer, Values, WidgetOptionsView, WidgetsView } from './widgets'
+import type { Account, AccountRow } from './accounts'
 import type { BulkResult, GalleryView, WidgetTemplate } from './gallery'
 import type { Meeting, ProfilesView, Schedule } from './profiles'
 
@@ -228,6 +229,13 @@ export const createWidget = (args: { from: string; name: string; open: boolean }
 export const chooseWidgetFile = () => invoke<void>('choose_widget_file')
 export const finishImport = (accept: boolean) => invoke<string | null>('finish_import', { accept })
 export const exportWidget = (id: string) => invoke<string | null>('export_widget', { id })
+export const readAccounts = () => invoke<AccountRow[]>('read_accounts')
+/** Com a chave inteira, para editar ou testar. */
+export const readAccount = (id: string) => invoke<Account | null>('read_account', { id })
+export const saveAccount = (account: Account) => invoke<void>('save_account', { account })
+export const removeAccount = (id: string) => invoke<void>('remove_account', { id })
+/** Devolve o dono da chave, se o serviço disser. */
+export const testAccount = (account: Account) => invoke<string | null>('test_account', { account })
 export const fitWindow = (height: number) => invoke<void>('fit_window', { height })
 export const openSettingsAt = (pane: string) => invoke<void>('open_settings_at', { pane })
 export const closeWindow = () => invoke<void>('close_window')

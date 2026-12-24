@@ -1,5 +1,6 @@
 //! Ajustes › Backup (BackupController.swift): criar o arquivo, restaurar de um e desfazer.
 
+use crate::accounts::Accounts;
 use crate::agents::Agents;
 use crate::engine::Engine;
 use crate::log::Log;
@@ -128,7 +129,9 @@ impl Backups {
 
     fn apply(&self, backup: Backup) -> Result<(), String> {
         self.engine.restore(backup)?;
-        self.app.state::<Arc<Agents>>().reload()
+        self.app.state::<Arc<Agents>>().reload()?;
+        self.app.state::<Arc<Accounts>>().reload();
+        Ok(())
     }
 
     /// Guarda o estado atual e só então troca. Se algo falhar no meio, volta ao que era.

@@ -1,6 +1,9 @@
+use std::io::Read;
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// Numa resposta que não termina. O ntfy dá sinal a cada 45 s.
+const SILENCE: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FetchError {
@@ -56,6 +59,11 @@ pub trait Http: Send + Sync {
     }
 }
 
+/// Resposta lida aos poucos, enquanto chega.
+pub trait Stream: Send + Sync {
+    fn open(&self, request: &Request) -> Result<(u16, Box<dyn Read + Send>), FetchError>;
+}
+
 /// Aceita só 2xx.
 pub fn check_status(status: u16) -> Result<(), FetchError> {
     match status {
@@ -65,33 +73,59 @@ pub fn check_status(status: u16) -> Result<(), FetchError> {
     }
 }
 
+type Builder = ureq::config::ConfigBuilder<ureq::typestate::AgentScope>;
+
 pub struct Client(ureq::Agent);
 
 impl Default for Client {
     fn default() -> Self {
+        Self::new(true, |config| config.timeout_global(Some(TIMEOUT)))
+    }
+}
+
+impl Client {
+    /// Endereços da pessoa: aceita http, para servidores na rede dela.
+    pub fn for_accounts() -> Self {
+        Self::new(false, |config| config.timeout_global(Some(TIMEOUT)))
+    }
+
+    pub fn for_streams() -> Self {
+        Self::new(false, |config| config.timeout_connect(Some(TIMEOUT)).timeout_recv_response(Some(TIMEOUT)).timeout_per_read(Some(SILENCE)))
+    }
+
+    fn new(https_only: bool, limit: impl FnOnce(Builder) -> Builder) -> Self {
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::NativeTls)
             .root_certs(ureq::tls::RootCerts::PlatformVerifier)
             .build();
         let config = ureq::Agent::config_builder()
             .tls_config(tls)
-            .timeout_global(Some(TIMEOUT))
             .http_status_as_error(false)
-            .https_only(true)
-            .user_agent("DeskWeb")
-            .build();
-        Self(config.into())
+            .https_only(https_only)
+            .user_agent("DeskWeb");
+        Self(limit(config).build().into())
     }
-}
 
-impl Http for Client {
-    fn send(&self, request: &Request) -> Result<Response, FetchError> {
+    fn run(&self, request: &Request) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
         let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(&request.url);
         for (name, value) in &request.headers {
             builder = builder.header(name, value);
         }
         let request = builder.body(request.body.as_slice()).map_err(|_| FetchError::Unavailable)?;
-        let mut response = self.0.run(request).map_err(classify)?;
+        self.0.run(request).map_err(classify)
+    }
+}
+
+impl Stream for Client {
+    fn open(&self, request: &Request) -> Result<(u16, Box<dyn Read + Send>), FetchError> {
+        let response = self.run(request)?;
+        Ok((response.status().as_u16(), Box::new(response.into_body().into_reader())))
+    }
+}
+
+impl Http for Client {
+    fn send(&self, request: &Request) -> Result<Response, FetchError> {
+        let mut response = self.run(request)?;
         let headers = response.headers().iter();
         let headers = headers.filter_map(|(n, v)| Some((n.to_string(), v.to_str().ok()?.to_owned()))).collect();
         let body = response.body_mut().read_to_vec().map_err(classify)?;

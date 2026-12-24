@@ -5,6 +5,7 @@ pub use widgets::GridChoice;
 
 use crate::log::Log;
 use crate::shortcuts::Shortcut;
+use deskweb_core::accounts::web_links;
 use deskweb_core::agenda::AgendaEvent;
 use deskweb_core::agents::AgentSession;
 use deskweb_core::backup::{Backup, BackupScreen};
@@ -545,7 +546,8 @@ impl Engine {
         // Dado pessoal: uma página por URL não recebe.
         let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
-        serde_json::to_value(Context { interactive, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
+        let accounts = widgets.is_some().then(|| web_links(&state.settings.accounts));
+        serde_json::to_value(Context { interactive, accounts, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.

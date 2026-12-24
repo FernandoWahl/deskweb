@@ -1513,5 +1513,13 @@
   "{n} widgets da galeria ainda não estão neste computador.": "{n} widgets de la galería aún no están en este equipo.",
   "{title} foi para a Lixeira.": "{title} se movió a la Papelera.",
   "Este widget não está mais na galeria.": "Este widget ya no está en la galería.",
-  "Widgets do DeskWeb": "Widgets de DeskWeb"
+  "Widgets do DeskWeb": "Widgets de DeskWeb",
+  "Conectado como {who}": "Conectado como {who}",
+  "Nova conta do {service}": "Nueva cuenta de {service}",
+  "Remover “{name}”?": "¿Eliminar «{name}»?",
+  "Usada por {uses} widgets. Eles vão pedir outra conta em Opções….": "Usada por {uses} widgets. Pedirán otra cuenta en Opciones….",
+  "{uses} widgets": "{uses} widgets",
+  "As chaves ficam nos ajustes do app, neste computador. O app só chama o endereço de cada conta, e os widgets nunca recebem a chave. Widgets com acesso à internet podem usar qualquer conta: instale só os que você confia.": "Las claves quedan en los ajustes de la app, en este equipo. La app solo llama a la dirección de cada cuenta, y los widgets nunca reciben la clave. Los widgets con acceso a internet pueden usar cualquier cuenta: instala solo los que sean de confianza.",
+  "Conectando…": "Conectando…",
+  "Usada por 1 widget. Ele vai pedir outra conta em Opções….": "Usada por 1 widget. Pedirá otra cuenta en Opciones…."
 }

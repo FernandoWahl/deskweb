@@ -180,6 +180,7 @@ describe('janela de ajustes', () => {
       reload_screen: () => undefined,
       read_widgets: () => widgets,
       read_gallery: () => gallery,
+      read_accounts: () => [],
       read_lock_screen: () => ({ updated: null, working: false, error: null }),
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
@@ -286,6 +287,45 @@ describe('janela de ajustes', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('viagem.widget.vue'))
     await click('Criar')
     await vi.waitFor(() => expect(root.textContent).toContain('Criado viagem.widget.vue.'))
+  })
+
+  it('cadastra, testa e remove uma conta', async () => {
+    const row = { id: 'c1', service: 'ntfy', name: 'Avisos', url: 'https://ntfy.sh', key: '••••1234', topics: ['a'], uses: 2, feed: { state: 'failed', message: 'O servidor respondeu 500' } }
+    const { root, button, click, invoke } = await open({
+      read_accounts: () => [row],
+      read_account: () => ({ ...row, key: 'tk_1234', topics: 'a' }),
+      test_account: () => 'ana',
+      save_account: () => undefined,
+      remove_account: () => undefined,
+    })
+    await click('Contas')
+    await vi.waitFor(() => expect(root.textContent).toContain('O servidor respondeu 500'))
+    await click('Testar')
+    await vi.waitFor(() => expect(root.textContent).toContain('Conectado como ana'))
+
+    const add = root.querySelector<HTMLSelectElement>('.heading select')!
+    add.value = 'kanbanize'
+    add.dispatchEvent(new Event('change'))
+    await nextTick()
+    const form = root.querySelector('form')!
+    expect(form.textContent).not.toContain('Tópicos')
+    const save = () => root.querySelector<HTMLButtonElement>('dialog .primary')!
+    expect(save().disabled).toBe(true)
+    const [name, url] = [...form.querySelectorAll('input')]
+    url!.value = 'https://empresa.kanbanize.com'
+    url!.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(name!.placeholder).toBe('Kanbanize · empresa.kanbanize.com')
+    form.dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(root.querySelector('form')).toBeNull())
+    expect(invoke).toHaveBeenCalledWith('save_account', { account: expect.objectContaining({ id: '', service: 'kanbanize', url: 'https://empresa.kanbanize.com' }) })
+
+    root.querySelector<HTMLElement>('li .plain')!.click()
+    await nextTick()
+    expect(root.textContent).toContain('Usada por 2 widgets.')
+    root.querySelector<HTMLElement>('dialog .danger')!.click()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('remove_account', { id: 'c1' }))
+    expect(button('Remover')).toBeUndefined()
   })
 
   it('mantém o modo interação ligado na hora, sem Salvar', async () => {

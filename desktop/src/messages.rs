@@ -1,15 +1,16 @@
 //! O que a página padrão pede ao app (`PageMessage` em Widgets.swift). Páginas por URL não têm este canal.
 
+use crate::accounts::Accounts;
 use crate::engine::Engine;
 use crate::log::Log;
-use crate::{desk_menu, media, native, settings_window};
+use crate::{bridge, desk_menu, media, native, settings_window};
 use deskweb_core::links;
 use deskweb_core::now_playing::Command;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::Arc;
 #[cfg(windows)]
 use tauri::Url;
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 #[derive(Debug, PartialEq)]
 enum Message {
@@ -59,6 +60,8 @@ pub struct Desk {
     pub log: Arc<Log>,
     /// Id da tela em que a página está.
     pub screen: String,
+    /// A janela da página, para responder.
+    pub window: WebviewWindow,
 }
 
 impl Desk {
@@ -69,11 +72,23 @@ impl Desk {
         }
     }
 
+    /// `deskweb.fetch`: responde quando o serviço responder.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn fetch(&self, call: Value) {
+        let (accounts, window, log) = (Arc::clone(&self.app.state::<Arc<Accounts>>()), self.window.clone(), Arc::clone(&self.log));
+        std::thread::spawn(move || {
+            let reply = json!({ "call": call["call"], "reply": accounts.fetch(&call) });
+            if let Err(error) = window.eval(bridge::answer(&reply)) {
+                log.write(&format!("resposta de uma conta: {error}"));
+            }
+        });
+    }
+
     fn follow(&self, message: Message) -> Result<(), String> {
         let Self { app, engine, screen, .. } = self;
         let editing = engine.is_editing();
         match message {
-            Message::OpenWallpaperGallery => settings_window::open_at(app, "gallery"),
+            Message::OpenWallpaperGallery => settings_window::open_at(app, "wallpapers"),
             Message::Open(url) => native::open(url.as_ref())?,
             Message::OpenApp(id) => match links::app(&id) {
                 Some(target) => native::open(target.as_ref())?,
@@ -109,9 +124,12 @@ pub fn install(window: &WebviewWindow, desk: Desk) -> tauri::Result<()> {
                 event.TryGetWebMessageAsString(&mut text)?;
             }
             let from_app = Url::parse(&take_pwstr(source)).is_ok_and(|url| crate::interaction::is_app_page(&url));
-            let message: Value = serde_json::from_str(&take_pwstr(text)).unwrap_or_default();
+            let mut message: Value = serde_json::from_str(&take_pwstr(text)).unwrap_or_default();
             if from_app && message["deskweb"].is_object() {
                 desk.receive(&message["deskweb"]);
+            }
+            if from_app && message["deskwebAccount"].is_object() {
+                desk.fetch(message["deskwebAccount"].take());
             }
             Ok(())
         }));
@@ -129,7 +147,6 @@ pub fn install(_: &WebviewWindow, desk: Desk) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn reads_known_messages_and_ignores_the_rest() {

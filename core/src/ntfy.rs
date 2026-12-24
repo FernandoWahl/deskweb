@@ -1,5 +1,7 @@
 //! Mensagem do ntfy (https://ntfy.sh), que vira card em Avisos na mesa (Ntfy.swift).
 
+use crate::accounts::{Account, RequestError};
+use crate::http;
 use crate::inbox::{CardInput, Level};
 use crate::local_http::Request;
 use serde_json::{Value, json};
@@ -26,6 +28,30 @@ pub enum PublishError {
 /// Letras, números, `-` e `_`, até 64.
 pub fn is_valid_topic(topic: &str) -> bool {
     (1..=64).contains(&topic.len()) && topic.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Tópicos de um texto livre ("alertas, backup ci"): inválidos e repetidos saem.
+pub fn topics(text: &str) -> Vec<String> {
+    let mut topics: Vec<String> = Vec::new();
+    for topic in text.split([',', ' ', '\n', '\t', ';']).filter(|topic| is_valid_topic(topic)) {
+        if !topics.iter().any(|known| known == topic) {
+            topics.push(topic.to_owned());
+        }
+    }
+    topics
+}
+
+/// Assina todos os tópicos da conta numa conexão. `since`: a última mensagem recebida ou um horário Unix, para pedir o
+/// que chegou com a conexão caída.
+pub fn subscription(account: &Account, since: &str) -> Result<http::Request, RequestError> {
+    let topics = account.ntfy_topics();
+    if topics.is_empty() {
+        return Err(RequestError::Path);
+    }
+    let since = if is_valid_topic(since) { format!("?since={since}") } else { String::new() };
+    let request = account.request("GET", &format!("/{}/json{since}", topics.join(",")), &[], None)?;
+    // Compactada, cada linha esperaria a seguinte.
+    Ok(request.header("Accept-Encoding", "identity"))
 }
 
 fn priority(name: &str) -> Result<u8, PublishError> {
@@ -87,6 +113,12 @@ impl Message {
         let tags = json["tags"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
         let message = text("message").map(|m| m.chars().take(4096).collect());
         Ok(Self { id: text("id"), topic, title: text("title"), message, priority: level, tags, click: text("click") })
+    }
+
+    /// Uma linha da assinatura. `open` e `keepalive` não são mensagem.
+    pub fn from_line(line: &str) -> Option<Self> {
+        let event: Value = serde_json::from_str(line).ok()?;
+        if event["event"] == "message" { Self::from_json(&event).ok() } else { None }
     }
 
     /// Uma tag conhecida decide (✅ ok, ⚠️ alerta, 🚨 erro); sem ela, a prioridade.

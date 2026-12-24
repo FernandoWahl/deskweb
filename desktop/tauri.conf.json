@@ -79,7 +79,12 @@
             "allow-create-widget",
             "allow-choose-widget-file",
             "allow-finish-import",
-            "allow-export-widget"
+            "allow-export-widget",
+            "allow-read-accounts",
+            "allow-read-account",
+            "allow-save-account",
+            "allow-remove-account",
+            "allow-test-account"
           ]
         }
       ]

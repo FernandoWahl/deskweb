@@ -418,6 +418,13 @@ impl Settings {
         }
     }
 
+    /// Quantos widgets, em todos os perfis, usam a conta.
+    pub fn account_uses(&self, id: &str) -> usize {
+        let screens = self.stored.iter().flat_map(|p| p.widgets.values());
+        let items = screens.flat_map(|screen| screen["widgets"].as_array().into_iter().flatten());
+        items.filter(|item| item["options"].as_object().is_some_and(|options| options.values().any(|value| value == id))).count()
+    }
+
     /// Cópia de `source`, ou em branco. Fica no fim da lista; devolve o id.
     pub fn create_profile(&mut self, name: &str, symbol: &str, color: &str, source: Option<&str>) -> String {
         self.store_active();

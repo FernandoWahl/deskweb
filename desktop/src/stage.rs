@@ -415,7 +415,7 @@ impl Stage {
         };
         let prepared = interaction::install(&window, menu).map_err(|e| e.to_string());
         let listening = if matches!(page, Page::Default) {
-            let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log), screen: screen.id.clone() };
+            let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log), screen: screen.id.clone(), window: window.clone() };
             self.follow_drops(&window, &screen);
             messages::install(&window, desk).map_err(|e| e.to_string())
         } else {

@@ -13,9 +13,12 @@ const failed = ref<string | null>(null)
 const state = reactive({ ...props.widgetProps })
 let app: App | null = null
 
+// As opções chegam num objeto novo a cada leitura do computador. Iguais, ficam as de antes: um widget que as observa para
+// consultar um serviço consultaria de novo a cada leitura.
+const sameOptions = (next: WidgetProps) => JSON.stringify(next.options) === JSON.stringify(state.options)
 watch(
   () => props.widgetProps,
-  (next) => Object.assign(state, next),
+  (next) => Object.assign(state, next, sameOptions(next) ? { options: state.options } : {}),
   { deep: true },
 )
 
@@ -55,7 +58,8 @@ function mount() {
 }
 
 onMounted(mount)
-watch(() => [props.definition.component, props.definition.css, props.definition.error], mount)
+// Lista de leituras, não uma leitura que devolve lista: essa mudaria a cada definição nova, mesmo igual.
+watch([() => props.definition.component, () => props.definition.css, () => props.definition.error], mount)
 onBeforeUnmount(unmount)
 </script>
 

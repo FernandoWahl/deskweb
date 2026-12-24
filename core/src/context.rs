@@ -11,6 +11,7 @@ use crate::satellite::Orbit;
 use crate::settings::{PageSettings, Settings};
 use crate::widgets::Layer;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Screen {
@@ -43,6 +44,9 @@ pub struct Context {
     pub now_playing: Option<NowPlaying>,
     /// Só na página padrão.
     pub widgets: Option<Layer>,
+    /// Endereço de cada conta, por id. Só com widgets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accounts: Option<BTreeMap<String, String>>,
     /// Ainda sem fonte no Windows.
     pub calendar: Option<()>,
     pub reminders: Option<()>,
@@ -71,6 +75,7 @@ impl Context {
             agents: Vec::new(),
             inbox: Vec::new(),
             widgets: None,
+            accounts: None,
             calendar: None,
             reminders: None,
             now_playing: None,

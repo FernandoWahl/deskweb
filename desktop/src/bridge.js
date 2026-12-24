@@ -51,6 +51,38 @@
   if (app && location.hostname === 'tauri.localhost') {
     window.webkit = { messageHandlers: { deskweb: { postMessage: function (message) { app.postMessage(JSON.stringify({ deskweb: message })); } } } };
   }
+  // deskweb.fetch(conta, caminho, init): chama o serviço com a chave da conta escolhida nas opções (Ajustes › Contas).
+  // Devolve um Response, como fetch; erros do app viram Error com `code`.
+  var calls = {}, lastCall = 0;
+  Object.defineProperty(api, '__answer', {
+    enumerable: false,
+    value: function (data) {
+      var answer = calls[data.call];
+      delete calls[data.call];
+      if (answer) answer(data.reply);
+    }
+  });
+  Object.defineProperty(api, 'fetch', {
+    enumerable: false,
+    value: function (account, path, init) {
+      init = init || {};
+      var fail = function (message, code) { return Object.assign(new Error(message), { code: code }); };
+      if (!app || location.hostname !== 'tauri.localhost') return Promise.reject(fail('deskweb.fetch só funciona no DeskWeb', 'page'));
+      var headers = {};
+      if (init.headers) new Headers(init.headers).forEach(function (v, k) { headers[k] = v; });
+      return new Promise(function (resolve) {
+        calls[++lastCall] = resolve;
+        app.postMessage(JSON.stringify({ deskwebAccount: {
+          call: lastCall, account: String(account || ''), path: String(path || ''), method: String(init.method || 'GET'),
+          headers: headers, body: init.body == null ? null : String(init.body)
+        } }));
+      }).then(function (r) {
+        if (r.error) throw fail(r.message || 'falha', r.error);
+        var empty = r.status === 204 || r.status === 205 || r.status === 304;
+        return new Response(empty ? null : r.body, { status: r.status, headers: r.headers || {} });
+      });
+    }
+  });
   var post = function (message) {
     var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.deskweb;
     if (!handler) return false;

@@ -25,6 +25,7 @@ pub mod mcp;
 pub mod metrics;
 pub mod now_playing;
 pub mod ntfy;
+pub mod ntfy_feed;
 pub mod open_meteo;
 pub mod platform;
 pub mod profile_automation;

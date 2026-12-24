@@ -100,12 +100,13 @@ impl Agents {
         changed
     }
 
-    fn publish(&self) {
-        if self.settings().enabled {
-            self.engine.set_board(self.sessions(), self.cards());
-        } else {
-            self.engine.set_board(Vec::new(), Vec::new());
-        }
+    /// As sessões só com a conexão local ligada; os avisos também chegam pelo ntfy, que não depende dela.
+    pub fn publish(&self) {
+        let connected = self.settings().enabled;
+        let follows_ntfy = self.engine.with_settings(|s| s.accounts.iter().any(|a| !a.ntfy_topics().is_empty()));
+        let sessions = if connected { self.sessions() } else { Vec::new() };
+        let cards = if connected || follows_ntfy { self.cards() } else { Vec::new() };
+        self.engine.set_board(sessions, cards);
     }
 
     /// Liga, desliga ou reinicia o servidor conforme os ajustes.

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } f
 import { t } from '../i18n/messages'
 import ActiveProfile from './ActiveProfile.vue'
 import AboutPane from './AboutPane.vue'
+import AccountsPane from './AccountsPane.vue'
 import AgentsPane from './AgentsPane.vue'
 import BackupPane from './BackupPane.vue'
 import EnergyPane from './EnergyPane.vue'
@@ -26,6 +27,7 @@ const READY: Record<string, Component> = {
   wallpapers: WallpapersPane,
   lockScreen: LockScreenPane,
   widgets: WidgetsPane,
+  accounts: AccountsPane,
   gallery: GalleryPane,
   metrics: MetricsPane,
   screens: ScreensPane,

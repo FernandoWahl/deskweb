@@ -75,6 +75,11 @@ fn main() {
         "choose_widget_file",
         "finish_import",
         "export_widget",
+        "read_accounts",
+        "read_account",
+        "save_account",
+        "remove_account",
+        "test_account",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

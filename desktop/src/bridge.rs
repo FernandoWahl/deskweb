@@ -20,6 +20,11 @@ pub fn update(context: &Value) -> String {
     format!("window.deskweb && window.deskweb.__update({context});")
 }
 
+/// Resposta de `deskweb.fetch`: `{ call, reply }`.
+pub fn answer(reply: &Value) -> String {
+    format!("window.deskweb && window.deskweb.__answer({reply});")
+}
+
 /// Para ou retoma as animações.
 pub fn pause(on: bool) -> String {
     format!("window.deskweb && window.deskweb.__pause({on});")
