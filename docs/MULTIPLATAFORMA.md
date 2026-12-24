@@ -238,6 +238,8 @@ Na ordem em que entram (decidido em 23/12/2026):
 
 **Widgets no Windows:** o compilador de widgets do Mac (`widget-compiler.js`) roda dentro do app em um motor JavaScript próprio (QuickJS), sem navegador, e a biblioteca é a pasta `%APPDATA%\app.deskweb.desktop\widgets`, relida a cada 3 s. A grade segue as regras do Mac, com o espaço dos ícones à esquerda, onde o Windows os põe. Atalhos de apps, pastas e arquivos usam os ícones do Explorador; o que se arrasta para a mesa vira atalho, e a Lixeira é a do Windows. Os links dos widgets para apps do Mac abrem o equivalente (Monitor de Atividade → Gerenciador de Tarefas, por exemplo). Um teste desenha toda a galeria com os dados que o Windows envia.
 
+**Galeria no Windows:** lê o mesmo `gallery/index.json` da `main` (uma vez por dia, com a busca automática ligada, e ao abrir a tela) e guarda a última lista para abrir sem rede. O que é de outro sistema (`platform`) não aparece. Um arquivo só entra se compilar; versão, SHA-256 e a versão dispensada ficam em `galeria.json`, no formato do Mac. Criar, importar (botão ou soltar na janela), exportar, apagar e baixar todos funcionam como no Mac. Os widgets da galeria com textos neutros só chegam ao Windows depois que esta branch entrar na `main`: até lá, a galeria publicada ainda mostra textos do Mac e `NaN` na divisão da CPU.
+
 **Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 
 Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.

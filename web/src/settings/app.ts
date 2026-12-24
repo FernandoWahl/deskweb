@@ -3,6 +3,7 @@ import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
 import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
 import type { ScreenLayer, Values, WidgetOptionsView, WidgetsView } from './widgets'
+import type { BulkResult, GalleryView, WidgetTemplate } from './gallery'
 import type { Meeting, ProfilesView, Schedule } from './profiles'
 
 export type OptionValues = Record<string, unknown>
@@ -207,6 +208,26 @@ export const readWidgetOptions = (place: WidgetPlace) => invoke<WidgetOptionsVie
 export const setWidgetOptions = (args: WidgetPlace & { options: Values }) => invoke<void>('set_widget_options', args)
 /** Na janela própria, por cima da mesa. */
 export const openWidgetOptions = (place: WidgetPlace) => invoke<void>('open_widget_options', place)
+export const openWidgetFile = (id: string) => invoke<void>('open_widget_file', { id })
+export const showWidgetFile = (id: string) => invoke<void>('show_widget_file', { id })
+export const openWidgetsFolder = () => invoke<void>('open_widgets_folder')
+/** Vai para a Lixeira e sai das telas. */
+export const deleteWidget = (id: string) => invoke<void>('delete_widget', { id })
+export const readGallery = () => invoke<GalleryView>('read_gallery')
+export const refreshGallery = () => invoke<void>('refresh_gallery')
+export const installWidget = (id: string, keepCopy: boolean) => invoke<void>('install_widget', { id, keepCopy })
+export const skipWidgetUpdate = (id: string) => invoke<void>('skip_widget_update', { id })
+/** Só responde no fim. */
+export const installMissingWidgets = () => invoke<BulkResult | null>('install_missing_widgets')
+export const cancelMissingWidgets = () => invoke<void>('cancel_missing_widgets')
+export const openGallerySource = (id: string) => invoke<void>('open_gallery_source', { id })
+export const readWidgetTemplates = () => invoke<WidgetTemplate[]>('read_widget_templates')
+export const planWidgetFile = (name: string) => invoke<string>('plan_widget_file', { name })
+export const createWidget = (args: { from: string; name: string; open: boolean }) => invoke<string>('create_widget', args)
+/** O escolhido aparece em `GalleryView.import`. */
+export const chooseWidgetFile = () => invoke<void>('choose_widget_file')
+export const finishImport = (accept: boolean) => invoke<string | null>('finish_import', { accept })
+export const exportWidget = (id: string) => invoke<string | null>('export_widget', { id })
 export const fitWindow = (height: number) => invoke<void>('fit_window', { height })
 export const openSettingsAt = (pane: string) => invoke<void>('open_settings_at', { pane })
 export const closeWindow = () => invoke<void>('close_window')

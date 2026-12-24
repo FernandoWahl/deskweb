@@ -11,6 +11,7 @@ import { FOOTER, GROUPS } from './panes'
 import { SECTIONS } from './params'
 import { parseNotes } from './notes'
 import SettingsApp from './SettingsApp.vue'
+import type { GalleryView } from './gallery'
 import { fitsSegmented, isMissing, matches, sections, type WidgetsView } from './widgets'
 
 const options: Record<string, WallpaperOptionDef> = {
@@ -147,7 +148,7 @@ describe('janela de ajustes', () => {
   }
   const status = { enabled: true, reason: null, system: {} }
   const manifest = {
-    name: 'Nota', description: 'Texto livre', icon: 'note', size: { default: { w: 2, h: 2 } }, network: false,
+    name: 'Nota', description: 'Texto livre', icon: 'note', size: { default: { w: 2, h: 2 }, min: { w: 1, h: 1 }, max: { w: 4, h: 4 } }, network: false,
     options: [{ key: 'texto', type: 'text', label: 'Texto', default: '', required: true }],
   }
   const widgets = {
@@ -160,6 +161,15 @@ describe('janela de ajustes', () => {
     }],
   } as unknown as WidgetsView
 
+  const gallery = {
+    items: [
+      { id: 'hora', name: 'Hora', description: 'Relógio', category: 'time', version: '2.0', file: 'hora.widget.vue', size: [2, 1], network: false, changes: 'Mais bonito', author: null, github: 'FernandoWahl', preview: null, status: { installed: true, update: true, edited: true, version: '1.0' }, local: 'hora.widget.vue', busy: false },
+      { id: 'cpu', name: 'CPU', description: 'Uso', category: 'mac', version: '1.0', file: 'cpu.widget.vue', size: [2, 1], network: true, changes: null, author: null, github: null, preview: null, status: { installed: false, update: false, edited: false, version: null }, local: null, busy: false },
+    ],
+    library: [{ ...widgets.library[0]!, id: 'user:hora', file: 'hora.widget.vue', title: 'Hora' }, widgets.library[0]!],
+    loading: false, bulk: null, import: null, fetched: Date.now(), error: null, folder: 'C:\\widgets',
+  } as GalleryView
+
   async function open(answers: Record<string, (args: never) => unknown> = {}) {
     const all: Record<string, (args: never) => unknown> = {
       read_settings: () => overview,
@@ -169,6 +179,7 @@ describe('janela de ajustes', () => {
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
       read_widgets: () => widgets,
+      read_gallery: () => gallery,
       read_lock_screen: () => ({ updated: null, working: false, error: null }),
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
@@ -238,6 +249,43 @@ describe('janela de ajustes', () => {
     add.dispatchEvent(new Event('change'))
     await vi.waitFor(() => expect(root.textContent).toContain('Não há espaço livre para Nota'))
     expect(button('Salvar').disabled).toBe(true)
+  })
+
+  it('instala, resolve o conflito da atualização e cria um widget na galeria', async () => {
+    const { root, button, click, invoke } = await open({
+      install_widget: () => undefined,
+      read_widget_templates: () => [{ id: 'contador-de-dias', manifest }],
+      plan_widget_file: () => 'viagem.widget.vue',
+      create_widget: () => 'viagem.widget.vue',
+    })
+    await click('Galeria de widgets')
+    await vi.waitFor(() => expect(button('Instalar')).toBeDefined())
+    const cards = () => [...root.querySelectorAll('.grid li strong')].map((e) => e.textContent)
+    expect(cards()).toEqual(['Nota', 'Hora', 'CPU'])
+    await click('Instalar')
+    await vi.waitFor(() => expect(root.textContent).toContain('CPU instalado.'))
+    expect(invoke).toHaveBeenCalledWith('install_widget', { id: 'cpu', keepCopy: false })
+
+    await click('Seus 1')
+    expect(cards()).toEqual(['Nota'])
+    await click('Com atualização 1')
+    await click('Atualizar')
+    await click('Guardar a minha como cópia e atualizar')
+    await vi.waitFor(() => expect(root.textContent).toContain('Hora atualizado para a versão 2.0.'))
+    expect(invoke).toHaveBeenCalledWith('install_widget', { id: 'hora', keepCopy: true })
+
+    root.querySelector<HTMLElement>('.grid .open')!.click()
+    await nextTick()
+    expect(root.textContent).toContain('2.0 · você tem a 1.0')
+    expect(root.textContent).toContain('hora.widget.vue · você mudou depois de instalar')
+    expect(root.textContent).toContain('Novo na 2.0: Mais bonito')
+
+    root.querySelector<HTMLElement>('.back')!.click()
+    await nextTick()
+    await click('Novo widget…')
+    await vi.waitFor(() => expect(root.textContent).toContain('viagem.widget.vue'))
+    await click('Criar')
+    await vi.waitFor(() => expect(root.textContent).toContain('Criado viagem.widget.vue.'))
   })
 
   it('mantém o modo interação ligado na hora, sem Salvar', async () => {

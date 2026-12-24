@@ -6,6 +6,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
+use unicode_normalization::UnicodeNormalization;
 
 const INSTALLS: &str = "galeria.json";
 
@@ -35,6 +36,14 @@ impl Library {
         }
         names.sort();
         Ok(names)
+    }
+
+    /// `<slug>.widget.vue`, ou `<slug>-2`, `-3`… se já existir.
+    pub fn free_name(&self, name: &str) -> String {
+        let slug = slug(name);
+        let file = |suffix: String| format!("{slug}{suffix}{}", self.extension);
+        let mut candidates = std::iter::once(file(String::new())).chain((2..).map(|n| file(format!("-{n}"))));
+        candidates.find(|f| !self.folder.join(f).exists()).expect("sempre há um número livre")
     }
 
     pub fn installs(&self) -> io::Result<Vec<Value>> {
@@ -69,6 +78,23 @@ impl Library {
     }
 }
 
+/// "Viagem para Lisboa!" → "viagem-para-lisboa"
+pub fn slug(text: &str) -> String {
+    let plain = text.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect::<String>().to_lowercase();
+    let words: Vec<&str> = plain.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let slug: String = words.join("-").chars().take(60).collect();
+    if slug.is_empty() { "widget".into() } else { slug }
+}
+
+/// Nome do arquivo sem `.widget.vue` (ou `.vue`).
+pub fn base_name(file: &str) -> &str {
+    let without = |suffix: &str| {
+        let start = file.len().checked_sub(suffix.len())?;
+        file.get(start..)?.eq_ignore_ascii_case(suffix).then(|| &file[..start])
+    };
+    without(".widget.vue").or_else(|| without(".vue")).unwrap_or(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +115,12 @@ mod tests {
         library.restore(&backup).unwrap();
         assert_eq!(library.backup().unwrap(), backup);
         assert!(library.folder.join("notas.txt").exists());
+    }
+
+    #[test]
+    fn names_become_files() {
+        assert_eq!(slug("Viagem para São João!"), "viagem-para-sao-joao");
+        assert_eq!(slug("!!!"), "widget");
+        assert_eq!((base_name("A.Widget.VUE"), base_name("a.vue"), base_name("ação")), ("A", "a", "ação"));
     }
 }

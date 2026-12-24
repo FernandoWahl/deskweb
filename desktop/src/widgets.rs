@@ -7,7 +7,7 @@ use deskweb_core::settings::Options;
 use deskweb_core::widget_library::Widget;
 use deskweb_core::widgets::Placement;
 use serde_json::{Value, json};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
@@ -27,7 +27,13 @@ pub fn card(engine: &Engine, widget: &Widget) -> Value {
 }
 
 fn view(engine: &Engine, profile: Option<&str>) -> Value {
-    let library: Vec<_> = engine.widgets.widgets().iter().map(|widget| card(engine, widget)).collect();
+    let previews = engine.gallery.previews(&engine.widgets.library);
+    let with_preview = |widget: &Widget| {
+        let mut card = card(engine, widget);
+        card["preview"] = previews.get(&widget.file).cloned().into();
+        card
+    };
+    let library: Vec<_> = engine.widgets.widgets().iter().map(with_preview).collect();
     let screens = engine.connected().into_iter().filter_map(|screen| {
         let (layer, grid, items) = engine.layout_in(&screen.id, profile)?;
         let items: Vec<_> = items.iter().map(describe).collect();
@@ -124,16 +130,20 @@ pub fn set_widget_options(engine: Desk, instance: &str, screen: &str, options: O
     engine.set_widget_options(instance, options, screen, profile)
 }
 
-fn path_of(engine: &Engine, id: &str) -> Result<std::path::PathBuf, String> {
+pub fn path_of(engine: &Engine, id: &str) -> Result<PathBuf, String> {
     let widget = engine.widgets.find(id).ok_or("widget não encontrado")?;
     Ok(engine.widgets.library.folder.join(widget.file))
 }
 
-/// Abre o arquivo no editor padrão de `.vue` ou, sem um, no Bloco de Notas.
+/// No editor padrão de `.vue` ou, sem um, no Bloco de Notas.
+pub fn open_in_editor(path: &Path) -> Result<(), String> {
+    let notepad = || std::process::Command::new("notepad").arg(path).spawn().map(|_| ()).map_err(|e| e.to_string());
+    native::open(path.as_os_str()).or_else(|_| notepad())
+}
+
 #[tauri::command(async)]
 pub fn open_widget_file(engine: Desk, id: &str) -> Result<(), String> {
-    let path = path_of(&engine, id)?;
-    native::open(path.as_os_str()).or_else(|_| std::process::Command::new("notepad").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string()))
+    open_in_editor(&path_of(&engine, id)?)
 }
 
 #[tauri::command(async)]
@@ -146,12 +156,4 @@ pub fn open_widgets_folder(engine: Desk) -> Result<(), String> {
     let folder = &engine.widgets.library.folder;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     native::open(folder.as_os_str())
-}
-
-/// Vai para a Lixeira e sai de todas as telas de todos os perfis.
-#[tauri::command(async)]
-pub fn delete_widget(engine: Desk, id: &str) -> Result<(), String> {
-    native::recycle(&path_of(&engine, id)?)?;
-    engine.widgets.reload().map_err(|e| e.to_string())?;
-    engine.change(|settings| settings.forget_widget(id))
 }

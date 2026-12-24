@@ -13,6 +13,7 @@ pub mod docker;
 pub mod desk_shortcut;
 pub mod energy;
 pub mod format;
+pub mod gallery;
 pub mod http;
 pub mod inbox;
 pub mod library;

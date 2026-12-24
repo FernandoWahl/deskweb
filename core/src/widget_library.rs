@@ -1,7 +1,7 @@
 //! Biblioteca de widgets (WidgetLibrary.swift): lê e compila os arquivos da pasta e cria, importa e troca o nome deles.
 
 use crate::desk_shortcut;
-use crate::library::Library;
+use crate::library::{Library, base_name};
 use crate::settings::write_atomically;
 use crate::widget_compiler::{CompileError, Compiled, Outcome, compile, runs_here};
 use crate::widgets::Sizes;
@@ -10,7 +10,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard};
 use std::time::SystemTime;
 use std::{fs, io};
-use unicode_normalization::UnicodeNormalization;
 
 /// Nome interno dos widgets de arquivo: `user:<arquivo>`.
 pub const PREFIX: &str = "user:";
@@ -138,30 +137,6 @@ impl Shelf {
         saved.ok_or_else(|| io::ErrorKind::NotFound.into())
     }
 
-    /// `<slug>.widget.vue`, ou `<slug>-2`, `-3`… se já existir.
-    pub fn free_name(&self, name: &str) -> String {
-        let slug = slug(name);
-        let file = |suffix: String| format!("{slug}{suffix}{}", self.library.extension);
-        let mut candidates = std::iter::once(file(String::new())).chain((2..).map(|n| file(format!("-{n}"))));
-        candidates.find(|f| !self.library.folder.join(f).exists()).expect("sempre há um número livre")
-    }
-}
-
-/// "Viagem para Lisboa!" → "viagem-para-lisboa"
-pub fn slug(text: &str) -> String {
-    let plain = text.nfd().filter(|c| !unicode_normalization::char::is_combining_mark(*c)).collect::<String>().to_lowercase();
-    let words: Vec<&str> = plain.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    let slug: String = words.join("-").chars().take(60).collect();
-    if slug.is_empty() { "widget".into() } else { slug }
-}
-
-/// Nome do arquivo sem `.widget.vue` (ou `.vue`).
-pub fn base_name(file: &str) -> &str {
-    let without = |suffix: &str| {
-        let start = file.len().checked_sub(suffix.len())?;
-        file.get(start..)?.eq_ignore_ascii_case(suffix).then(|| &file[..start])
-    };
-    without(".widget.vue").or_else(|| without(".vue")).unwrap_or(file)
 }
 
 /// O texto do bloco `<widget>` e onde ele começa.
@@ -224,17 +199,14 @@ mod tests {
         assert_eq!(shelf.find("user:so-mac").unwrap().result.as_ref().unwrap_err().message, MAC_ONLY);
         assert_eq!(shelf.sizes().len(), 1 + 3, "e os três tipos de atalho");
         assert!(shelf.find("user:x").is_none());
-        assert_eq!(shelf.free_name("B"), "b-2.widget.vue");
+        assert_eq!(shelf.library.free_name("B"), "b-2.widget.vue");
         fs::remove_file(shelf.library.folder.join("b.widget.vue")).unwrap();
         assert!(shelf.reload().unwrap());
         assert_eq!(shelf.widgets().len(), 2);
     }
 
     #[test]
-    fn names_become_files_and_the_block_is_renamed() {
-        assert_eq!(slug("Viagem para São João!"), "viagem-para-sao-joao");
-        assert_eq!(slug("!!!"), "widget");
-        assert_eq!((base_name("A.Widget.VUE"), base_name("a.vue"), base_name("ação")), ("A", "a", "ação"));
+    fn the_block_is_renamed() {
         let original = source(r#""icon": "a", "name" : "diz \"oi\"", "options": { "name": {} }"#);
         let changed = renamed(&original, "  Novo \"nome\"  ");
         assert_eq!(manifest_name(&changed).as_deref(), Some("Novo \"nome\""));

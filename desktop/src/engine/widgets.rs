@@ -53,6 +53,13 @@ impl Engine {
         });
     }
 
+    /// Lê a pasta agora e leva às telas, sem esperar a próxima conferida.
+    pub fn reload_widgets(&self) -> Result<(), String> {
+        self.widgets.reload().map_err(|e| e.to_string())?;
+        self.notify();
+        Ok(())
+    }
+
     pub(super) fn has_widgets(&self, settings: &Settings) -> bool {
         self.connected.lock().unwrap().iter().any(|s| !settings.screen_widgets(settings.active_profile(), &s.id).widgets.is_empty())
     }

@@ -5,6 +5,7 @@ mod backup;
 mod bridge;
 mod desk_menu;
 mod engine;
+mod gallery;
 mod interaction;
 mod layer;
 mod lock_screen;
@@ -94,10 +95,23 @@ fn main() {
             widgets::open_widget_file,
             widgets::show_widget_file,
             widgets::open_widgets_folder,
-            widgets::delete_widget,
+            gallery::delete_widget,
             widgets::open_widget_options,
             settings_window::open_settings_at,
             settings_window::fit_window,
+            gallery::read_gallery,
+            gallery::refresh_gallery,
+            gallery::install_widget,
+            gallery::skip_widget_update,
+            gallery::install_missing_widgets,
+            gallery::cancel_missing_widgets,
+            gallery::open_gallery_source,
+            gallery::read_widget_templates,
+            gallery::plan_widget_file,
+            gallery::create_widget,
+            gallery::choose_widget_file,
+            gallery::finish_import,
+            gallery::export_widget,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -132,6 +146,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Arc::clone(&engine));
     app.manage(Arc::clone(&log));
     app.manage(desk_menu::DeskMenu::default());
+    app.manage(gallery::Import::default());
+    gallery::watch(Arc::clone(&engine));
     let updates = Updates::new(Arc::clone(&engine), Arc::clone(&log), app.handle().clone());
     app.manage(Arc::clone(&updates));
     tray::install(app)?;

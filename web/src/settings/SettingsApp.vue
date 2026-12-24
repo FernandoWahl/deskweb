@@ -6,6 +6,7 @@ import AboutPane from './AboutPane.vue'
 import AgentsPane from './AgentsPane.vue'
 import BackupPane from './BackupPane.vue'
 import EnergyPane from './EnergyPane.vue'
+import GalleryPane from './GalleryPane.vue'
 import GuidePane from './GuidePane.vue'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE, type Guide } from './guides'
 import LanguagePane from './LanguagePane.vue'
@@ -25,6 +26,7 @@ const READY: Record<string, Component> = {
   wallpapers: WallpapersPane,
   lockScreen: LockScreenPane,
   widgets: WidgetsPane,
+  gallery: GalleryPane,
   metrics: MetricsPane,
   screens: ScreensPane,
   agents: AgentsPane,

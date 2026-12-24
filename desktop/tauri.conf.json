@@ -66,7 +66,20 @@
             "allow-delete-widget",
             "allow-open-widget-options",
             "allow-open-settings-at",
-            "allow-fit-window"
+            "allow-fit-window",
+            "allow-read-gallery",
+            "allow-refresh-gallery",
+            "allow-install-widget",
+            "allow-skip-widget-update",
+            "allow-install-missing-widgets",
+            "allow-cancel-missing-widgets",
+            "allow-open-gallery-source",
+            "allow-read-widget-templates",
+            "allow-plan-widget-file",
+            "allow-create-widget",
+            "allow-choose-widget-file",
+            "allow-finish-import",
+            "allow-export-widget"
           ]
         }
       ]

@@ -62,6 +62,19 @@ fn main() {
         "open_widget_options",
         "open_settings_at",
         "fit_window",
+        "read_gallery",
+        "refresh_gallery",
+        "install_widget",
+        "skip_widget_update",
+        "install_missing_widgets",
+        "cancel_missing_widgets",
+        "open_gallery_source",
+        "read_widget_templates",
+        "plan_widget_file",
+        "create_widget",
+        "choose_widget_file",
+        "finish_import",
+        "export_widget",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

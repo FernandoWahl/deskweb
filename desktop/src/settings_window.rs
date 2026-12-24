@@ -2,6 +2,7 @@
 
 use crate::backup::Backups;
 use crate::engine::{Engine, Reload, parse_url};
+use crate::gallery;
 use crate::log::Log;
 use crate::native;
 use crate::texts::t;
@@ -53,19 +54,22 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
-/// Um backup solto em qualquer lugar da janela abre na tela dele.
+/// Um backup ou um widget solto em qualquer lugar da janela abre na tela dele.
 fn follow_drops(app: &AppHandle, window: &WebviewWindow) {
     let (app, target) = (app.clone(), window.clone());
     window.on_window_event(move |event| {
         let WindowEvent::DragDrop(event) = event else { return };
-        let is_backup = |path: &&PathBuf| path.extension().is_some_and(|e| e == EXTENSION);
-        let hovering = matches!(event, DragDropEvent::Enter { paths, .. } if paths.iter().any(|p| is_backup(&p)));
+        let accepts = |path: &&PathBuf| gallery::is_widget_file(path) || path.extension().is_some_and(|e| e == EXTENSION);
+        let hovering = matches!(event, DragDropEvent::Enter { paths, .. } if paths.iter().any(|p| accepts(&p)));
         if !matches!(event, DragDropEvent::Over { .. }) {
             let _ = target.eval(format!("document.body.classList.toggle('dropping', {hovering})"));
         }
         if let DragDropEvent::Drop { paths, .. } = event
-            && let Some(path) = paths.iter().find(is_backup).cloned()
+            && let Some(path) = paths.iter().find(accepts).cloned()
         {
+            if gallery::is_widget_file(&path) {
+                return gallery::offer_import(&app, path);
+            }
             // Lê o arquivo fora da thread das janelas.
             let backups = Arc::clone(&app.state::<Arc<Backups>>());
             std::thread::spawn(move || backups.open_and_show(&path));

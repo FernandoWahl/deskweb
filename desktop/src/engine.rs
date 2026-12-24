@@ -12,6 +12,7 @@ use deskweb_core::catalog::{Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
 use deskweb_core::energy::{EnergyGate, PauseReason};
+use deskweb_core::gallery::{self, Gallery};
 use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::inbox::Card;
@@ -96,6 +97,7 @@ pub struct Engine {
     pub http: Arc<dyn Http>,
     file: SettingsFile,
     pub widgets: Shelf,
+    pub gallery: Gallery,
     pub scenes: Library,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
@@ -133,6 +135,7 @@ impl Engine {
         let first_run = file.is_missing();
         let settings = file.load()?;
         let system = system_view(&*platform, &settings);
+        let library = Library::widgets(config);
         let engine = Arc::new(Self {
             catalog: Catalog::parse(WALLPAPERS)?,
             state: Mutex::new(State {
@@ -161,7 +164,8 @@ impl Engine {
             platform,
             http,
             file,
-            widgets: Shelf::new(Library::widgets(config), COMPILER),
+            gallery: Gallery::new(gallery::WIDGETS, &library, config.join("gallery-index.json")),
+            widgets: Shelf::new(library, COMPILER),
             scenes: Library::wallpapers(config),
         });
         engine.follow_settings(&mut engine.state.lock().unwrap());

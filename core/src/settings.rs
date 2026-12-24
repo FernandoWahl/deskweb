@@ -520,7 +520,7 @@ impl SettingsFile {
 }
 
 /// Grava ao lado e troca: se a energia cair no meio, fica o arquivo antigo inteiro.
-pub(crate) fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
+pub fn write_atomically(path: &Path, content: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
