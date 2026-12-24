@@ -1,0 +1,2 @@
+# Mesmas quebras de linha no Mac, no Linux e no Windows: sem isto o Git do Windows converte para CRLF.
+* text=auto eol=lf

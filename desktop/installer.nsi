@@ -1,5 +1,5 @@
 ; Instalador do DeskWeb para Windows, por usuário: não pede administrador.
-; Quem chama é scripts/build-desktop.sh, com VERSION, SOURCE (pasta pronta), ART (lateral da última tela) e OUTPUT.
+; Quem chama é scripts/build-desktop.sh, com VERSION, SOURCE (pasta pronta) e OUTPUT.
 Unicode true
 SetCompressor /SOLID lzma
 ManifestDPIAware true
@@ -30,7 +30,7 @@ VIAddVersionKey "LegalCopyright" "Fernando Wahl"
 
 !define MUI_ICON "icons\icon.ico"
 !define MUI_UNICON "icons\icon.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "${ART}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "icons\instalador.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\deskweb.exe"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES

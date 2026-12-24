@@ -191,7 +191,9 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 **Situação (23/12/2026):** funcionam Papéis de parede (opções, cidade e opacidade), Monitoramento, Energia, Idioma e formatos e Geral e Sobre; bandeja traduzida, na ordem do menu do Mac; pausa manual, por bateria, por economia de bateria e por tela coberta. O instalador foi testado instalando, atualizando com o app aberto e desinstalando: os ajustes ficam e o papel de parede do Windows volta. Não testados: bateria em notebook, tela bloqueada e dois monitores.
 
 ### Fase 4 · Release e CI (junto com a fase 3)
-- GitHub Actions com macOS e Windows: testes do TS, do Rust e do Swift; o instalador do Windows no mesmo release do DMG.
+- GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e na `windows` e em pull request: testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
+- O instalador é gerado no Linux, para não depender da fila de Macs do GitHub, e um job no Windows instala, abre, atualiza e desinstala de verdade (`desktop/scripts/testar-instalador.ps1`). O `.exe` fica como artefato da execução.
+- Falta: o instalador no mesmo release do DMG (`scripts/release.sh`).
 - Assinatura de código: sem ela o SmartScreen avisa. A prévia sai sem assinatura.
 
 ## Escopo da primeira versão no Windows
