@@ -1,6 +1,6 @@
 //! Janela de ajustes e os comandos que a página dela chama (web/src/settings).
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Reload, parse_url};
 use crate::log::Log;
 use crate::native;
 use crate::texts::t;
@@ -55,8 +55,23 @@ pub fn read_settings(engine: State<'_, Arc<Engine>>) -> Result<Value, String> {
 /// Grava tudo de uma vez, como o Salvar do Mac. Ligado ou desligado é escolha da bandeja e não muda aqui.
 #[tauri::command]
 pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value) -> Result<Value, String> {
-    engine.change(|current| *current = Settings { enabled: current.enabled, ..Settings::from_value(&settings) })?;
+    let settings = Settings::from_value(&settings);
+    if settings.pages.all().any(|text| parse_url(text).is_none()) {
+        return Err(t(&engine.language(), "URL inválida").to_string());
+    }
+    engine.change(|current| *current = Settings { enabled: current.enabled, ..settings })?;
     overview(&engine)
+}
+
+/// O que a pessoa digitou vira um endereço?
+#[tauri::command]
+pub fn check_url(text: &str) -> bool {
+    parse_url(text).is_some()
+}
+
+#[tauri::command]
+pub fn reload_screen(engine: State<'_, Arc<Engine>>, id: String) {
+    engine.request_reload(Reload::Screen(id));
 }
 
 #[tauri::command]

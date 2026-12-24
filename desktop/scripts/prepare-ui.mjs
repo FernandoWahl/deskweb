@@ -70,6 +70,7 @@ if (forgotten.length) throw new Error(`textos que não existem mais em wallpaper
 mkdirSync(join(ui, 'previews'), { recursive: true })
 for (const { id } of wallpapers) copyFileSync(join(root, `wallpapers/previews/${id}.png`), join(ui, `previews/${id}.png`))
 copyFileSync(join(root, 'desktop/icons/icon.png'), join(ui, 'icon.png'))
+copyFileSync(join(root, 'desktop/pages/error.html'), join(ui, 'error.html'))
 copyFileSync(join(root, 'web/dist-settings/settings.html'), join(ui, 'settings.html'))
 copyFileSync(join(root, 'web/dist/index.html'), join(ui, 'index.html'))
 writeFileSync(join(ui, 'wallpapers.json'), JSON.stringify(wallpapers))

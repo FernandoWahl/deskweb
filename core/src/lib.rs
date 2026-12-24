@@ -10,8 +10,10 @@ pub mod http;
 pub mod metrics;
 pub mod open_meteo;
 pub mod platform;
+pub mod query;
 pub mod settings;
 pub mod time;
+pub mod url_input;
 pub mod weather;
 
 #[cfg(test)]

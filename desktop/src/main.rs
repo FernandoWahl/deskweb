@@ -5,6 +5,7 @@ mod engine;
 mod layer;
 mod log;
 mod native;
+mod navigation;
 mod settings_window;
 mod stage;
 mod texts;
@@ -26,6 +27,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             settings_window::read_settings,
             settings_window::save_settings,
+            settings_window::check_url,
+            settings_window::reload_screen,
             settings_window::read_status,
             settings_window::preview_format,
             settings_window::set_paused,

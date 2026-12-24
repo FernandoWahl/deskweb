@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: #1b1b1f; color: #ddd; }
+      body { display: grid; place-items: center; }
+      div { max-width: 60vw; text-align: center; }
+      h1 { font-weight: 300; }
+      code { color: #f99; overflow-wrap: anywhere; }
+      small { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div><h1></h1><p><code></code></p><small></small></div>
+    <script>
+      // Preenchido por stage.rs antes de a página abrir.
+      const { title, address, help } = window.deskwebError
+      document.querySelector('h1').textContent = title
+      document.querySelector('code').textContent = address
+      document.querySelector('small').textContent = help
+    </script>
+  </body>
+</html>

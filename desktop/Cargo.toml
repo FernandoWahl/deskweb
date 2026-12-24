@@ -15,9 +15,12 @@ serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
 
 [target.'cfg(windows)'.dependencies]
+# A mesma versão que o Tauri usa.
+webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Networking_Connectivity",
   "Wdk_System_SystemServices",
+  "Win32_Devices_Display",
   "Win32_Foundation",
   "Win32_Globalization",
   "Win32_Graphics_Dwm",

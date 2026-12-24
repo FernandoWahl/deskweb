@@ -1,16 +1,24 @@
 //! Uma janela por monitor, refeita quando os monitores mudam ou quando o Explorer reinicia.
 
 use crate::bridge;
-use crate::engine::Engine;
+use crate::engine::{Engine, Reload};
 use crate::layer::{self, Area, Host};
 use crate::log::Log;
+use crate::navigation;
+use crate::texts::t;
 use deskweb_core::context::Screen as PageScreen;
+use deskweb_core::query;
 use deskweb_core::energy::PauseReason;
+use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::time::{Duration, Instant};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const TICK: Duration = Duration::from_secs(1);
+/// Uma URL que não abriu é tentada de novo: ao ligar o PC, a rede costuma chegar depois do app.
+const RETRY: Duration = Duration::from_secs(60);
 
 /// O padrão do wry mais `CalculateNativeWinOcclusion`: atrás dos ícones, o Chromium acha que a janela está
 /// coberta e para de desenhar.
@@ -21,18 +29,45 @@ pub const BROWSER_ARGS: &str =
 
 #[derive(Clone, Debug, PartialEq)]
 struct Screen {
+    id: String,
     name: String,
     area: Area,
     scale: f64,
 }
 
+/// O que uma tela mostra.
+enum Page {
+    Default,
+    Url(Url),
+    /// Aviso no lugar da URL que não abriu.
+    Failed(Url, Instant),
+}
+
+impl Page {
+    fn new(url: Option<Url>) -> Self {
+        url.map_or(Self::Default, Self::Url)
+    }
+
+    fn url(&self) -> Option<&Url> {
+        match self {
+            Self::Default => None,
+            Self::Url(url) | Self::Failed(url, _) => Some(url),
+        }
+    }
+}
+
 struct Placed {
+    page: Page,
+    /// A URL não abriu e a tela ainda não mostra o aviso.
+    failed: Arc<AtomicBool>,
     window: WebviewWindow,
     screen: Screen,
     index: usize,
     paused: bool,
     opacity: f64,
 }
+
+type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
 
 pub struct Stage {
     app: AppHandle,
@@ -82,7 +117,7 @@ impl Stage {
     }
 
     fn page_context(&self, screen: &Screen, index: usize) -> serde_json::Result<serde_json::Value> {
-        self.engine.context(PageScreen { id: screen.name.clone(), name: screen.name.clone(), index })
+        self.engine.context(PageScreen { id: screen.id.clone(), name: screen.name.clone(), index })
     }
 
     /// Vigia numa thread própria: criar janela na thread principal, dentro de um evento, trava no Windows.
@@ -134,6 +169,11 @@ impl Stage {
         waiting: &mut Option<Vec<Screen>>,
         generation: &mut usize,
     ) -> Result<(), String> {
+        let screens = self.screens()?;
+        self.engine.set_connected(
+            screens.iter().enumerate().map(|(i, s)| PageScreen { id: s.id.clone(), name: s.name.clone(), index: i + 1 }).collect(),
+        );
+        let reloads = self.engine.take_reloads();
         if !self.engine.is_enabled() {
             // Pausado: fecha as janelas, e volta a aparecer o papel de parede do Windows.
             if host.take().is_some() {
@@ -143,10 +183,6 @@ impl Stage {
             }
             return Ok(());
         }
-        if self.engine.take_reload() && host.take().is_some() {
-            self.clear();
-        }
-        let screens = self.screens()?;
         if screens.is_empty() {
             return Ok(()); // todos os monitores desligados: espera voltar
         }
@@ -155,7 +191,9 @@ impl Stage {
 
         if host.is_some() && !host_lost && screens == current {
             *waiting = None;
-            return self.keep_in_place(host.as_ref().unwrap());
+            let host = host.as_ref().unwrap();
+            self.follow_pages(host, &reloads, generation)?;
+            return self.keep_in_place(host);
         }
         // Ao ligar um monitor o Windows muda a lista várias vezes: só age quando ela se repete.
         if host.is_some() && !host_lost && waiting.as_ref() != Some(&screens) {
@@ -178,20 +216,30 @@ impl Stage {
 
     fn screens(&self) -> Result<Vec<Screen>, String> {
         let monitors = self.app.available_monitors().map_err(|e| e.to_string())?;
-        Ok(monitors
+        let mut screens: Vec<Screen> = monitors
             .iter()
-            .enumerate()
-            .map(|(i, m)| Screen {
-                name: m.name().cloned().unwrap_or_else(|| format!("Tela {}", i + 1)),
-                area: Area {
-                    x: m.position().x,
-                    y: m.position().y,
-                    width: m.size().width as i32,
-                    height: m.size().height as i32,
-                },
-                scale: m.scale_factor(),
+            .map(|m| {
+                let system_name = m.name().cloned().unwrap_or_default();
+                let (id, name) = layer::monitor_identity(&system_name).unwrap_or((system_name, String::new()));
+                Screen {
+                    id,
+                    name,
+                    area: Area {
+                        x: m.position().x,
+                        y: m.position().y,
+                        width: m.size().width as i32,
+                        height: m.size().height as i32,
+                    },
+                    scale: m.scale_factor(),
+                }
             })
-            .collect())
+            .collect();
+        // A principal é a que começa em 0,0.
+        screens.sort_by_key(|s| (s.area.x, s.area.y) != (0, 0));
+        for (i, screen) in screens.iter_mut().enumerate().filter(|(_, s)| s.name.is_empty()) {
+            screen.name = format!("{} {}", t(&self.engine.language(), "Tela"), i + 1);
+        }
+        Ok(screens)
     }
 
     /// Pausa todas as telas, ou só as cobertas por uma janela.
@@ -253,41 +301,145 @@ impl Stage {
         for (i, screen) in screens.into_iter().enumerate() {
             let index = i + 1;
             self.log.write(&format!("tela {index}: {} {:?} escala {}", screen.name, screen.area, screen.scale));
-            let window = self.open(&screen, index, generation).map_err(|e| e.to_string())?;
-            let (opacity, _) = self.engine.page_and_energy();
-            let attached = host.attach(&window, screen.area, opacity);
-            // Guarda antes de conferir o erro, para a próxima tentativa fechar esta janela.
-            self.placed.lock().unwrap().push(Placed { window, screen, index, paused: false, opacity });
-            attached?;
+            let page = Page::new(self.engine.page_url(&screen.id));
+            self.place(host, screen, index, page, generation, |all, placed| all.push(placed))?;
         }
         Ok(())
     }
 
-    fn open(&self, screen: &Screen, index: usize, generation: usize) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
-        let context = self.page_context(screen, index)?;
-        let log = Arc::clone(&self.log);
-        let builder = WebviewWindowBuilder::new(
-            &self.app,
-            format!("tela-{index}-{generation}"),
-            WebviewUrl::App("index.html".into()),
-        )
-        .title("DeskWeb")
-        .inner_size(1200.0, 700.0)
-        .decorations(false)
-        .shadow(false)
-        .resizable(false)
-        .skip_taskbar(true)
-        .focused(false)
-        .visible(false)
-        .initialization_script(bridge::install(&context, &self.engine.snapshot())?)
-        .initialization_script(include_str!("diagnostics.js"))
-        .on_document_title_changed(move |_, title| {
-            if let Some(report) = title.strip_prefix("deskweb: ") {
-                log.write(&format!("tela {index}: {report}"));
+    /// Troca só a tela cuja página mudou: outra URL, um "Recarregar", uma que não abriu ou uma nova tentativa.
+    fn follow_pages(&self, host: &Host, reloads: &[Reload], generation: &mut usize) -> Result<(), String> {
+        let count = self.placed.lock().unwrap().len();
+        for i in 0..count {
+            let (screen, index, page) = {
+                let placed = &self.placed.lock().unwrap()[i];
+                let url = self.engine.page_url(&placed.screen.id);
+                let asked = reloads.iter().any(|r| match r {
+                    Reload::All => true,
+                    Reload::Screen(id) => *id == placed.screen.id,
+                });
+                let retry = matches!(&placed.page, Page::Failed(_, since) if since.elapsed() >= RETRY);
+                let page = if asked || retry || url.as_ref() != placed.page.url() {
+                    Page::new(url)
+                } else if let (true, Some(url)) = (placed.failed.load(Ordering::Acquire), url) {
+                    // Só o host: o resto do endereço pode ter dados da pessoa.
+                    self.log.write(&format!("tela {}: {} não abriu", placed.index, url.host_str().unwrap_or("o arquivo")));
+                    Page::Failed(url, Instant::now())
+                } else {
+                    continue;
+                };
+                (placed.screen.clone(), placed.index, page)
+            };
+            *generation += 1;
+            self.place(host, screen, index, page, *generation, |all, placed| {
+                let old = std::mem::replace(&mut all[i], placed);
+                if let Err(error) = old.window.destroy() {
+                    self.log.write(&format!("tela {index}: já estava fechada ({error})"));
+                }
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Abre a página e a põe atrás dos ícones. `keep` guarda a janela.
+    fn place(
+        &self,
+        host: &Host,
+        screen: Screen,
+        index: usize,
+        page: Page,
+        generation: usize,
+        keep: impl FnOnce(&mut Vec<Placed>, Placed),
+    ) -> Result<(), String> {
+        let failed = Arc::new(AtomicBool::new(false));
+        let window = self.open(&screen, index, &page, generation).map_err(|e| e.to_string())?;
+        let (opacity, _) = self.engine.page_and_energy();
+        let attached = host.attach(&window, screen.area, opacity);
+        let opened = match &page {
+            Page::Url(url) => self
+                .for_page(url, &screen, index)
+                .map_err(tauri::Error::from)
+                .and_then(|target| navigation::open(&window, &target, Arc::clone(&failed))),
+            Page::Default | Page::Failed(..) => Ok(()),
+        };
+        // Guarda antes de conferir os erros, para a próxima tentativa fechar esta janela.
+        keep(&mut self.placed.lock().unwrap(), Placed { page, failed, window, screen, index, paused: false, opacity });
+        attached?;
+        opened.map_err(|e| e.to_string())
+    }
+
+    /// O endereço com os parâmetros `deskweb_*` de docs/API.md, no lugar dos que ele já tiver.
+    fn for_page(&self, url: &Url, screen: &Screen, index: usize) -> serde_json::Result<Url> {
+        self.engine.sample_if_due();
+        let system = serde_json::to_value(self.engine.snapshot())?;
+        let parameters = query::parameters(&self.page_context(screen, index)?, &system);
+        let mut target = url.clone();
+        let kept = url.query_pairs().filter(|(name, _)| !name.starts_with("deskweb_"));
+        target.query_pairs_mut().clear().extend_pairs(kept).extend_pairs(parameters);
+        // Espaço como no Mac: `decodeURIComponent` não entende o `+`.
+        let query = target.query().unwrap_or_default().replace('+', "%20");
+        target.set_query(Some(&query));
+        Ok(target)
+    }
+
+    fn open(
+        &self,
+        screen: &Screen,
+        index: usize,
+        page: &Page,
+        generation: usize,
+    ) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+        let start = match page {
+            Page::Default => WebviewUrl::App("index.html".into()),
+            // Em branco até `navigation` começar a vigiar: um arquivo que não existe falha na hora.
+            Page::Url(_) => WebviewUrl::External(Url::parse("about:blank")?),
+            Page::Failed(..) => WebviewUrl::App("error.html".into()),
+        };
+        let builder = WebviewWindowBuilder::new(&self.app, format!("tela-{index}-{generation}"), start)
+            .title("DeskWeb")
+            .inner_size(1200.0, 700.0)
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            .focused(false)
+            .visible(false);
+        let builder = match page {
+            Page::Default => {
+                let log = Arc::clone(&self.log);
+                self.with_bridge(builder, screen, index)?
+                    .initialization_script(include_str!("diagnostics.js"))
+                    .on_document_title_changed(move |_, title| {
+                        if let Some(report) = title.strip_prefix("deskweb: ") {
+                            log.write(&format!("tela {index}: {report}"));
+                        }
+                    })
             }
-        });
+            // Ninguém clica atrás dos ícones: janela nova ou download seria a página agindo sozinha.
+            Page::Url(_) => self
+                .with_bridge(builder, screen, index)?
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_download(|_, _| false),
+            Page::Failed(url, _) => {
+                let language = self.engine.language();
+                let mut address = url.clone();
+                address.set_query(None);
+                address.set_fragment(None);
+                let texts = json!({
+                    "title": t(&language, "Não foi possível carregar"),
+                    "address": address.as_str(),
+                    "help": t(&language, "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas e URLs."),
+                });
+                builder.initialization_script(format!("window.deskwebError = {texts};"))
+            }
+        };
         #[cfg(windows)]
         let builder = builder.additional_browser_args(BROWSER_ARGS);
         Ok(builder.build()?)
+    }
+
+    fn with_bridge<'a>(&self, builder: Builder<'a>, screen: &Screen, index: usize) -> serde_json::Result<Builder<'a>> {
+        let context = self.page_context(screen, index)?;
+        Ok(builder.initialization_script(bridge::install(&context, &self.engine.snapshot())?))
     }
 }

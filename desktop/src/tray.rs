@@ -1,6 +1,6 @@
 //! Ícone perto do relógio e o menu dele. O menu é refeito a cada mudança, já no idioma e com os vistos certos.
 
-use crate::engine::Engine;
+use crate::engine::{Engine, Reload};
 use crate::log::Log;
 use crate::settings_window;
 use crate::texts::t;
@@ -88,7 +88,7 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "pausar" => engine.set_paused(true),
         "retomar" => engine.set_paused(false),
         "ligar" => save(&engine, |s| s.enabled = !s.enabled),
-        "recarregar" => engine.request_reload(),
+        "recarregar" => engine.request_reload(Reload::All),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),
         id => {

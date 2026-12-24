@@ -29,7 +29,7 @@ mod tests {
 
     #[test]
     fn every_text_is_translated() {
-        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs")].concat();
+        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs")].concat();
         let keys: Vec<&str> =
             sources.split("t(&language, \"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
         assert!(keys.len() >= 6);

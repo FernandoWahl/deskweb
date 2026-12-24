@@ -9,6 +9,8 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         "read_settings",
         "save_settings",
+        "check_url",
+        "reload_screen",
         "read_status",
         "preview_format",
         "set_paused",

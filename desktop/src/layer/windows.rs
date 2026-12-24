@@ -13,6 +13,11 @@ use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::Foundation::{
     GetLastError, SetLastError, COLORREF, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, POINT, RECT, WAIT_OBJECT_0, WIN32_ERROR, WPARAM,
 };
+use windows::Win32::Devices::Display::{
+    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+    DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QDC_ONLY_ACTIVE_PATHS,
+    QueryDisplayConfig,
+};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MapWindowPoints, MonitorFromPoint,
@@ -298,4 +303,53 @@ unsafe fn covers(hwnd: HWND, work: &RECT) -> bool {
             && bounds.right >= work.right
             && bounds.bottom >= work.bottom
     }
+}
+
+/// Id que continua o mesmo ao religar o monitor na mesma porta, e o nome do modelo ("DELL P2419H", vazio se o monitor
+/// não informa). O nome do Windows (`\\\\.\\DISPLAY1`) muda conforme a ordem em que as telas são ligadas.
+pub fn monitor_identity(gdi_name: &str) -> Option<(String, String)> {
+    unsafe {
+        let (mut path_count, mut mode_count) = (0, 0);
+        GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count).ok().ok()?;
+        let mut paths = vec![Default::default(); path_count as usize];
+        let mut modes = vec![Default::default(); mode_count as usize];
+        QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            None,
+        )
+        .ok()
+        .ok()?;
+        for path in &paths[..path_count as usize] {
+            let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
+            source.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            source.header.size = size_of_val(&source) as u32;
+            source.header.adapterId = path.sourceInfo.adapterId;
+            source.header.id = path.sourceInfo.id;
+            if DisplayConfigGetDeviceInfo(&mut source.header) != 0 || text(&source.viewGdiDeviceName) != gdi_name {
+                continue;
+            }
+            let mut target = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+            target.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            target.header.size = size_of_val(&target) as u32;
+            target.header.adapterId = path.targetInfo.adapterId;
+            target.header.id = path.targetInfo.id;
+            if DisplayConfigGetDeviceInfo(&mut target.header) != 0 {
+                return None;
+            }
+            // "\\\\?\\DISPLAY#DEL40F1#5&2a3b&0&UID4352#{guid}": bastam o modelo e a conexão.
+            let device = text(&target.monitorDevicePath);
+            let id = device.split('#').skip(1).take(2).collect::<Vec<_>>().join("#");
+            return (!id.is_empty()).then(|| (id, text(&target.monitorFriendlyDeviceName)));
+        }
+        None
+    }
+}
+
+fn text(buffer: &[u16]) -> String {
+    let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..end]).trim().to_owned()
 }

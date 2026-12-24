@@ -12,15 +12,25 @@ use deskweb_core::open_meteo;
 use deskweb_core::platform::Platform;
 use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
+use deskweb_core::url_input;
 use deskweb_core::weather::{Cache, Coordinate, WeatherService};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tauri::Url;
 
 const WALLPAPERS: &str = include_str!("../ui/wallpapers.json");
 /// O que aparece antes de a pessoa escolher.
 const FIRST_WALLPAPER: &str = "ceu-montanhas";
+
+/// Pedido de recarregar páginas.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reload {
+    All,
+    /// Pelo id da tela.
+    Screen(String),
+}
 
 struct State {
     settings: Settings,
@@ -46,8 +56,9 @@ pub struct Engine {
     metrics: Mutex<Metrics>,
     /// O contexto mudou e as páginas ainda não sabem.
     dirty: AtomicBool,
-    /// Pedido de "Recarregar páginas".
-    reload: AtomicBool,
+    reload: Mutex<Vec<Reload>>,
+    /// Telas ligadas agora, a principal primeiro.
+    connected: Mutex<Vec<Screen>>,
     /// `DESKWEB_TEMPO=65`: troca a condição do tempo por um código WMO, para medir a CPU das cenas.
     forced_code: Option<i64>,
     pub first_run: bool,
@@ -75,7 +86,8 @@ impl Engine {
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             dirty: AtomicBool::new(false),
-            reload: AtomicBool::new(false),
+            reload: Mutex::default(),
+            connected: Mutex::default(),
             forced_code: std::env::var("DESKWEB_TEMPO").ok().and_then(|c| c.parse().ok()),
             first_run,
             log,
@@ -132,6 +144,7 @@ impl Engine {
             "format": self.preview_format(&settings.formats),
             "systemFormat": self.preview_format(&FormatSettings::default()),
             "wallpapers": wallpapers,
+            "connected": *self.connected.lock().unwrap(),
         }))
     }
 
@@ -165,12 +178,28 @@ impl Engine {
         (state.settings.page.opacity, state.settings.energy.pause_when_covered)
     }
 
-    pub fn request_reload(&self) {
-        self.reload.store(true, Ordering::Release);
+    pub fn request_reload(&self, reload: Reload) {
+        self.reload.lock().unwrap().push(reload);
     }
 
-    pub fn take_reload(&self) -> bool {
-        self.reload.swap(false, Ordering::AcqRel)
+    pub fn take_reloads(&self) -> Vec<Reload> {
+        std::mem::take(&mut *self.reload.lock().unwrap())
+    }
+
+    /// Guarda as telas ligadas agora e o nome das que ainda não conhecia, para Telas e URLs.
+    pub fn set_connected(&self, screens: Vec<Screen>) {
+        let names = self.state.lock().unwrap().settings.pages.names.clone();
+        let new: Vec<_> = screens.iter().filter(|s| names.get(&s.id) != Some(&s.name)).cloned().collect();
+        *self.connected.lock().unwrap() = screens;
+        if !new.is_empty() {
+            // Se não gravar, `change` já anota no registro.
+            let _ = self.change(|s| s.pages.names.extend(new.into_iter().map(|s| (s.id, s.name))));
+        }
+    }
+
+    /// O site ou arquivo que a tela mostra no lugar da página padrão.
+    pub fn page_url(&self, screen: &str) -> Option<Url> {
+        self.state.lock().unwrap().settings.pages.url(screen).and_then(parse_url)
     }
 
     pub fn find_city(&self, name: &str) -> Result<Vec<City>, String> {
@@ -235,7 +264,9 @@ impl Engine {
 
     /// O papel de parede em uso mostra dados do computador?
     pub fn wants_metrics(&self) -> bool {
-        self.active(&self.state.lock().unwrap().settings).is_some_and(Wallpaper::uses_system)
+        let settings = &self.state.lock().unwrap().settings;
+        // Uma página da pessoa pode ler `window.deskweb.system`.
+        settings.pages.all().next().is_some() || self.active(settings).is_some_and(Wallpaper::uses_system)
     }
 
     /// Leitura nova das métricas, quando for hora.
@@ -250,6 +281,11 @@ impl Engine {
         metrics.next = time + settings.interval;
         metrics.latest = metrics.sampler.sample(&settings.groups, &*self.platform, time);
     }
+}
+
+pub fn parse_url(text: &str) -> Option<Url> {
+    let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
+    url_input::normalize(text, home.as_deref())
 }
 
 fn reduces_motion(platform: &dyn Platform, settings: &Settings) -> bool {

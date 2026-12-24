@@ -4,8 +4,11 @@ import { createApp, nextTick, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WallpaperOptionDef } from '../compiler/wallpaper-manifest'
 import { setFormat } from '../i18n/format'
+import { TABLES } from '../i18n/messages'
 import { groupsOf, toggled } from './form'
+import { WALLPAPER_GUIDE, WIDGET_GUIDE } from './guides'
 import { FOOTER, GROUPS } from './panes'
+import { SECTIONS } from './params'
 import SettingsApp from './SettingsApp.vue'
 
 const options: Record<string, WallpaperOptionDef> = {
@@ -25,6 +28,42 @@ describe('opções do papel de parede', () => {
     const all = [{ value: 'cpu' }, { value: 'disk' }, { value: 'power' }]
     expect(toggled(all, ['power'], 'cpu')).toEqual(['cpu', 'power'])
     expect(toggled(all, ['cpu', 'power'], 'cpu')).toEqual(['power'])
+  })
+})
+
+describe('documentação', () => {
+  const read = (path: string) => readFileSync(resolve(__dirname, '../../..', path), 'utf8')
+  const params = SECTIONS.flatMap((s) => s.params)
+  const guides = [WIDGET_GUIDE, WALLPAPER_GUIDE]
+  const texts = (guide: (typeof guides)[number]) => [
+    guide.intro,
+    guide.link.label,
+    ...guide.sections.flatMap((s) => [
+      s.title,
+      ...s.blocks.flatMap((b) => ('text' in b ? [b.text] : 'steps' in b ? b.steps : 'bullets' in b ? b.bullets : 'fields' in b ? b.fields.map((f) => f[1]) : [])),
+    ]),
+  ]
+
+  it('lista parâmetros do Mac, na mesma ordem', () => {
+    const swift = read('Sources/DeskWebCore/ParamCatalog.swift').split('sections: [ParamSection]')[1]!
+    const paths = [...swift.matchAll(/(?:\bp\(|base\(|jsPath: )\s*"([^"]+)"/g)].map((m) => m[1])
+    const listed = params.map((p) => p.path)
+    expect(listed).toEqual(paths.filter((path) => listed.includes(path!)))
+  })
+
+  it('mostra no endereço exatamente o que o Windows envia', () => {
+    const sent = Object.keys(JSON.parse(read('contract/fixtures/url-windows.json')))
+    // Dependem do computador (bateria e rede) e faltam no exemplo.
+    const optional = ['deskweb_power_percent', 'deskweb_power_time_remaining', 'deskweb_network_local_ip']
+    const promised = params.filter((p) => p.url).map((p) => p.url!)
+    expect(promised.filter((url) => !optional.includes(url)).sort()).toEqual(sent.filter((url) => url !== 'deskweb_reduced_motion').sort())
+  })
+
+  it('usa os textos dos guias do Mac, todos traduzidos', () => {
+    const swift = ['WidgetGuidePane', 'WallpaperGuidePane'].map((f) => read(`Sources/DeskWeb/${f}.swift`)).join('').replaceAll('\\"', '"')
+    for (const text of guides.flatMap(texts)) expect(swift).toContain(text.split('%@')[0])
+    const all = [...guides.flatMap((g) => [...texts(g), g.notice]), ...SECTIONS.map((s) => s.title), ...params.map((p) => p.detail)]
+    for (const language of ['en', 'es']) expect(all.filter((text) => !(text in TABLES[language]!))).toEqual([])
   })
 })
 
@@ -48,11 +87,15 @@ describe('janela de ajustes', () => {
       energy: { pauseWhenCovered: true, battery: 'low', pauseOnLowPower: true, pauseWhenHot: true, motion: 'full', batteryMotion: 'reduced' },
     },
     metrics: { interval: 2, groups: ['cpu', 'docker'] },
+    defaultURL: null as string | null,
+    urls: { antiga: 'site.com' } as Record<string, string>,
+    screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
   }
   const wallpaper = (id: string, name: string, category: string) => ({ id, manifest: { name, category, description: `Sobre ${name}`, version: '1.0', capabilities: [], options } })
   const overview = {
     version: '0.1.0', settings, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
     wallpapers: [wallpaper('mar', 'Céu · Mar', 'sky'), wallpaper('relogio', 'Relógio clássico', 'clock')],
+    connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
   }
   const status = { enabled: true, reason: null, system: {} }
 
@@ -61,6 +104,8 @@ describe('janela de ajustes', () => {
       read_settings: () => overview,
       read_status: () => status,
       preview_format: () => format,
+      check_url: (args: { text: string }) => !args.text.includes(' '),
+      reload_screen: () => undefined,
       save_settings: (args: { settings: unknown }) => ({ ...overview, settings: args.settings }),
       ...answers,
     }
@@ -76,7 +121,7 @@ describe('janela de ajustes', () => {
       await nextTick()
     }
     const saved = () => invoke.mock.calls.filter(([c]) => c === 'save_settings').map(([, a]) => (a as { settings: typeof settings }).settings)
-    return { root, button, click, saved }
+    return { root, button, click, saved, invoke }
   }
 
   it('tem o mesmo menu dos Ajustes do Mac', async () => {
@@ -128,6 +173,42 @@ describe('janela de ajustes', () => {
     await click('Salvar')
     await vi.waitFor(() => expect(saved()).toHaveLength(1))
     expect(saved()[0]!.metrics.groups).toEqual(['docker'])
+  })
+
+  it('troca a URL de uma tela, recarrega e esquece a desconectada', async () => {
+    const { root, click, saved, invoke } = await open()
+    await click('Telas e URLs')
+    const type = async (index: number, text: string) => {
+      const input = root.querySelectorAll<HTMLInputElement>('.content input')[index]!
+      input.value = text
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+    }
+    await type(1, 'tem espaço')
+    await vi.waitFor(() => expect(root.textContent).toContain('URL inválida'))
+    await type(1, 'localhost:5173')
+    await vi.waitFor(() => expect(root.textContent).not.toContain('URL inválida'))
+    await type(0, 'site.com')
+    await type(0, '')
+    await click('Recarregar')
+    expect(invoke).toHaveBeenCalledWith('reload_screen', { id: 'dell' })
+    await click('Esquecer')
+    expect(root.textContent).not.toContain('Desconectada')
+    await click('Salvar')
+    await vi.waitFor(() => expect(saved()).toHaveLength(1))
+    expect(saved()[0]).toMatchObject({ defaultURL: null, screens: { dell: 'DELL P2419H' } })
+    expect(saved()[0]!.urls).toEqual({ dell: 'localhost:5173' })
+  })
+
+  it('mostra os parâmetros e leva do guia à seção', async () => {
+    const { root, click } = await open()
+    await click('Parâmetros')
+    const titles = [...root.querySelectorAll('.content h3')].map((h) => h.textContent!.replace(/\s+/g, ' ').trim())
+    expect(titles.find((title) => title.includes('Memória'))).toContain('desligado')
+    expect(titles.some((title) => title.includes('GPU') || title.includes('Docker'))).toBe(false)
+    await click('Guia de papéis de parede')
+    await click('Ir para Papéis de parede')
+    expect(root.querySelector('h1')!.textContent).toBe('Papéis de parede')
   })
 
   it('avisa quando não grava, sem perder as mudanças', async () => {

@@ -46,3 +46,7 @@ pub fn is_covered(_: Area) -> bool {
 }
 
 pub fn restore_wallpaper() {}
+
+pub fn monitor_identity(_: &str) -> Option<(String, String)> {
+    None
+}

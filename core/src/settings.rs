@@ -5,6 +5,7 @@ use crate::format::FormatSettings;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -151,6 +152,38 @@ impl MetricSettings {
     }
 }
 
+/// Ajustes › Telas e URLs. Gravado com os nomes de campo do perfil do Mac (`defaultURL` e `urls`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ScreenPages {
+    /// Usada por toda tela sem URL própria; sem ela, a página padrão.
+    pub default_url: Option<String>,
+    /// URL própria, pelo id da tela.
+    pub urls: BTreeMap<String, String>,
+    /// Nome de cada tela já vista, pelo id.
+    pub names: BTreeMap<String, String>,
+}
+
+impl ScreenPages {
+    fn from_value(value: &Value) -> Self {
+        let clean = |text: Option<&str>| text.map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+        let texts = |key: &str| {
+            let entries = value[key].as_object().into_iter().flatten();
+            entries.filter_map(|(id, text)| Some((id.clone(), clean(text.as_str())?))).collect()
+        };
+        Self { default_url: clean(value["defaultURL"].as_str()), urls: texts("urls"), names: texts("screens") }
+    }
+
+    /// O que a tela mostra: a URL própria, senão a padrão.
+    pub fn url(&self, screen: &str) -> Option<&str> {
+        self.urls.get(screen).or(self.default_url.as_ref()).map(String::as_str)
+    }
+
+    /// Tudo o que a pessoa digitou.
+    pub fn all(&self) -> impl Iterator<Item = &str> {
+        self.default_url.iter().chain(self.urls.values()).map(String::as_str)
+    }
+}
+
 fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
     value.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
@@ -163,6 +196,7 @@ pub struct Settings {
     pub formats: FormatSettings,
     pub energy: EnergySettings,
     pub metrics: MetricSettings,
+    pub pages: ScreenPages,
 }
 
 impl Default for Settings {
@@ -179,6 +213,7 @@ impl Settings {
             formats: FormatSettings::from_value(&value["page"]["formats"]),
             energy: EnergySettings::from_value(&value["page"]["energy"]),
             metrics: MetricSettings::from_value(&value["metrics"]),
+            pages: ScreenPages::from_value(value),
         }
     }
 
@@ -187,7 +222,11 @@ impl Settings {
         let mut page = serde_json::to_value(&self.page)?;
         page["formats"] = serde_json::to_value(&self.formats)?;
         page["energy"] = serde_json::to_value(&self.energy)?;
-        Ok(json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics }))
+        let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
+        value["defaultURL"] = json!(self.pages.default_url);
+        value["urls"] = json!(self.pages.urls);
+        value["screens"] = json!(self.pages.names);
+        Ok(value)
     }
 }
 
@@ -288,6 +327,16 @@ mod tests {
         assert_eq!(value["page"]["energy"]["battery"], "always");
         assert_eq!(value["page"]["energy"]["pauseWhenCovered"], true);
         assert_eq!(Settings::from_value(&json!({ "metrics": { "interval": 3 } })).metrics.interval, 2);
+    }
+
+    #[test]
+    fn each_screen_uses_its_own_url_or_the_default() {
+        let saved = json!({ "defaultURL": " example.com ", "urls": { "a": "localhost:5173", "b": " " }, "screens": { "a": "Dell" } });
+        let settings = Settings::from_value(&saved);
+        assert_eq!(settings.pages.url("a"), Some("localhost:5173"));
+        assert_eq!(settings.pages.url("b"), Some("example.com"));
+        assert_eq!(Settings::from_value(&settings.to_value().unwrap()), settings);
+        assert_eq!(Settings::default().pages.url("a"), None);
     }
 
     #[test]

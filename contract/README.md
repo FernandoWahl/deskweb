@@ -7,6 +7,7 @@ O que o app manda para a página em `window.deskweb`. Os exemplos desta pasta s�
 | `context-full.json` | Contexto do Mac com todos os campos preenchidos |
 | `context-minimal.json` | Contexto do Mac só com o que sempre vem |
 | `context-windows.json` | Contexto da primeira versão no Windows |
+| `url-windows.json` | Parâmetros `deskweb_*` no endereço, a partir de `context-windows.json` e `system-windows.json` |
 | `system-full.json` | Métricas do Mac, todas |
 | `system-windows.json` | Métricas básicas do Windows |
 

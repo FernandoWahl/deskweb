@@ -26,6 +26,19 @@ export interface Settings {
   enabled: boolean
   page: { opacity: number; wallpaperId?: string; wallpaperOptions?: OptionValues; formats: Formats; energy: Energy }
   metrics: { interval: number; groups: string[] }
+  /** Usada por toda tela sem URL própria; sem ela, a página padrão. */
+  defaultURL: string | null
+  /** URL própria, pelo id da tela. */
+  urls: Record<string, string>
+  /** Nome de cada tela já vista, pelo id. */
+  screens: Record<string, string>
+}
+
+export interface Screen {
+  id: string
+  name: string
+  /** 1 = principal */
+  index: number
 }
 
 export interface Wallpaper {
@@ -43,6 +56,7 @@ export interface Overview {
   systemFormat: DeskFormat
   startsWithSystem: boolean
   wallpapers: Wallpaper[]
+  connected: Screen[]
 }
 
 export interface Status {
@@ -69,5 +83,7 @@ export const readStatus = () => invoke<Status>('read_status')
 export const previewFormat = (formats: Formats) => invoke<DeskFormat>('preview_format', { formats })
 export const setPaused = (paused: boolean) => invoke<Status>('set_paused', { paused })
 export const startWithSystem = (on: boolean) => invoke<boolean>('start_with_system', { on })
+export const checkUrl = (text: string) => invoke<boolean>('check_url', { text })
+export const reloadScreen = (id: string) => invoke<void>('reload_screen', { id })
 export const findCity = (name: string) => invoke<City[]>('find_city', { name })
 export const openPlace = (place: 'log' | 'author' | 'repository') => invoke<void>('open_place', { place })

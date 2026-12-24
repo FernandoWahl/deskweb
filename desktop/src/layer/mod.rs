@@ -5,14 +5,14 @@
 mod windows;
 #[cfg(windows)]
 pub use self::windows::{
-    Host, another_copy_is_running, is_covered, open_requested, restore_wallpaper, session_is_locked, system_version,
+    Host, another_copy_is_running, is_covered, monitor_identity, open_requested, restore_wallpaper, session_is_locked, system_version,
 };
 
 #[cfg(not(windows))]
 mod preview;
 #[cfg(not(windows))]
 pub use preview::{
-    Host, another_copy_is_running, is_covered, open_requested, restore_wallpaper, session_is_locked, system_version,
+    Host, another_copy_is_running, is_covered, monitor_identity, open_requested, restore_wallpaper, session_is_locked, system_version,
 };
 
 /// Área de um monitor em pixels físicos, nas coordenadas da área de trabalho virtual.

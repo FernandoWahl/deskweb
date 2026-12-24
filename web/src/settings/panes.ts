@@ -27,14 +27,14 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
     ],
   },
   { title: 'Dados do computador', panes: [pane('metrics', 'Monitoramento', 0xe9d9, { ready: true, editable: true })] },
-  { title: 'Páginas por URL', panes: [pane('screens', 'Telas e URLs', 0xe7f4)] },
+  { title: 'Páginas por URL', panes: [pane('screens', 'Telas e URLs', 0xe7f4, { ready: true, editable: true })] },
   { title: 'Integrações', panes: [pane('accounts', 'Contas', 0xe77b), pane('agents', 'Agentes de IA', 0xe99a)] },
   {
     title: 'Documentação',
     panes: [
-      pane('wallpaperGuide', 'Guia de papéis de parede', 0xe82d),
-      pane('widgetGuide', 'Guia de widgets', 0xe736),
-      pane('params', 'Parâmetros', 0xe943),
+      pane('wallpaperGuide', 'Guia de papéis de parede', 0xe82d, { ready: true }),
+      pane('widgetGuide', 'Guia de widgets', 0xe736, { ready: true }),
+      pane('params', 'Parâmetros', 0xe943, { ready: true }),
     ],
   },
 ]

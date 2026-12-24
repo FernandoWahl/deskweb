@@ -185,4 +185,4 @@ addEventListener('deskweb:change', (e) => {
 O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, só leitura, a mesma do yabai). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
 
 ## URLs aceitas
-`https://site.com`, `site.com` (vira https), `localhost:5173` / IP / `*.local` (vira http), `~/pasta/pagina.html`, `file:///...`.
+`https://site.com`, `site.com` (vira https), `localhost:5173` / IP / `*.local` (vira http), `~/pasta/pagina.html`, `file:///...`. No Windows, também `C:\pasta\pagina.html`.

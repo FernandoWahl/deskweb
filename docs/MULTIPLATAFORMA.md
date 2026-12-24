@@ -211,7 +211,20 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 
 **Fica para depois, no Windows:** widgets e galeria, modo interação, tocando agora, tela de bloqueio, mesas virtuais, agenda, e-mails, API local, MCP, ntfy, perfis, contas, backup e restauração, apresentação da primeira abertura, atualização automática.
 
-O backup deve entrar junto com perfis, widgets e contas: antes disso, quase nada do arquivo teria onde ser restaurado.
+### Depois da prévia
+
+Na ordem em que entram (decidido em 23/12/2026):
+
+1. Telas e URLs e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
+2. Atualização automática e apresentação da primeira abertura.
+3. Modo interação, tela de bloqueio, mesas virtuais, órbita da ISS, o que falta no Painel (GPU, atividade, Docker), tocando agora e agentes de IA.
+4. API local e MCP.
+5. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
+6. Widgets e Galeria de widgets, com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
+
+**Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app, não abre janelas nem baixa arquivos. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
+
+**Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 
 Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.
 
