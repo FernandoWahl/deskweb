@@ -3,6 +3,27 @@
   "productName": "DeskWeb",
   "identifier": "app.deskweb.desktop",
   "build": { "frontendDist": "ui" },
-  "app": { "windows": [], "security": { "capabilities": [] } },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "ajustes",
+          "windows": ["ajustes"],
+          "permissions": [
+            "allow-read-settings",
+            "allow-save-settings",
+            "allow-read-status",
+            "allow-preview-format",
+            "allow-set-paused",
+            "allow-start-with-system",
+            "allow-find-city",
+            "allow-open-place"
+          ]
+        }
+      ]
+    }
+  },
   "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
 }

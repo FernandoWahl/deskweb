@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { formatBytes, formatDuration, formatPercent, formatRate } from '../deskweb/format'
+import { t } from '../i18n/messages'
+import type { Model } from './model'
+import SegmentedControl from './SegmentedControl.vue'
+
+const props = defineProps<{ model: Model }>()
+const metrics = computed(() => props.model.draft.value!.metrics)
+
+const GROUPS = [
+  { id: 'cpu', icon: '\uE950', title: 'CPU', summary: 'Uso total e por núcleo' },
+  { id: 'memory', icon: '\uE964', title: 'Memória', summary: 'Usada, total e swap' },
+  { id: 'network', icon: '\uE839', title: 'Rede', summary: 'Download, upload, online, tipo de conexão, VPN e IP local' },
+  { id: 'disk', icon: '\uEDA2', title: 'Disco', summary: 'Espaço por volume e leitura/escrita' },
+  { id: 'power', icon: '\uE83F', title: 'Energia', summary: 'Bateria, carregando, tomada, tempo restante e economia de bateria' },
+  { id: 'system', icon: '\uE770', title: 'Sistema', summary: 'Nome do computador, Windows, modelo, processador, tempo ligado e aparência' },
+]
+const INTERVALS = [1, 2, 5, 10, 30].map((s) => ({ value: s, label: `${s} s` }))
+
+const live = computed<Record<string, string | undefined>>(() => {
+  const s = props.model.status.value?.system
+  if (!s) return {}
+  return {
+    cpu: s.cpu && formatPercent(s.cpu.usage),
+    memory: s.memory && `${formatBytes(s.memory.used)} / ${formatBytes(s.memory.total, 0)}`,
+    network: s.network && `↓ ${formatRate(s.network.download)} · ↑ ${formatRate(s.network.upload)}`,
+    disk: s.disk && t('{free} livres de {total}', { free: formatBytes(s.disk.free), total: formatBytes(s.disk.total, 0) }),
+    power: s.power && (s.power.hasBattery ? `${s.power.percent ?? '?'}%` : t('Sem bateria')),
+    system: s.system && `${s.system.osVersion} · ${formatDuration(s.system.uptime)}`,
+  }
+})
+
+// Mantém os grupos que só o Mac tem, para o arquivo continuar servindo nos dois.
+function set(ids: string[], on: boolean) {
+  const others = metrics.value.groups.filter((g) => !ids.includes(g))
+  metrics.value.groups = on ? [...others, ...ids] : others
+}
+const all = GROUPS.map((g) => g.id)
+</script>
+
+<template>
+  <div class="stack">
+    <p class="intro">{{ t('Dados do computador por grupo, usados pelo Painel do sistema.') }}</p>
+    <section>
+      <h3>{{ t('Atualização') }}</h3>
+      <div class="card list">
+        <div class="row">
+          <span>{{ t('Coletar a cada') }}</span>
+          <SegmentedControl v-model="metrics.interval" :label="t('Coletar a cada')" :choices="INTERVALS" />
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="heading">
+        <h3>{{ t('Grupos') }}</h3>
+        <span>
+          <button type="button" @click="set(all, true)">{{ t('Ligar todos') }}</button>
+          <button type="button" @click="set(all, false)">{{ t('Desligar todos') }}</button>
+        </span>
+      </div>
+      <div class="card list">
+        <div v-for="g in GROUPS" :key="g.id" class="row group">
+          <span class="icon" aria-hidden="true">{{ g.icon }}</span>
+          <div class="label">
+            <label :for="`group-${g.id}`">{{ t(g.title) }}</label>
+            <small>{{ t(g.summary) }}</small>
+            <small v-if="live[g.id]" class="live">{{ live[g.id] }}</small>
+          </div>
+          <input :id="`group-${g.id}`" type="checkbox" role="switch" :checked="metrics.groups.includes(g.id)" @change="set([g.id], ($event.target as HTMLInputElement).checked)" />
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 8px; }
+.heading h3 { margin: 0; }
+.heading span { display: flex; gap: 6px; }
+.group .icon { font-size: 18px; color: var(--accent); }
+.group .label { flex: 1; }
+.group label { font-weight: 600; }
+.live { font-family: 'Cascadia Mono', Consolas, monospace; }
+</style>

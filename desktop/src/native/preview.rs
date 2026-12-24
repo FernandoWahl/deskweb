@@ -37,3 +37,11 @@ impl Platform for Native {
         false
     }
 }
+
+pub fn starts_with_system() -> bool {
+    false
+}
+
+pub fn set_starts_with_system(_: bool) -> Result<(), String> {
+    Err("só no Windows".into())
+}

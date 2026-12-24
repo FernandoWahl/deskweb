@@ -2,12 +2,14 @@ use super::local_ip;
 use deskweb_core::format::SystemFormat;
 use deskweb_core::platform::{Appearance, Connection, Platform, Power};
 use windows::Networking::Connectivity::{NetworkConnectivityLevel, NetworkCostType, NetworkInformation};
+use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, GetUserDefaultGeoName, GetUserPreferredUILanguages, LOCALE_STIMEFORMAT, MUI_LANGUAGE_NAME,
 };
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
+    RegSetKeyValueW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
@@ -149,9 +151,37 @@ fn registry_number(root: HKEY, key: PCWSTR, name: PCWSTR) -> Option<u32> {
 }
 
 fn registry_text(root: HKEY, key: PCWSTR, name: PCWSTR) -> Option<String> {
-    let mut buffer = [0u16; 256];
+    let mut buffer = [0u16; 1024];
     let mut size = size_of_val(&buffer) as u32;
     let data = Some(buffer.as_mut_ptr().cast());
     unsafe { RegGetValueW(root, key, name, RRF_RT_REG_SZ, None, data, Some(&mut size)) }.ok().ok()?;
     text(&buffer)
+}
+
+const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+const RUN_NAME: PCWSTR = w!("DeskWeb");
+
+/// Este executável, entre aspas porque o caminho pode ter espaços.
+fn run_command() -> Result<String, String> {
+    let path = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(format!("\"{}\"", path.display()))
+}
+
+/// Um caminho antigo (o app mudou de pasta) conta como desligado.
+pub fn starts_with_system() -> bool {
+    run_command().is_ok_and(|command| registry_text(HKEY_CURRENT_USER, RUN_KEY, RUN_NAME) == Some(command))
+}
+
+pub fn set_starts_with_system(on: bool) -> Result<(), String> {
+    let result = if on {
+        let command: Vec<u16> = run_command()?.encode_utf16().chain([0]).collect();
+        let size = size_of_val(command.as_slice()) as u32;
+        unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, RUN_NAME, REG_SZ.0, Some(command.as_ptr().cast()), size) }
+    } else {
+        match unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, RUN_NAME) } {
+            ERROR_FILE_NOT_FOUND => return Ok(()), // já estava desligado
+            other => other,
+        }
+    };
+    result.ok().map_err(|e| e.to_string())
 }

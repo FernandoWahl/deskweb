@@ -20,6 +20,11 @@ pub fn update(context: &Value) -> String {
     format!("window.deskweb && window.deskweb.__update({context});")
 }
 
+/// Para ou retoma as animações.
+pub fn pause(on: bool) -> String {
+    format!("window.deskweb && window.deskweb.__pause({on});")
+}
+
 /// Atualiza só as métricas.
 pub fn system(snapshot: &Snapshot) -> serde_json::Result<String> {
     Ok(format!("window.deskweb && window.deskweb.__system({});", serde_json::to_string(snapshot)?))

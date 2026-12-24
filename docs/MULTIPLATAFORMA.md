@@ -1,6 +1,6 @@
 # DeskWeb no Windows: plano
 
-> Estado: fase 0 pronta (contrato). A prova de conceito do Windows (fase 1) funciona no 11 24H2, em máquina virtual; faltam os testes que pedem um PC. Revisado em 23/12/2026, com o app na 0.32.2.
+> Estado: fase 0 pronta (contrato). No Windows, as fases 1 e 2 e a janela de ajustes (fase 3) funcionam no 11 24H2, em máquina virtual; faltam o instalador e os testes que pedem um PC. Revisado em 23/12/2026, com o app na 0.32.2.
 >
 > **Foco: só Windows.** Linux e a passagem do Mac para o núcleo comum ficam para [depois](#depois-do-windows).
 
@@ -180,11 +180,15 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - Trait `Platform` com um adaptador falso para testes, que rodam também no Mac.
 - Sem ponte UniFFI.
 
-**Situação (23/12/2026):** pronta e testada no Windows 11 24H2 em máquina virtual: Painel com métricas reais, troca de papel de parede pela bandeja, escolha gravada em disco e aviso no registro quando não há internet. Faltam ver no Windows o clima chegando (a máquina virtual estava sem DNS; a busca com a rede real passou no Mac), a bateria em um notebook e a órbita da ISS, que ainda não é buscada.
+**Situação (23/12/2026):** pronta e testada no Windows 11 24H2 em máquina virtual: Painel com métricas reais, troca de papel de parede pela bandeja, escolha gravada em disco, clima ao vivo e aviso no registro quando não há internet. O clima real chegou em 2 s, com as nuvens na cena. Faltam a bateria em um notebook e a órbita da ISS, que ainda não é buscada.
 
 ### Fase 3 · Primeira versão
 - O escopo da seção abaixo, com a janela de ajustes em Vue (o formulário de opções parte do editor do Lab).
 - Instalador `.msi` e `winget`.
+- A janela de ajustes segue a do Mac em layout e organização: mesmo menu lateral, mesmas seções e nomes, mesma ordem, e nada é gravado até Salvar. A aparência (fonte, cores, ícones e controles) é a do Windows. Um teste compara o menu com `SettingsView.swift`.
+- As seções que o Windows ainda não tem aparecem no lugar certo, com o aviso "Ainda não disponível no Windows".
+
+**Situação (23/12/2026):** funcionam Papéis de parede (opções, cidade e opacidade), Monitoramento, Energia, Idioma e formatos e Geral e Sobre; bandeja traduzida, na ordem do menu do Mac; pausa manual, por bateria, por economia de bateria e por tela coberta. Falta o instalador. Não testados: bateria em notebook, tela bloqueada e dois monitores.
 
 ### Fase 4 · Release e CI (junto com a fase 3)
 - GitHub Actions com macOS e Windows: testes do TS, do Rust e do Swift; o instalador do Windows no mesmo release do DMG.
@@ -227,4 +231,4 @@ Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prév
 
 ## Próximo passo
 
-Fase 3: primeira versão, com a janela de ajustes e o instalador. Em paralelo, terminar os testes das fases 1 e 2 que faltam, de preferência num PC com Windows 11 e dois monitores.
+Fase 3: o instalador, que falta para fechar a primeira versão. Em paralelo, terminar os testes das fases 1 e 2 que faltam, de preferência num PC com Windows 11 e dois monitores.

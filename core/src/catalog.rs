@@ -15,12 +15,31 @@ pub struct Wallpaper {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(from = "Value")]
 pub struct Manifest {
+    document: Value,
     pub name: String,
-    #[serde(default)]
     pub capabilities: Vec<String>,
-    #[serde(default)]
-    pub options: serde_json::Map<String, Value>,
+    pub options: Options,
+}
+
+impl From<Value> for Manifest {
+    fn from(document: Value) -> Self {
+        let capabilities = document["capabilities"].as_array().into_iter().flatten();
+        Self {
+            name: document["name"].as_str().unwrap_or_default().to_owned(),
+            capabilities: capabilities.filter_map(Value::as_str).map(str::to_owned).collect(),
+            options: document["options"].as_object().cloned().unwrap_or_default(),
+            document,
+        }
+    }
+}
+
+impl Manifest {
+    /// Inteiro, com descrição, versão e autor, para a janela de ajustes.
+    pub fn document(&self) -> &Value {
+        &self.document
+    }
 }
 
 /// Papel de parede como a página recebe em `window.deskweb.wallpaper`.

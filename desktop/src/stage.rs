@@ -2,9 +2,10 @@
 
 use crate::bridge;
 use crate::engine::Engine;
-use crate::layer::{Area, Host};
+use crate::layer::{self, Area, Host};
 use crate::log::Log;
 use deskweb_core::context::Screen as PageScreen;
+use deskweb_core::energy::PauseReason;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -13,8 +14,9 @@ const TICK: Duration = Duration::from_secs(1);
 
 /// O padrão do wry mais `CalculateNativeWinOcclusion`: atrás dos ícones, o Chromium acha que a janela está
 /// coberta e para de desenhar.
+/// Todas as janelas do app precisam dos mesmos argumentos: o WebView2 recusa abrir uma diferente.
 #[cfg(windows)]
-const BROWSER_ARGS: &str =
+pub const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -28,6 +30,8 @@ struct Placed {
     window: WebviewWindow,
     screen: Screen,
     index: usize,
+    paused: bool,
+    opacity: f64,
 }
 
 pub struct Stage {
@@ -35,19 +39,33 @@ pub struct Stage {
     log: Arc<Log>,
     engine: Arc<Engine>,
     placed: Mutex<Vec<Placed>>,
+    /// Hora da última leitura das métricas enviada às páginas.
+    sent: Mutex<Option<String>>,
 }
 
 impl Stage {
     pub fn new(app: AppHandle, log: Arc<Log>, engine: Arc<Engine>) -> Arc<Self> {
-        Arc::new(Self { app, log, engine, placed: Mutex::default() })
+        Arc::new(Self { app, log, engine, placed: Mutex::default(), sent: Mutex::default() })
     }
 
     /// Leva às páginas abertas o que mudou, sem recarregar.
     pub fn refresh_pages(&self) {
         if self.engine.take_changes() {
+            crate::tray::refresh(&self.app);
             self.run_in_pages(|placed| self.page_context(&placed.screen, placed.index).map(|c| bridge::update(&c)));
         }
-        if let Some(snapshot) = self.engine.sample_if_due() {
+        if !self.engine.is_enabled() {
+            return;
+        }
+        self.engine.fetch_weather_if_due();
+        if !self.engine.wants_metrics() {
+            return;
+        }
+        self.engine.sample_if_due();
+        let snapshot = self.engine.snapshot();
+        // A janela de ajustes também pede leituras: envia toda leitura nova, não só as pedidas aqui.
+        let last = std::mem::replace(&mut *self.sent.lock().unwrap(), snapshot.updated_at.clone());
+        if last != snapshot.updated_at {
             self.run_in_pages(|_| bridge::system(&snapshot));
         }
     }
@@ -75,7 +93,21 @@ impl Stage {
             let mut waiting: Option<Vec<Screen>> = None;
             let mut generation = 0;
             let mut last_error = String::new();
+            let mut asleep = false;
+            let mut reason = None;
             loop {
+                if layer::open_requested() {
+                    crate::settings_window::open(&stage.app);
+                }
+                let locked = layer::session_is_locked();
+                if locked != asleep {
+                    asleep = locked;
+                    stage.sleep(locked);
+                }
+                if locked {
+                    std::thread::sleep(TICK);
+                    continue;
+                }
                 let outcome = stage.tick(&mut host, &mut waiting, &mut generation);
                 let error = outcome.err().unwrap_or_default();
                 // O mesmo erro a cada segundo encheria o registro.
@@ -83,7 +115,13 @@ impl Stage {
                     stage.log.write(&format!("erro: {error}"));
                 }
                 last_error = error;
-                stage.engine.fetch_weather_if_due();
+                let current = stage.engine.pause_reason();
+                if current != reason {
+                    stage.log.write(current.map_or("animando", PauseReason::title));
+                    reason = current;
+                    crate::tray::refresh(&stage.app);
+                }
+                stage.pause_pages(current.is_some());
                 stage.refresh_pages();
                 std::thread::sleep(TICK);
             }
@@ -96,6 +134,17 @@ impl Stage {
         waiting: &mut Option<Vec<Screen>>,
         generation: &mut usize,
     ) -> Result<(), String> {
+        if !self.engine.is_enabled() {
+            // Pausado: fecha as janelas, e volta a aparecer o papel de parede do Windows.
+            if host.take().is_some() {
+                self.clear();
+                self.log.write("papel de parede desligado");
+            }
+            return Ok(());
+        }
+        if self.engine.take_reload() && host.take().is_some() {
+            self.clear();
+        }
         let screens = self.screens()?;
         if screens.is_empty() {
             return Ok(()); // todos os monitores desligados: espera voltar
@@ -144,11 +193,46 @@ impl Stage {
             .collect())
     }
 
-    fn keep_in_place(&self, host: &Host) -> Result<(), String> {
+    /// Pausa todas as telas, ou só as cobertas por uma janela.
+    fn pause_pages(&self, all: bool) {
+        let (_, when_covered) = self.engine.page_and_energy();
+        for placed in self.placed.lock().unwrap().iter_mut() {
+            let paused = all || (when_covered && layer::is_covered(placed.screen.area));
+            if !all && paused != placed.paused {
+                let state = if paused { "coberta, pausada" } else { "animando" };
+                self.log.write(&format!("tela {}: {state}", placed.index));
+            }
+            // Enquanto pausada, repete: a página pode ainda estar abrindo quando chega o primeiro pedido.
+            if (paused || placed.paused)
+                && let Err(error) = placed.window.eval(bridge::pause(paused))
+            {
+                self.log.write(&format!("tela {}: não pausou: {error}", placed.index));
+            }
+            placed.paused = paused;
+        }
+    }
+
+    /// Com a tela bloqueada ninguém vê a cena: a página escondida para de desenhar e não gasta CPU.
+    fn sleep(&self, asleep: bool) {
+        self.log.write(if asleep { "tela bloqueada: cena parada" } else { "tela desbloqueada" });
         for placed in self.placed.lock().unwrap().iter() {
-            if !host.holds(&placed.window) {
+            let webview: &tauri::Webview = placed.window.as_ref();
+            if let Err(error) = if asleep { webview.hide() } else { webview.show() } {
+                self.log.write(&format!("tela {}: {error}", placed.index));
+            }
+        }
+    }
+
+    fn keep_in_place(&self, host: &Host) -> Result<(), String> {
+        let (opacity, _) = self.engine.page_and_energy();
+        for placed in self.placed.lock().unwrap().iter_mut() {
+            let moved = !host.holds(&placed.window);
+            if moved {
                 self.log.write(&format!("tela {}: saiu do lugar, recolocando", placed.index));
-                host.attach(&placed.window, placed.screen.area)?;
+            }
+            if moved || placed.opacity != opacity {
+                host.attach(&placed.window, placed.screen.area, opacity)?;
+                placed.opacity = opacity;
             }
         }
         Ok(())
@@ -169,9 +253,10 @@ impl Stage {
             let index = i + 1;
             self.log.write(&format!("tela {index}: {} {:?} escala {}", screen.name, screen.area, screen.scale));
             let window = self.open(&screen, index, generation).map_err(|e| e.to_string())?;
-            let attached = host.attach(&window, screen.area);
+            let (opacity, _) = self.engine.page_and_energy();
+            let attached = host.attach(&window, screen.area, opacity);
             // Guarda antes de conferir o erro, para a próxima tentativa fechar esta janela.
-            self.placed.lock().unwrap().push(Placed { window, screen, index });
+            self.placed.lock().unwrap().push(Placed { window, screen, index, paused: false, opacity });
             attached?;
         }
         Ok(())

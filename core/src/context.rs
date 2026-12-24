@@ -59,7 +59,7 @@ impl Context {
             screen,
             interactive: false,
             format: settings.formats.resolve(&platform.format()),
-            reduced_motion: platform.reduced_motion(),
+            reduced_motion: platform.reduced_motion() || settings.energy.reduces_motion(platform.power().as_ref()),
             calm: false,
             weather: weather.cloned(),
             wallpaper: wallpaper.map(|w| w.for_page(settings.page.wallpaper_options.as_ref())),

@@ -16,7 +16,7 @@ impl Host {
         true
     }
 
-    pub fn attach(&self, window: &WebviewWindow, _area: Area) -> Result<(), String> {
+    pub fn attach(&self, window: &WebviewWindow, _area: Area, _opacity: f64) -> Result<(), String> {
         window.show().map_err(|e| e.to_string())
     }
 
@@ -30,5 +30,17 @@ pub fn system_version() -> String {
 }
 
 pub fn another_copy_is_running() -> bool {
+    false
+}
+
+pub fn open_requested() -> bool {
+    false
+}
+
+pub fn session_is_locked() -> bool {
+    false
+}
+
+pub fn is_covered(_: Area) -> bool {
     false
 }

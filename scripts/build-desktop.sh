@@ -15,6 +15,7 @@ done
 
 [[ -d "$ROOT/web/node_modules" ]] || npm --prefix "$ROOT/web" ci
 npm --prefix "$ROOT/web" run build
+npm --prefix "$ROOT/web" run build:settings
 node "$ROOT/desktop/scripts/prepare-ui.mjs"
 (cd "$ROOT" && cargo test --locked --workspace && cargo build --locked --release --target $TARGET -p deskweb)
 

@@ -1,5 +1,6 @@
 //! Ajustes em disco. `page` tem o mesmo formato de `PageSettings.swift`, para o backup servir nos dois sistemas.
 
+use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -89,12 +90,6 @@ impl PageSettings {
         let one_of = |key: &str, options: &[&str]| {
             value[key].as_str().filter(|v| options.contains(v)).unwrap_or(options[0]).to_owned()
         };
-        let groups = value["panelGroups"].as_array().map(|names| {
-            let chosen: Vec<MetricGroup> =
-                names.iter().filter_map(|n| serde_json::from_value(n.clone()).ok()).collect();
-            MetricGroup::ALL.into_iter().filter(|g| chosen.contains(g)).collect()
-        });
-        use MetricGroup::*;
         Self {
             opacity: number("opacity", 1.0, 0.2, 1.0),
             widget_opacity: number("widgetOpacity", 1.0, 0.2, 1.0),
@@ -120,7 +115,7 @@ impl PageSettings {
             weather: flag("weather", false),
             weather_effects: flag("weatherEffects", true),
             weather_info: flag("weatherInfo", true),
-            panel_groups: groups.unwrap_or_else(|| vec![Cpu, Memory, Network, Disk, Power, System]),
+            panel_groups: groups(&value["panelGroups"]),
             panel_layout: one_of("panelLayout", &["grid", "column"]),
             panel_clock: flag("panelClock", true),
             panel_charts: flag("panelCharts", true),
@@ -128,6 +123,31 @@ impl PageSettings {
             wallpaper_id: read(value, "wallpaperId"),
             wallpaper_options: read(value, "wallpaperOptions"),
         }
+    }
+}
+
+/// Os grupos conhecidos da lista, na ordem do painel; sem lista, os padrões.
+fn groups(value: &Value) -> Vec<MetricGroup> {
+    use MetricGroup::*;
+    let Some(names) = value.as_array() else { return vec![Cpu, Memory, Network, Disk, Power, System] };
+    let chosen: Vec<MetricGroup> = names.iter().filter_map(|n| serde_json::from_value(n.clone()).ok()).collect();
+    MetricGroup::ALL.into_iter().filter(|g| chosen.contains(g)).collect()
+}
+
+/// Ajustes › Monitoramento.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MetricSettings {
+    /// Segundos entre as leituras.
+    pub interval: u64,
+    pub groups: Vec<MetricGroup>,
+}
+
+impl MetricSettings {
+    pub const INTERVALS: [u64; 5] = [1, 2, 5, 10, 30];
+
+    fn from_value(value: &Value) -> Self {
+        let interval = value["interval"].as_f64().map(|i| i as u64).filter(|i| Self::INTERVALS.contains(i));
+        Self { interval: interval.unwrap_or(2), groups: groups(&value["groups"]) }
     }
 }
 
@@ -141,6 +161,8 @@ pub struct Settings {
     pub enabled: bool,
     pub page: PageSettings,
     pub formats: FormatSettings,
+    pub energy: EnergySettings,
+    pub metrics: MetricSettings,
 }
 
 impl Default for Settings {
@@ -150,19 +172,22 @@ impl Default for Settings {
 }
 
 impl Settings {
-    fn from_value(value: &Value) -> Self {
+    pub fn from_value(value: &Value) -> Self {
         Self {
             enabled: read(value, "enabled").unwrap_or(true),
             page: PageSettings::from_value(&value["page"]),
             formats: FormatSettings::from_value(&value["page"]["formats"]),
+            energy: EnergySettings::from_value(&value["page"]["energy"]),
+            metrics: MetricSettings::from_value(&value["metrics"]),
         }
     }
 
-    /// Como no Mac, os formatos ficam dentro de `page`.
-    fn to_value(&self) -> serde_json::Result<Value> {
+    /// Como no Mac, formatos e energia ficam dentro de `page`.
+    pub fn to_value(&self) -> serde_json::Result<Value> {
         let mut page = serde_json::to_value(&self.page)?;
         page["formats"] = serde_json::to_value(&self.formats)?;
-        Ok(json!({ "enabled": self.enabled, "page": page }))
+        page["energy"] = serde_json::to_value(&self.energy)?;
+        Ok(json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics }))
     }
 }
 
@@ -173,6 +198,11 @@ pub struct SettingsFile {
 impl SettingsFile {
     pub fn new(path: PathBuf) -> Self {
         Self { path }
+    }
+
+    /// Ainda não há ajustes gravados: é a primeira vez que o app abre.
+    pub fn is_missing(&self) -> bool {
+        !self.path.exists()
     }
 
     /// Sem arquivo, os padrões. Um arquivo ilegível é guardado ao lado, como `.invalido`, antes de usar os padrões:
@@ -245,6 +275,19 @@ mod tests {
             assert!(!path.exists());
             assert_eq!(fs::read_to_string(path.with_extension("json.invalido")).unwrap(), broken);
         }
+    }
+
+    #[test]
+    fn energy_and_metrics_are_saved_like_on_the_mac() {
+        let saved = json!({
+            "metrics": { "interval": 5, "groups": ["disk", "cpu"] },
+            "page": { "energy": { "battery": "always" } }
+        });
+        let value = Settings::from_value(&saved).to_value().unwrap();
+        assert_eq!(value["metrics"], json!({ "interval": 5, "groups": ["cpu", "disk"] }));
+        assert_eq!(value["page"]["energy"]["battery"], "always");
+        assert_eq!(value["page"]["energy"]["pauseWhenCovered"], true);
+        assert_eq!(Settings::from_value(&json!({ "metrics": { "interval": 3 } })).metrics.interval, 2);
     }
 
     #[test]

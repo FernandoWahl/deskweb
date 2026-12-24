@@ -7,14 +7,21 @@
 
 use super::Area;
 use tauri::WebviewWindow;
-use windows::core::{w, BOOL, PCWSTR};
+use std::sync::OnceLock;
+use windows::core::{w, BOOL, PCWSTR, PWSTR};
 use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::Foundation::{
-    GetLastError, SetLastError, COLORREF, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, WIN32_ERROR, WPARAM,
+    GetLastError, SetLastError, COLORREF, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, POINT, RECT, WAIT_OBJECT_0, WIN32_ERROR, WPARAM,
 };
-use windows::Win32::Graphics::Gdi::MapWindowPoints;
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MapWindowPoints, MonitorFromPoint,
+};
 use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::RemoteDesktop::{
+    WTSFreeMemory, WTSQuerySessionInformationW, WTSSessionInfoEx, WTSINFOEXW, WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK,
+};
+use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SPLIT_ICONS_FROM_WALLPAPER: u32 = 0x052C;
@@ -75,12 +82,12 @@ impl Host {
             }
     }
 
-    pub fn attach(&self, window: &WebviewWindow, area: Area) -> Result<(), String> {
+    pub fn attach(&self, window: &WebviewWindow, area: Area, opacity: f64) -> Result<(), String> {
         let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-        self.attach_handle(hwnd, area).map_err(|e| e.to_string())
+        self.attach_handle(hwnd, area, (opacity.clamp(0.0, 1.0) * 255.0).round() as u8).map_err(|e| e.to_string())
     }
 
-    fn attach_handle(&self, hwnd: HWND, area: Area) -> windows::core::Result<()> {
+    fn attach_handle(&self, hwnd: HWND, area: Area, alpha: u8) -> windows::core::Result<()> {
         unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
             let frame = WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
@@ -88,13 +95,13 @@ impl Host {
 
             let mut ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
             ex_style = (ex_style & !WS_EX_APPWINDOW.0) | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
-            if let Layout::Raised { .. } = self.layout {
-                // O Progman elevado não tem superfície própria: a filha só aparece se for "layered".
-                ex_style |= WS_EX_LAYERED.0;
-            }
+            // O Progman elevado não tem superfície própria: a filha só aparece se for "layered". No clássico, só a
+            // transparência precisa disso.
+            let layered = matches!(self.layout, Layout::Raised { .. }) || alpha < u8::MAX;
+            ex_style = if layered { ex_style | WS_EX_LAYERED.0 } else { ex_style & !WS_EX_LAYERED.0 };
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style as isize);
-            if let Layout::Raised { .. } = self.layout {
-                SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
+            if layered {
+                SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA)?;
             }
 
             SetParent(hwnd, Some(self.parent))?;
@@ -196,10 +203,85 @@ pub fn system_version() -> String {
     format!("Windows {}.{}.{}", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber)
 }
 
-/// O mutex fica aberto até o processo terminar.
+/// O evento fica aberto até o processo terminar.
 pub fn another_copy_is_running() -> bool {
     unsafe {
-        let created = CreateMutexW(None, false, w!("Local\\DeskWeb.desktop"));
-        created.is_ok() && GetLastError() == ERROR_ALREADY_EXISTS
+        // Um evento serve de trava e de recado: abrir o app de novo pede à cópia aberta que mostre os ajustes.
+        let Ok(event) = CreateEventW(None, false, false, w!("Local\\DeskWeb.desktop")) else { return false };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let _ = SetEvent(event);
+            return true;
+        }
+        let _ = OPEN_REQUEST.set(event.0 as usize);
+        false
+    }
+}
+
+static OPEN_REQUEST: OnceLock<usize> = OnceLock::new();
+
+/// Alguém abriu o app outra vez desde a última pergunta?
+pub fn open_requested() -> bool {
+    OPEN_REQUEST.get().is_some_and(|event| unsafe { WaitForSingleObject(HANDLE(*event as _), 0) } == WAIT_OBJECT_0)
+}
+
+pub fn session_is_locked() -> bool {
+    let mut data = PWSTR::null();
+    let mut size = 0;
+    unsafe {
+        if WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfoEx, &mut data, &mut size).is_err() {
+            return false;
+        }
+        let info = &*(data.0 as *const WTSINFOEXW);
+        let locked = info.Level == 1 && info.Data.WTSInfoExLevel1.SessionFlags as u32 == WTS_SESSIONSTATE_LOCK;
+        WTSFreeMemory(data.0.cast());
+        locked
+    }
+}
+
+/// Alguma janela cobre toda a área útil do monitor (tela cheia ou maximizada)?
+pub fn is_covered(screen: Area) -> bool {
+    unsafe extern "system" fn check(hwnd: HWND, work: LPARAM) -> BOOL {
+        // `work` é o RECT logo abaixo, vivo durante toda a chamada de EnumWindows.
+        (!unsafe { covers(hwnd, &*(work.0 as *const RECT)) }).into()
+    }
+    let center = POINT { x: screen.x + screen.width / 2, y: screen.y + screen.height / 2 };
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe {
+        if !GetMonitorInfoW(MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() {
+            return false;
+        }
+        // Parar no meio (achou uma) chega aqui como erro.
+        EnumWindows(Some(check), LPARAM(&raw const info.rcWork as isize)).is_err()
+    }
+}
+
+unsafe fn covers(hwnd: HWND, work: &RECT) -> bool {
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+            return false;
+        }
+        // Barras, sobreposições que deixam o clique passar e a própria área de trabalho não contam.
+        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        if ex_style & (WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOACTIVATE.0) != 0 {
+            return false;
+        }
+        let mut class = [0u16; 32];
+        let length = GetClassNameW(hwnd, &mut class) as usize;
+        if ["Progman", "WorkerW"].contains(&String::from_utf16_lossy(&class[..length]).as_str()) {
+            return false;
+        }
+        // Janelas de outras áreas de trabalho e apps suspensos continuam "visíveis", mas escondidos pelo DWM.
+        let mut cloaked = 0u32;
+        let read = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloaked).cast(), size_of::<u32>() as u32);
+        if read.is_ok() && cloaked != 0 {
+            return false;
+        }
+        let mut bounds = RECT::default();
+        let size = size_of::<RECT>() as u32;
+        DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut bounds).cast(), size).is_ok()
+            && bounds.left <= work.left
+            && bounds.top <= work.top
+            && bounds.right >= work.right
+            && bounds.bottom >= work.bottom
     }
 }

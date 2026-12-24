@@ -4,12 +4,12 @@
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use self::windows::{another_copy_is_running, system_version, Host};
+pub use self::windows::{Host, another_copy_is_running, is_covered, open_requested, session_is_locked, system_version};
 
 #[cfg(not(windows))]
 mod preview;
 #[cfg(not(windows))]
-pub use preview::{another_copy_is_running, system_version, Host};
+pub use preview::{Host, another_copy_is_running, is_covered, open_requested, session_is_locked, system_version};
 
 /// Área de um monitor em pixels físicos, nas coordenadas da área de trabalho virtual.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

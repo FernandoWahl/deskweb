@@ -2,6 +2,18 @@ fn main() {
     println!("cargo:rerun-if-changed=windows.manifest");
     println!("cargo:rerun-if-changed=ui");
     let windows = tauri_build::WindowsAttributes::new().app_manifest(include_str!("windows.manifest"));
-    tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
+    // Declarar os comandos faz o Tauri recusá-los fora da janela liberada em tauri.conf.json: a dos ajustes.
+    let commands = tauri_build::AppManifest::new().commands(&[
+        "read_settings",
+        "save_settings",
+        "read_status",
+        "preview_format",
+        "set_paused",
+        "start_with_system",
+        "find_city",
+        "open_place",
+    ]);
+    let attributes = tauri_build::Attributes::new().app_manifest(commands);
+    tauri_build::try_build(attributes.windows_attributes(windows))
         .expect("falha ao preparar o app (rode scripts/build-desktop.sh, que gera desktop/ui)");
 }

@@ -2,16 +2,18 @@
 
 use crate::log::Log;
 use deskweb_core::catalog::{Catalog, Wallpaper};
+use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
-use deskweb_core::format::SystemFormat;
+use deskweb_core::energy::{EnergyGate, PauseReason};
+use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::open_meteo;
 use deskweb_core::platform::Platform;
-use deskweb_core::settings::{MetricGroup, Settings, SettingsFile};
+use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
 use deskweb_core::weather::{Cache, Coordinate, WeatherService};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -19,12 +21,11 @@ use std::sync::{Arc, Mutex};
 const WALLPAPERS: &str = include_str!("../ui/wallpapers.json");
 /// O que aparece antes de a pessoa escolher.
 const FIRST_WALLPAPER: &str = "ceu-montanhas";
-/// Segundos entre as leituras das métricas, o padrão do Mac.
-const METRICS_INTERVAL: Seconds = 2;
 
 struct State {
     settings: Settings,
     weather: WeatherService,
+    gate: EnergyGate,
     /// Preferências do sistema já enviadas às páginas.
     system: (SystemFormat, bool),
 }
@@ -45,8 +46,11 @@ pub struct Engine {
     metrics: Mutex<Metrics>,
     /// O contexto mudou e as páginas ainda não sabem.
     dirty: AtomicBool,
+    /// Pedido de "Recarregar páginas".
+    reload: AtomicBool,
     /// `DESKWEB_TEMPO=65`: troca a condição do tempo por um código WMO, para medir a CPU das cenas.
     forced_code: Option<i64>,
+    pub first_run: bool,
 }
 
 impl Engine {
@@ -58,14 +62,22 @@ impl Engine {
         cache: &Path,
     ) -> Result<Arc<Self>, Box<dyn std::error::Error>> {
         let file = SettingsFile::new(config.join("settings.json"));
+        let first_run = file.is_missing();
         let settings = file.load()?;
-        let system = (platform.format(), platform.reduced_motion());
+        let system = (platform.format(), reduces_motion(&*platform, &settings));
         let engine = Arc::new(Self {
             catalog: Catalog::parse(WALLPAPERS)?,
-            state: Mutex::new(State { settings, weather: WeatherService::new(Cache::new(cache.join("weather.json"))), system }),
+            state: Mutex::new(State {
+                settings,
+                weather: WeatherService::new(Cache::new(cache.join("weather.json"))),
+                gate: EnergyGate::default(),
+                system,
+            }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             dirty: AtomicBool::new(false),
+            reload: AtomicBool::new(false),
             forced_code: std::env::var("DESKWEB_TEMPO").ok().and_then(|c| c.parse().ok()),
+            first_run,
             log,
             platform,
             http,
@@ -87,20 +99,86 @@ impl Engine {
         self.active(&self.state.lock().unwrap().settings).map(|w| w.id.as_str())
     }
 
-    pub fn weather_is_on(&self) -> bool {
-        let state = self.state.lock().unwrap();
-        self.active(&state.settings).is_some_and(|w| w.weather_place(&state.settings.page).is_some())
-    }
-
-    /// Muda e grava os ajustes. As páginas recebem na próxima passada de `tick`.
-    pub fn change(&self, edit: impl FnOnce(&mut Settings)) {
+    /// Muda e grava os ajustes. As páginas e a bandeja recebem na próxima passada de `Stage::watch`.
+    pub fn change(&self, edit: impl FnOnce(&mut Settings)) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
         edit(&mut state.settings);
-        if let Err(error) = self.file.save(&state.settings) {
-            self.log.write(&format!("ajustes não gravados: {error}"));
-        }
         self.follow_settings(&mut state);
         self.dirty.store(true, Ordering::Release);
+        self.file.save(&state.settings).map_err(|error| {
+            self.log.write(&format!("ajustes não gravados: {error}"));
+            error.to_string()
+        })
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.state.lock().unwrap().settings.enabled
+    }
+
+    /// Idioma em uso ("pt", "en", "es").
+    pub fn language(&self) -> String {
+        self.state.lock().unwrap().settings.formats.resolve(&self.platform.format()).language
+    }
+
+    /// O que a janela de ajustes mostra e edita.
+    pub fn overview(&self) -> serde_json::Result<Value> {
+        let settings = self.state.lock().unwrap().settings.clone();
+        let wallpapers: Vec<Value> =
+            self.catalog.iter().map(|w| json!({ "id": w.id, "manifest": w.manifest.document() })).collect();
+        Ok(json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "settings": settings.to_value()?,
+            "wallpaperId": self.active(&settings).map(|w| &w.id),
+            "format": self.preview_format(&settings.formats),
+            "systemFormat": self.preview_format(&FormatSettings::default()),
+            "wallpapers": wallpapers,
+        }))
+    }
+
+    pub fn preview_format(&self, formats: &FormatSettings) -> ResolvedFormat {
+        formats.resolve(&self.platform.format())
+    }
+
+    /// O que muda sozinho enquanto a janela de ajustes está aberta.
+    pub fn status(&self) -> Value {
+        let reason = self.pause_reason().map(|r| json!({ "title": r.title(), "detail": r.detail() }));
+        self.sample_if_due();
+        json!({ "enabled": self.is_enabled(), "reason": reason, "system": self.snapshot() })
+    }
+
+    pub fn pause_reason(&self) -> Option<PauseReason> {
+        let power = self.platform.power();
+        let State { gate, settings, .. } = &mut *self.state.lock().unwrap();
+        gate.reason(&settings.energy, power.as_ref())
+    }
+
+    /// "Pausar agora" e "Retomar agora": valem até fechar o app.
+    pub fn set_paused(&self, paused: bool) {
+        let power = self.platform.power();
+        let State { gate, settings, .. } = &mut *self.state.lock().unwrap();
+        if paused { gate.pause() } else { gate.resume(&settings.energy, power.as_ref()) }
+        self.dirty.store(true, Ordering::Release);
+    }
+
+    pub fn page_and_energy(&self) -> (f64, bool) {
+        let state = self.state.lock().unwrap();
+        (state.settings.page.opacity, state.settings.energy.pause_when_covered)
+    }
+
+    pub fn request_reload(&self) {
+        self.reload.store(true, Ordering::Release);
+    }
+
+    pub fn take_reload(&self) -> bool {
+        self.reload.swap(false, Ordering::AcqRel)
+    }
+
+    pub fn find_city(&self, name: &str) -> Result<Vec<City>, String> {
+        let url = cities::url(name, &self.language());
+        self.http.get(&url).and_then(|body| cities::parse(&body)).map_err(|error| {
+            self.log.write(&format!("busca de cidade: {error:?}"));
+            format!("{error:?}")
+        })
     }
 
     fn follow_settings(&self, state: &mut State) {
@@ -124,8 +202,8 @@ impl Engine {
 
     /// O contexto mudou desde a última pergunta? Também percebe idioma, hora e animação trocados no sistema.
     pub fn take_changes(&self) -> bool {
-        let system = (self.platform.format(), self.platform.reduced_motion());
         let mut state = self.state.lock().unwrap();
+        let system = (self.platform.format(), reduces_motion(&*self.platform, &state.settings));
         let system_changed = state.system != system;
         state.system = system;
         let expired = state.weather.expire(now());
@@ -155,19 +233,25 @@ impl Engine {
         }
     }
 
-    /// Leitura nova das métricas, quando for hora e o papel de parede usar.
-    pub fn sample_if_due(&self) -> Option<Snapshot> {
-        if !self.active(&self.state.lock().unwrap().settings).is_some_and(Wallpaper::uses_system) {
-            return None;
-        }
+    /// O papel de parede em uso mostra dados do computador?
+    pub fn wants_metrics(&self) -> bool {
+        self.active(&self.state.lock().unwrap().settings).is_some_and(Wallpaper::uses_system)
+    }
+
+    /// Leitura nova das métricas, quando for hora.
+    pub fn sample_if_due(&self) {
+        let settings = self.state.lock().unwrap().settings.metrics.clone();
         let mut metrics = self.metrics.lock().unwrap();
         let time = now();
-        // A segunda condição é o relógio que voltou: a hora marcada não vale mais.
-        if time < metrics.next && metrics.next - time <= METRICS_INTERVAL {
-            return None;
+        // A segunda condição é o relógio que voltou, ou um intervalo que ficou menor.
+        if time < metrics.next && metrics.next - time <= settings.interval {
+            return;
         }
-        metrics.next = time + METRICS_INTERVAL;
-        metrics.latest = metrics.sampler.sample(&MetricGroup::ALL, &*self.platform, time);
-        Some(metrics.latest.clone())
+        metrics.next = time + settings.interval;
+        metrics.latest = metrics.sampler.sample(&settings.groups, &*self.platform, time);
     }
+}
+
+fn reduces_motion(platform: &dyn Platform, settings: &Settings) -> bool {
+    platform.reduced_motion() || settings.energy.reduces_motion(platform.power().as_ref())
 }

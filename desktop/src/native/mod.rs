@@ -3,12 +3,12 @@
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use self::windows::Native;
+pub use self::windows::{Native, set_starts_with_system, starts_with_system};
 
 #[cfg(not(windows))]
 mod preview;
 #[cfg(not(windows))]
-pub use preview::Native;
+pub use preview::{Native, set_starts_with_system, starts_with_system};
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 
