@@ -42,6 +42,15 @@ const cores = computed(() => {
   const split = c.performanceCores && c.efficiencyCores ? ` (${c.performanceCores}P + ${c.efficiencyCores}E)` : ''
   return t('{count} núcleos{split}', { count: c.count, split })
 })
+const thermal = computed(() => {
+  const text = THERMAL[cpu.value?.thermal ?? '']
+  return text ? t(text) : ''
+})
+const pressure = computed(() => {
+  const p = memory.value?.pressure
+  if (!p) return ''
+  return PRESSURE[p] ? t(PRESSURE[p]!) : p
+})
 const load = computed(() => {
   const value = cpu.value?.load?.[0]
   return value == null ? '—' : fmt().number(value, { maximumFractionDigits: 2 })
@@ -104,8 +113,8 @@ const volume = computed(() => {
       <div v-if="!compact" class="cores">
         <span v-for="(core, i) in cpu.cores" :key="i" :style="{ height: `${Math.max(8, core)}%` }" />
       </div>
-      <div class="kv"><span>{{ t('Apps · sistema') }}</span><b>{{ formatPercent(cpu.user) }} · {{ formatPercent(cpu.system) }}</b></div>
-      <div v-if="!compact" class="kv"><span>{{ cores }}</span><b>{{ t('carga {load}', { load }) }}<template v-if="THERMAL[cpu.thermal]"> · {{ t(THERMAL[cpu.thermal]!) }}</template></b></div>
+      <div v-if="cpu.user != null" class="kv"><span>{{ t('Apps · sistema') }}</span><b>{{ formatPercent(cpu.user) }} · {{ formatPercent(cpu.system) }}</b></div>
+      <div v-if="!compact" class="kv"><span>{{ cores }}</span><b v-if="cpu.load">{{ t('carga {load}', { load }) }}<template v-if="thermal"> · {{ thermal }}</template></b></div>
     </template>
 
     <template v-else-if="group === 'memory' && memory">
@@ -117,11 +126,11 @@ const volume = computed(() => {
         </svg>
         <div>
           <div class="big mid">{{ formatBytes(memory.used) }} <small>{{ t('de {total}', { total: formatBytes(memory.total, 0) }) }}</small></div>
-          <span v-if="!alert" class="chip" :class="memory.pressure">● {{ PRESSURE[memory.pressure] ? t(PRESSURE[memory.pressure]!) : memory.pressure }}</span>
+          <span v-if="!alert && pressure" class="chip" :class="memory.pressure">● {{ pressure }}</span>
         </div>
       </div>
-      <div class="kv"><span>{{ t('Apps') }}</span><b>{{ formatBytes(memory.app) }}</b></div>
-      <div class="kv"><span>{{ t('Fixa · comprimida') }}</span><b>{{ formatBytes(memory.wired) }} · {{ formatBytes(memory.compressed) }}</b></div>
+      <div v-if="memory.app != null" class="kv"><span>{{ t('Apps') }}</span><b>{{ formatBytes(memory.app) }}</b></div>
+      <div v-if="memory.wired != null" class="kv"><span>{{ t('Fixa · comprimida') }}</span><b>{{ formatBytes(memory.wired) }} · {{ formatBytes(memory.compressed) }}</b></div>
       <div v-if="!compact" class="kv"><span>{{ t('Swap') }}</span><b>{{ t('{used} de {total}', { used: formatBytes(memory.swapUsed), total: formatBytes(memory.swapTotal, 0) }) }}</b></div>
     </template>
 
