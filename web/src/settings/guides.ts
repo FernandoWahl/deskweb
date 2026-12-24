@@ -101,7 +101,7 @@ const hora = computed(() => (props.format || fmt()).time(now.value, { seconds: !
 
 export const WIDGET_GUIDE: Guide = {
   intro: 'Um widget é um componente Vue 3 num arquivo só, com a extensão .widget.vue. O arquivo traz a configuração (nome, tamanho em quadros, opções), o JavaScript, o HTML e o CSS. O DeskWeb compila o arquivo e mostra o widget na camada por cima da página padrão.',
-  notice: 'Criar e importar widgets ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac. A tela Parâmetros mostra quais dados o Windows já envia.',
+  notice: 'O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.',
   link: { pane: 'widgets', label: 'Ir para Widgets' },
   sections: [
     {
@@ -261,7 +261,7 @@ export const WIDGET_GUIDE: Guide = {
 
 export const WALLPAPER_GUIDE: Guide = {
   intro: 'Um papel de parede animado é um componente Vue 3 em arquivo único com extensão .wallpaper.vue. Ele declara metadados e opções em <wallpaper>, lógica em <script setup>, visual em <template> e CSS em <style scoped>.',
-  notice: 'Usar papéis de parede próprios ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac.',
+  notice: 'O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac.',
   link: { pane: 'wallpapers', label: 'Ir para Papéis de parede' },
   sections: [
     { title: 'Começo rápido', blocks: [

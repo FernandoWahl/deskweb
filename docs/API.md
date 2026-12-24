@@ -180,7 +180,7 @@ addEventListener('deskweb:change', (e) => {
 
 `window.deskweb.fetch(conta, caminho, init)` (só na página padrão) chama GitHub, GitLab ou Kanbanize com a chave de uma conta de Ajustes › Contas e devolve um `Response`. A chave nunca chega à página. Detalhes em [WIDGETS.md](WIDGETS.md#contas-deskwebfetch).
 
-`calendar` e `reminders` vêm dos apps Calendário e Lembretes do Mac, só com Ajustes › Monitoramento › Agenda e lembretes ligado (o macOS pede permissão uma vez). São dados pessoais: só a página padrão, onde ficam os widgets, recebe; páginas por URL recebem `null`. `access` é `off`, `pending`, `denied` ou `granted`; as listas só vêm com `granted`.
+`calendar` e `reminders` vêm dos apps Calendário e Lembretes do Mac, só com Ajustes › Monitoramento › Agenda e lembretes ligado (o macOS pede permissão uma vez). No Windows, `calendar` vem dos endereços `.ics` de Monitoramento › Agenda, e `reminders` é sempre `null`. São dados pessoais: só a página padrão, onde ficam os widgets, recebe; páginas por URL recebem `null`. `access` é `off`, `pending`, `denied` ou `granted`; as listas só vêm com `granted`.
 
 O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, só leitura, a mesma do yabai). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
 

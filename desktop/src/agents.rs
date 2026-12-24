@@ -11,6 +11,8 @@ use deskweb_core::context::Screen;
 use deskweb_core::inbox::{Card, CardInput, Inbox};
 use deskweb_core::local_api::{ActionResult, Desk, LocalApi, SavedWidget};
 use deskweb_core::local_http::Server;
+use deskweb_core::widget_library::Widget;
+use deskweb_core::widgets::{Placement, Sizes};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::io;
@@ -109,7 +111,6 @@ impl Agents {
         self.engine.set_board(sessions, cards);
     }
 
-    /// Liga, desliga ou reinicia o servidor conforme os ajustes.
     /// Os ajustes mudaram por fora (backup restaurado).
     pub fn reload(&self) -> Result<(), String> {
         self.change(|_| {})?;
@@ -117,6 +118,7 @@ impl Agents {
         Ok(())
     }
 
+    /// Liga, desliga ou reinicia o servidor conforme os ajustes.
     fn apply(&self) {
         let settings = self.settings();
         let file = self.config.join(agent_hooks::CONNECTION_FILE);
@@ -191,6 +193,24 @@ impl Agents {
         self.post_card(CardInput { title, text, source: Some("MCP".into()), ttl: Some(600.0), ..CardInput::default() });
     }
 
+    /// Widgets postos numa tela no perfil ativo.
+    fn placements(&self, screen: &str) -> Vec<Placement> {
+        self.engine.with_settings(|s| s.screen_widgets(s.active_profile(), screen).widgets)
+    }
+
+    fn describe_widget(&self, widget: &Widget) -> Value {
+        let mut item = json!({ "id": widget.id, "title": widget.title(), "kind": "user" });
+        match &widget.result {
+            Ok(compiled) => {
+                let Sizes { default, min, max } = compiled.manifest.size;
+                item["size"] = json!({ "default": [default.w, default.h], "min": [min.w, min.h], "max": [max.w, max.h] });
+                item["options"] = compiled.manifest.options.iter().map(|o| o["key"].clone()).collect();
+            }
+            Err(error) => item["error"] = self.engine.describe_error(error).into(),
+        }
+        item
+    }
+
     /// Tela por id ou número; sem nada, a principal.
     fn screen(&self, wanted: Option<&str>) -> ActionResult<Screen> {
         let screens = self.engine.connected();
@@ -232,8 +252,6 @@ fn hook_program(agent: Agent) -> io::Result<String> {
     Ok(command.replace('\\', "/"))
 }
 
-const NO_WIDGETS: &str = "Widgets are not available on Windows yet.";
-
 impl Desk for Agents {
     fn settings(&self) -> AgentSettings {
         self.engine.with_settings(|s| s.agents.clone())
@@ -267,7 +285,9 @@ impl Desk for Agents {
 
     fn describe(&self) -> Value {
         let describe = |screen: Screen| {
-            let mut value = json!({ "id": screen.id, "index": screen.index, "name": screen.name, "widgets": [] });
+            let placed = |item: Placement| json!({ "instance": item.id, "widget": item.widget, "x": item.x, "y": item.y, "w": item.w, "h": item.h });
+            let widgets: Vec<_> = self.placements(&screen.id).into_iter().map(placed).collect();
+            let mut value = json!({ "id": screen.id, "index": screen.index, "name": screen.name, "widgets": widgets });
             match self.engine.page_url(&screen.id) {
                 Some(url) => {
                     value["url"] = url.as_str().into();
@@ -280,27 +300,63 @@ impl Desk for Agents {
         let screens: Vec<_> = self.engine.connected().into_iter().map(describe).collect();
         let (profiles, active, ..) = self.engine.profile_menu();
         let profiles: Vec<_> = profiles.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
-        json!({ "screens": screens, "widgets": [], "profiles": profiles, "activeProfile": active, "agents": self.sessions(), "cards": self.cards() })
+        let library: Vec<_> = self.engine.widgets.widgets().iter().map(|widget| self.describe_widget(widget)).collect();
+        json!({ "screens": screens, "widgets": library, "profiles": profiles, "activeProfile": active, "agents": self.sessions(), "cards": self.cards() })
     }
 
     fn widget_guide(&self) -> String {
         include_str!("../../docs/WIDGETS.md").into()
     }
 
-    fn read_widget(&self, _: &str) -> ActionResult<String> {
-        Err(NO_WIDGETS.into())
+    fn read_widget(&self, id: &str) -> ActionResult<String> {
+        let widget = self.engine.widgets.find(id).ok_or_else(|| format!("No widget with id {id}"))?;
+        std::fs::read_to_string(self.engine.widgets.library.folder.join(widget.file)).map_err(|e| e.to_string())
     }
 
-    fn save_widget(&self, _: &str, _: &str, _: Option<&str>) -> ActionResult<SavedWidget> {
-        Err(NO_WIDGETS.into())
+    fn save_widget(&self, name: &str, source: &str, replacing: Option<&str>) -> ActionResult<SavedWidget> {
+        let library = &self.engine.widgets;
+        let file = match replacing {
+            Some(id) => library.find(id).ok_or_else(|| format!("No widget with id {id}"))?.file,
+            None => library.library.free_name(name),
+        };
+        let saved = library.write(&file, source.as_bytes()).map_err(|e| e.to_string())?;
+        self.engine.reload_widgets()?;
+        let error = saved.result.as_ref().err().map(|error| self.engine.describe_error(error));
+        if error.is_none() {
+            let language = self.engine.language();
+            let title = t(&language, "Widget \"%@\" salvo por um agente").replace("%@", saved.title());
+            self.notice(title, Some(&t(&language, "Arquivo %@").replace("%@", &file)));
+        }
+        Ok(SavedWidget { id: saved.id, file, error })
     }
 
-    fn add_widget(&self, _: &str, _: Option<&str>, _: Option<&Map<String, Value>>) -> ActionResult {
-        Err(NO_WIDGETS.into())
+    fn add_widget(&self, id: &str, screen: Option<&str>, options: Option<&Map<String, Value>>) -> ActionResult {
+        let screen = self.screen(screen)?;
+        let widget = self.engine.widgets.find(id).filter(|w| w.result.is_ok());
+        let widget = widget.ok_or_else(|| format!("Unknown or broken widget {id}. Use get_desk to see ids and compile errors."))?;
+        let instance = self.engine.add_widget(id, &screen.id, None)?;
+        let instance = instance.ok_or_else(|| format!("No free space for this widget on screen {}", screen.index))?;
+        if let Some(options) = options.filter(|options| !options.is_empty()) {
+            self.engine.set_widget_options(&instance, Some(options.clone()), &screen.id, None)?;
+        }
+        let title = t(&self.engine.language(), "%@ posto na tela %lld por um agente");
+        self.notice(title.replace("%@", widget.title()).replace("%lld", &screen.index.to_string()), None);
+        let mut result = json!({ "instance": instance, "screen": screen.index });
+        if let Some(item) = self.placements(&screen.id).into_iter().find(|item| item.id == instance) {
+            (result["x"], result["y"], result["w"], result["h"]) = (item.x.into(), item.y.into(), item.w.into(), item.h.into());
+        }
+        if self.engine.page_url(&screen.id).is_some() {
+            result["warning"] = "This screen shows a custom URL, so the widget is not visible until it goes back to the built-in page.".into();
+        }
+        Ok(result)
     }
 
-    fn remove_widget(&self, _: &str, _: Option<&str>) -> ActionResult<()> {
-        Err(NO_WIDGETS.into())
+    fn remove_widget(&self, instance: &str, screen: Option<&str>) -> ActionResult<()> {
+        let screen = self.screen(screen)?;
+        if !self.placements(&screen.id).iter().any(|item| item.id == instance) {
+            return Err(format!("No widget instance {instance} on screen {}", screen.index));
+        }
+        self.engine.remove_widget(instance, &screen.id, None)
     }
 
     fn set_screen_url(&self, screen: Option<&str>, url: Option<&str>) -> ActionResult {

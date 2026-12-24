@@ -221,7 +221,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 4. Tela de bloqueio: foto do papel de parede da tela principal (pronta).
 5. Mesas virtuais, órbita da ISS e o resto do Painel: GPU, uso, sinal do Wi-Fi e Docker (pronto).
 6. Tocando agora (pronto).
-7. Agentes de IA, API local e MCP (prontos; as ferramentas de widgets e de perfis do MCP respondem de verdade quando essas partes existirem).
+7. Agentes de IA, API local e MCP (prontos; o MCP lê, cria, põe e tira widgets como no Mac).
 8. Perfis (prontos); backup e restauração (prontos).
 9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
 10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
@@ -244,7 +244,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 
 **Agenda no Windows:** o Windows não tem uma agenda comum a todos os apps, como o Calendário do Mac, então cada calendário entra pelo endereço `.ics` dele (Google, Outlook, iCloud ou qualquer outro), em Monitoramento › Agenda. O app lê a cada 15 minutos e abre as repetições (`core/src/ics.rs`); os eventos chegam aos widgets no mesmo formato do Mac e valem para "Durante reuniões" e "Pular feriados". Os endereços são secretos: no backup, vão junto das contas, com senha. Convites recusados não dá para reconhecer pelo arquivo. Lembretes ficam só no Mac.
 
-**Guias no Windows:** têm os textos do Mac e um aviso de que criar widgets e papéis de parede próprios ainda não funciona. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
+**Guias no Windows:** têm os textos do Mac, com um aviso de que os nomes são os de lá. Um teste compara os textos e a lista de parâmetros com o código do Mac, e outro confere os parâmetros com o endereço real (`contract/fixtures/url-windows.json`).
 
 Versões: o Mac segue a numeração atual até a 1.0.0. O Windows sai como prévia (por exemplo, `-preview`) até cobrir o principal.
 

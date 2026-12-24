@@ -1370,8 +1370,6 @@
   "Desconectada": "Desconectada",
   "Esquecer": "Olvidar",
   "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas e URLs.": "DeskWeb lo intenta de nuevo cada minuto. Para cambiar la dirección: Ajustes › Pantallas y URL.",
-  "Criar e importar widgets ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac. A tela Parâmetros mostra quais dados o Windows já envia.": "Crear e importar widgets todavía no funciona en Windows. El archivo tiene el mismo formato en los dos sistemas; esta guía describe la app de Mac. La pantalla Parámetros muestra qué datos ya envía Windows.",
-  "Usar papéis de parede próprios ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac.": "Usar fondos de pantalla propios todavía no funciona en Windows. El archivo tiene el mismo formato en los dos sistemas; esta guía describe la app de Mac.",
   "ajuste salvo, idioma ou clima": "ajuste guardado, idioma o clima",
   "novas métricas a cada intervalo (só os grupos ligados)": "nuevas métricas en cada intervalo (solo los grupos activados)",
   "Não foi possível copiar": "No se pudo copiar",
@@ -1539,5 +1537,7 @@
   "Quem tem o endereço vê os eventos: não o compartilhe. Ele fica nos ajustes do app, neste computador.": "Quien tenga la dirección ve los eventos: no la compartas. Queda en los ajustes de la app, en este ordenador.",
   "Sem resposta deste endereço": "Sin respuesta de esta dirección",
   "Sem um calendário em Monitoramento, o DeskWeb não vê as reuniões.": "Sin un calendario en Monitoreo, DeskWeb no ve las reuniones.",
-  "agora: {n} eventos nos próximos 7 dias": "ahora: {n} eventos en los próximos 7 días"
+  "agora: {n} eventos nos próximos 7 dias": "ahora: {n} eventos en los próximos 7 días",
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac.": "El archivo tiene el mismo formato en Mac y Windows; esta guía usa los nombres del Mac.",
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "El archivo tiene el mismo formato en Mac y Windows; esta guía usa los nombres del Mac. La pantalla Parámetros muestra qué datos envía Windows."
 }

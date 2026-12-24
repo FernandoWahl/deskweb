@@ -1370,8 +1370,6 @@
   "Desconectada": "Disconnected",
   "Esquecer": "Forget",
   "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas e URLs.": "DeskWeb tries again every minute. To change the address: Settings › Screens & URLs.",
-  "Criar e importar widgets ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac. A tela Parâmetros mostra quais dados o Windows já envia.": "Creating and importing widgets does not work on Windows yet. The file has the same format on both systems; this guide describes the Mac app. The Parameters screen shows which data Windows already sends.",
-  "Usar papéis de parede próprios ainda não funciona no Windows. O arquivo tem o mesmo formato nos dois sistemas; este guia descreve o app do Mac.": "Using your own wallpapers does not work on Windows yet. The file has the same format on both systems; this guide describes the Mac app.",
   "ajuste salvo, idioma ou clima": "setting saved, language or weather",
   "novas métricas a cada intervalo (só os grupos ligados)": "new metrics at each interval (enabled groups only)",
   "Não foi possível copiar": "Could not copy",
@@ -1539,5 +1537,7 @@
   "Quem tem o endereço vê os eventos: não o compartilhe. Ele fica nos ajustes do app, neste computador.": "Anyone with the address can see the events: don’t share it. It stays in the app’s settings, on this computer.",
   "Sem resposta deste endereço": "No answer from this address",
   "Sem um calendário em Monitoramento, o DeskWeb não vê as reuniões.": "Without a calendar in Monitoring, DeskWeb can’t see your meetings.",
-  "agora: {n} eventos nos próximos 7 dias": "now: {n} events in the next 7 days"
+  "agora: {n} eventos nos próximos 7 dias": "now: {n} events in the next 7 days",
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac.": "The file has the same format on Mac and Windows; this guide uses the Mac names.",
+  "O arquivo tem o mesmo formato no Mac e no Windows; este guia usa os nomes do Mac. A tela Parâmetros mostra quais dados o Windows envia.": "The file has the same format on Mac and Windows; this guide uses the Mac names. The Parameters screen shows which data Windows sends."
 }

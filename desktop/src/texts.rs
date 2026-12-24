@@ -29,15 +29,16 @@ mod tests {
 
     #[test]
     fn every_text_is_translated() {
-        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs"), include_str!("updates.rs"), include_str!("agents.rs"), include_str!("backup.rs"), include_str!("desk_menu.rs"), include_str!("engine/widgets.rs"), include_str!("gallery.rs"), include_str!("accounts.rs"), include_str!("calendars.rs"), include_str!("widgets.rs")].concat();
+        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs"), include_str!("updates.rs"), include_str!("agents.rs"), include_str!("backup.rs"), include_str!("desk_menu.rs"), include_str!("engine/widgets.rs"), include_str!("gallery.rs"), include_str!("accounts.rs"), include_str!("calendars.rs"), include_str!("widgets.rs")].concat().replace(r#"\""#, "\0");
         let sources = sources.replace("t(language,", "t(&language,").replace("t(&self.language,", "t(&language,").replace("self.add(\"", "t(&language, \"");
         let sources = sources.replace("self.failure(", "t(&language, ").replace("backups.failure(", "t(&language, ");
         let keys: Vec<&str> =
             sources.split("t(&language, \"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
         assert!(keys.len() >= 6);
         let reasons = PauseReason::ALL.iter().flat_map(|r| [r.title(), r.detail()]);
-        for key in keys.into_iter().chain(reasons).chain(crate::settings_window::TITLES) {
-            assert!(ENGLISH.contains_key(key) && SPANISH.contains_key(key), "falta traduzir {key:?}");
+        let keys = keys.iter().map(|key| key.replace('\0', "\""));
+        for key in keys.chain(reasons.chain(crate::settings_window::TITLES).map(str::to_owned)) {
+            assert!(ENGLISH.contains_key(key.as_str()) && SPANISH.contains_key(key.as_str()), "falta traduzir {key:?}");
         }
     }
 
