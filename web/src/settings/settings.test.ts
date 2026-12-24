@@ -670,11 +670,11 @@ describe('janela de ajustes', () => {
   })
 
   it('abre todas as telas', async () => {
-    const { root, click } = await open()
+    const { root, click } = await open({ read_backup: () => ({ available: { profiles: 1 }, canUndo: false, file: '', phase: { kind: 'idle' } }) })
     for (const p of [...GROUPS.flatMap((g) => g.panes), ...FOOTER]) {
       await click(p.title)
       expect(root.querySelector('h1')!.textContent).toBe(p.title)
-      expect(root.querySelector('.content')!.textContent!.includes('Ainda não disponível')).toBe(!p.ready)
+      await vi.waitFor(() => expect(root.querySelector('.content')!.textContent!.trim(), p.id).not.toBe(''))
     }
   })
 })

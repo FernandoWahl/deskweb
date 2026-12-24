@@ -186,7 +186,6 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 - O escopo da seção abaixo, com a janela de ajustes em Vue (o formulário de opções parte do editor do Lab).
 - Instalador `.exe` (NSIS, `desktop/installer.nsi`), gerado no próprio Mac por `scripts/build-desktop.sh`: por usuário, sem pedir administrador, em português, inglês e espanhol. O `.msi` só se gera no Windows e fica para depois, se fizer falta; o `winget` aceita o `.exe`.
 - A janela de ajustes segue a do Mac em layout e organização: mesmo menu lateral, mesmas seções e nomes, mesma ordem, e nada é gravado até Salvar. A aparência (fonte, cores, ícones e controles) é a do Windows. Um teste compara o menu com `SettingsView.swift`.
-- As seções que o Windows ainda não tem aparecem no lugar certo, com o aviso "Ainda não disponível no Windows".
 
 **Situação (24/12/2026):** todas as seções dos Ajustes funcionam, e a lista "Depois da prévia" está pronta. Há pausa manual, por bateria, por economia de bateria e por tela coberta. O instalador foi testado instalando, atualizando com o app aberto e desinstalando: os ajustes ficam e o papel de parede do Windows volta. Não testados: bateria em notebook, tela bloqueada e dois monitores.
 

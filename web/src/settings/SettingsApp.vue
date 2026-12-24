@@ -23,7 +23,7 @@ import WallpapersPane from './WallpapersPane.vue'
 import WidgetsPane from './WidgetsPane.vue'
 import './style.css'
 
-const READY: Record<string, Component> = {
+const PANES: Record<string, Component> = {
   wallpapers: WallpapersPane,
   lockScreen: LockScreenPane,
   widgets: WidgetsPane,
@@ -96,13 +96,13 @@ onBeforeUnmount(() => {
       <div class="groups">
         <template v-for="group in GROUPS" :key="group.title">
           <h2 v-if="group.title">{{ t(group.title) }}</h2>
-          <button v-for="p in group.panes" :key="p.id" type="button" :class="{ soon: !p.ready }" :aria-current="p.id === current.id ? 'page' : undefined" @click="select(p)">
+          <button v-for="p in group.panes" :key="p.id" type="button" :aria-current="p.id === current.id ? 'page' : undefined" @click="select(p)">
             <span class="icon" aria-hidden="true">{{ p.icon }}</span>{{ t(p.title) }}
           </button>
         </template>
       </div>
       <div class="footer">
-        <button v-for="p in FOOTER" :key="p.id" type="button" :class="{ soon: !p.ready }" :aria-current="p.id === current.id ? 'page' : undefined" @click="select(p)">
+        <button v-for="p in FOOTER" :key="p.id" type="button" :aria-current="p.id === current.id ? 'page' : undefined" @click="select(p)">
           <span class="icon" aria-hidden="true">{{ p.icon }}</span>{{ t(p.title) }}
         </button>
       </div>
@@ -114,12 +114,7 @@ onBeforeUnmount(() => {
         <template v-if="overview && draft">
           <ProfileBanner v-if="current.perProfile" :model="model" />
           <GuidePane v-if="GUIDES[current.id]" :key="current.id" :guide="GUIDES[current.id]!" @go="go" />
-          <component :is="READY[current.id]" v-else-if="current.ready" :key="current.perProfile ? `${current.id} ${overview.editing}` : current.id" :model="model" @top="scrollToTop" @go="go" />
-          <div v-else class="empty">
-            <span class="icon" aria-hidden="true">{{ current.icon }}</span>
-            <strong>{{ t('Ainda não disponível no Windows') }}</strong>
-            <span>{{ t('Esta parte já existe no app do Mac e chega aqui em uma próxima versão.') }}</span>
-          </div>
+          <component :is="PANES[current.id]" v-else :key="current.perProfile ? `${current.id} ${overview.editing}` : current.id" :model="model" @top="scrollToTop" @go="go" />
         </template>
         <p v-else-if="message" role="alert">{{ message }}</p>
       </div>
