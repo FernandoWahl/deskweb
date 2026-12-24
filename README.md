@@ -4,7 +4,7 @@
 
 <h1 align="center">DeskWeb</h1>
 
-<p align="center">Qualquer página web como papel de parede do macOS e do Windows 11, com uma URL por monitor.</p>
+<p align="center">Uma mesa viva para macOS e Windows 11: papéis de parede que seguem o céu do seu lugar em tempo real, widgets de clima, agenda, sistema, GitHub e GitLab, seus agentes de IA à vista e perfis que trocam sozinhos. Ou qualquer página web de fundo, uma por monitor.</p>
 
 <p align="center">
   <a href="https://github.com/FernandoWahl/deskweb/releases">Baixar</a> ·

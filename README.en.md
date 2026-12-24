@@ -4,7 +4,7 @@
 
 <h1 align="center">DeskWeb</h1>
 
-<p align="center">Any web page as your macOS or Windows 11 wallpaper, with one URL per display.</p>
+<p align="center">A living desktop for macOS and Windows 11: wallpapers that follow your local sky in real time, widgets for weather, calendar, system, GitHub and GitLab, your AI agents in view and profiles that switch on their own. Or any web page as the background, one per display.</p>
 
 <p align="center">
   <a href="https://github.com/FernandoWahl/deskweb/releases">Download</a> ·
