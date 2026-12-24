@@ -1,6 +1,6 @@
-use super::local_ip;
+use super::{activity, gpu, local_ip, wifi};
 use deskweb_core::format::SystemFormat;
-use deskweb_core::platform::{Appearance, Connection, Platform, Power};
+use deskweb_core::platform::{Activity, Appearance, Connection, Platform, Power, Space};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 use tauri::WebviewWindow;
@@ -16,7 +16,7 @@ use windows::Win32::Globalization::{
 use windows::Win32::System::Com::{IStream, STREAM_SEEK_END, STREAM_SEEK_SET};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW,
     RegSetKeyValueW,
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
@@ -63,6 +63,7 @@ impl Platform for Native {
             constrained: false,
             vpn: false,
             local_ip: None,
+            wifi: None,
         }))
     }
 
@@ -92,6 +93,21 @@ impl Platform for Native {
         };
         read.is_ok() && !animations.as_bool()
     }
+
+    fn gpu_usage(&self) -> Option<f64> {
+        gpu::usage()
+    }
+
+    fn activity(&self) -> Option<Activity> {
+        Some(activity::activity())
+    }
+
+    fn space(&self) -> Option<Space> {
+        // Não há API pública para isso; o Explorer guarda aqui. Sem as chaves (nunca abriu a Visão de tarefas), nada.
+        let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops");
+        let read = |name| registry_bytes(HKEY_CURRENT_USER, key, name);
+        Space::new(&read(w!("VirtualDesktopIDs"))?, &read(w!("CurrentVirtualDesktop"))?)
+    }
 }
 
 fn internet_connection() -> windows::core::Result<Connection> {
@@ -112,11 +128,12 @@ fn internet_connection() -> windows::core::Result<Connection> {
         constrained: cost.BackgroundDataUsageRestricted().unwrap_or(false),
         vpn: matches!(interface, 23 | 53 | 131),
         local_ip: local_ip(),
+        wifi: (interface == 71).then(wifi::signal).flatten(),
     })
 }
 
 /// Texto até o primeiro zero; nada quando vazio.
-fn text(buffer: &[u16]) -> Option<String> {
+pub fn text(buffer: &[u16]) -> Option<String> {
     let end = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
     let text = String::from_utf16_lossy(&buffer[..end]).trim().to_owned();
     (!text.is_empty()).then_some(text)
@@ -157,6 +174,15 @@ fn registry_number(root: HKEY, key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let data = Some((&raw mut value).cast());
     unsafe { RegGetValueW(root, key, name, RRF_RT_REG_DWORD, None, data, Some(&mut size)) }.ok().ok()?;
     Some(value)
+}
+
+fn registry_bytes(root: HKEY, key: PCWSTR, name: PCWSTR) -> Option<Vec<u8>> {
+    let mut buffer = vec![0u8; 4096];
+    let mut size = buffer.len() as u32;
+    let data = Some(buffer.as_mut_ptr().cast());
+    unsafe { RegGetValueW(root, key, name, RRF_RT_REG_BINARY, None, data, Some(&mut size)) }.ok().ok()?;
+    buffer.truncate(size as usize);
+    Some(buffer)
 }
 
 fn registry_text(root: HKEY, key: PCWSTR, name: PCWSTR) -> Option<String> {

@@ -13,20 +13,15 @@ runInThisContext(readFileSync(join(root, 'web/dist-compiler/widget-compiler.js')
 // Os papéis de parede são os mesmos do Mac. Aqui só muda o que cita o Mac ou depende do que o Windows ainda não tem.
 const TEXTS = {
   'Painel do Mac': 'Painel do sistema',
-  'Painel ao vivo de CPU, memória, rede, disco, bateria, GPU, sistema, atividade e Docker com gráficos e alertas.':
-    'Painel ao vivo de CPU, memória, rede, disco, bateria e sistema, com gráficos e alertas.',
   'Mostrar dados do Mac': 'Mostrar dados do computador',
   'Nome, chip, macOS, modelo e tempo ligado, junto do relógio. Precisa do grupo Sistema no Monitoramento.':
     'Nome, processador, Windows, modelo e tempo ligado, junto do relógio.',
-  'Wi-Fi com sinal, IP local, VPN, Modo de Pouca Energia e volume.': 'Conexão, IP local, VPN e economia de bateria.',
+  'Wi-Fi com sinal, IP local, VPN, Modo de Pouca Energia e volume.': 'Wi-Fi com sinal, IP local, VPN, economia de bateria e volume.',
   'Seguir o macOS usa a aparência do sistema (grupo Sistema no Monitoramento).': 'Seguir o Windows usa o modo de cor dos aplicativos.',
   'Seguir o macOS': 'Seguir o Windows',
-  'Realça CPU alta, Mac quente, pressão de memória, bateria baixa e containers com healthcheck falhando.': 'Realça CPU alta e bateria baixa.',
-  'Mostrar tela e mesa': 'Mostrar tela',
+  'Realça CPU alta, Mac quente, pressão de memória, bateria baixa e containers com healthcheck falhando.': 'Realça CPU alta, bateria baixa e containers com healthcheck falhando.',
 }
-const MISSING_CHOICES = { groups: ['gpu', 'activity', 'docker', 'music'], constellations: ['interaction'] }
-// O padrão do Mac é "No modo interação", que aqui nunca aconteceria.
-const DEFAULTS = { constellations: 'sometimes' }
+const MISSING_CHOICES = { groups: ['music'] }
 const used = new Set()
 
 function text(value) {
@@ -43,8 +38,7 @@ function forWindows(manifest) {
       const missing = MISSING_CHOICES[key] ?? []
       adapted.choices = option.choices.filter((c) => !missing.includes(c.value)).map((c) => ({ ...c, label: text(c.label) }))
       if (Array.isArray(option.default)) adapted.default = option.default.filter((v) => !missing.includes(v))
-      else if (missing.includes(option.default)) adapted.default = DEFAULTS[key]
-      if (adapted.default === undefined) throw new Error(`${manifest.name}: falta um padrão de ${key} para o Windows`)
+      else if (missing.includes(option.default)) throw new Error(`${manifest.name}: falta um padrão de ${key} para o Windows`)
     }
     return [key, adapted]
   })

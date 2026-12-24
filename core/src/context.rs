@@ -3,7 +3,8 @@
 use crate::catalog::{PageWallpaper, Wallpaper};
 use crate::format::ResolvedFormat;
 use crate::open_meteo::Weather;
-use crate::platform::Platform;
+use crate::platform::{Platform, Space};
+use crate::satellite::Orbit;
 use crate::settings::{PageSettings, Settings};
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +23,8 @@ pub struct Screen {
 pub struct Context {
     pub platform: &'static str,
     pub screen: Screen,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub space: Option<Space>,
     pub interactive: bool,
     pub settings: PageSettings,
     pub format: ResolvedFormat,
@@ -37,15 +40,6 @@ pub struct Context {
     pub iss: Option<Orbit>,
 }
 
-/// Órbita da ISS, para os céus mostrarem a passagem.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Orbit {
-    pub name: String,
-    pub line1: String,
-    pub line2: String,
-    pub fetched: String,
-}
-
 impl Context {
     pub fn new(
         screen: Screen,
@@ -57,6 +51,7 @@ impl Context {
         Self {
             platform: "windows",
             screen,
+            space: platform.space(),
             interactive: false,
             format: settings.formats.resolve(&platform.format()),
             reduced_motion: platform.reduced_motion() || settings.energy.reduces_motion(platform.power().as_ref()),
@@ -117,6 +112,9 @@ pub mod tests {
         }
         fn reduced_motion(&self) -> bool {
             self.reduced_motion
+        }
+        fn space(&self) -> Option<Space> {
+            Some(Space { index: 2, id: 42, count: 3, fullscreen: false })
         }
     }
 

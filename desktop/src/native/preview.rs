@@ -22,6 +22,7 @@ impl Platform for Native {
             constrained: false,
             vpn: false,
             local_ip,
+            wifi: None,
         })
     }
 

@@ -1,6 +1,12 @@
 //! `Platform` do núcleo com as APIs do sistema. Fora do Windows, valores fixos para o desenvolvimento.
 
 #[cfg(windows)]
+mod activity;
+#[cfg(windows)]
+mod gpu;
+#[cfg(windows)]
+mod wifi;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use self::windows::{Native, capture, lock_screen_image, set_lock_screen_image, set_starts_with_system, starts_with_system};

@@ -5,6 +5,12 @@
     "name": "Tela de exemplo",
     "index": 1
   },
+  "space": {
+    "index": 2,
+    "id": 42,
+    "count": 3,
+    "fullscreen": false
+  },
   "interactive": false,
   "settings": {
     "opacity": 1,

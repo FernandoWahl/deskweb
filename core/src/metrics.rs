@@ -1,9 +1,11 @@
 //! Leitura das métricas. O `sysinfo` cobre CPU, memória, rede e disco; o resto vem de `Platform`.
 
-use crate::platform::{Appearance, Connection, Platform, Power};
+use crate::docker::{self, Docker};
+use crate::platform::{Activity, Appearance, Connection, Platform, Power};
 use crate::settings::MetricGroup;
 use crate::time::{Seconds, iso};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 use sysinfo::{Disks, Networks, System};
@@ -22,7 +24,13 @@ pub struct Snapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub power: Option<Power>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<Gpu>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub system: Option<SystemInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activity: Option<Activity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub docker: Option<Docker>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
 }
@@ -92,6 +100,23 @@ pub struct SystemInfo {
     pub appearance: Appearance,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gpu {
+    /// % (0 a 100)
+    pub usage: f64,
+}
+
+/// Uso da placa de vídeo como no Gerenciador de Tarefas: soma os programas em cada motor (3D, vídeo, cópia…) e fica
+/// com o motor mais ocupado. O contador é "pid_4_luid_0x0_0x1_phys_0_eng_3_engtype_3D".
+pub fn busiest_engine(counters: impl IntoIterator<Item = (String, f64)>) -> Option<f64> {
+    let mut engines: HashMap<String, f64> = HashMap::new();
+    for (name, value) in counters {
+        let engine = name.find("luid").map(|at| name[at..].to_owned())?;
+        *engines.entry(engine).or_default() += value;
+    }
+    engines.into_values().reduce(f64::max).map(|usage| usage.clamp(0.0, 100.0))
+}
+
 /// Guarda a leitura anterior: uso da CPU e bytes por segundo são sempre a diferença entre duas leituras.
 pub struct Sampler {
     /// Cada fonte falta quando o sistema não deixa ler: o grupo dela some do painel.
@@ -100,6 +125,7 @@ pub struct Sampler {
     disks: Option<Disks>,
     network_read: Option<Instant>,
     disk_read: Option<Instant>,
+    docker: docker::Monitor,
     /// Pasta do sistema, para saber qual é o volume principal.
     system_volume: &'static Path,
 }
@@ -112,6 +138,7 @@ impl Default for Sampler {
             disks: Disks::new().ok(),
             network_read: None,
             disk_read: None,
+            docker: docker::Monitor::default(),
             system_volume: Path::new(if cfg!(windows) { "C:\\" } else { "/" }),
         }
     }
@@ -128,6 +155,9 @@ impl Sampler {
             disk: wants(MetricGroup::Disk).then(|| self.disk()).flatten(),
             power: wants(MetricGroup::Power).then(|| platform.power()).flatten(),
             system: wants(MetricGroup::System).then(|| self.info(platform)),
+            gpu: wants(MetricGroup::Gpu).then(|| platform.gpu_usage()).flatten().map(|usage| Gpu { usage: percent(usage as f32) }),
+            activity: wants(MetricGroup::Activity).then(|| platform.activity()).flatten(),
+            docker: wants(MetricGroup::Docker).then(|| self.docker.latest()).flatten(),
             updated_at: Some(iso(now)),
         }
     }
@@ -305,6 +335,14 @@ mod tests {
         let platform = FakePlatform { power: None, connection: None, ..FakePlatform::default() };
         let s = Sampler::default().sample(&MetricGroup::ALL, &platform, 0);
         assert!(s.power.is_none() && s.network.is_none());
+    }
+
+    #[test]
+    fn gpu_is_the_busiest_engine() {
+        let counter = |pid, engine, value| (format!("pid_{pid}_luid_0x0_0x1_phys_0_eng_{engine}_engtype_x"), value);
+        let usage = busiest_engine([counter(1, 0, 30.0), counter(2, 0, 25.0), counter(1, 3, 40.0)]);
+        assert_eq!(usage, Some(55.0));
+        assert_eq!(busiest_engine([]), None);
     }
 
     #[test]

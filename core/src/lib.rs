@@ -4,6 +4,7 @@
 pub mod catalog;
 pub mod cities;
 pub mod context;
+pub mod docker;
 pub mod energy;
 pub mod format;
 pub mod http;
@@ -12,6 +13,7 @@ pub mod metrics;
 pub mod open_meteo;
 pub mod platform;
 pub mod query;
+pub mod satellite;
 pub mod settings;
 pub mod time;
 pub mod updates;

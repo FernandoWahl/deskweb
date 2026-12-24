@@ -11,10 +11,13 @@ const metrics = computed(() => props.model.draft.value!.metrics)
 const GROUPS = [
   { id: 'cpu', icon: '\uE950', title: 'CPU', summary: 'Uso total e por núcleo' },
   { id: 'memory', icon: '\uE964', title: 'Memória', summary: 'Usada, total e swap' },
-  { id: 'network', icon: '\uE839', title: 'Rede', summary: 'Download, upload, online, tipo de conexão, VPN e IP local' },
+  { id: 'network', icon: '\uE839', title: 'Rede', summary: 'Download, upload, online, tipo de conexão, VPN, IP local e sinal do Wi-Fi' },
   { id: 'disk', icon: '\uEDA2', title: 'Disco', summary: 'Espaço por volume e leitura/escrita' },
   { id: 'power', icon: '\uE83F', title: 'Energia', summary: 'Bateria, carregando, tomada, tempo restante e economia de bateria' },
+  { id: 'gpu', icon: '\uE790', title: 'GPU', summary: 'Uso da GPU' },
   { id: 'system', icon: '\uE770', title: 'Sistema', summary: 'Nome do computador, Windows, modelo, processador, tempo ligado e aparência' },
+  { id: 'activity', icon: '\uE962', title: 'Uso', summary: 'App em primeiro plano, tempo sem uso, volume e mudo' },
+  { id: 'docker', icon: '\uE7B8', title: 'Docker', summary: 'Containers, imagens, CPU e memória dos containers, saúde e espaço em disco, pela API local do Docker' },
 ]
 const INTERVALS = [1, 2, 5, 10, 30].map((s) => ({ value: s, label: `${s} s` }))
 
@@ -27,11 +30,13 @@ const live = computed<Record<string, string | undefined>>(() => {
     network: s.network && `↓ ${formatRate(s.network.download)} · ↑ ${formatRate(s.network.upload)}`,
     disk: s.disk && t('{free} livres de {total}', { free: formatBytes(s.disk.free), total: formatBytes(s.disk.total, 0) }),
     power: s.power && (s.power.hasBattery ? `${s.power.percent ?? '?'}%` : t('Sem bateria')),
+    gpu: s.gpu && formatPercent(s.gpu.usage),
     system: s.system && `${s.system.osVersion} · ${formatDuration(s.system.uptime)}`,
+    activity: s.activity && `${s.activity.frontApp ?? '—'} · ${s.activity.volume ?? '?'}%`,
+    docker: s.docker && (s.docker.available ? t('{running} de {total} rodando', { running: s.docker.running, total: s.docker.total }) : t('Docker parado ou não instalado')),
   }
 })
 
-// Mantém os grupos que só o Mac tem, para o arquivo continuar servindo nos dois.
 function set(ids: string[], on: boolean) {
   const others = metrics.value.groups.filter((g) => !ids.includes(g))
   metrics.value.groups = on ? [...others, ...ids] : others

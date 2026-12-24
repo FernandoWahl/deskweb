@@ -257,7 +257,7 @@ describe('janela de ajustes', () => {
     await click('Parâmetros')
     const titles = [...root.querySelectorAll('.content h3')].map((h) => h.textContent!.replace(/\s+/g, ' ').trim())
     expect(titles.find((title) => title.includes('Memória'))).toContain('desligado')
-    expect(titles.some((title) => title.includes('GPU') || title.includes('Docker'))).toBe(false)
+    expect(titles.filter((title) => /GPU|Uso|Docker/.test(title))).toHaveLength(3)
     await click('Guia de papéis de parede')
     await click('Ir para Papéis de parede')
     expect(root.querySelector('h1')!.textContent).toBe('Papéis de parede')

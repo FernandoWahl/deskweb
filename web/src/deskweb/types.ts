@@ -11,7 +11,7 @@ export interface DeskScreen {
 }
 
 export interface DeskSpace {
-  /** "Mesa N" do Mission Control; ausente em app em tela cheia */
+  /** "Mesa N" (Mission Control no Mac, área de trabalho virtual no Windows); ausente em app em tela cheia */
   index?: number
   id?: number
   /** Total de mesas desta tela */
@@ -152,7 +152,8 @@ export interface MemoryMetrics {
 
 export interface WiFiMetrics {
   rssi: number
-  noise: number
+  /** Só no Mac */
+  noise?: number
   txRate: number
 }
 

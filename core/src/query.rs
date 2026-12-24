@@ -42,6 +42,11 @@ pub fn parameters(context: &Value, system: &Value) -> Vec<(String, String)> {
     add("screen", text(&screen["id"]));
     add("screen_name", text(&screen["name"]));
     add("screen_index", text(&screen["index"]));
+    if let Some(space) = context["space"].as_object() {
+        add("space", text(&space["index"]));
+        add("space_id", text(&space["id"]));
+        add("space_count", text(&space["count"]));
+    }
     add("reduced_motion", text(&context["reducedMotion"]));
 
     for (field, name) in SETTINGS {

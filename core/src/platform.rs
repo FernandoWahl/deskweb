@@ -13,6 +13,51 @@ pub trait Platform: Send + Sync {
     fn model(&self) -> Option<String>;
     /// A pessoa pediu menos animação nas configurações do sistema.
     fn reduced_motion(&self) -> bool;
+    /// % de uso da placa de vídeo.
+    fn gpu_usage(&self) -> Option<f64> {
+        None
+    }
+    fn activity(&self) -> Option<Activity> {
+        None
+    }
+    /// Área de trabalho virtual em uso, a mesma em todas as telas.
+    fn space(&self) -> Option<Space> {
+        None
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Activity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub front_app: Option<String>,
+    /// O executável, como "Code.exe".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub front_app_id: Option<String>,
+    /// Segundos sem teclado e mouse.
+    pub idle: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub muted: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Space {
+    /// 1 = a primeira
+    pub index: usize,
+    pub id: u32,
+    pub count: usize,
+    pub fullscreen: bool,
+}
+
+impl Space {
+    /// `all`: os identificadores de todas, 16 bytes cada, na ordem da Visão de tarefas.
+    pub fn new(all: &[u8], current: &[u8]) -> Option<Self> {
+        let position = all.as_chunks::<16>().0.iter().position(|id| id == current)?;
+        let id = u32::from_le_bytes(current[..4].try_into().ok()?);
+        Some(Self { index: position + 1, id, count: all.len() / 16, fullscreen: false })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +75,7 @@ pub struct Power {
 }
 
 /// Conexão usada para sair para a internet.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Connection {
     pub online: bool,
@@ -44,6 +89,17 @@ pub struct Connection {
     pub vpn: bool,
     #[serde(rename = "localIP", skip_serializing_if = "Option::is_none")]
     pub local_ip: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wifi: Option<Wifi>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wifi {
+    /// Sinal, em dBm.
+    pub rssi: i32,
+    /// Mbps
+    pub tx_rate: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,4 +107,18 @@ pub struct Connection {
 pub enum Appearance {
     Dark,
     Light,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_current_desktop() {
+        let ids: Vec<u8> = [[1u8; 16], [2; 16], [3; 16]].concat();
+        let space = Space::new(&ids, &[2; 16]).unwrap();
+        assert_eq!((space.index, space.count, space.id), (2, 3, 0x0202_0202));
+        assert_eq!(Space::new(&ids, &[9; 16]), None);
+        assert_eq!(Space::new(&[], &[]), None);
+    }
 }

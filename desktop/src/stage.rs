@@ -97,6 +97,7 @@ impl Stage {
             return;
         }
         self.engine.fetch_weather_if_due();
+        self.engine.fetch_iss_if_due();
         if !self.engine.wants_metrics() {
             return;
         }

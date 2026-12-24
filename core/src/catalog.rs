@@ -96,6 +96,11 @@ impl Wallpaper {
         Some(page)
     }
 
+    /// Os Céus mostram a ISS passando.
+    pub fn is_sky(&self) -> bool {
+        self.manifest.document["category"] == "sky"
+    }
+
     /// Onde buscar o tempo; nada quando o papel de parede não usa clima ou a opção está desligada.
     pub fn weather_place(&self, page: &PageSettings) -> Option<Coordinate> {
         let options = self.options(page.wallpaper_options.as_ref());

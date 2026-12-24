@@ -10,7 +10,8 @@ use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::open_meteo;
-use deskweb_core::platform::{Platform, Power};
+use deskweb_core::platform::{Platform, Power, Space};
+use deskweb_core::satellite::{self, IssService};
 use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
 use deskweb_core::url_input;
@@ -37,9 +38,10 @@ pub enum Reload {
 struct State {
     settings: Settings,
     weather: WeatherService,
+    iss: IssService,
     gate: EnergyGate,
     /// Preferências do sistema já enviadas às páginas.
-    system: (SystemFormat, bool),
+    system: (SystemFormat, bool, Option<Space>),
     /// Modo interação ligado pelo menu ou pelo atalho; vale até fechar o app.
     interactive: bool,
 }
@@ -81,12 +83,13 @@ impl Engine {
         let file = SettingsFile::new(config.join("settings.json"));
         let first_run = file.is_missing();
         let settings = file.load()?;
-        let system = (platform.format(), reduces_motion(&*platform, &settings));
+        let system = (platform.format(), reduces_motion(&*platform, &settings), platform.space());
         let engine = Arc::new(Self {
             catalog: Catalog::parse(WALLPAPERS)?,
             state: Mutex::new(State {
                 settings,
                 weather: WeatherService::new(Cache::new(cache.join("weather.json"))),
+                iss: IssService::default(),
                 gate: EnergyGate::default(),
                 system,
                 interactive: false,
@@ -276,6 +279,8 @@ impl Engine {
     fn follow_settings(&self, state: &mut State) {
         let place = self.active(&state.settings).and_then(|w| w.weather_place(&state.settings.page));
         state.weather.apply(place, now());
+        let sky = state.settings.enabled && self.active(&state.settings).is_some_and(Wallpaper::is_sky);
+        state.iss.apply(sky);
     }
 
     pub fn context(&self, screen: Screen) -> serde_json::Result<Value> {
@@ -287,7 +292,7 @@ impl Engine {
             weather.code = code;
         }
         let context = Context::new(screen, &state.settings, wallpaper, weather.as_ref(), &*self.platform);
-        serde_json::to_value(Context { interactive, ..context })
+        serde_json::to_value(Context { interactive, iss: state.iss.latest().cloned(), ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.
@@ -309,10 +314,10 @@ impl Engine {
         self.metrics.lock().unwrap().latest.clone()
     }
 
-    /// O contexto mudou desde a última pergunta? Também percebe idioma, hora e animação trocados no sistema.
+    /// O contexto mudou desde a última pergunta? Também percebe idioma, hora, animação e mesa trocados no sistema.
     pub fn take_changes(&self) -> bool {
         let mut state = self.state.lock().unwrap();
-        let system = (self.platform.format(), reduces_motion(&*self.platform, &state.settings));
+        let system = (self.platform.format(), reduces_motion(&*self.platform, &state.settings), self.platform.space());
         let system_changed = state.system != system;
         state.system = system;
         let expired = state.weather.expire(now());
@@ -340,6 +345,24 @@ impl Engine {
         if changed {
             self.dirty.store(true, Ordering::Release);
         }
+    }
+
+    /// Busca a órbita da ISS numa thread própria, quando for hora.
+    pub fn fetch_iss_if_due(self: &Arc<Self>) {
+        if !self.state.lock().unwrap().iss.is_due(now()) {
+            return;
+        }
+        let engine = Arc::clone(self);
+        std::thread::spawn(move || {
+            let result = engine.http.get(satellite::ISS_URL).and_then(|body| satellite::parse(&body, now()));
+            engine.log.write(&match &result {
+                Ok(_) => "órbita da ISS atualizada".into(),
+                Err(error) => format!("órbita da ISS indisponível: {error:?}"),
+            });
+            if engine.state.lock().unwrap().iss.finish(result, now()) {
+                engine.dirty.store(true, Ordering::Release);
+            }
+        });
     }
 
     /// O papel de parede em uso mostra dados do computador?

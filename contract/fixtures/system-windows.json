@@ -23,7 +23,11 @@
     "download": 125000.5,
     "upload": 8000,
     "totalDownload": 5368709120,
-    "totalUpload": 1073741824
+    "totalUpload": 1073741824,
+    "wifi": {
+      "rssi": -52,
+      "txRate": 866.5
+    }
   },
   "disk": {
     "total": 536870912000,
@@ -46,6 +50,9 @@
     "pluggedIn": true,
     "lowPowerMode": false
   },
+  "gpu": {
+    "usage": 18.5
+  },
   "system": {
     "hostname": "exemplo",
     "osVersion": "Windows 11",
@@ -54,6 +61,60 @@
     "uptime": 86400,
     "bootTime": "2026-12-22T12:00:00Z",
     "appearance": "dark"
+  },
+  "activity": {
+    "frontApp": "Visual Studio Code",
+    "frontAppId": "Code.exe",
+    "idle": 42,
+    "volume": 60,
+    "muted": false
+  },
+  "docker": {
+    "available": true,
+    "version": "28.0.0",
+    "engine": "Docker Desktop",
+    "total": 1,
+    "running": 1,
+    "paused": 0,
+    "stopped": 0,
+    "unhealthy": 0,
+    "images": 3,
+    "volumes": 2,
+    "cpus": 4,
+    "memoryTotal": 8589934592,
+    "cpu": 2.5,
+    "memory": 1073741824,
+    "storage": {
+      "images": 1073741824,
+      "containers": 1024,
+      "volumes": 2048,
+      "buildCache": 4096,
+      "total": 1073748992,
+      "reclaimable": 4096
+    },
+    "containers": [
+      {
+        "id": "abcdef123456",
+        "name": "exemplo",
+        "image": "exemplo:1",
+        "state": "running",
+        "status": "Up 2 hours (healthy)",
+        "health": "healthy",
+        "project": "exemplo",
+        "created": 1798000000,
+        "ports": [
+          "8080:80/tcp"
+        ],
+        "cpu": 2.5,
+        "memory": 1073741824,
+        "memoryLimit": 8589934592,
+        "networkRx": 1000,
+        "networkTx": 2000,
+        "blockRead": 3000,
+        "blockWrite": 4000,
+        "pids": 12
+      }
+    ]
   },
   "updatedAt": "2026-12-23T15:00:00Z"
 }
