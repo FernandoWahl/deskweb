@@ -12,6 +12,7 @@ mod shortcuts;
 mod stage;
 mod texts;
 mod tray;
+mod updates;
 
 use deskweb_core::http::Client;
 use engine::Engine;
@@ -20,6 +21,7 @@ use shortcuts::Shortcut;
 use stage::Stage;
 use std::sync::Arc;
 use tauri::{App, Manager, RunEvent};
+use updates::Updates;
 
 fn main() {
     if layer::another_copy_is_running() {
@@ -39,6 +41,12 @@ fn main() {
             settings_window::start_with_system,
             settings_window::find_city,
             settings_window::open_place,
+            updates::read_updates,
+            updates::check_updates,
+            updates::set_automatic_updates,
+            updates::open_release,
+            updates::read_news,
+            settings_window::close_window,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -64,7 +72,10 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     app.manage(Arc::clone(&engine));
     app.manage(Arc::clone(&log));
+    let updates = Updates::new(Arc::clone(&engine), Arc::clone(&log), app.handle().clone());
+    app.manage(Arc::clone(&updates));
     tray::install(app)?;
+    updates.watch();
     if engine.first_run {
         settings_window::open(app.handle());
     }

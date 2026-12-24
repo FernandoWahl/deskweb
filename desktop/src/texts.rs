@@ -29,12 +29,13 @@ mod tests {
 
     #[test]
     fn every_text_is_translated() {
-        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs")].concat();
+        let sources = [include_str!("tray.rs"), include_str!("settings_window.rs"), include_str!("stage.rs"), include_str!("updates.rs")].concat();
+        let sources = sources.replace("t(language,", "t(&language,");
         let keys: Vec<&str> =
             sources.split("t(&language, \"").skip(1).filter_map(|rest| rest.split('"').next()).collect();
         assert!(keys.len() >= 6);
         let reasons = PauseReason::ALL.iter().flat_map(|r| [r.title(), r.detail()]);
-        for key in keys.into_iter().chain(reasons) {
+        for key in keys.into_iter().chain(reasons).chain(crate::settings_window::TITLES) {
             assert!(ENGLISH.contains_key(key) && SPANISH.contains_key(key), "falta traduzir {key:?}");
         }
     }

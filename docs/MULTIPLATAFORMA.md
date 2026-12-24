@@ -217,13 +217,14 @@ Na ordem em que entram (decidido em 23/12/2026):
 
 1. Telas e URLs e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
 2. Modo interação (pronto).
-3. Atualização automática e apresentação da primeira abertura.
+3. Aviso de versão nova e "O que há de novo" (prontos). Só conta o release que traz o instalador do Windows.
 4. Tela de bloqueio.
 5. Mesas virtuais, órbita da ISS e o que falta no Painel (GPU, atividade, Docker).
 6. Tocando agora e agentes de IA.
 7. API local e MCP.
 8. Perfis; backup e restauração (o que vier do Mac e ainda não existir aqui é ignorado com aviso).
-9. Widgets e Galeria de widgets, com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
+9. Widgets e Galeria de widgets (cada widget diz no manifesto em que sistemas funciona), com o que só eles usam: contas, agenda, e-mails e ntfy. Ficam por último por serem a parte que exige mais trabalho.
+10. Apresentação da primeira abertura, que mostra e oferece tudo o que veio antes.
 
 **Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
 

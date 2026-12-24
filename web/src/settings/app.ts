@@ -75,6 +75,13 @@ export interface City {
   longitude: number
 }
 
+export interface Updates {
+  automatic: boolean
+  state: 'idle' | 'checking' | 'upToDate' | 'available' | 'failed'
+  /** Hora da consulta (ms), versão nova ou o erro, conforme `state`. */
+  detail: number | string | null
+}
+
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 
 const invoke: Invoke = (command, args) =>
@@ -91,3 +98,10 @@ export const checkUrl = (text: string) => invoke<boolean>('check_url', { text })
 export const reloadScreen = (id: string) => invoke<void>('reload_screen', { id })
 export const findCity = (name: string) => invoke<City[]>('find_city', { name })
 export const openPlace = (place: 'log' | 'author' | 'repository') => invoke<void>('open_place', { place })
+export const readUpdates = () => invoke<Updates>('read_updates')
+export const checkUpdates = () => invoke<Updates>('check_updates')
+export const setAutomaticUpdates = (on: boolean) => invoke<boolean>('set_automatic_updates', { on })
+export const openRelease = () => invoke<void>('open_release')
+export const readNews = () => invoke<{ version: string; notes: string }>('read_news')
+export const openNewsPage = () => invoke<void>('open_release')
+export const closeWindow = () => invoke<void>('close_window')

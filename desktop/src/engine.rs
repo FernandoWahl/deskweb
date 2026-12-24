@@ -54,7 +54,7 @@ pub struct Engine {
     log: Arc<Log>,
     catalog: Catalog,
     platform: Box<dyn Platform>,
-    http: Arc<dyn Http>,
+    pub http: Arc<dyn Http>,
     file: SettingsFile,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
@@ -130,6 +130,11 @@ impl Engine {
             self.log.write(&format!("ajustes não gravados: {error}"));
             error.to_string()
         })
+    }
+
+    /// Lê os ajustes em uso.
+    pub fn with_settings<T>(&self, read: impl FnOnce(&Settings) -> T) -> T {
+        read(&self.state.lock().unwrap().settings)
     }
 
     /// Leva a mudança às páginas e à bandeja agora, sem esperar o próximo segundo.

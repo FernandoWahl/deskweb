@@ -4,6 +4,7 @@ import { t } from '../i18n/messages'
 import { openPlace, pinInteraction, startWithSystem } from './app'
 import type { Model } from './model'
 import SettingRow from './SettingRow.vue'
+import UpdatesRow from './UpdatesRow.vue'
 
 const props = defineProps<{ model: Model }>()
 const overview = computed(() => props.model.overview.value!)
@@ -47,6 +48,7 @@ async function flip(event: Event, field: 'startsWithSystem' | 'interactionPinned
         >
           <input id="pinned" type="checkbox" role="switch" :checked="overview.interactionPinned" @change="flip($event, 'interactionPinned', pinInteraction)" />
         </SettingRow>
+        <UpdatesRow />
         <SettingRow :title="t('Registro')" :help="t('O que o app anotou, para investigar problemas.')">
           <button type="button" @click="openPlace('log')">{{ t('Abrir pasta') }}</button>
         </SettingRow>

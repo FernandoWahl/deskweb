@@ -13,6 +13,7 @@ pub mod platform;
 pub mod query;
 pub mod settings;
 pub mod time;
+pub mod updates;
 pub mod url_input;
 pub mod weather;
 

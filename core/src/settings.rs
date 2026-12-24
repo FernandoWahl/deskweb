@@ -2,6 +2,7 @@
 
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
+use crate::time::Seconds;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -188,6 +189,26 @@ fn read<T: DeserializeOwned>(value: &Value, key: &str) -> Option<T> {
     value.get(key).and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
+/// Procura de versões novas e o que a pessoa já viu.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSettings {
+    pub automatic: bool,
+    pub last_check: Option<Seconds>,
+    /// Última versão que abriu, para o "O que há de novo".
+    pub last_seen: Option<String>,
+}
+
+impl UpdateSettings {
+    fn from_value(value: &Value) -> Self {
+        Self {
+            automatic: read(value, "automatic").unwrap_or(true),
+            last_check: read(value, "lastCheck"),
+            last_seen: read(value, "lastSeen"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// Papel de parede ligado.
@@ -199,6 +220,7 @@ pub struct Settings {
     pub pages: ScreenPages,
     /// Modo interação sempre ligado, também depois de reabrir o app.
     pub interaction_pinned: bool,
+    pub updates: UpdateSettings,
 }
 
 impl Default for Settings {
@@ -217,6 +239,7 @@ impl Settings {
             metrics: MetricSettings::from_value(&value["metrics"]),
             pages: ScreenPages::from_value(value),
             interaction_pinned: read(value, "interactionPinned").unwrap_or(false),
+            updates: UpdateSettings::from_value(&value["updates"]),
         }
     }
 
@@ -227,6 +250,7 @@ impl Settings {
         page["energy"] = serde_json::to_value(&self.energy)?;
         let mut value = json!({ "enabled": self.enabled, "page": page, "metrics": self.metrics });
         value["interactionPinned"] = json!(self.interaction_pinned);
+        value["updates"] = json!(self.updates);
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);
@@ -300,6 +324,7 @@ mod tests {
         assert_eq!(settings, Settings::default());
         settings.enabled = false;
         settings.interaction_pinned = true;
+        settings.updates.last_seen = Some("0.1.0".into());
         settings.page.wallpaper_id = Some("ceu-mar".into());
         settings.page.wallpaper_options = json!({ "clock": false }).as_object().cloned();
         settings.formats.language = "es".into();

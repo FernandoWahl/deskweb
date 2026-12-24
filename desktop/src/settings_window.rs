@@ -9,31 +9,54 @@ use deskweb_core::format::{FormatSettings, ResolvedFormat};
 use deskweb_core::settings::Settings;
 use serde_json::Value;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-const LABEL: &str = "ajustes";
+/// Janela com uma tela de `settings.html`.
+struct View {
+    label: &'static str,
+    title: &'static str,
+    size: (f64, f64),
+    resizable: bool,
+}
+
+const SETTINGS: View = View { label: "ajustes", title: "Ajustes do DeskWeb", size: (960.0, 670.0), resizable: true };
+const NEWS: View = View { label: "novidades", title: "O que há de novo", size: (460.0, 460.0), resizable: false };
+#[cfg(test)]
+pub const TITLES: [&str; 2] = [SETTINGS.title, NEWS.title];
 
 /// Mostra a janela, ou traz para a frente a que já está aberta.
 pub fn open(app: &AppHandle) {
+    open_view(app, &SETTINGS);
+}
+
+pub fn open_news(app: &AppHandle) {
+    open_view(app, &NEWS);
+}
+
+fn open_view(app: &AppHandle, view: &'static View) {
     let app = app.clone();
     // Criar janela na thread principal, dentro de um evento, trava no Windows.
     std::thread::spawn(move || {
-        if let Err(error) = show(&app) {
-            app.state::<Arc<Log>>().write(&format!("a janela de ajustes não abriu: {error}"));
+        if let Err(error) = show(&app, view) {
+            app.state::<Arc<Log>>().write(&format!("a janela {} não abriu: {error}", view.label));
         }
     });
 }
 
-fn show(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window(LABEL) {
+fn show(app: &AppHandle, view: &View) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(view.label) {
         window.unminimize()?;
         return window.set_focus();
     }
     let language = app.state::<Arc<Engine>>().language();
-    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("settings.html".into()))
-        .title(t(&language, "Ajustes do DeskWeb"))
-        .inner_size(960.0, 670.0)
-        .min_inner_size(820.0, 560.0)
+    let (width, height) = view.size;
+    let builder = WebviewWindowBuilder::new(app, view.label, WebviewUrl::App("settings.html".into()))
+        .initialization_script(format!("window.deskwebView = '{}';", view.label))
+        .title(t(&language, view.title))
+        .inner_size(width, height)
+        .min_inner_size(width.min(820.0), height.min(560.0))
+        .resizable(view.resizable)
+        .maximizable(view.resizable)
         .center();
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::stage::BROWSER_ARGS);
@@ -52,14 +75,15 @@ pub fn read_settings(engine: State<'_, Arc<Engine>>) -> Result<Value, String> {
     overview(&engine)
 }
 
-/// Grava tudo de uma vez, como o Salvar do Mac. Ligado ou desligado é escolha da bandeja e não muda aqui.
+/// Grava de uma vez o que a página edita, como o Salvar do Mac. O resto (ligado, atualizações…) muda por fora.
 #[tauri::command]
 pub fn save_settings(engine: State<'_, Arc<Engine>>, settings: Value) -> Result<Value, String> {
     let settings = Settings::from_value(&settings);
     if settings.pages.all().any(|text| parse_url(text).is_none()) {
         return Err(t(&engine.language(), "URL inválida").to_string());
     }
-    engine.change(|current| *current = Settings { enabled: current.enabled, interaction_pinned: current.interaction_pinned, ..settings })?;
+    let Settings { page, formats, energy, metrics, pages, .. } = settings;
+    engine.change(|current| *current = Settings { page, formats, energy, metrics, pages, ..current.clone() })?;
     overview(&engine)
 }
 
@@ -108,6 +132,12 @@ pub fn start_with_system(on: bool) -> Result<bool, String> {
 #[tauri::command(async)]
 pub fn find_city(engine: State<'_, Arc<Engine>>, name: String) -> Result<Vec<City>, String> {
     engine.find_city(&name)
+}
+
+/// `window.close()` da página deixaria a moldura vazia.
+#[tauri::command]
+pub fn close_window(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
 }
 
 /// Só estes lugares: a página não escolhe o que abrir.

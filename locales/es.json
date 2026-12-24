@@ -1391,5 +1391,9 @@
   "Toda página aberta pelo DeskWeb recebe estes dados de duas formas: na URL, com o valor do momento do carregamento, e no JavaScript, ao vivo. Grupos de monitoramento desligados não são enviados.": "Toda página abierta por DeskWeb recibe estos datos de dos formas: en la URL, con el valor del momento de la carga, y en JavaScript, en vivo. Los grupos de monitoreo desactivados no se envían.",
   "Na URL: listas viram valores separados por vírgula, verdadeiro/falso viram 1/0. Listas de objetos (volumes) só no JavaScript. A query e o #fragmento originais são mantidos.": "En la URL: las listas se convierten en valores separados por comas, verdadero/falso en 1/0. Las listas de objetos (volúmenes) solo en JavaScript. La query y el #fragmento originales se mantienen.",
   "A página fica por cima dos ícones e recebe cliques o tempo todo, também depois de reabrir o app. O botão direito abre o menu do DeskWeb.": "La página queda por encima de los iconos y recibe clics todo el tiempo, también después de reabrir la app. El botón derecho abre el menú de DeskWeb.",
-  "Ao ligar, a página cobre os ícones da área de trabalho. Os arquivos continuam na pasta Área de Trabalho.": "Al activarlo, la página cubre los iconos del escritorio. Los archivos siguen en la carpeta Escritorio."
+  "Ao ligar, a página cobre os ícones da área de trabalho. Os arquivos continuam na pasta Área de Trabalho.": "Al activarlo, la página cubre los iconos del escritorio. Los archivos siguen en la carpeta Escritorio.",
+  "Muitas consultas ao GitHub. Tente mais tarde.": "Demasiadas consultas a GitHub. Inténtalo más tarde.",
+  "Versão {version} disponível.": "Versión {version} disponible.",
+  "Você tem a versão mais recente (consultado {time}).": "Tienes la versión más reciente (consultado {time}).",
+  "Não consegui consultar: {error}": "No se pudo consultar: {error}"
 }

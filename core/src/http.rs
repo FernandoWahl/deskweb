@@ -13,9 +13,47 @@ pub enum FetchError {
     InvalidResponse,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Request {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Request {
+    pub fn get(url: impl Into<String>) -> Self {
+        Self { method: "GET".into(), url: url.into(), ..Self::default() }
+    }
+
+    pub fn header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.into(), value.into()));
+        self
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Response {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Response {
+    /// O corpo de uma resposta 2xx.
+    pub fn success(self) -> Result<Vec<u8>, FetchError> {
+        check_status(self.status).map(|()| self.body)
+    }
+}
+
 pub trait Http: Send + Sync {
+    /// Qualquer código HTTP é resposta; erro é não ter resposta.
+    fn send(&self, request: &Request) -> Result<Response, FetchError>;
+
     /// Corpo de uma resposta 2xx.
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError>;
+    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+        self.send(&Request::get(url))?.success()
+    }
 }
 
 /// Aceita só 2xx.
@@ -47,10 +85,17 @@ impl Default for Client {
 }
 
 impl Http for Client {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
-        let mut response = self.0.get(url).call().map_err(classify)?;
-        check_status(response.status().as_u16())?;
-        response.body_mut().read_to_vec().map_err(classify)
+    fn send(&self, request: &Request) -> Result<Response, FetchError> {
+        let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(&request.url);
+        for (name, value) in &request.headers {
+            builder = builder.header(name, value);
+        }
+        let request = builder.body(request.body.as_slice()).map_err(|_| FetchError::Unavailable)?;
+        let mut response = self.0.run(request).map_err(classify)?;
+        let headers = response.headers().iter();
+        let headers = headers.filter_map(|(n, v)| Some((n.to_string(), v.to_str().ok()?.to_owned()))).collect();
+        let body = response.body_mut().read_to_vec().map_err(classify)?;
+        Ok(Response { status: response.status().as_u16(), headers, body })
     }
 }
 

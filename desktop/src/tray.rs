@@ -6,6 +6,7 @@ use crate::log::Log;
 use crate::settings_window;
 use crate::shortcuts::Shortcut;
 use crate::texts::t;
+use crate::updates::Updates;
 use deskweb_core::settings::Settings;
 use std::sync::Arc;
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -66,6 +67,12 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
     let menu = Menu::new(app)?;
 
+    if let Some(version) = app.state::<Arc<Updates>>().available() {
+        let text = t(&language, "Atualização disponível: %@…").replace("%@", &version);
+        menu.append(&item("atualizar", &text)?)?;
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+
     // Mesma ordem do menu do Mac: estado e como mudá-lo, ações do dia a dia e, no fim, Ajustes e Sair.
     let header = match reason {
         _ if !enabled => t(&language, "DeskWeb desativado"),
@@ -101,6 +108,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&item("ajustes", &format!("{}\t{}", t(&language, "Ajustes…"), Shortcut::Settings.display()))?)?;
+    menu.append(&item("novidades", t(&language, "O que há de novo…"))?)?;
     menu.append(&item("sair", t(&language, "Sair do DeskWeb"))?)?;
     Ok(menu)
 }
@@ -113,6 +121,8 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "ligar" => save(&engine, |s| s.enabled = !s.enabled),
         "interacao" => engine.toggle_interactive(),
         "recarregar" => engine.request_reload(Reload::All),
+        "atualizar" => app.state::<Arc<Updates>>().open_page(),
+        "novidades" => app.state::<Arc<Updates>>().show_news(),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),
         id => {

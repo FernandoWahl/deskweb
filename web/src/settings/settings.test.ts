@@ -9,6 +9,7 @@ import { groupsOf, toggled } from './form'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE } from './guides'
 import { FOOTER, GROUPS } from './panes'
 import { SECTIONS } from './params'
+import { parseNotes } from './notes'
 import SettingsApp from './SettingsApp.vue'
 
 const options: Record<string, WallpaperOptionDef> = {
@@ -28,6 +29,18 @@ describe('opções do papel de parede', () => {
     const all = [{ value: 'cpu' }, { value: 'disk' }, { value: 'power' }]
     expect(toggled(all, ['power'], 'cpu')).toEqual(['cpu', 'power'])
     expect(toggled(all, ['cpu', 'power'], 'cpu')).toEqual(['power'])
+  })
+})
+
+describe('notas da versão', () => {
+  it('lê títulos, itens, negrito e links', () => {
+    const blocks = parseNotes('## Novidades\n\n- **Backup**: salva [tudo](https://x.y)\nTexto\n#\n')
+    expect(blocks.map((b) => [b.kind, b.parts.map((p) => p.text).join('')])).toEqual([
+      ['heading', 'Novidades'],
+      ['bullet', 'Backup: salva tudo'],
+      ['text', 'Texto'],
+    ])
+    expect(blocks[1]!.parts[0]).toEqual({ text: 'Backup', bold: true })
   })
 })
 
@@ -104,6 +117,7 @@ describe('janela de ajustes', () => {
     const all: Record<string, (args: never) => unknown> = {
       read_settings: () => overview,
       read_status: () => status,
+      read_updates: () => ({ automatic: true, state: 'available', detail: '0.40.0' }),
       preview_format: () => format,
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
@@ -166,6 +180,7 @@ describe('janela de ajustes', () => {
     expect(invoke).toHaveBeenCalledWith('pin_interaction', { on: true })
     expect(button('Salvar')?.disabled ?? true).toBe(true)
     expect(root.textContent).toContain('Ctrl+Alt+Win+I')
+    expect(root.textContent).toContain('Versão 0.40.0 disponível.')
     refuse = true
     input.click()
     await vi.waitFor(() => expect(root.textContent).toContain('disco cheio'))

@@ -18,6 +18,12 @@ fn main() {
         "start_with_system",
         "find_city",
         "open_place",
+        "read_updates",
+        "check_updates",
+        "set_automatic_updates",
+        "open_release",
+        "read_news",
+        "close_window",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

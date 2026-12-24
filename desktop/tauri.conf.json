@@ -10,7 +10,7 @@
       "capabilities": [
         {
           "identifier": "ajustes",
-          "windows": ["ajustes"],
+          "windows": ["ajustes", "novidades"],
           "permissions": [
             "allow-read-settings",
             "allow-save-settings",
@@ -22,7 +22,13 @@
             "allow-pin-interaction",
             "allow-start-with-system",
             "allow-find-city",
-            "allow-open-place"
+            "allow-open-place",
+            "allow-read-updates",
+            "allow-check-updates",
+            "allow-set-automatic-updates",
+            "allow-open-release",
+            "allow-read-news",
+            "allow-close-window"
           ]
         }
       ]
