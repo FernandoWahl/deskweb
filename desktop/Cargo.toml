@@ -1,6 +1,6 @@
 [package]
 name = "deskweb"
-version = "0.0.1"
+version.workspace = true
 edition = "2024"
 description = "DeskWeb para Windows"
 license-file = "../LICENSE.md"

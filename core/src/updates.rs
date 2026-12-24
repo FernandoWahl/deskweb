@@ -185,4 +185,10 @@ mod tests {
         assert!(!was_updated(Some("0.33.0"), "0.33.0"));
         assert!(was_updated(Some("0.32.2"), "0.33.0"));
     }
+
+    #[test]
+    fn mac_e_windows_andam_na_mesma_versao() {
+        let mac = format!("<key>CFBundleShortVersionString</key><string>{}</string>", env!("CARGO_PKG_VERSION"));
+        assert!(include_str!("../../Resources/Info.plist").contains(&mac), "suba a versão no Info.plist e no Cargo.toml");
+    }
 }

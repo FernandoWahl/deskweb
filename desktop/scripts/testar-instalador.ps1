@@ -1,5 +1,5 @@
 ﻿# Instala, abre, atualiza com o app aberto e desinstala o DeskWeb, conferindo cada passo. Usado pela CI.
-# Uso: powershell -ExecutionPolicy Bypass -File testar-instalador.ps1 -Setup DeskWeb-0.0.1-setup.exe
+# Uso: powershell -ExecutionPolicy Bypass -File testar-instalador.ps1 -Setup DeskWeb-0.32.2-setup.exe
 # Recusa rodar onde o DeskWeb já está instalado, para não remover o de ninguém.
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'

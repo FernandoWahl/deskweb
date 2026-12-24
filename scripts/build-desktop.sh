@@ -26,7 +26,7 @@ mkdir -p "$OUT"
 cp "$RELEASE/deskweb.exe" "$RELEASE/deskweb-hook.exe" "$RELEASE/WebView2Loader.dll" "$ROOT/desktop/scripts/medir-cpu.ps1" "$OUT/"
 (cd "$OUT:h" && rm -f DeskWeb-windows.zip && zip -qr DeskWeb-windows.zip DeskWeb)
 
-VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/desktop/Cargo.toml" | head -1)"
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)"
 SETUP="$OUT:h/DeskWeb-$VERSION-setup.exe"
 (cd "$ROOT/desktop" && makensis -V2 -WX -INPUTCHARSET UTF8 "-DVERSION=$VERSION" "-DSOURCE=$OUT" "-DOUTPUT=$SETUP" installer.nsi)
 echo "Pronto: $SETUP e $OUT:h/DeskWeb-windows.zip"

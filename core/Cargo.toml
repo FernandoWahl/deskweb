@@ -1,6 +1,6 @@
 [package]
 name = "deskweb-core"
-version = "0.0.1"
+version.workspace = true
 edition = "2024"
 description = "Núcleo do DeskWeb para Windows: ajustes, clima, métricas e contexto das páginas"
 license-file = "../LICENSE.md"

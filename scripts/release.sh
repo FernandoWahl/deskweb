@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Prepara um lançamento: testes, traduções, build universal e DMG em dist/.
-# Com --publish, cria também o release v<versão> no GitHub (gh) com o DMG e o checksum anexados;
+# Prepara um lançamento, com a mesma versão no Mac e no Windows: testes, traduções, DMG universal e
+# instalador do Windows em dist/ (ferramentas do instalador: scripts/build-desktop.sh).
+# Com --publish, cria também o release v<versão> no GitHub (gh) com os dois e os checksums anexados;
 # o app de quem já tem o DeskWeb passa a avisar da versão nova.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$ROOT/Resources/Info.plist")"
 REPO="$(/usr/libexec/PlistBuddy -c "Print :DeskWebRepository" "$ROOT/Resources/Info.plist")"
+
+WINDOWS_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)"
+if [[ "$WINDOWS_VERSION" != "$VERSION" ]]; then
+  echo "ERRO: o Mac está na $VERSION (Resources/Info.plist) e o Windows na $WINDOWS_VERSION (Cargo.toml)." >&2
+  exit 1
+fi
 
 echo "== DeskWeb $VERSION ($REPO)"
 swift test --package-path "$ROOT" >/dev/null && echo "testes Swift: ok"
@@ -15,6 +22,10 @@ npm --prefix "$ROOT/web" test --silent >/dev/null && echo "testes web: ok"
 "$ROOT/scripts/build-app.sh" --universal | tail -1
 lipo -archs "$ROOT/build/DeskWeb.app/Contents/MacOS/DeskWeb"
 "$ROOT/scripts/make-dmg.sh" | tail -1
+SETUP="DeskWeb-$VERSION-setup.exe"
+"$ROOT/scripts/build-desktop.sh" | tail -1
+cp "$ROOT/build/windows/$SETUP" "$ROOT/dist/$SETUP"
+(cd "$ROOT/dist" && shasum -a 256 "$SETUP" >"$SETUP.sha256")
 
 # Cask do Homebrew (FernandoWahl/homebrew-tap): versão e sha256 do DMG novo, commit e push.
 # Clone do tap em DESKWEB_TAP ou, por padrão, ao lado deste repositório.
@@ -40,6 +51,7 @@ if [[ "${1:-}" = "--publish" ]]; then
   notes="$(mktemp)"
   "$ROOT/scripts/release-notes.sh" "v$VERSION" >"$notes"
   gh release create "v$VERSION" "$ROOT/dist/DeskWeb-$VERSION.dmg" "$ROOT/dist/DeskWeb-$VERSION.dmg.sha256" \
+    "$ROOT/dist/$SETUP" "$ROOT/dist/$SETUP.sha256" \
     --repo "$REPO" --title "DeskWeb $VERSION" --notes-file "$notes"
   rm -f "$notes"
   update_tap

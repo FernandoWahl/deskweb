@@ -47,9 +47,9 @@ open web/coverage/lcov-report/index.html
 A cobertura conta o núcleo (`DeskWebCore`) e as páginas; as telas do app (`Sources/DeskWeb`), o Lab e os scripts ficam de fora. O token fica só no segredo `SONAR_TOKEN` do repositório.
 
 ### Lançar uma versão
-1. Suba `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data).
-2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64) e `dist/DeskWeb-<versão>.dmg` com o `.sha256`.
-3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG anexado. O repositório vem de `DeskWebRepository` no `Info.plist`.
+1. Suba a versão do Mac e do Windows para o mesmo número: `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data) e `version` em `Cargo.toml`; depois, `cargo check` para atualizar o `Cargo.lock`.
+2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64), `dist/DeskWeb-<versão>.dmg` e `dist/DeskWeb-<versão>-setup.exe` (Windows), cada um com o `.sha256`.
+3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG e o instalador do Windows anexados. O repositório vem de `DeskWebRepository` no `Info.plist`.
 
 Assinatura: o build assina com o certificado autoassinado "DeskWeb Self-Signed" do Keychain (outro nome em `DESKWEB_SIGN_IDENTITY`; `-` força ad-hoc). Com o mesmo certificado, o macOS mantém as permissões (Localização, Calendários, Lembretes) entre versões; sem ele, o build sai ad-hoc e cada versão pede tudo de novo. O certificado vale até 2036. Guarde o backup (`.p12`): perder ou trocar o certificado faz todo mundo conceder as permissões mais uma vez.
 

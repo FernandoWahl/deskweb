@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "deskweb"
-version = "0.0.1"
+version = "0.32.2"
 dependencies = [
  "base64 0.23.1",
  "deskweb-core",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "deskweb-core"
-version = "0.0.1"
+version = "0.32.2"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",

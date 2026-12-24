@@ -192,7 +192,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 ### Fase 4 · Release e CI (junto com a fase 3)
 - GitHub Actions (`.github/workflows/ci.yml`), em push na `main` e na `windows` e em pull request: testes das páginas no Linux, do Swift e das traduções no Mac, do Rust no Windows.
 - O instalador é gerado no Linux, para não depender da fila de Macs do GitHub, e um job no Windows instala, abre, atualiza e desinstala de verdade (`desktop/scripts/testar-instalador.ps1`). O `.exe` fica como artefato da execução.
-- Falta: o instalador no mesmo release do DMG (`scripts/release.sh`).
+- Uma versão só para os dois sistemas: a do `Info.plist` e a do `Cargo.toml` da raiz sobem juntas (um teste falha se divergirem), e o `scripts/release.sh` anexa o DMG e o instalador ao mesmo release.
 - Assinatura de código: sem ela o SmartScreen avisa. A prévia sai sem assinatura.
 
 ## Escopo da primeira versão no Windows
