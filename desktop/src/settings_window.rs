@@ -1,15 +1,18 @@
 //! Janela de ajustes e os comandos que a página dela chama (web/src/settings).
 
+use crate::backup::Backups;
 use crate::engine::{Engine, Reload, parse_url};
 use crate::log::Log;
 use crate::native;
 use crate::texts::t;
+use deskweb_core::backup::EXTENSION;
 use deskweb_core::cities::City;
 use deskweb_core::format::{FormatSettings, ResolvedFormat};
 use deskweb_core::settings::Settings;
 use serde_json::Value;
+use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, DragDropEvent, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 /// Janela com uma tela de `settings.html`.
 #[derive(Clone, Copy)]
@@ -39,6 +42,33 @@ pub fn open_at(app: &AppHandle, pane: &'static str) {
         let _ = window.eval(format!("window.deskwebGo('{pane}')"));
     }
     open_view(app, View { pane, ..SETTINGS });
+}
+
+/// A página relê os dados ao voltar a ser usada; isto pede o mesmo com ela já na frente.
+pub fn refresh(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SETTINGS.label) {
+        let _ = window.eval("window.dispatchEvent(new Event('focus'))");
+    }
+}
+
+/// Um backup solto em qualquer lugar da janela abre na tela dele.
+fn follow_drops(app: &AppHandle, window: &WebviewWindow) {
+    let (app, target) = (app.clone(), window.clone());
+    window.on_window_event(move |event| {
+        let WindowEvent::DragDrop(event) = event else { return };
+        let is_backup = |path: &&PathBuf| path.extension().is_some_and(|e| e == EXTENSION);
+        let hovering = matches!(event, DragDropEvent::Enter { paths, .. } if paths.iter().any(|p| is_backup(&p)));
+        if !matches!(event, DragDropEvent::Over { .. }) {
+            let _ = target.eval(format!("document.body.classList.toggle('dropping', {hovering})"));
+        }
+        if let DragDropEvent::Drop { paths, .. } = event
+            && let Some(path) = paths.iter().find(is_backup).cloned()
+        {
+            // Lê o arquivo fora da thread das janelas.
+            let backups = Arc::clone(&app.state::<Arc<Backups>>());
+            std::thread::spawn(move || backups.open_and_show(&path));
+        }
+    });
 }
 
 pub fn open_news(app: &AppHandle) {
@@ -72,7 +102,10 @@ fn show(app: &AppHandle, view: &View) -> tauri::Result<()> {
         .center();
     #[cfg(windows)]
     let builder = builder.additional_browser_args(crate::stage::BROWSER_ARGS);
-    builder.build()?;
+    let window = builder.build()?;
+    if view.label == SETTINGS.label {
+        follow_drops(app, &window);
+    }
     Ok(())
 }
 

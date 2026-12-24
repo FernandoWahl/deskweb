@@ -1438,5 +1438,19 @@
   "Início": "Start",
   "Sem acesso à Localização, o Windows não informa o nome da rede e as regras de Wi-Fi não valem.": "Without access to Location, Windows does not tell the network name and the Wi-Fi rules do not apply.",
   "Você está editando o perfil {name}, que está ativo. Os outros perfis não mudam.": "You are editing the profile {name}, which is active. The other profiles do not change.",
-  "Você está editando o perfil {name}, que não está ativo: as telas só mudam ao ativá-lo.": "You are editing the profile {name}, which is not active: the screens only change when you activate it."
+  "Você está editando o perfil {name}, que não está ativo: as telas só mudam ao ativá-lo.": "You are editing the profile {name}, which is not active: the screens only change when you activate it.",
+  "A restauração falhou no meio. Use Desfazer restauração para voltar ao que era: {erro}": "The restore failed partway. Use Undo restore to go back to how it was: {erro}",
+  "A restauração falhou, e o DeskWeb voltou ao que era: {erro}": "The restore failed and DeskWeb went back to how it was: {erro}",
+  "Criado em {day}, no DeskWeb {appVersion}": "Created on {day}, in DeskWeb {appVersion}",
+  "Guarde a senha em um lugar seguro: ela é pedida na restauração e não pode ser recuperada.": "Keep the password somewhere safe: it is required to restore and cannot be recovered.",
+  "Mostrar no Explorador": "Show in File Explorer",
+  "Não foi possível apagar a cópia: {erro}": "Could not delete the copy: {erro}",
+  "Não foi possível criar o backup: {erro}": "Could not create the backup: {erro}",
+  "Não foi possível desfazer: {erro}": "Could not undo: {erro}",
+  "Não foi possível guardar o estado atual, então nada foi restaurado: {erro}": "The current state could not be saved, so nothing was restored: {erro}",
+  "O arquivo não é um backup do DeskWeb ou está danificado. Nada mudou neste computador.": "This file is not a DeskWeb backup or is damaged. Nothing changed on this computer.",
+  "O que estiver marcado substitui o que há neste computador. Antes, o DeskWeb guarda uma cópia do estado atual, para você poder desfazer.": "Whatever is checked replaces what is on this computer. DeskWeb first keeps a copy of the current state so you can undo.",
+  "O que você escolheu foi restaurado.": "What you chose has been restored.",
+  "Ou abra um arquivo .deskwebbackup com dois cliques no Explorador.": "Or double-click a .deskwebbackup file in File Explorer.",
+  "Use pelo menos {n} caracteres.": "Use at least {n} characters."
 }

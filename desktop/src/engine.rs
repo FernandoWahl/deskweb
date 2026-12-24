@@ -4,6 +4,7 @@ use crate::log::Log;
 use crate::shortcuts::Shortcut;
 use deskweb_core::agenda::AgendaEvent;
 use deskweb_core::agents::AgentSession;
+use deskweb_core::backup::{Backup, BackupScreen};
 use deskweb_core::catalog::{Catalog, Wallpaper};
 use deskweb_core::cities::{self, City};
 use deskweb_core::context::{Context, Screen};
@@ -11,6 +12,7 @@ use deskweb_core::energy::{EnergyGate, PauseReason};
 use deskweb_core::format::{FormatSettings, ResolvedFormat, SystemFormat};
 use deskweb_core::http::Http;
 use deskweb_core::inbox::Card;
+use deskweb_core::library::Library;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::now_playing::NowPlaying;
 use deskweb_core::open_meteo;
@@ -76,6 +78,8 @@ pub struct Engine {
     platform: Box<dyn Platform>,
     pub http: Arc<dyn Http>,
     file: SettingsFile,
+    pub widgets: Library,
+    pub scenes: Library,
     state: Mutex<State>,
     metrics: Mutex<Metrics>,
     /// O erro é o motivo de o Windows não deixar ler.
@@ -130,6 +134,8 @@ impl Engine {
             platform,
             http,
             file,
+            widgets: Library::widgets(config),
+            scenes: Library::wallpapers(config),
         });
         engine.follow_settings(&mut engine.state.lock().unwrap());
         Ok(engine)
@@ -158,6 +164,39 @@ impl Engine {
         self.file.save(&state.settings).map_err(|error| {
             self.log.write(&format!("ajustes não gravados: {error}"));
             error.to_string()
+        })
+    }
+
+    /// Tudo o que um backup pode levar.
+    pub fn backup(&self) -> Result<Backup, String> {
+        let connected: Vec<_> = self.connected().into_iter().map(|s| BackupScreen { id: s.id, name: s.name }).collect();
+        let mut backup = Backup::new(env!("CARGO_PKG_VERSION"), now());
+        backup.widgets = Some(self.widgets.backup().map_err(|e| e.to_string())?);
+        backup.wallpapers = Some(self.scenes.backup().map_err(|e| e.to_string())?);
+        self.with_settings(|settings| {
+            backup.profiles = Some(settings.backup_profiles(&connected));
+            backup.settings = Some(settings.backup());
+            backup.accounts = Some(settings.accounts.clone());
+        });
+        Ok(backup)
+    }
+
+    /// Troca o que há aqui pelas partes que o backup trouxer.
+    pub fn restore(&self, backup: Backup) -> Result<(), String> {
+        for (library, files) in [(&self.widgets, &backup.widgets), (&self.scenes, &backup.wallpapers)] {
+            files.as_ref().map_or(Ok(()), |files| library.restore(files)).map_err(|e| e.to_string())?;
+        }
+        let connected: Vec<_> = self.connected().into_iter().map(|s| s.id).collect();
+        self.change(|settings| {
+            if let Some(profiles) = backup.profiles {
+                settings.restore_profiles(profiles, &connected);
+            }
+            if let Some(accounts) = backup.accounts {
+                settings.accounts = accounts;
+            }
+            if let Some(values) = &backup.settings {
+                settings.restore(values);
+            }
         })
     }
 
@@ -322,7 +361,7 @@ impl Engine {
         }
         let mut edited = settings.to_value()?;
         // Mudam por outros comandos; aqui, atrapalhariam a conta de "há algo para salvar".
-        for key in ["profiles", "activeProfile", "profileSchedule", "agents", "updates"] {
+        for key in ["profiles", "activeProfile", "profileSchedule", "agents", "accounts", "updates"] {
             edited.as_object_mut().map(|object| object.remove(key));
         }
         let wallpapers: Vec<Value> =

@@ -194,6 +194,49 @@ describe('janela de ajustes', () => {
     expect(input.checked).toBe(true)
   })
 
+  it('cria um backup e restaura outro com senha', async () => {
+    const available = { profiles: 2, wallpapers: 0, widgets: 0, settings: null, accounts: 1 }
+    const at = (phase: object) => ({ available, canUndo: true, file: 'casa.deskwebbackup', phase })
+    const { root, button, click, invoke } = await open({
+      read_backup: () => at({ kind: 'idle' }),
+      create_backup: () => 'C:\\Users\\ana\\DeskWeb.deskwebbackup',
+      choose_backup: () => at({ kind: 'password', wrong: false }),
+      unlock_backup: (a) => at((a as { password: string }).password === 'certa' ? { kind: 'choose', sections: { profiles: 1, widgets: 0, settings: null }, createdAt: '2026-12-23T15:00:00Z', appVersion: '0.32.2' } : { kind: 'password', wrong: true }),
+      restore_backup: () => at({ kind: 'done' }),
+    })
+    const type = (field: Element, text: string) => {
+      ;(field as HTMLInputElement).value = text
+      field.dispatchEvent(new Event('input'))
+      return nextTick()
+    }
+    const checked = () => [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]:checked')].map((i) => i.value)
+    await click('Backup')
+    await vi.waitFor(() => expect(checked()).toEqual(['profiles', 'settings', 'accounts']))
+    // Com as contas, a senha é obrigatória.
+    expect(button('Criar backup…')!.disabled).toBe(true)
+    const [password, again] = root.querySelectorAll('input[type=password]')
+    await type(password!, 'senha comprida')
+    expect(root.textContent).toContain('As senhas não são iguais.')
+    await type(again!, 'senha comprida')
+    root.querySelector('form')!.dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(root.textContent).toContain('DeskWeb.deskwebbackup'))
+    expect(invoke).toHaveBeenCalledWith('create_backup', { sections: ['profiles', 'settings', 'accounts'], password: 'senha comprida' })
+
+    await click('Restaurar')
+    await click('Escolher arquivo…')
+    for (const [typed, expected] of [['errada', 'Senha incorreta'], ['certa', 'O que restaurar']] as const) {
+      await vi.waitFor(() => expect(root.querySelector('form input')).toBeTruthy())
+      await type(root.querySelector('form input')!, typed)
+      root.querySelector('form')!.dispatchEvent(new Event('submit'))
+      await vi.waitFor(() => expect(root.textContent).toContain(expected))
+    }
+    expect(root.textContent).toContain('Criado em 23 de dezembro de 2026, no DeskWeb 0.32.2')
+    expect(checked()).toEqual(['profiles', 'settings'])
+    root.querySelector<HTMLButtonElement>('.actions .primary')!.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Tudo de volta'))
+    expect(invoke).toHaveBeenCalledWith('restore_backup', { sections: ['profiles', 'settings'] })
+  })
+
   it('edita, ativa, cria e agenda perfis', async () => {
     let view = profiles as typeof profiles & Record<string, unknown>
     const { root, click, invoke } = await open({

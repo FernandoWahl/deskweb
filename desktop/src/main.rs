@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents;
+mod backup;
 mod bridge;
 mod engine;
 mod interaction;
@@ -11,6 +12,7 @@ mod media;
 mod messages;
 mod native;
 mod navigation;
+mod opening;
 mod profiles;
 mod settings_window;
 mod shortcuts;
@@ -21,16 +23,18 @@ mod updates;
 
 use deskweb_core::http::Client;
 use agents::Agents;
+use backup::Backups;
 use engine::Engine;
 use lock_screen::LockScreen;
 use log::Log;
 use shortcuts::Shortcut;
 use stage::Stage;
 use std::sync::Arc;
-use tauri::{App, Manager, RunEvent};
+use tauri::{App, AppHandle, Manager, RunEvent};
 use updates::Updates;
 
 fn main() {
+    opening::leave();
     if layer::another_copy_is_running() {
         return;
     }
@@ -68,6 +72,15 @@ fn main() {
             profiles::update_profile,
             profiles::delete_profile,
             profiles::save_schedule,
+            backup::read_backup,
+            backup::create_backup,
+            backup::show_backup,
+            backup::choose_backup,
+            backup::unlock_backup,
+            backup::restore_backup,
+            backup::undo_restore,
+            backup::delete_undo,
+            backup::close_backup,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao abrir o DeskWeb")
@@ -77,6 +90,14 @@ fn main() {
             RunEvent::Exit => layer::restore_wallpaper(),
             _ => {}
         });
+}
+
+/// Alguém abriu o app de novo: um arquivo de backup, ou só os ajustes.
+fn open_requested(app: &AppHandle) {
+    match opening::take() {
+        Some(path) => app.state::<Arc<Backups>>().open_and_show(&path),
+        None => settings_window::open(app),
+    }
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
@@ -97,9 +118,6 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Arc::clone(&updates));
     tray::install(app)?;
     updates.watch();
-    if engine.first_run {
-        settings_window::open(app.handle());
-    }
     let (handle, pressed_engine, failed_log) = (app.handle().clone(), Arc::clone(&engine), Arc::clone(&log));
     shortcuts::listen(
         move |shortcut| match shortcut {
@@ -113,6 +131,12 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     media::watch(Arc::clone(&engine), Arc::clone(&log));
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));
+    app.manage(Backups::new(app.handle().clone(), Arc::clone(&engine), Arc::clone(&log), &app.path().app_config_dir()?));
+    match opening::take() {
+        Some(path) => app.state::<Arc<Backups>>().open_and_show(&path),
+        None if engine.first_run => settings_window::open(app.handle()),
+        None => {}
+    }
     Stage::new(app.handle().clone(), log, engine, lock_screen).watch();
     Ok(())
 }

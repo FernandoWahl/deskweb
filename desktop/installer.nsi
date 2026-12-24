@@ -57,6 +57,13 @@ VIAddVersionKey "LegalCopyright" "Fernando Wahl"
 !insertmacro TEXT StillOpen "DeskWeb is still open. Quit it from the icon near the clock and try again." "O DeskWeb ainda está aberto. Saia pelo ícone perto do relógio e tente de novo." "DeskWeb sigue abierto. Ciérralo desde el icono junto al reloj e inténtalo de nuevo."
 !insertmacro TEXT DeleteData "Also delete your DeskWeb settings?" "Apagar também os seus ajustes do DeskWeb?" "¿Borrar también tus ajustes de DeskWeb?"
 
+!insertmacro TEXT BackupFile "DeskWeb backup" "Backup do DeskWeb" "Copia de DeskWeb"
+
+; Avisa o Explorador que os tipos de arquivo mudaram.
+!macro REFRESH_ICONS
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
 ; Fecha a cópia desta pasta e espera o Windows soltar o arquivo.
 !macro CLOSE_APP
   ${If} ${FileExists} "$INSTDIR\deskweb.exe"
@@ -125,6 +132,12 @@ Section
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  ; Backup do DeskWeb: abre com dois cliques.
+  WriteRegStr HKCU "Software\Classes\.deskwebbackup" "" "DeskWeb.Backup"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Backup" "" "$(BackupFile)"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Backup\DefaultIcon" "" "$INSTDIR\deskweb.exe,0"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Backup\shell\open\command" "" '"$INSTDIR\deskweb.exe" "%1"'
+  !insertmacro REFRESH_ICONS
   SectionGetSize 0 $0
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 SectionEnd
@@ -147,6 +160,9 @@ Section Uninstall
     DeleteRegValue HKCU "${RUN_KEY}" "DeskWeb"
   ${EndIf}
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  DeleteRegKey HKCU "Software\Classes\.deskwebbackup"
+  DeleteRegKey HKCU "Software\Classes\DeskWeb.Backup"
+  !insertmacro REFRESH_ICONS
 
   ; Sem perguntar (/S), os ajustes ficam.
   ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(DeleteData)" /SD IDNO IDYES`

@@ -88,3 +88,24 @@ pub fn bring_to_front(_: &str) -> bool {
 pub fn short_path(path: &str) -> Option<String> {
     Some(path.to_owned())
 }
+
+pub fn show_in_folder(_: &std::path::Path) -> Result<(), String> {
+    Err("só no Windows".into())
+}
+
+pub mod dialog {
+    use std::path::PathBuf;
+
+    pub struct FileKind<'a> {
+        pub name: &'a str,
+        pub extension: &'a str,
+    }
+
+    pub fn save_file(_: isize, _: FileKind, _: &str) -> Result<Option<PathBuf>, String> {
+        Err("só no Windows".into())
+    }
+
+    pub fn open_file(_: isize, _: FileKind) -> Result<Option<PathBuf>, String> {
+        Err("só no Windows".into())
+    }
+}

@@ -4,6 +4,7 @@ import { t } from '../i18n/messages'
 import ActiveProfile from './ActiveProfile.vue'
 import AboutPane from './AboutPane.vue'
 import AgentsPane from './AgentsPane.vue'
+import BackupPane from './BackupPane.vue'
 import EnergyPane from './EnergyPane.vue'
 import GuidePane from './GuidePane.vue'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE, type Guide } from './guides'
@@ -27,6 +28,7 @@ const READY: Record<string, Component> = {
   agents: AgentsPane,
   params: ParamsPane,
   profiles: ProfilesPane,
+  backup: BackupPane,
   energy: EnergyPane,
   language: LanguagePane,
   about: AboutPane,

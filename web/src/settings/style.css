@@ -42,9 +42,12 @@ main > footer span { flex: 1; color: var(--dim); }
 .badge { flex: none; display: inline-block; padding: 2px 8px; border-radius: 10px; background: var(--hover); color: var(--dim); font-size: 12px; }
 .badge.on { color: var(--good); font-weight: 600; }
 .empty { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 40px 24px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); text-align: center; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { border-color: transparent; background: none; }
+.tabs button[aria-selected='true'] { border-color: var(--line); background: var(--card); font-weight: 600; }
 .empty .icon { font-size: 30px; }
 
-button, select, input[type='text'], input[type='search'], input[type='number'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; }
+button, select, input[type='text'], input[type='search'], input[type='number'], input[type='password'] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; }
 button { flex: none; white-space: nowrap; }
 button:not(:disabled):hover { background: var(--hover); }
 button:disabled { opacity: 0.5; }

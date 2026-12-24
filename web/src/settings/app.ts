@@ -122,6 +122,23 @@ export interface AgentsView {
   cards: InboxCard[]
 }
 
+/** Itens de cada parte guardada; nulo nos ajustes, que não se contam. */
+export type BackupCounts = Record<string, number | null>
+
+export interface BackupView {
+  /** O que há neste computador para guardar. */
+  available: BackupCounts
+  canUndo: boolean
+  /** Nome do arquivo aberto. */
+  file: string
+  phase:
+    | { kind: 'idle' }
+    | { kind: 'done' }
+    | { kind: 'password'; wrong: boolean }
+    | { kind: 'choose'; sections: BackupCounts; createdAt: string; appVersion: string }
+    | { kind: 'failed'; message: string }
+}
+
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 
 const invoke: Invoke = (command, args) =>
@@ -161,4 +178,14 @@ export const newAgentToken = () => invoke<AgentsView>('new_agent_token')
 export const setAgentHooks = (agent: string, on: boolean) => invoke<AgentsView>('set_agent_hooks', { agent, on })
 export const forgetAgents = () => invoke<AgentsView>('forget_agents')
 export const removeCards = (id?: string) => invoke<AgentsView>('remove_cards', { id })
+export const readBackup = () => invoke<BackupView>('read_backup')
+/** Devolve o caminho do arquivo, ou nada se a pessoa cancelar. */
+export const createBackup = (sections: string[], password: string) => invoke<string | null>('create_backup', { sections, password })
+export const showBackup = (path: string) => invoke<void>('show_backup', { path })
+export const chooseBackup = () => invoke<BackupView>('choose_backup')
+export const unlockBackup = (password: string) => invoke<BackupView>('unlock_backup', { password })
+export const restoreBackup = (sections: string[]) => invoke<BackupView>('restore_backup', { sections })
+export const undoRestore = () => invoke<BackupView>('undo_restore')
+export const deleteUndo = () => invoke<BackupView>('delete_undo')
+export const closeBackup = () => invoke<BackupView>('close_backup')
 export const closeWindow = () => invoke<void>('close_window')

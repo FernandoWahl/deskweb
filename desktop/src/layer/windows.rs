@@ -277,6 +277,8 @@ pub fn another_copy_is_running() -> bool {
         // Um evento serve de trava e de recado: abrir o app de novo pede à cópia aberta que mostre os ajustes.
         let Ok(event) = CreateEventW(None, false, false, w!("Local\\DeskWeb.desktop")) else { return false };
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            // Quem está na frente é esta cópia, recém-aberta: deixa a outra trazer a janela dela.
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
             let _ = SetEvent(event);
             return true;
         }

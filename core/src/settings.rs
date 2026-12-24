@@ -1,6 +1,8 @@
 //! Ajustes em disco. `page` tem o mesmo formato de `PageSettings.swift`, para o backup servir nos dois sistemas.
 
+use crate::accounts::Account;
 use crate::agents::AgentSettings;
+use crate::backup::{BackupProfiles, BackupScreen};
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
 use crate::lock_screen::LockScreenSettings;
@@ -241,6 +243,8 @@ pub struct Settings {
     pub updates: UpdateSettings,
     pub lock_screen: LockScreenSettings,
     pub agents: AgentSettings,
+    /// Têm chaves de acesso: nunca vão para uma página.
+    pub accounts: Vec<Account>,
     pub schedule: ProfileSchedule,
     /// O Padrão primeiro. No ativo, a página e as URLs daqui podem estar velhas: leia por `profiles()`.
     stored: Vec<Profile>,
@@ -266,19 +270,70 @@ impl Settings {
             updates: UpdateSettings::from_value(&value["updates"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
             agents: AgentSettings::from_value(&value["agents"]),
+            // Uma conta ilegível não leva as outras.
+            accounts: value["accounts"].as_array().into_iter().flatten().filter_map(|a| Account::deserialize(a).ok()).collect(),
             schedule: ProfileSchedule::from_value(&value["profileSchedule"]),
             stored: value["profiles"].as_array().into_iter().flatten().filter_map(Profile::from_value).collect(),
             active: read(value, "activeProfile").unwrap_or_else(|| Profile::DEFAULT_ID.into()),
         };
         // Quem usava o app antes dos perfis fica com tudo no Padrão.
-        if !settings.stored.iter().any(Profile::is_default) {
-            settings.stored.insert(0, Profile::blank(Profile::DEFAULT_ID, "Padrão"));
-        }
+        settings.keep_default();
         if settings.profile(&settings.active).is_none() {
             settings.active = Profile::DEFAULT_ID.into();
             settings.load_active();
         }
         settings
+    }
+
+    fn keep_default(&mut self) {
+        if !self.stored.iter().any(Profile::is_default) {
+            self.stored.insert(0, Profile::blank(Profile::DEFAULT_ID, "Padrão"));
+        }
+    }
+
+    /// Perfis, regras e telas conhecidas para o backup, `connected` primeiro.
+    pub fn backup_profiles(&self, connected: &[BackupScreen]) -> BackupProfiles {
+        let known = self.pages.names.iter().filter(|(id, _)| !connected.iter().any(|s| s.id == **id));
+        let others = known.map(|(id, name)| BackupScreen { id: id.clone(), name: name.clone() });
+        BackupProfiles {
+            profiles: self.profiles(),
+            active: self.active.clone(),
+            schedule: self.schedule.clone(),
+            screens: connected.iter().cloned().chain(others).collect(),
+        }
+    }
+
+    /// Troca todos os perfis pelos do backup, já ajustados às telas conectadas.
+    pub fn restore_profiles(&mut self, backup: BackupProfiles, connected: &[String]) {
+        let BackupProfiles { profiles, active, schedule, screens } = backup.adapted(connected);
+        (self.stored, self.schedule, self.active) = (profiles, schedule, active);
+        self.keep_default();
+        if self.profile(&self.active).is_none() {
+            self.active = Profile::DEFAULT_ID.into();
+        }
+        for screen in screens {
+            self.pages.names.entry(screen.id).or_insert(screen.name);
+        }
+        self.load_active();
+    }
+
+    /// O que vale para o app todo, no formato do backup do Mac. Sem o token: ele vale só no computador em que foi gerado.
+    pub fn backup(&self) -> Value {
+        let agents = AgentSettings { token: String::new(), ..self.agents.clone() };
+        json!({
+            "metrics": self.metrics, "formats": self.formats, "energy": self.energy, "agents": agents,
+            "checksUpdates": self.updates.automatic,
+            // O Mac exige; ainda não existem aqui.
+            "followsLocation": false, "updatesWallpapers": true,
+        })
+    }
+
+    pub fn restore(&mut self, backup: &Value) {
+        self.metrics = MetricSettings::from_value(&backup["metrics"]);
+        self.formats = FormatSettings::from_value(&backup["formats"]);
+        self.energy = EnergySettings::from_value(&backup["energy"]);
+        self.agents = AgentSettings { token: std::mem::take(&mut self.agents.token), ..AgentSettings::from_value(&backup["agents"]) };
+        self.updates.automatic = read(backup, "checksUpdates").unwrap_or(true);
     }
 
     pub fn active_profile(&self) -> &str {
@@ -389,6 +444,7 @@ impl Settings {
         value["interactionPinned"] = json!(self.interaction_pinned);
         value["updates"] = json!(self.updates);
         value["agents"] = json!(self.agents);
+        value["accounts"] = json!(self.accounts);
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);

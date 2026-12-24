@@ -42,7 +42,16 @@
             "allow-create-profile",
             "allow-update-profile",
             "allow-delete-profile",
-            "allow-save-schedule"
+            "allow-save-schedule",
+            "allow-read-backup",
+            "allow-create-backup",
+            "allow-show-backup",
+            "allow-choose-backup",
+            "allow-unlock-backup",
+            "allow-restore-backup",
+            "allow-undo-restore",
+            "allow-delete-undo",
+            "allow-close-backup"
           ]
         }
       ]

@@ -301,6 +301,14 @@ fn read_all(stream: &IStream) -> windows::core::Result<Vec<u8>> {
     }
 }
 
+/// Abre a pasta no Explorador com o arquivo selecionado.
+pub fn show_in_folder(path: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    // O Explorador só entende as aspas depois da vírgula, e o `arg` as poria em volta de tudo. Nome de arquivo não tem aspas.
+    let select = format!("/select,\"{}\"", path.display());
+    std::process::Command::new("explorer").raw_arg(select).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Caminho curto ("C:\\Users\\JOAOSI~1"), sem espaços nem acentos. Alguns discos não têm.
 pub fn short_path(path: &str) -> Option<String> {
     let mut buffer = [0u16; 1024];

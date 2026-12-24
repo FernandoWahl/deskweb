@@ -109,6 +109,13 @@ impl Agents {
     }
 
     /// Liga, desliga ou reinicia o servidor conforme os ajustes.
+    /// Os ajustes mudaram por fora (backup restaurado).
+    pub fn reload(&self) -> Result<(), String> {
+        self.change(|_| {})?;
+        self.apply();
+        Ok(())
+    }
+
     fn apply(&self) {
         let settings = self.settings();
         let file = self.config.join(agent_hooks::CONNECTION_FILE);

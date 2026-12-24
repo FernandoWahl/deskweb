@@ -1438,5 +1438,19 @@
   "Início": "Inicio",
   "Sem acesso à Localização, o Windows não informa o nome da rede e as regras de Wi-Fi não valem.": "Sin acceso a la Ubicación, Windows no informa el nombre de la red y las reglas de Wi-Fi no se aplican.",
   "Você está editando o perfil {name}, que está ativo. Os outros perfis não mudam.": "Estás editando el perfil {name}, que está activo. Los otros perfiles no cambian.",
-  "Você está editando o perfil {name}, que não está ativo: as telas só mudam ao ativá-lo.": "Estás editando el perfil {name}, que no está activo: las pantallas solo cambian al activarlo."
+  "Você está editando o perfil {name}, que não está ativo: as telas só mudam ao ativá-lo.": "Estás editando el perfil {name}, que no está activo: las pantallas solo cambian al activarlo.",
+  "A restauração falhou no meio. Use Desfazer restauração para voltar ao que era: {erro}": "La restauración falló a la mitad. Usa Deshacer restauración para volver a como estaba: {erro}",
+  "A restauração falhou, e o DeskWeb voltou ao que era: {erro}": "La restauración falló y DeskWeb volvió a como estaba: {erro}",
+  "Criado em {day}, no DeskWeb {appVersion}": "Creado el {day}, en DeskWeb {appVersion}",
+  "Guarde a senha em um lugar seguro: ela é pedida na restauração e não pode ser recuperada.": "Guarda la contraseña en un lugar seguro: se pide al restaurar y no se puede recuperar.",
+  "Mostrar no Explorador": "Mostrar en el Explorador",
+  "Não foi possível apagar a cópia: {erro}": "No se pudo borrar la copia: {erro}",
+  "Não foi possível criar o backup: {erro}": "No se pudo crear la copia: {erro}",
+  "Não foi possível desfazer: {erro}": "No se pudo deshacer: {erro}",
+  "Não foi possível guardar o estado atual, então nada foi restaurado: {erro}": "No se pudo guardar el estado actual, así que no se restauró nada: {erro}",
+  "O arquivo não é um backup do DeskWeb ou está danificado. Nada mudou neste computador.": "El archivo no es una copia de DeskWeb o está dañado. No cambió nada en este equipo.",
+  "O que estiver marcado substitui o que há neste computador. Antes, o DeskWeb guarda uma cópia do estado atual, para você poder desfazer.": "Lo que esté marcado reemplaza lo que hay en este equipo. Antes, DeskWeb guarda una copia del estado actual para que puedas deshacer.",
+  "O que você escolheu foi restaurado.": "Lo que elegiste se ha restaurado.",
+  "Ou abra um arquivo .deskwebbackup com dois cliques no Explorador.": "O abre un archivo .deskwebbackup con doble clic en el Explorador.",
+  "Use pelo menos {n} caracteres.": "Usa al menos {n} caracteres."
 }

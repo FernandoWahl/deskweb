@@ -146,7 +146,7 @@ impl Stage {
             let mut reason = None;
             loop {
                 if layer::open_requested() {
-                    crate::settings_window::open(&stage.app);
+                    crate::open_requested(&stage.app);
                 }
                 let locked = layer::session_is_locked();
                 if locked != asleep {

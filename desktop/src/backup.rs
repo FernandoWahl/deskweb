@@ -1,0 +1,272 @@
+//! Ajustes › Backup (BackupController.swift): criar o arquivo, restaurar de um e desfazer.
+
+use crate::agents::Agents;
+use crate::engine::Engine;
+use crate::log::Log;
+use crate::native::dialog::{self, FileKind};
+use crate::settings_window;
+use crate::texts::t;
+use deskweb_core::backup::{Backup, BackupError, EXTENSION, Section, is_encrypted};
+use serde_json::{Map, Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use std::{fs, io};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+
+/// A cópia de antes da restauração guarda as contas sem senha, então tem prazo.
+const UNDO_LIFETIME: Duration = Duration::from_secs(7 * 24 * 3600);
+const PURGE_EVERY: Duration = Duration::from_secs(6 * 3600);
+
+/// Passos da restauração.
+enum Phase {
+    Idle,
+    Password { wrong: bool },
+    Choose(Box<Backup>),
+    Done,
+    Failed(String),
+}
+
+struct Restore {
+    phase: Phase,
+    file: String,
+    data: Vec<u8>,
+}
+
+pub struct Backups {
+    app: AppHandle,
+    engine: Arc<Engine>,
+    log: Arc<Log>,
+    undo: PathBuf,
+    restore: Mutex<Restore>,
+}
+
+impl Backups {
+    pub fn new(app: AppHandle, engine: Arc<Engine>, log: Arc<Log>, config: &Path) -> Arc<Self> {
+        let restore = Mutex::new(Restore { phase: Phase::Idle, file: String::new(), data: Vec::new() });
+        let backups = Arc::new(Self { app, engine, log, undo: config.join(format!("antes-da-restauracao.{EXTENSION}")), restore });
+        let purging = Arc::clone(&backups);
+        std::thread::spawn(move || {
+            loop {
+                if let Err(error) = purging.purge_undo() {
+                    purging.log.write(&format!("cópia do Desfazer não apagada: {error}"));
+                }
+                std::thread::sleep(PURGE_EVERY);
+            }
+        });
+        backups
+    }
+
+    fn purge_undo(&self) -> io::Result<()> {
+        let modified = match fs::metadata(&self.undo) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            data => data?.modified()?,
+        };
+        // Relógio atrasado: ainda não venceu.
+        if modified.elapsed().unwrap_or_default() >= UNDO_LIFETIME { fs::remove_file(&self.undo) } else { Ok(()) }
+    }
+
+    /// `text`, no idioma da pessoa, com o motivo no fim.
+    fn failure(&self, text: &str, error: impl ToString) -> String {
+        t(&self.engine.language(), text).replace("{erro}", &error.to_string())
+    }
+
+    fn view(&self) -> Value {
+        let restore = self.restore.lock().unwrap();
+        let phase = match &restore.phase {
+            Phase::Idle => json!({ "kind": "idle" }),
+            Phase::Password { wrong } => json!({ "kind": "password", "wrong": wrong }),
+            Phase::Choose(backup) => {
+                json!({ "kind": "choose", "sections": counts(backup), "createdAt": backup.created_at, "appVersion": backup.app_version })
+            }
+            Phase::Done => json!({ "kind": "done" }),
+            Phase::Failed(message) => json!({ "kind": "failed", "message": message }),
+        };
+        let available = self.engine.backup().map(|backup| counts(&backup));
+        json!({ "available": available.unwrap_or_default(), "canUndo": self.undo.exists(), "file": restore.file, "phase": phase })
+    }
+
+    fn fail(&self, message: String) {
+        self.restore.lock().unwrap().phase = Phase::Failed(message);
+    }
+
+    /// Lê um arquivo escolhido, arrastado ou aberto pelo Explorador.
+    pub fn open(&self, path: &Path) {
+        let read = fs::read(path);
+        let mut restore = self.restore.lock().unwrap();
+        restore.file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        restore.data = Vec::new();
+        restore.phase = match read {
+            Ok(data) if is_encrypted(&data) => {
+                restore.data = data;
+                Phase::Password { wrong: false }
+            }
+            Ok(data) => self.decode(&data, ""),
+            Err(error) => Phase::Failed(error.to_string()),
+        };
+    }
+
+    fn decode(&self, data: &[u8], password: &str) -> Phase {
+        let language = self.engine.language();
+        match Backup::decode(data, password) {
+            Ok(backup) => Phase::Choose(backup.into()),
+            Err(BackupError::PasswordRequired) => Phase::Password { wrong: false },
+            Err(BackupError::WrongPassword) => Phase::Password { wrong: true },
+            Err(BackupError::Newer) => {
+                Phase::Failed(t(&language, "Este backup foi feito por uma versão mais nova do DeskWeb. Atualize o app e tente de novo.").into())
+            }
+            Err(_) => Phase::Failed(t(&language, "O arquivo não é um backup do DeskWeb ou está danificado. Nada mudou neste computador.").into()),
+        }
+    }
+
+    /// Mostra a tela do backup com o arquivo já aberto.
+    pub fn open_and_show(&self, path: &Path) {
+        self.open(path);
+        settings_window::open_at(&self.app, "backup");
+        settings_window::refresh(&self.app);
+    }
+
+    fn apply(&self, backup: Backup) -> Result<(), String> {
+        self.engine.restore(backup)?;
+        self.app.state::<Arc<Agents>>().reload()
+    }
+
+    /// Guarda o estado atual e só então troca. Se algo falhar no meio, volta ao que era.
+    fn restore(&self, sections: &[Section]) {
+        let mut restore = self.restore.lock().unwrap();
+        let Phase::Choose(backup) = std::mem::replace(&mut restore.phase, Phase::Idle) else { return };
+        let wanted = backup.keeping(sections);
+        restore.data = Vec::new();
+        let keep = || -> Result<Backup, String> {
+            let before = self.engine.backup()?;
+            let data = before.encode_plain().map_err(|_| "backup".to_owned())?;
+            fs::write(&self.undo, data).map_err(|e| e.to_string())?;
+            Ok(before)
+        };
+        restore.phase = match keep() {
+            Err(error) => {
+                Phase::Failed(self.failure("Não foi possível guardar o estado atual, então nada foi restaurado: {erro}", error))
+            }
+            Ok(before) => match self.apply(wanted) {
+                Ok(()) => Phase::Done,
+                Err(error) => {
+                    self.log.write(&format!("restauração falhou: {error}"));
+                    Phase::Failed(match self.apply(before) {
+                        Ok(()) => self.failure("A restauração falhou, e o DeskWeb voltou ao que era: {erro}", error),
+                        Err(error) => self.failure("A restauração falhou no meio. Use Desfazer restauração para voltar ao que era: {erro}", error),
+                    })
+                }
+            },
+        };
+    }
+
+    fn undo(&self) -> Result<(), String> {
+        let data = fs::read(&self.undo).map_err(|e| e.to_string())?;
+        self.apply(Backup::decode(&data, "").map_err(|e| format!("{e:?}"))?)?;
+        fs::remove_file(&self.undo).map_err(|e| e.to_string())?;
+        self.restore.lock().unwrap().phase = Phase::Idle;
+        Ok(())
+    }
+}
+
+/// Quantos itens há em cada parte guardada; nulo nos ajustes, que não se contam.
+fn counts(backup: &Backup) -> Value {
+    let entry = |section| Some((serde_json::to_value(section).ok()?.as_str()?.to_owned(), json!(backup.count(section)?)));
+    Value::Object(Section::ALL.into_iter().filter_map(entry).collect::<Map<_, _>>())
+}
+
+fn owner(window: &WebviewWindow) -> isize {
+    #[cfg(windows)]
+    return window.hwnd().map_or(0, |handle| handle.0 as isize);
+    #[cfg(not(windows))]
+    return { let _ = window; 0 };
+}
+
+const KIND: FileKind = FileKind { name: "DeskWeb", extension: EXTENSION };
+
+#[tauri::command(async)]
+pub fn read_backup(backups: State<'_, Arc<Backups>>) -> Value {
+    backups.view()
+}
+
+/// Pergunta onde salvar e grava. Devolve o caminho, ou nada se a pessoa cancelar.
+#[tauri::command(async)]
+pub fn create_backup(
+    window: WebviewWindow,
+    backups: State<'_, Arc<Backups>>,
+    sections: Vec<Section>,
+    password: &str,
+) -> Result<Option<PathBuf>, String> {
+    let day = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
+    let Some(path) = dialog::save_file(owner(&window), KIND, &format!("DeskWeb {day}.{EXTENSION}"))? else { return Ok(None) };
+    let save = || -> Result<(), String> {
+        let backup = backups.engine.backup()?.keeping(&sections);
+        let data = backup.encode(password).map_err(|e| format!("{e:?}"))?;
+        // Reabre antes de gravar: um backup que não volta é pior que nenhum.
+        if Backup::decode(&data, password).ok().as_ref() != Some(&backup) {
+            return Err("a conferência do arquivo falhou".into());
+        }
+        fs::write(&path, data).map_err(|e| e.to_string())
+    };
+    save().map_err(|error| backups.failure("Não foi possível criar o backup: {erro}", error))?;
+    Ok(Some(path))
+}
+
+/// Mostra no Explorador um backup que acabou de ser criado.
+#[tauri::command(async)]
+pub fn show_backup(path: PathBuf) -> Result<(), String> {
+    if path.extension().is_none_or(|e| e != EXTENSION) || !path.is_file() {
+        return Err("não é um backup".into());
+    }
+    crate::native::show_in_folder(&path)
+}
+
+#[tauri::command(async)]
+pub fn choose_backup(window: WebviewWindow, backups: State<'_, Arc<Backups>>) -> Result<Value, String> {
+    if let Some(path) = dialog::open_file(owner(&window), KIND)? {
+        backups.open(&path);
+    }
+    Ok(backups.view())
+}
+
+#[tauri::command(async)]
+pub fn unlock_backup(backups: State<'_, Arc<Backups>>, password: &str) -> Value {
+    let data = backups.restore.lock().unwrap().data.clone();
+    let phase = backups.decode(&data, password);
+    let mut restore = backups.restore.lock().unwrap();
+    // Se a pessoa abriu outro arquivo enquanto isso, esta resposta não vale mais.
+    if restore.data == data {
+        restore.phase = phase;
+    }
+    drop(restore);
+    backups.view()
+}
+
+#[tauri::command(async)]
+pub fn restore_backup(backups: State<'_, Arc<Backups>>, sections: Vec<Section>) -> Value {
+    backups.restore(&sections);
+    backups.view()
+}
+
+#[tauri::command(async)]
+pub fn undo_restore(backups: State<'_, Arc<Backups>>) -> Value {
+    if let Err(error) = backups.undo() {
+        backups.fail(backups.failure("Não foi possível desfazer: {erro}", error));
+    }
+    backups.view()
+}
+
+#[tauri::command(async)]
+pub fn delete_undo(backups: State<'_, Arc<Backups>>) -> Value {
+    if let Err(error) = fs::remove_file(&backups.undo) {
+        backups.fail(backups.failure("Não foi possível apagar a cópia: {erro}", error));
+    }
+    backups.view()
+}
+
+/// Volta ao começo da restauração, sem nada aberto.
+#[tauri::command(async)]
+pub fn close_backup(backups: State<'_, Arc<Backups>>) -> Value {
+    *backups.restore.lock().unwrap() = Restore { phase: Phase::Idle, file: String::new(), data: Vec::new() };
+    backups.view()
+}

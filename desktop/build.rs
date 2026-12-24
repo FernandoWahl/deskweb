@@ -38,6 +38,15 @@ fn main() {
         "update_profile",
         "delete_profile",
         "save_schedule",
+        "read_backup",
+        "create_backup",
+        "show_backup",
+        "choose_backup",
+        "unlock_backup",
+        "restore_backup",
+        "undo_restore",
+        "delete_undo",
+        "close_backup",
     ]);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);
     tauri_build::try_build(attributes.windows_attributes(windows))

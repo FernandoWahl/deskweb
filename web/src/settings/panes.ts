@@ -43,7 +43,7 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
 
 export const FOOTER: Pane[] = [
   pane('profiles', 'Perfis', 0xe716, { ready: true }),
-  pane('backup', 'Backup', 0xe7b8),
+  pane('backup', 'Backup', 0xe7b8, { ready: true }),
   pane('energy', 'Energia', 0xe945, { ready: true, editable: true }),
   pane('language', 'Idioma e formatos', 0xe774, { ready: true, editable: true }),
   pane('about', 'Geral e Sobre', 0xe946, { ready: true }),
