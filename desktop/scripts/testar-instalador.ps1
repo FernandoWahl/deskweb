@@ -41,6 +41,13 @@ try {
     Install # por cima, com o app aberto
     Open-App
 
+    # Como o "Atualizar agora": fecha o app, instala e abre de novo. Sem -Wait, que esperaria também o app reaberto.
+    $before = @(Get-Process deskweb).Id
+    (Start-Process $Setup '/S /REABRIR' -PassThru).WaitForExit()
+    Start-Sleep 10
+    $after = @(Get-Process deskweb -ErrorAction SilentlyContinue).Id
+    Confirm-That 'app reaberto pela atualização' ($after -and -not ($after | Where-Object { $before -contains $_ }))
+
     Start-Process "$app\uninstall.exe" '/S' -Wait
     # O desinstalador continua numa cópia temporária depois que o primeiro processo termina.
     for ($i = 0; $i -lt 20 -and (Test-Path $entry); $i++) { Start-Sleep 1 }
