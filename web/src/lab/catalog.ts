@@ -84,6 +84,11 @@ export function listEntries(
   return entries
 }
 
+const SAMPLE_MEDIA = ['ceu-lago', 'ceu-mar', 'ceu-cidade'].map((id) => ({
+  value: `https://raw.githubusercontent.com/FernandoWahl/deskweb/main/wallpapers/previews/${id}.png`,
+  label: id,
+}))
+
 function wallpaperOptions(manifest: WallpaperManifest): LabOption[] {
   return Object.entries(manifest.options).map(([key, def]): LabOption => {
     const base = { key, label: def.label, group: def.group ?? 'Opções', when: def.when }
@@ -97,6 +102,9 @@ function wallpaperOptions(manifest: WallpaperManifest): LabOption[] {
         return { ...base, type: def.type, default: def.default, choices: def.choices }
       case 'city':
         return { ...base, type: 'city', default: def.default ?? null }
+      // O Lab não lê arquivos do computador: as prévias da Galeria fazem o papel das fotos.
+      case 'media':
+        return { ...base, type: 'multiselect', default: def.default, choices: SAMPLE_MEDIA }
       default:
         return { ...base, type: def.type, default: def.default }
     }

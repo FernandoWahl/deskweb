@@ -4,6 +4,7 @@ import type { WallpaperOptionDef } from '../compiler/wallpaper-manifest'
 import { t } from '../i18n/messages'
 import CityField from './CityField.vue'
 import { toggled } from './form'
+import MediaField from './MediaField.vue'
 
 const props = defineProps<{ def: WallpaperOptionDef; value: unknown }>()
 const emit = defineEmits<{ change: [value: unknown] }>()
@@ -24,6 +25,7 @@ function commitNumber(event: Event) {
 <template>
   <div class="field">
     <CityField v-if="def.type === 'city'" :label="t(def.label)" :city="(value as { city?: string })?.city ?? ''" @choose="emit('change', $event)" />
+    <MediaField v-else-if="def.type === 'media'" :label="def.label" :paths="chosen" @change="emit('change', $event)" />
     <fieldset v-else-if="def.type === 'multiselect'">
       <legend>{{ t(def.label) }}</legend>
       <label v-for="choice in def.choices" :key="choice.value" class="choice">

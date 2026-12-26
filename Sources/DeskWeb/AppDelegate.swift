@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenuController?
     private var hotKeys: [GlobalHotKey] = []
     /// Backup aberto pelo Finder antes de o app terminar de iniciar.
-    private var pendingBackup: URL?
+    private var pendingFile: URL?
     private var isReady = false
     private var undoTimer: Timer?
 
@@ -56,21 +56,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.show(pane: arg.split(separator: "=").last.flatMap { SettingsPane(rawValue: String($0)) })
         }
         isReady = true
-        if let pendingBackup { openBackup(pendingBackup) }
+        if let pendingFile { openFile(pendingFile) }
     }
 
-    /// Dois cliques em um `.deskwebbackup` no Finder.
+    /// Dois cliques em um `.deskwebbackup` ou `.deskwebtheme` no Finder.
     func application(_ application: NSApplication, open urls: [URL]) {
-        guard let url = urls.first(where: { $0.pathExtension.lowercased() == BackupFile.fileExtension }) else { return }
-        openBackup(url)
+        let known = [BackupFile.fileExtension, Theme.fileExtension]
+        guard let url = urls.first(where: { known.contains($0.pathExtension.lowercased()) }) else { return }
+        openFile(url)
     }
 
-    private func openBackup(_ url: URL) {
+    private func openFile(_ url: URL) {
         guard isReady else {
-            pendingBackup = url
+            pendingFile = url
             return
         }
-        pendingBackup = nil
+        pendingFile = nil
+        if url.pathExtension.lowercased() == Theme.fileExtension {
+            settings.show(pane: .themes)
+            settings.model.themes.open(url)
+            return
+        }
         settings.show(pane: .backup)
         settings.model.backup.open(url)
     }

@@ -8,6 +8,7 @@ RequestExecutionLevel user
 !include MUI2.nsh
 !include LogicLib.nsh
 !include WinVer.nsh
+!include FileFunc.nsh
 !include x64.nsh
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DeskWeb"
@@ -58,6 +59,7 @@ VIAddVersionKey "LegalCopyright" "Fernando Wahl"
 !insertmacro TEXT DeleteData "Also delete your DeskWeb settings?" "Apagar também os seus ajustes do DeskWeb?" "¿Borrar también tus ajustes de DeskWeb?"
 
 !insertmacro TEXT BackupFile "DeskWeb backup" "Backup do DeskWeb" "Copia de DeskWeb"
+!insertmacro TEXT ThemeFile "DeskWeb theme" "Tema do DeskWeb" "Tema de DeskWeb"
 
 ; Avisa o Explorador que os tipos de arquivo mudaram.
 !macro REFRESH_ICONS
@@ -112,6 +114,25 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+; O app se atualiza com `/S /REABRIR`: volta a abrir no fim, também se a instalação não deu certo.
+!macro REOPEN
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/REABRIR" $1
+  ${IfNot} ${Errors}
+  ${AndIf} ${FileExists} "$INSTDIR\deskweb.exe"
+    Exec '"$INSTDIR\deskweb.exe"'
+  ${EndIf}
+!macroend
+
+Function .onInstSuccess
+  !insertmacro REOPEN
+FunctionEnd
+
+Function .onInstFailed
+  !insertmacro REOPEN
+FunctionEnd
+
 Section
   !insertmacro CLOSE_APP
   SetOutPath "$INSTDIR"
@@ -137,6 +158,11 @@ Section
   WriteRegStr HKCU "Software\Classes\DeskWeb.Backup" "" "$(BackupFile)"
   WriteRegStr HKCU "Software\Classes\DeskWeb.Backup\DefaultIcon" "" "$INSTDIR\deskweb.exe,0"
   WriteRegStr HKCU "Software\Classes\DeskWeb.Backup\shell\open\command" "" '"$INSTDIR\deskweb.exe" "%1"'
+  ; Tema do DeskWeb: abre com dois cliques.
+  WriteRegStr HKCU "Software\Classes\.deskwebtheme" "" "DeskWeb.Theme"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Theme" "" "$(ThemeFile)"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Theme\DefaultIcon" "" "$INSTDIR\deskweb.exe,0"
+  WriteRegStr HKCU "Software\Classes\DeskWeb.Theme\shell\open\command" "" '"$INSTDIR\deskweb.exe" "%1"'
   !insertmacro REFRESH_ICONS
   SectionGetSize 0 $0
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
@@ -162,6 +188,8 @@ Section Uninstall
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "Software\Classes\.deskwebbackup"
   DeleteRegKey HKCU "Software\Classes\DeskWeb.Backup"
+  DeleteRegKey HKCU "Software\Classes\.deskwebtheme"
+  DeleteRegKey HKCU "Software\Classes\DeskWeb.Theme"
   !insertmacro REFRESH_ICONS
 
   ; Sem perguntar (/S), os ajustes ficam.

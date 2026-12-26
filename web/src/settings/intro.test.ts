@@ -29,6 +29,7 @@ describe('apresentação', () => {
         { id: 'aurora', entry: { id: 'aurora', name: 'Aurora', status: {} } },
         { id: 'meu', file: 'meu.wallpaper.vue', error: 'quebrado' },
       ] }),
+      read_themes: () => ({ builtIn: [{ key: 'foco', name: 'Foco', contents: [], blocks: [], unknown: [], preview: null }], received: [] }),
       install_wallpaper: () => undefined,
       close_window: () => undefined,
       ...answers,
@@ -81,8 +82,8 @@ describe('apresentação', () => {
       },
     })
     await click('Pular apresentação')
-    expect([...root.querySelectorAll('.scenes button')].map((b) => b.textContent!.trim().slice(-6))).toEqual([expect.stringContaining('Mar'), 'Aurora'])
-    root.querySelectorAll<HTMLButtonElement>('.scenes button')[1]!.click()
+    expect([...root.querySelectorAll('.scenes button')].map((b) => b.textContent!.trim().slice(-6))).toEqual(['a Foco', expect.stringContaining('Mar'), 'Aurora'])
+    root.querySelectorAll<HTMLButtonElement>('.scenes button')[2]!.click()
     await next()
     await vi.waitFor(() => expect(root.textContent).toContain('Não foi possível instalar Aurora: sem internet'))
     expect(settings().page.wallpaperId).toBe('mar')
@@ -90,6 +91,19 @@ describe('apresentação', () => {
     await next()
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('close_window', undefined))
     expect(settings().page.wallpaperId).toBe('aurora')
+  })
+
+  it('começa por um tema pronto, e avisa o que não deu para baixar', async () => {
+    const { root, next, click, invoke } = await open({ use_theme: () => ({ missing: ['pomodoro'], previous: null }) })
+    await click('Pular apresentação')
+    root.querySelector<HTMLButtonElement>('.scenes button')!.click()
+    await next()
+    await vi.waitFor(() => expect(root.textContent).toContain('nem na Galeria: pomodoro.'))
+    expect(invoke).toHaveBeenCalledWith('use_theme', { key: 'foco', accepted: [] })
+    expect(invoke).not.toHaveBeenCalledWith('close_window', undefined)
+    await next()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('close_window', undefined))
+    expect(invoke.mock.calls.filter(([command]) => command === 'use_theme')).toHaveLength(1)
   })
 
   it('restaura um backup com senha e fica com a cena dele', async () => {

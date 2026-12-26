@@ -1,0 +1,15 @@
+{
+  "format": "deskweb-theme",
+  "version": 1,
+  "name": "Foco",
+  "author": "DeskWeb",
+  "symbol": "book",
+  "color": "teal",
+  "wallpaper": { "id": "ceu-lago", "options": { "sunPath": false, "holidays": false, "info": false } },
+  "layout": {
+    "widgets": [
+      { "id": "pomodoro", "widget": "user:pomodoro", "x": 0, "y": 3, "w": 2, "h": 2 },
+      { "id": "nota", "widget": "user:nota", "x": 2, "y": 3, "w": 3, "h": 2 }
+    ]
+  }
+}

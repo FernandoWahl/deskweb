@@ -137,6 +137,12 @@ fn save_installs(library: &Library, installs: &[Install]) -> io::Result<()> {
     library.set_installs(&list)
 }
 
+/// Veio da Galeria e está como foi instalado? Então quem receber um tema baixa de lá.
+pub fn is_original(library: &Library, file: &str) -> bool {
+    let Ok(data) = fs::read(library.folder.join(file)) else { return false };
+    installs(library).is_ok_and(|all| all.iter().any(|i| i.file == file && i.sha256 == sha256(&data)))
+}
+
 fn sha256(data: &[u8]) -> String {
     Sha256::digest(data).iter().map(|byte| format!("{byte:02x}")).collect()
 }

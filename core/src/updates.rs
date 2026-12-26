@@ -3,10 +3,16 @@
 
 use crate::http::{FetchError, Http, Request};
 use crate::time::Seconds;
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
+use ed25519_dalek::{Signature, VerifyingKey};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 
 pub const REPOSITORY: &str = "FernandoWahl/deskweb";
+/// Confere a assinatura das atualizações (scripts/sign-update.swift). A mesma do Info.plist.
+pub const UPDATE_KEY: &str = "tk0CmW4ANA0S6gKEP+RRqxQ861Fm9Lr7RzaFhBgUrao=";
 /// Uma vez por dia basta: o GitHub limita a 60 consultas por hora sem login.
 const INTERVAL: Seconds = 24 * 60 * 60;
 
@@ -106,6 +112,15 @@ impl Release {
     }
 }
 
+/// Foi assinado por quem publica o DeskWeb? O nome entra na conta: um instalador antigo não passa por versão nova.
+pub fn is_genuine(file: &str, data: &[u8], signature: &str, key: &str) -> bool {
+    let bytes = |text: &str| BASE64_STANDARD.decode(text.trim()).ok();
+    let key = bytes(key).and_then(|k| VerifyingKey::from_bytes(&k.try_into().ok()?).ok());
+    let signature = bytes(signature).and_then(|s| Signature::from_slice(&s).ok());
+    let hash: String = Sha256::digest(data).iter().map(|byte| format!("{byte:02x}")).collect();
+    key.zip(signature).is_some_and(|(key, signature)| key.verify_strict(format!("{file}\n{hash}\n").as_bytes(), &signature).is_ok())
+}
+
 /// O release que atualiza `current`; nada quando ela já é a mais recente.
 pub fn newer_release(http: &dyn Http, current: &str) -> Result<Option<Release>, FetchError> {
     let release = release(http, "latest")?;
@@ -184,6 +199,23 @@ mod tests {
         assert!(!was_updated(None, "0.33.0"));
         assert!(!was_updated(Some("0.33.0"), "0.33.0"));
         assert!(was_updated(Some("0.32.2"), "0.33.0"));
+    }
+
+    #[test]
+    fn so_o_arquivo_assinado_com_o_nome_assinado_passa() {
+        let example: serde_json::Value = serde_json::from_str(include_str!("../../contract/fixtures/update-signature.json")).unwrap();
+        let field = |name: &str| example[name].as_str().unwrap().to_owned();
+        let (file, data, signature, key) = (field("file"), field("data").into_bytes(), field("signature"), field("key"));
+        assert!(is_genuine(&file, &data, &format!("{signature}\n"), &key));
+        assert!(!is_genuine("DeskWeb-10.0.0-setup.exe", &data, &signature, &key), "versão antiga renomeada");
+        assert!(!is_genuine(&file, b"outro", &signature, &key));
+        assert!(!is_genuine(&file, &data, "Not Found", &key));
+        assert!(!is_genuine(&file, &data, &signature, UPDATE_KEY));
+    }
+
+    #[test]
+    fn mac_e_windows_conferem_a_mesma_chave() {
+        assert!(include_str!("../../Resources/Info.plist").contains(&format!("<key>DeskWebUpdateKey</key><string>{UPDATE_KEY}</string>")));
     }
 
     #[test]

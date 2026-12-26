@@ -18,7 +18,7 @@ O formato do arquivo é o mesmo nos dois sistemas.
 
 Sempre que você cria ou edita um `.wallpaper.vue` nessa pasta, o DeskWeb recompila automaticamente e atualiza a tela ao vivo (sem precisar reiniciar o app).
 
-> Veja também os modelos prontos em [`web/wallpaper-templates/`](../web/wallpaper-templates/) e os 12 papéis de parede oficiais em [`wallpapers/`](../wallpapers/).
+> Veja também os modelos prontos em [`web/wallpaper-templates/`](../web/wallpaper-templates/) e os 13 papéis de parede oficiais em [`wallpapers/`](../wallpapers/).
 
 ---
 
@@ -89,7 +89,7 @@ const cpu = computed(() => Math.round(props.system?.cpu?.usage ?? 0))
 | `category` | Sim | `string` | `sky` (Céu ao vivo), `clock` (Relógios), `system` (Painéis) ou `ambient` (Ambiente). |
 | `version` | Sim | `string` | Versão simples (`"1.0"`, `"1.1"`, ...), usada para detectar atualizações na Galeria. |
 | `icon` | Não | `string` | Nome de um SF Symbol (ex.: `"sun.horizon"`, `"tram.fill"`). Padrão: `"photo"`. |
-| `capabilities` | Não | `string[]` | Recursos utilizados: `"location"`, `"weather"`, `"system"`, `"agents"`, `"network"`. O app usa isso para ligar monitores apenas quando necessário (ex.: Open-Meteo só busca clima quando `"weather"` está em `capabilities` e ligado nas opções). |
+| `capabilities` | Não | `string[]` | Recursos utilizados: `"location"`, `"weather"`, `"system"`, `"agents"`, `"network"`, `"media"`. O app usa isso para ligar monitores apenas quando necessário (ex.: Open-Meteo só busca clima quando `"weather"` está em `capabilities` e ligado nas opções). |
 | `interactive` | Não | `boolean` | `true` se o papel de parede responde a cliques no modo interação. Padrão: `false`. |
 | `network` | Não | `boolean` | `true` se o papel de parede faz requisições de rede próprias. Padrão: `false`. |
 | `author` | Não | `string` | Nome do autor. |
@@ -130,6 +130,7 @@ Cada chave em `options` vira um controle nativo em **Ajustes › Papéis de pare
 | `range` | `default`, `min`, `max`, `step`, `unit` | `number` (renderizado como slider) |
 | `select` | `default`, `choices: [{ value, label }]` | `string` |
 | `multiselect` | `default` (`string[]`), `choices: [{ value, label }]` | `string[]` |
+| `media` | `default: []` | `string[]`: fotos, vídeos e pastas escolhidos pela pessoa. Exige `"capabilities": ["media"]`. A página recebe a lista já aberta, com um endereço por arquivo, e nunca o caminho no disco |
 | `city` | `default: { city, lat, lon }` | `{ city: string, lat: number, lon: number }` |
 | `color` | `default` (`"#rrggbb"`) | `string` (`"#rrggbb"`) |
 

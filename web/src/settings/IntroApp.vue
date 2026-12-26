@@ -3,13 +3,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../i18n/messages'
 import {
-  chooseBackup, closeBackup, closeWindow, installWallpaper, openPlace, readBackup, readSettings, readStatus, readWallpapers, restoreBackup, saveSettings,
-  startWithSystem, unlockBackup, type BackupView, type Overview, type Settings, type Status,
+  chooseBackup, closeBackup, closeWindow, installWallpaper, openPlace, readBackup, readSettings, readStatus, readThemes, readWallpapers, restoreBackup, saveSettings,
+  startWithSystem, unlockBackup, useTheme, type BackupView, type Overview, type Settings, type Status, type ThemeCard,
 } from './app'
 import { filled } from './backup'
 import IntroRestore from './IntroRestore.vue'
 import IntroSky from './IntroSky.vue'
 import ScenePreview from './ScenePreview.vue'
+import ThemePreview from './ThemePreview.vue'
 import { nameOf, previewOf, type Scene } from './scenes'
 import { followLanguage } from './window'
 
@@ -31,7 +32,10 @@ const overview = ref<Overview>()
 const status = ref<Status>()
 const backup = ref<BackupView>()
 const scenes = ref<Scene[]>([])
+/** Id de uma cena ou, com `THEME`, a chave de um tema pronto. */
 const scene = ref<string>()
+const THEME = 'tema:'
+const themes = ref<ThemeCard[]>([])
 const password = ref('')
 const wanted = ref<string[]>([])
 const busy = ref(false)
@@ -100,9 +104,20 @@ function unlock() {
   return showBackup(unlockBackup(typed))
 }
 
-/** Último passo: baixa a cena escolhida, se preciso, usa e fecha. Depois de restaurar, vale a que veio no backup. */
+/** Último passo: baixa a cena ou o tema escolhido, se preciso, usa e fecha. Depois de restaurar, vale a que veio no backup. */
 async function finish() {
   const chosen = choices.value.find((s) => idOf(s) === scene.value)
+  const theme = themes.value.find((card) => THEME + card.key === scene.value)
+  if (phase.value !== 'done' && theme) {
+    const { missing } = await useTheme(theme.key, [])
+    if (missing.length) {
+      // Já está em uso: o próximo clique só fecha.
+      overview.value = await readSettings()
+      scene.value = overview.value.wallpaperId
+      message.value = t('Ficou de fora, por não estar neste computador nem na Galeria: %@.').replace('%@', missing.join(', '))
+      return
+    }
+  }
   if (phase.value !== 'done' && chosen && scene.value !== overview.value!.wallpaperId) {
     if (!chosen.use) {
       try {
@@ -151,8 +166,9 @@ watch(name, (now) => {
 onBeforeUnmount(() => clearInterval(timer))
 onMounted(async () => {
   await followLanguage()
-  const [settings, , view] = await Promise.all([readSettings(), showBackup(readBackup()), readWallpapers(), readStatus().then((s) => (status.value = s))])
+  const [settings, , view, ready] = await Promise.all([readSettings(), showBackup(readBackup()), readWallpapers(), readThemes(), readStatus().then((s) => (status.value = s))])
   scenes.value = view.items
+  themes.value = ready.builtIn
   scene.value = settings.wallpaperId
   overview.value = settings
 })
@@ -222,8 +238,12 @@ onMounted(async () => {
               <button type="button" class="allow" :disabled="busy" @click="run(() => showBackup(chooseBackup()))">{{ t('Restaurar…') }}</button>
             </li>
           </ul>
-          <header class="choose"><strong>{{ t('Ou comece por uma cena') }}</strong><small>{{ t('Dá para trocar a qualquer hora') }}</small></header>
+          <header class="choose"><strong>{{ t('Ou comece por um tema ou uma cena') }}</strong><small>{{ t('Dá para trocar a qualquer hora') }}</small></header>
           <div class="scenes">
+            <button v-for="card in themes" :key="card.key ?? ''" type="button" :aria-pressed="scene === THEME + card.key" @click="scene = THEME + card.key" @keydown.enter.prevent="next">
+              <ThemePreview :theme="card" />
+              <strong>{{ t('Tema %@').replace('%@', card.name) }}</strong>
+            </button>
             <button v-for="s in choices" :key="s.id" type="button" :title="nameOf(s)" :aria-pressed="idOf(s) === scene" @click="scene = idOf(s)" @keydown.enter.prevent="next">
               <ScenePreview :url="previewOf(s)" />
               <strong>{{ nameOf(s) }}</strong>

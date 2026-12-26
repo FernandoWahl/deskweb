@@ -5,7 +5,9 @@ use crate::engine::{Engine, Reload, parse_url};
 use crate::gallery;
 use crate::log::Log;
 use crate::native;
+use crate::photos;
 use crate::texts::t;
+use crate::themes;
 use deskweb_core::backup::EXTENSION;
 use deskweb_core::cities::City;
 use deskweb_core::format::{FormatSettings, ResolvedFormat};
@@ -62,16 +64,28 @@ fn follow_drops(app: &AppHandle, window: &WebviewWindow) {
     let (app, target) = (app.clone(), window.clone());
     window.on_window_event(move |event| {
         let WindowEvent::DragDrop(event) = event else { return };
-        let accepts = |path: &&PathBuf| gallery::is_widget_file(path) || path.extension().is_some_and(|e| e == EXTENSION);
+        let accepts = |path: &&PathBuf| gallery::is_widget_file(path) || themes::is_theme(path) || path.extension().is_some_and(|e| e == EXTENSION);
         let hovering = matches!(event, DragDropEvent::Enter { paths, .. } if paths.iter().any(|p| accepts(&p)));
         if !matches!(event, DragDropEvent::Over { .. }) {
             let _ = target.eval(format!("document.body.classList.toggle('dropping', {hovering})"));
+            let media = matches!(event, DragDropEvent::Enter { paths, .. } if paths.iter().any(|p| photos::is_accepted(p)));
+            let _ = target.eval(format!("document.body.classList.toggle('dropping-media', {media})"));
+        }
+        if let DragDropEvent::Drop { paths, .. } = event {
+            // Quem recebe é o campo de fotos e vídeos, se estiver na tela.
+            let paths: Vec<_> = paths.iter().filter(|p| photos::is_accepted(p)).map(|p| p.to_string_lossy()).collect();
+            let _ = target.eval(format!("window.dispatchEvent(new CustomEvent('deskweb:media', {{ detail: {} }}))", json!(paths)));
         }
         if let DragDropEvent::Drop { paths, .. } = event
             && let Some(path) = paths.iter().find(accepts).cloned()
         {
             if gallery::is_widget_file(&path) {
                 return gallery::offer_import(&app, path);
+            }
+            if themes::is_theme(&path) {
+                let app = app.clone();
+                std::thread::spawn(move || themes::open_and_show(&app, &path));
+                return;
             }
             // Lê o arquivo fora da thread das janelas.
             let backups = Arc::clone(&app.state::<Arc<Backups>>());

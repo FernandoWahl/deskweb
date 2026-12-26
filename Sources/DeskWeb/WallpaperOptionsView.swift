@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 /// Renderiza dinamicamente os controles nativos das `options` declaradas no bloco `<wallpaper>`
-/// (toggle, select, range, number, text, multiselect, city, color), respeitando `group` e `when`.
+/// (toggle, select, range, number, text, multiselect, city, color, media), respeitando `group` e `when`.
 struct WallpaperOptionsView: View {
     let manifest: WallpaperManifest
     @Binding var values: [String: WallpaperOptionValue]
@@ -122,6 +122,11 @@ struct WallpaperOptionsView: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 100)
                 }
+            case .media:
+                MediaField(label: spec.label, paths: Binding(
+                    get: { resolved[spec.key]?.list ?? [] },
+                    set: { values[spec.key] = .list($0) }
+                ))
             }
             if let help = spec.help {
                 Text(help).font(.caption).foregroundStyle(.secondary)

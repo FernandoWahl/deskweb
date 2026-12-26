@@ -132,7 +132,7 @@ struct AboutPane: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Procurar atualizações automaticamente")
-                    Text("Uma vez por dia, nos releases do GitHub. Só avisa: você baixa pela página do release.")
+                    Text("Uma vez por dia, nos releases do GitHub. Avisa, e só instala quando você pede.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -153,6 +153,9 @@ struct AboutPane: View {
                 case .available(let release):
                     Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                     Text("Versão \(release.version?.description ?? release.tagName) disponível.")
+                    if !UpdateChecker.isFromHomebrew {
+                        Button("Atualizar agora") { updates.install() }.buttonStyle(.borderedProminent).disabled(updates.isInstalling)
+                    }
                     Button("Abrir página do release") { updates.openRelease() }
                 case .failed(let message):
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -160,9 +163,19 @@ struct AboutPane: View {
                 }
                 Spacer()
                 Button("Procurar agora") { updates.check() }
-                    .disabled(updates.state == .checking)
+                    .disabled(updates.state == .checking || updates.isInstalling)
             }
             .font(.callout)
+            Group {
+                if updates.isInstalling {
+                    Text("Baixando e conferindo. O DeskWeb reabre sozinho.")
+                } else if let error = updates.installError {
+                    Text("Não foi possível atualizar: \(error)")
+                } else if updates.available != nil, UpdateChecker.isFromHomebrew {
+                    Text("Instalado pelo Homebrew. Para atualizar: brew upgrade --cask deskweb").textSelection(.enabled)
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
     }
 

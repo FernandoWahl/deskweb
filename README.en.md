@@ -48,7 +48,7 @@ A full day on each wallpaper, from before dawn to the next night:
 
 ## Widgets
 
-The gallery has 47 ready-made widgets (Settings › Widget Gallery), 44 of them also on Windows, installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+The gallery has 48 ready-made widgets (Settings › Widget Gallery), 45 of them also on Windows, installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
 
 ![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 
@@ -58,12 +58,14 @@ These work on both systems and are described with the Mac names and shortcuts; s
 
 - **One URL per display**, remembered when the display is reconnected.
 - **Widgets** on a grid over the page: the ones from the gallery (clock, CPU, weather, GitLab and more) and any you write in a `.widget.vue` file (with a guide in Settings and in [docs/WIDGETS.md](docs/WIDGETS.md), in Portuguese).
+- **Photos and videos as background**: drag files or a folder to the desktop in interaction mode, or choose them in Settings › Wallpapers › Photos and videos. They change over time, with the widgets on top; videos always play without sound. Files stay where they are: anything moved away is skipped.
+- **Themes** (Settings › Themes): Dev, Minimalist and Focus set wallpaper, widgets and positions in one click, in a new profile. **Share my desktop** saves yours to a `.deskwebtheme`, without accounts, keys, city, URLs or texts, which opens on Mac and Windows.
 - **Mac data for the page**: screen, desktop, settings, weather and system metrics, through JavaScript (`window.deskweb`) or the URL. See the [API](docs/API.md).
 - **Interaction mode** (`⌃⌥⌘I`): the page comes to the front and takes mouse and keyboard; the same shortcut sends it back. It can also stay **always on** (Settings › General and About), with Finder icons removed from the desktop. Right-click opens the **desktop menu**: add a widget in the clicked square, a widget's options, size, duplicate and remove, wallpaper, profile, pause, reload and copy the desktop image; on a link, open it in the browser and copy it.
 - **Apps, folders and files on the desktop**: drag them from Finder or the Dock onto the desktop in interaction mode, or use Add app… and Add folder… on right-click. A click opens them; a folder's menu lists its contents and opens it in Terminal. Widgets have links too: PRs, MRs, pipelines, kanban cards and meetings (Join button) open in the browser, and Mac widgets open the matching app or setting.
 - **Backup and restore** (Settings › Backup, or at the end of the welcome tour): choose what to save (profiles, wallpapers, widgets, settings and accounts) in a `.deskwebbackup` file. With accounts, a password is required and the file is encrypted. The last restore can be undone.
 - **Language and formats**: English, Portuguese and Spanish; date, 12/24 h time and °C/°F. Changes apply right away, Settings included.
-- **Widget gallery**: 47 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
+- **Widget gallery**: 48 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
 - **Accounts**: add the address and key for GitHub, GitLab and Kanbanize once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal). They also switch on their own by Wi-Fi network and time of day, and each profile chooses what to do during calendar meetings (less motion, another profile or pause).
@@ -113,7 +115,7 @@ To remove it, use **Settings › Apps** in Windows: your previous wallpaper come
 
 ### Updates
 
-The app checks this repository's releases once a day. When there's a new version, the icon's menu shows **Update available**. On a Mac, download the new DMG and replace the app in Applications. On Windows, download the new installer and run it over the old version: it closes the app, updates it and keeps your settings. The automatic check can be turned off in **Settings › General and About**.
+The app checks this repository's releases once a day. When there's a new version, the icon's menu shows **Update available**. Click it, then **Update now**: the app downloads the version, verifies its signature, installs it and reopens, keeping your settings. If you installed with Homebrew, update with `brew upgrade --cask deskweb`. From 0.33.0 and earlier the update is still manual: download the new file from the release page and install it over the old one. The automatic check can be turned off in **Settings › General and About**.
 
 ## Shortcuts
 

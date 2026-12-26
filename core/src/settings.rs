@@ -469,6 +469,12 @@ impl Settings {
         id
     }
 
+    /// Acrescenta um perfil já montado (temas).
+    pub fn add_profile(&mut self, profile: Profile) {
+        self.store_active();
+        self.stored.push(profile);
+    }
+
     /// O Padrão fica; apagar o ativo volta para ele. Regras e reuniões que apontavam para o perfil somem.
     pub fn delete_profile(&mut self, id: &str) {
         if id == Profile::DEFAULT_ID {

@@ -101,6 +101,7 @@ final class OnboardingModel: ObservableObject {
 
     @Published var step = Step.welcome
     @Published private(set) var states: [Permission: PermissionState] = [:]
+    /// Id de uma cena ou, com `themePrefix`, de um tema pronto.
     @Published var selectedWallpaper: String?
     @Published private(set) var installing = false
     @Published private(set) var message: String?
@@ -108,6 +109,8 @@ final class OnboardingModel: ObservableObject {
     let manager: WallpaperManager
     /// Restauração de backup no último passo.
     let backup: BackupController
+    let themes: ThemesController
+    static let themePrefix = "tema:"
     let permissions: [Permission]
     private let finish: () -> Void
     private var timer: Timer?
@@ -117,6 +120,7 @@ final class OnboardingModel: ObservableObject {
         self.manager = manager
         self.finish = finish
         backup = BackupController(manager: manager)
+        themes = ThemesController(store: manager.store, manager: manager)
         permissions = Permission.allCases.filter { $0 != .mail || MailAutomation.isInstalled }
         selectedWallpaper = manager.activeWallpaperID
         refresh()
@@ -211,11 +215,15 @@ final class OnboardingModel: ObservableObject {
         }
     }
 
-    /// Último passo: instala a cena escolhida (se preciso), usa e fecha.
+    /// Último passo: instala a cena ou o tema escolhido (se preciso), usa e fecha.
     /// Depois de restaurar um backup, a cena é a que veio nele.
     func complete() {
         guard backup.phase != .done, let id = selectedWallpaper, id != manager.activeWallpaperID else {
             finish()
+            return
+        }
+        if let theme = themes.builtIn.first(where: { Self.themePrefix + $0.id == id }) {
+            use(theme)
             return
         }
         if manager.wallpaperLibrary.wallpaper(id: id) != nil {
@@ -239,6 +247,23 @@ final class OnboardingModel: ObservableObject {
             case .failure(let error):
                 self.message = String(localized: "Não foi possível baixar \(entry.name): \(GalleryService.describe(error))", bundle: .ui)
             }
+        }
+    }
+
+    private func use(_ theme: ThemesController.Choice) {
+        installing = true
+        message = nil
+        themes.use(theme, accepted: []) { [weak self] missing in
+            guard let self else { return }
+            self.installing = false
+            guard !missing.isEmpty else { return self.finish() }
+            // Já está em uso: o próximo clique só fecha.
+            self.selectedWallpaper = self.manager.activeWallpaperID
+            self.message = self.themes.notice?.text
+        }
+        if let error = themes.error {
+            installing = false
+            message = error
         }
     }
 }
@@ -487,7 +512,7 @@ struct OnboardingView: View {
             OnboardingBackupOffer(backup: backup)
                 .padding(.top, 16)
             HStack(alignment: .firstTextBaseline) {
-                Text("Ou comece por uma cena").font(.system(size: 13, weight: .semibold))
+                Text("Ou comece por um tema ou uma cena").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Text("Dá para trocar a qualquer hora").font(.system(size: 12)).foregroundStyle(OnboardingPalette.tertiary)
             }
@@ -622,20 +647,27 @@ private struct SceneGrid: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(gallery.entries, id: \.id) { entry in tile(entry) }
+                    ForEach(model.themes.builtIn) { choice in
+                        tile(OnboardingModel.themePrefix + choice.id, name: String(localized: "Tema \(choice.theme.name)", bundle: .ui)) {
+                            ThemePreview(theme: choice.theme, url: model.themes.previewURL(choice.theme))
+                        }
+                    }
+                    ForEach(gallery.entries, id: \.id) { entry in
+                        tile(entry.id, name: entry.name) { WallpaperPreviewImage(url: gallery.previewURL(entry), icon: entry.icon) }
+                    }
                 }
             }
             .frame(maxHeight: 300)
         }
     }
 
-    private func tile(_ entry: WallpaperGalleryEntry) -> some View {
-        let selected = model.selectedWallpaper == entry.id
-        return Button { model.selectedWallpaper = entry.id } label: {
+    private func tile(_ id: String, name: String, @ViewBuilder preview: () -> some View) -> some View {
+        let selected = model.selectedWallpaper == id
+        return Button { model.selectedWallpaper = id } label: {
             VStack(alignment: .leading, spacing: 6) {
-                WallpaperPreviewImage(url: gallery.previewURL(entry), icon: entry.icon)
+                preview()
                     .clipShape(RoundedRectangle(cornerRadius: 6))
-                Text(verbatim: entry.name)
+                Text(verbatim: name)
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.tail)

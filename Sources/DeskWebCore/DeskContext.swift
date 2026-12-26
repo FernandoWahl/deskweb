@@ -24,7 +24,7 @@ public struct WallpaperPageDefinition: Codable, Equatable {
         self.name = wallpaper.title
         self.code = wallpaper.compiled?.code
         self.css = wallpaper.compiled?.css
-        self.options = wallpaper.compiled?.manifest.resolve(chosen) ?? (chosen ?? [:])
+        self.options = wallpaper.compiled?.manifest.resolveForPage(chosen) ?? (chosen ?? [:])
         self.error = wallpaper.error?.localizedDescription
     }
 

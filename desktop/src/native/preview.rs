@@ -127,6 +127,10 @@ pub mod dialog {
         Err("só no Windows".into())
     }
 
+    pub fn open_files(_: isize, _: FileKind) -> Result<Vec<PathBuf>, String> {
+        Err("só no Windows".into())
+    }
+
     pub fn open_program(_: isize, _: &str) -> Result<Option<PathBuf>, String> {
         Err("só no Windows".into())
     }

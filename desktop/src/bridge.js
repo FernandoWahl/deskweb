@@ -43,6 +43,10 @@
         document.head.appendChild(style);
       } else if (style) style.remove();
       document.querySelectorAll('svg').forEach(function (svg) { on ? svg.pauseAnimations() : svg.unpauseAnimations(); });
+      document.querySelectorAll('video').forEach(function (video) {
+        if (on) { video.deskwebPlaying = !video.paused; video.pause(); }
+        else if (video.deskwebPlaying) video.play().catch(function () {}); // recusado se a página já trocou o vídeo
+      });
       if (!on) waiting.splice(0).forEach(function (frame) { request(frame.callback); });
     }
   });

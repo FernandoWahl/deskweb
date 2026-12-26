@@ -8,7 +8,7 @@ public enum WallpaperCategory: String, CaseIterable, Codable {
 }
 
 public enum WallpaperCapability: String, CaseIterable, Codable {
-    case location, weather, system, agents, network
+    case location, weather, system, agents, network, media
 }
 
 public struct WallpaperCityValue: Codable, Equatable, Hashable {
@@ -63,7 +63,7 @@ public enum WallpaperOptionValue: Codable, Equatable, Hashable {
 }
 
 public enum WallpaperOptionType: String, Codable {
-    case toggle, text, number, range, select, multiselect, city, color
+    case toggle, text, number, range, select, multiselect, city, color, media
 }
 
 public struct WallpaperOptionSpec: Equatable, Identifiable {
@@ -118,6 +118,8 @@ public struct WallpaperOptionSpec: Equatable, Identifiable {
         guard let value else { return self.default }
         switch (type, value) {
         case (.toggle, .bool), (.text, .string), (.color, .string), (.city, .city):
+            return value
+        case (.media, .list):
             return value
         case (.number, .number(let n)), (.range, .number(let n)):
             return .number(Swift.min(max ?? n, Swift.max(min ?? n, n)))
@@ -230,6 +232,15 @@ extension WallpaperManifest: Decodable {
         var result: [String: WallpaperOptionValue] = [:]
         for spec in options {
             result[spec.key] = chosen?[spec.key] ?? spec.default
+        }
+        return result
+    }
+
+    /// Como `resolve`, com os endereços das fotos e dos vídeos no lugar dos caminhos.
+    public func resolveForPage(_ chosen: [String: WallpaperOptionValue]?) -> [String: WallpaperOptionValue] {
+        var result = resolve(chosen)
+        for spec in options where spec.type == .media {
+            result[spec.key] = .list(MediaFiles.expand(result[spec.key]?.list ?? []).map(MediaFiles.url))
         }
         return result
     }

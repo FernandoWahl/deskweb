@@ -6,7 +6,7 @@ import { ManifestError } from './manifest'
 export const WALLPAPER_CATEGORIES = ['sky', 'clock', 'system', 'ambient'] as const
 export type WallpaperCategory = (typeof WALLPAPER_CATEGORIES)[number]
 
-export const WALLPAPER_CAPABILITIES = ['location', 'weather', 'system', 'agents', 'network'] as const
+export const WALLPAPER_CAPABILITIES = ['location', 'weather', 'system', 'agents', 'network', 'media'] as const
 export type WallpaperCapability = (typeof WALLPAPER_CAPABILITIES)[number]
 
 export interface WallpaperOptionChoice {
@@ -31,6 +31,8 @@ export type WallpaperOptionDef =
   | (WallpaperOptionBase & { type: 'multiselect'; default: string[]; choices: WallpaperOptionChoice[] })
   | (WallpaperOptionBase & { type: 'city'; default?: { city: string; lat: number; lon: number } })
   | (WallpaperOptionBase & { type: 'color'; default: string })
+  /** Fotos, vídeos e pastas do computador. Nos Ajustes, caminhos; a página recebe endereços que ela pode abrir. */
+  | (WallpaperOptionBase & { type: 'media'; default: string[] })
 
 export interface WallpaperManifest {
   name: string
@@ -154,6 +156,9 @@ function parseOption(key: string, raw: unknown): { def: WallpaperOptionDef; fall
       const def = typeof raw.default === 'string' && choices.some((c) => c.value === raw.default) ? raw.default : choices[0]!.value
       return { def: { ...base, type: 'select', default: def, choices }, fallback: def }
     }
+    // Sem padrão: um caminho do computador de quem fez não serve para mais ninguém.
+    case 'media':
+      return { def: { ...base, type: 'media', default: [] }, fallback: [] }
     case 'multiselect': {
       const choices = parseChoices(raw.choices, key)
       const valid = new Set(choices.map((c) => c.value))

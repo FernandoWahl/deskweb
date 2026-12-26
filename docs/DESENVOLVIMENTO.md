@@ -50,8 +50,10 @@ A cobertura conta o núcleo (`DeskWebCore`) e as páginas; as telas do app (`Sou
 
 ### Lançar uma versão
 1. Suba a versão do Mac e do Windows para o mesmo número: `CFBundleShortVersionString` em `Resources/Info.plist` (o número do build sai da data) e `version` em `Cargo.toml`; depois, `cargo check` para atualizar o `Cargo.lock`.
-2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64), `dist/DeskWeb-<versão>.dmg` e `dist/DeskWeb-<versão>-setup.exe` (Windows), cada um com o `.sha256`.
+2. `./scripts/release.sh`: testes, traduções, build universal (`--universal`, arm64 + x86_64), `dist/DeskWeb-<versão>.dmg` e `dist/DeskWeb-<versão>-setup.exe` (Windows), cada um com o `.sha256` e a assinatura `.sig`.
 3. `./scripts/release.sh --publish`: cria o release `v<versão>` no GitHub (`gh`) com o DMG e o instalador do Windows anexados. O repositório vem de `DeskWebRepository` no `Info.plist`.
+
+Assinatura das atualizações: o app só instala com um clique o que foi assinado com a chave Ed25519 do Keychain (serviço `deskweb-updates`, conta `ed25519`). `./scripts/sign-update.swift` assina, e o `release.sh` já o chama. A chave pública fica em `DeskWebUpdateKey` (`Resources/Info.plist`) e em `UPDATE_KEY` (`core/src/updates.rs`); um teste confere que são iguais. **Guarde uma cópia da chave privada**: sem ela, quem já tem o app precisa baixar à mão uma versão com a chave nova. Num Mac novo, traga a cópia para o Keychain em vez de rodar `sign-update.swift key`, que criaria outra.
 
 Assinatura: o build assina com o certificado autoassinado "DeskWeb Self-Signed" do Keychain (outro nome em `DESKWEB_SIGN_IDENTITY`; `-` força ad-hoc). Com o mesmo certificado, o macOS mantém as permissões (Localização, Calendários, Lembretes) entre versões; sem ele, o build sai ad-hoc e cada versão pede tudo de novo. O certificado vale até 2036. Guarde o backup (`.p12`): perder ou trocar o certificado faz todo mundo conceder as permissões mais uma vez.
 

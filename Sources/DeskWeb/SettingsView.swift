@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case wallpapers, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, backup, energy, language, about
+    case wallpapers, themes, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, backup, energy, language, about
 
     var id: String { rawValue }
 
@@ -10,6 +10,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return String(localized: "Telas e URLs", bundle: .ui)
         case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
+        case .themes: return String(localized: "Temas", bundle: .ui)
         case .lockScreen: return String(localized: "Tela de bloqueio", bundle: .ui)
         case .wallpaperGuide: return String(localized: "Guia de papéis de parede", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
@@ -31,6 +32,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .screens: return "display.2"
         case .wallpapers: return "photo.on.rectangle.angled"
+        case .themes: return "paintpalette"
         case .lockScreen: return "lock.display"
         case .wallpaperGuide: return "book.closed"
         case .widgets: return "square.grid.2x2"
@@ -66,7 +68,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.wallpapers, .lockScreen, .widgets, .gallery]
+            case .page: return [.wallpapers, .themes, .lockScreen, .widgets, .gallery]
             case .data: return [.metrics]
             case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
@@ -133,6 +135,7 @@ struct SettingsView: View {
                         switch current {
                         case .screens: ScreensPane(model: model)
                         case .wallpapers: WallpapersPane(model: model, gallery: model.wallpaperGallery)
+                        case .themes: ThemesPane(themes: model.themes)
                         case .lockScreen: LockScreenPane(model: model, lockScreen: model.lockScreen)
                         case .wallpaperGuide: WallpaperGuidePane(model: model)
                         case .widgets: WidgetsPane(model: model)

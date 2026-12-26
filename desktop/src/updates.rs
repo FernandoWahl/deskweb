@@ -1,13 +1,15 @@
-//! Avisa quando há versão nova no GitHub e mostra as notas da versão. Não baixa nada: abre a página do release.
+//! Avisa quando há versão nova no GitHub, mostra as notas e, quando a pessoa pede, baixa, confere a assinatura e instala.
 
 use crate::engine::Engine;
 use crate::log::Log;
 use crate::texts::t;
 use crate::{interaction, settings_window, tray};
-use deskweb_core::http::FetchError;
+use deskweb_core::http::{Client, FetchError, Request, Stream, check_status};
 use deskweb_core::time::now;
-use deskweb_core::updates::{self, REPOSITORY, Release};
+use deskweb_core::updates::{self, REPOSITORY, Release, UPDATE_KEY};
 use serde_json::{Value, json};
+use std::io::Read;
+use std::process::Command;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, State, Url};
@@ -86,6 +88,30 @@ impl Updates {
         }
     }
 
+    /// Baixa o instalador, confere a assinatura e o abre em silêncio. Ele troca os arquivos e reabre o app.
+    fn install(&self) -> Result<(), String> {
+        let release = match &*self.check.lock().unwrap() {
+            Check::Available(release) => release.clone(),
+            _ => return Ok(()),
+        };
+        let language = self.engine.language();
+        let version = release.version().ok_or("versão ilegível")?;
+        let file = format!("DeskWeb-{version}-setup.exe");
+        let address = format!("https://github.com/{REPOSITORY}/releases/download/{}/{file}", release.tag_name);
+        let get = |url: &str| download(url).map_err(|error| message(&language, error).to_owned());
+        let signature = get(&format!("{address}.sig"))?;
+        let data = get(&address)?;
+        if !updates::is_genuine(&file, &data, &String::from_utf8_lossy(&signature), UPDATE_KEY) {
+            return Err(t(&language, "A assinatura não confere, e nada foi instalado. Baixe pela página do release.").into());
+        }
+        let path = std::env::temp_dir().join(file);
+        std::fs::write(&path, data).map_err(|e| e.to_string())?;
+        self.log.write(&format!("atualizando para {version}"));
+        Command::new(path).args(["/S", "/REABRIR"]).spawn().map_err(|e| e.to_string())?;
+        self.app.exit(0);
+        Ok(())
+    }
+
     pub fn open_page(&self) {
         let url = match &*self.check.lock().unwrap() {
             Check::Available(release) => release.html_url.clone(),
@@ -140,6 +166,15 @@ impl Updates {
     }
 }
 
+/// Sem limite de tempo total: o instalador pode demorar numa rede lenta.
+fn download(url: &str) -> Result<Vec<u8>, FetchError> {
+    let (status, body) = Client::for_streams().open(&Request::get(url))?;
+    check_status(status)?;
+    let mut data = Vec::new();
+    body.take(200 << 20).read_to_end(&mut data).map_err(|_| FetchError::Offline)?;
+    Ok(data)
+}
+
 /// O endereço vem da resposta do GitHub: só abre se for mesmo do repositório.
 fn open(address: &str) {
     if let Ok(url) = Url::parse(address)
@@ -172,6 +207,11 @@ pub fn check_updates(updates: State<'_, Arc<Updates>>) -> Value {
 pub fn set_automatic_updates(updates: State<'_, Arc<Updates>>, on: bool) -> Result<bool, String> {
     updates.engine.change(|s| s.updates.automatic = on)?;
     Ok(on)
+}
+
+#[tauri::command(async)]
+pub fn install_update(updates: State<'_, Arc<Updates>>) -> Result<(), String> {
+    updates.install()
 }
 
 #[tauri::command]

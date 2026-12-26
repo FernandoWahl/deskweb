@@ -213,6 +213,7 @@ public final class WidgetCompiler {
 
 /// Um widget de arquivo da pasta de widgets do DeskWeb (seu ou instalado da galeria).
 public struct LibraryWidget: Identifiable, Equatable {
+    public static let prefix = "user:"
     public enum Kind: Equatable { case user }
 
     /// "user:<arquivo>" (sem `.widget.vue`)
@@ -290,7 +291,7 @@ public final class WidgetLibrary {
         }
         var list: [LibraryWidget] = []
         for url in files(in: folder) {
-            list.append(LibraryWidget(id: "user:\(Self.baseName(of: url))", kind: .user, file: url, result: compile(url)))
+            list.append(LibraryWidget(id: "\(LibraryWidget.prefix)\(Self.baseName(of: url))", kind: .user, file: url, result: compile(url)))
         }
         let alive = Set(list.map(\.file) + templates.map(\.file))
         cache = cache.filter { alive.contains($0.key) }

@@ -39,6 +39,9 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
         get { webView.contextMenu }
         set { webView.contextMenu = newValue; frozen.contextMenu = newValue }
     }
+    private let media = MediaServer()
+    /// Fotos e vídeos (arquivos e pastas) que a página padrão pode ler.
+    var mediaSources: () -> Set<String> = { [] }
     private(set) var isCovered = false
     private(set) var isPaused = false
     private var pendingPause: DispatchWorkItem?
@@ -50,6 +53,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
 
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = [] // vídeo com autoplay
+        config.setURLSchemeHandler(media, forURLScheme: MediaFiles.scheme)
         webView = DesktopWebView(frame: screen.frame, configuration: config)
         if #available(macOS 13.3, *) { webView.isInspectable = true }
 
@@ -64,6 +68,10 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
         window.hasShadow = false
 
         super.init()
+        media.sources = { [weak self] in
+            guard let self, self.currentURL == nil else { return [] } // um site nunca lê arquivos do Mac
+            return self.mediaSources()
+        }
         config.userContentController.add(MessageProxy(owner: self), name: "deskweb")
         config.userContentController.addScriptMessageHandler(AccountProxy(owner: self), contentWorld: .page, name: "deskwebAccount")
         webView.navigationDelegate = self

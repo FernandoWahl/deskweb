@@ -18,12 +18,14 @@ mod messages;
 mod native;
 mod navigation;
 mod opening;
+mod photos;
 mod profiles;
 mod scenes;
 mod settings_window;
 mod shortcuts;
 mod stage;
 mod texts;
+mod themes;
 mod tray;
 mod updates;
 mod widgets;
@@ -37,6 +39,7 @@ use lock_screen::LockScreen;
 use log::Log;
 use shortcuts::Shortcut;
 use stage::Stage;
+use std::path::Path;
 use std::sync::Arc;
 use tauri::{App, AppHandle, Manager, RunEvent};
 use updates::Updates;
@@ -47,6 +50,9 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol(deskweb_core::media_files::SCHEME, |context, request, responder| {
+            photos::serve(context.app_handle(), context.webview_label(), request, responder);
+        })
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             settings_window::read_settings,
@@ -60,9 +66,20 @@ fn main() {
             settings_window::start_with_system,
             settings_window::find_city,
             settings_window::open_place,
+            photos::read_media,
+            photos::choose_media,
+            themes::read_themes,
+            themes::choose_theme,
+            themes::close_theme,
+            themes::keep_theme,
+            themes::delete_theme,
+            themes::use_theme,
+            themes::preview_share,
+            themes::share_theme,
             updates::read_updates,
             updates::check_updates,
             updates::set_automatic_updates,
+            updates::install_update,
             updates::open_release,
             updates::read_news,
             settings_window::close_window,
@@ -145,10 +162,14 @@ fn main() {
         });
 }
 
-/// Alguém abriu o app de novo: um arquivo de backup, ou só os ajustes.
+fn open_file(app: &AppHandle, path: &Path) {
+    if themes::is_theme(path) { themes::open_and_show(app, path) } else { app.state::<Arc<Backups>>().open_and_show(path) }
+}
+
+/// Alguém abriu o app de novo: um arquivo de backup ou um tema, ou só os ajustes.
 fn open_requested(app: &AppHandle) {
     match opening::take() {
-        Some(path) => app.state::<Arc<Backups>>().open_and_show(&path),
+        Some(path) => open_file(app, &path),
         None => settings_window::open(app),
     }
 }
@@ -191,9 +212,10 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     media::watch(Arc::clone(&engine), Arc::clone(&log));
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));
+    app.manage(themes::Themes::new(&app.path().app_config_dir()?));
     app.manage(Backups::new(app.handle().clone(), Arc::clone(&engine), Arc::clone(&log), &app.path().app_config_dir()?));
     match opening::take() {
-        Some(path) => app.state::<Arc<Backups>>().open_and_show(&path),
+        Some(path) => open_file(app.handle(), &path),
         None if engine.first_run || engine.with_settings(|s| s.intro_pending) => {
             // Se não gravar, `change` já anota no registro.
             let _ = engine.change(|s| s.intro_pending = true);

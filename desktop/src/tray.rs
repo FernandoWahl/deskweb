@@ -160,7 +160,7 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "ligar" => save(&engine, |s| s.enabled = !s.enabled),
         "interacao" => engine.toggle_interactive(),
         "recarregar" => engine.request_reload(Reload::All),
-        "atualizar" => app.state::<Arc<Updates>>().open_page(),
+        "atualizar" => settings_window::open_at(app, "about"),
         "novidades" => app.state::<Arc<Updates>>().show_news(),
         "apresentacao" => settings_window::open_intro(app),
         "regras" => engine.resume_profiles(),

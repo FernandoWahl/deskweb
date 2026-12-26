@@ -392,6 +392,33 @@
         }
       },
       "changes": "Constelações \"De vez em quando\": à noite, uma constelação acende sozinha por alguns segundos, com o nome, e apaga devagar."
+    },
+    {
+      "id": "fotos-e-videos",
+      "name": "Fotos e vídeos",
+      "description": "Suas fotos e seus vídeos como fundo, trocando de tempos em tempos.",
+      "category": "ambient",
+      "version": "1.0",
+      "file": "fotos-e-videos.wallpaper.vue",
+      "icon": "photo.stack",
+      "network": false,
+      "interactive": false,
+      "capabilities": [
+        "media"
+      ],
+      "author": "DeskWeb",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Photos and videos",
+          "description": "Your photos and videos as the background, changing from time to time."
+        },
+        "es": {
+          "name": "Fotos y videos",
+          "description": "Tus fotos y videos como fondo, cambiando cada cierto tiempo."
+        }
+      },
+      "preview": "previews/fotos-e-videos.png"
     }
   ]
 }

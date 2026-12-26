@@ -1,6 +1,7 @@
 //! Uma janela por monitor, refeita quando os monitores mudam ou quando o Explorer reinicia.
 
 use crate::bridge;
+use crate::desk_menu;
 use crate::engine::{Engine, Reload};
 use crate::interaction;
 use crate::layer::{self, Area, Host};
@@ -8,7 +9,9 @@ use crate::lock_screen::LockScreen;
 use crate::log::Log;
 use crate::messages::{self, Desk};
 use crate::navigation;
+use crate::photos;
 use crate::texts::t;
+use deskweb_core::media_files;
 use deskweb_core::context::Screen as PageScreen;
 use deskweb_core::query;
 use deskweb_core::energy::PauseReason;
@@ -441,8 +444,12 @@ impl Stage {
     /// Arquivos soltos na mesa viram atalhos.
     fn follow_drops(&self, window: &WebviewWindow, screen: &Screen) {
         let (engine, screen) = (Arc::clone(&self.engine), screen.clone());
+        let (app, target) = (self.app.clone(), window.clone());
         window.on_window_event(move |event| {
             let WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) = event else { return };
+            if engine.layout(&screen.id).is_some() && paths.iter().all(|p| media_files::is_media(&p.to_string_lossy())) {
+                return desk_menu::ask_about(&app, &target, &screen.id, paths, (position.x / screen.scale, position.y / screen.scale));
+            }
             if !engine.drop_files(paths, &screen.id, (position.x / screen.scale, position.y / screen.scale)) {
                 crate::native::beep();
             }
@@ -476,7 +483,8 @@ impl Stage {
             Page::Url(_) => WebviewUrl::External(Url::parse("about:blank")?),
             Page::Failed(..) => WebviewUrl::App("error.html".into()),
         };
-        let builder = WebviewWindowBuilder::new(&self.app, format!("tela-{index}-{generation}"), start)
+        let kind = if matches!(page, Page::Default) { photos::PAGE } else { "site-" };
+        let builder = WebviewWindowBuilder::new(&self.app, format!("{kind}{index}-{generation}"), start)
             .title("DeskWeb")
             .inner_size(1200.0, 700.0)
             .decorations(false)

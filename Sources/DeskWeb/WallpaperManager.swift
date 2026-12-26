@@ -27,7 +27,7 @@ extension Notification.Name {
 
 /// Mantém um ScreenWallpaper por tela conectada, em sincronia com o ScreenStore e com o Space ativo.
 final class WallpaperManager {
-    private let store: ScreenStore
+    let store: ScreenStore
     private(set) var wallpapers: [String: ScreenWallpaper] = [:]
     private(set) var connected: [ConnectedScreen] = []
     /// Modo interação ligado pelo atalho ou pelo menu (temporário).
@@ -81,6 +81,9 @@ final class WallpaperManager {
         compilerScript: Bundle.main.url(forResource: "widget-compiler", withExtension: "js")
     )
     private var wallpaperLibraryWatcher: FolderWatcher?
+    /// Fotos e vídeos do papel de parede em uso; as pastas são acompanhadas para o que entrar nelas aparecer sozinho.
+    private var mediaSources = Set<String>()
+    private var mediaWatchers: [FolderWatcher] = []
     /// Galeria de papéis de parede animados (`wallpapers/` no repositório).
     private(set) lazy var wallpaperGallery = WallpaperGalleryService(library: wallpaperLibrary) { [weak self] in self?.reloadWallpaperLibrary() }
     /// Ajustes › Agentes: servidor local, sessões dos agentes, cards e MCP.
@@ -201,6 +204,7 @@ final class WallpaperManager {
     /// Registra as telas conectadas e, se ativado, cria janelas para as novas,
     /// ajusta as existentes e fecha as desconectadas.
     func syncScreens() {
+        followMedia()
         let spaces = Spaces.managedDisplays()
         var seen: [ConnectedScreen] = []
         var seenIDs = Set<String>()
@@ -225,6 +229,7 @@ final class WallpaperManager {
                 wallpaper.onAccountRequest = { [weak self] call, reply in self?.accounts.perform(call, reply: reply) }
                 wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
                 wallpaper.onPausedClick = { [weak self] in self?.energy.resumeNow() }
+                wallpaper.mediaSources = { [weak self] in self?.mediaSources ?? [] }
                 wallpaper.onFileDrop = { [weak self] urls, point in self?.dropFiles(urls, at: point, on: id) ?? false }
                 wallpaper.contextMenu = { [weak self] point in
                     guard let self else { return nil }
@@ -329,6 +334,7 @@ final class WallpaperManager {
 
     /// Recalcula Space e modo interação e avisa as páginas (sem recarregar).
     func refreshContexts() {
+        followMedia()
         let spaces = Spaces.managedDisplays()
         for info in connected {
             wallpapers[info.id]?.updateContext(makeContext(for: info, spaces: spaces))
@@ -704,9 +710,71 @@ final class WallpaperManager {
         return false
     }
 
-    /// Arquivos soltos na mesa: cada um vira um atalho, a partir do quadro onde caíram.
+    /// Arquivos soltos na mesa: cada um vira um atalho, a partir do quadro onde caíram. Só fotos e vídeos: pergunta antes.
     private func dropFiles(_ urls: [URL], at point: CGPoint, on id: String) -> Bool {
-        guard let layout = layout(for: id) else { return false } // tela com URL própria: o site decide
+        guard layout(for: id) != nil else { return false } // tela com URL própria: o site decide
+        guard !urls.isEmpty, urls.allSatisfy({ MediaFiles.isMedia($0.path) }) else {
+            dropShortcuts(urls, at: point, on: id)
+            return true
+        }
+        // Fora do arrasto: o Finder ficaria preso esperando a resposta.
+        DispatchQueue.main.async { [weak self] in
+            let alert = NSAlert()
+            alert.messageText = urls.count == 1
+                ? String(localized: "O que fazer com “\(urls[0].lastPathComponent)”?", bundle: .ui)
+                : String(localized: "O que fazer com estes \(urls.count) arquivos?", bundle: .ui)
+            alert.informativeText = String(localized: "Como fundo, eles ficam onde estão, sem cópia. Os vídeos tocam sem som.", bundle: .ui)
+            alert.addButton(withTitle: String(localized: "Usar como fundo", bundle: .ui))
+            alert.addButton(withTitle: String(localized: "Pôr na mesa como atalhos", bundle: .ui))
+            alert.addButton(withTitle: String(localized: "Cancelar", bundle: .ui))
+            NSApp.activate(ignoringOtherApps: true)
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: self?.useAsBackground(urls.map(\.path))
+            case .alertSecondButtonReturn: self?.dropShortcuts(urls, at: point, on: id)
+            default: break
+            }
+        }
+        return true
+    }
+
+    /// Papel de parede da Galeria que mostra fotos e vídeos, e a opção dele com a lista.
+    private static let photos = (id: "fotos-e-videos", key: "arquivos")
+
+    /// Baixa o papel de parede de fotos se faltar e o põe em uso com `paths` (somados aos que já estavam nele).
+    private func useAsBackground(_ paths: [String]) {
+        guard wallpaperLibrary.wallpaper(id: Self.photos.id)?.compiled != nil else {
+            guard let entry = wallpaperGallery.entry(id: Self.photos.id) else {
+                wallpaperGallery.refresh() // a lista guardada é antiga
+                return backgroundFailed(String(localized: "A Galeria ainda não tem “Fotos e vídeos”. Tente de novo em instantes.", bundle: .ui))
+            }
+            return wallpaperGallery.install(entry) { [weak self] result in
+                switch result {
+                case .success: self?.useAsBackground(paths)
+                case .failure(let error): self?.backgroundFailed(GalleryService.describe(error))
+                }
+            }
+        }
+        var page = store.pageSettings
+        let current = page.wallpaperId == Self.photos.id ? page.wallpaperOptions?[Self.photos.key]?.list ?? [] : []
+        var options = page.wallpaperOptions ?? [:]
+        options[Self.photos.key] = .list(current + paths.filter { !current.contains($0) })
+        page.wallpaperId = Self.photos.id
+        page.wallpaperOptions = options
+        store.setPageSettings(page)
+        applySystemSettings()
+        refreshContexts()
+        NotificationCenter.default.post(name: .deskwebPageChanged, object: nil)
+    }
+
+    private func backgroundFailed(_ reason: String) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Não foi possível usar como fundo", bundle: .ui)
+        alert.informativeText = reason
+        alert.runModal()
+    }
+
+    private func dropShortcuts(_ urls: [URL], at point: CGPoint, on id: String) {
+        guard let layout = layout(for: id) else { return }
         var spot = layout.grid.cell(atX: point.x, y: point.y)
         var added = false
         for url in urls.prefix(20) {
@@ -714,7 +782,6 @@ final class WallpaperManager {
             spot = nil
         }
         if !added { NSSound.beep() }
-        return true
     }
 
     /// Pede um app ou uma pasta no painel do macOS e põe o atalho na mesa.
@@ -768,6 +835,27 @@ final class WallpaperManager {
             NSLog("DeskWeb: widgets antigos trocados pelos arquivos: \(moved.joined(separator: ", "))")
             library.reload()
         }
+    }
+
+    /// Baixa da Galeria o que faltar, um de cada vez. O que não der fica de fora, com o motivo no registro.
+    func installFromGallery(widgets: [String], wallpaper: String?, completion: @escaping () -> Void) {
+        if let wallpaper, wallpaperLibrary.wallpaper(id: wallpaper) == nil, let entry = wallpaperGallery.entry(id: wallpaper),
+           !wallpaperGallery.busy.contains(wallpaper) { // já baixando: `install` não avisaria o fim
+            return wallpaperGallery.install(entry) { [weak self] result in
+                if case .failure(let error) = result { NSLog("DeskWeb: %@ não foi baixado: %@", wallpaper, GalleryService.describe(error)) }
+                self?.installFromGallery(widgets: widgets, wallpaper: nil, completion: completion)
+            }
+        }
+        var rest = widgets
+        while let id = rest.popLast() {
+            guard library.widget(id: id) == nil, let entry = gallery.entry(id: String(id.dropFirst(LibraryWidget.prefix.count))),
+                  !gallery.busy.contains(entry.id) else { continue }
+            return gallery.install(entry) { [weak self] result in
+                if case .failure(let error) = result { NSLog("DeskWeb: %@ não foi baixado: %@", id, GalleryService.describe(error)) }
+                self?.installFromGallery(widgets: rest, wallpaper: nil, completion: completion)
+            }
+        }
+        completion()
     }
 
     private func startWallpaperLibrary() {
@@ -932,6 +1020,17 @@ final class WallpaperManager {
         guard store.followsLocation, let place = location.place else { return page }
         let manifest = page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
         return CurrentLocation.apply(place, to: page, cityKeys: manifest?.cityKeys ?? [])
+    }
+
+    private func followMedia() {
+        let page = store.pageSettings
+        let manifest = page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
+        let sources = Set(manifest?.mediaSources(in: page.wallpaperOptions) ?? [])
+        guard sources != mediaSources else { return }
+        mediaSources = sources
+        mediaWatchers = sources.filter(MediaFiles.isFolder).compactMap { folder in
+            FolderWatcher(url: URL(fileURLWithPath: folder), latency: 2) { [weak self] in self?.refreshContexts() }
+        }
     }
 
     /// Toda página padrão (host de papéis de parede da Galeria) tem a camada de widgets.

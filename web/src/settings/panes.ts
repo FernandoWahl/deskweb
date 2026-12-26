@@ -22,6 +22,7 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
     title: '',
     panes: [
       pane('wallpapers', 'Papéis de parede', 0xe91b, { editable: true, perProfile: true }),
+      pane('themes', 'Temas', 0xe790),
       pane('lockScreen', 'Tela de bloqueio', 0xe72e, { editable: true, perProfile: true }),
       pane('widgets', 'Widgets', 0xe80a, { editable: true, perProfile: true }),
       pane('gallery', 'Galeria de widgets', 0xf0e2),

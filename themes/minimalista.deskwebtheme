@@ -1,0 +1,10 @@
+{
+  "format": "deskweb-theme",
+  "version": 1,
+  "name": "Minimalista",
+  "author": "DeskWeb",
+  "symbol": "moon",
+  "color": "gray",
+  "wallpaper": { "id": "relogio-classico", "options": { "seconds": false, "context": false } },
+  "layout": { "widgets": [] }
+}

@@ -85,7 +85,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         if let release = updates.available, let version = release.version {
             let item = ActionItem(String(localized: "Atualização disponível: \(version.description)…", bundle: .ui)) { [weak self] in
-                self?.updates.openRelease()
+                self?.manager.openSettings?(.about)
             }
             item.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
             menu.addItem(item)

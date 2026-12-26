@@ -4,6 +4,7 @@
 use crate::library::{Library, base_name};
 use crate::settings::{Options, PageSettings};
 use crate::weather::Coordinate;
+use crate::media_files;
 use crate::widget_compiler::{Parts, compile_with};
 use crate::widget_library::{Content, Item, Shelf};
 use serde::{Deserialize, Serialize};
@@ -80,13 +81,28 @@ impl Wallpaper {
     }
 
     pub fn for_page(&self, chosen: Option<&Options>) -> PageWallpaper {
+        let mut options = self.options(chosen);
+        for key in self.media_keys() {
+            let files = media_files::expand(&paths(&options[key]));
+            options[key] = files.iter().map(|path| media_files::address(path)).collect();
+        }
         PageWallpaper {
             id: self.id.clone(),
             name: self.manifest.name.clone(),
             code: self.code.clone(),
             css: self.css.clone(),
-            options: self.options(chosen),
+            options,
         }
+    }
+
+    pub fn media_keys(&self) -> impl Iterator<Item = &String> {
+        self.manifest.options.iter().filter(|(_, spec)| spec["type"] == "media").map(|(key, _)| key)
+    }
+
+    /// Caminhos escolhidos nas opções de fotos e vídeos: só eles podem ser lidos pela página.
+    pub fn media_sources(&self, chosen: Option<&Options>) -> Vec<String> {
+        let options = self.options(chosen);
+        self.media_keys().flat_map(|key| paths(&options[key])).collect()
     }
 
     /// Para a foto da tela de bloqueio: as opções de `lockScreen` no manifesto (sem relógio, sem faixa…) por cima das
@@ -123,6 +139,10 @@ impl Wallpaper {
 }
 
 /// O valor salvo, dentro dos limites da opção; nada quando não é do tipo dela.
+fn paths(value: &Value) -> Vec<String> {
+    value.as_array().into_iter().flatten().filter_map(|path| path.as_str().map(str::to_owned)).collect()
+}
+
 fn accept(spec: &Value, value: &Value) -> Option<Value> {
     let is_choice = |v: &Value| spec["choices"].as_array().is_some_and(|c| c.iter().any(|choice| choice["value"] == *v));
     let valid = match spec["type"].as_str()? {
@@ -142,6 +162,7 @@ fn accept(spec: &Value, value: &Value) -> Option<Value> {
                 Some(value.clone())
             };
         }
+        "media" => return Some(paths(value).into()),
         "multiselect" => return Some(value.as_array()?.iter().filter(|v| is_choice(v)).cloned().collect()),
         _ => false,
     };

@@ -18,6 +18,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Fernando Wahl</string>
     <key>DeskWebRepository</key><string>FernandoWahl/deskweb</string>
+    <key>DeskWebUpdateKey</key><string>tk0CmW4ANA0S6gKEP+RRqxQ861Fm9Lr7RzaFhBgUrao=</string>
     <key>NSAppleEventsUsageDescription</key><string>O DeskWeb lê os e-mails não lidos do Mail para o widget de e-mail, só quando você permite. Nada sai do seu Mac.</string>
     <key>NSCalendarsUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>O DeskWeb mostra seus próximos eventos no widget Agenda e, se você pedir, muda o perfil durante reuniões. Nada sai do seu Mac.</string>
@@ -38,6 +39,17 @@
                 <array><string>deskwebbackup</string></array>
             </dict>
         </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>me.fwahl.deskweb.theme</string>
+            <key>UTTypeDescription</key><string>Tema do DeskWeb</string>
+            <key>UTTypeConformsTo</key>
+            <array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array><string>deskwebtheme</string></array>
+            </dict>
+        </dict>
     </array>
     <key>CFBundleDocumentTypes</key>
     <array>
@@ -47,6 +59,13 @@
             <key>LSHandlerRank</key><string>Owner</string>
             <key>LSItemContentTypes</key>
             <array><string>me.fwahl.deskweb.backup</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Tema do DeskWeb</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key>
+            <array><string>me.fwahl.deskweb.theme</string></array>
         </dict>
     </array>
     <key>NSAppTransportSecurity</key>

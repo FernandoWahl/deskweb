@@ -41,6 +41,8 @@ enum Action {
     CopyImage,
     LockScreenPhoto,
     WidgetSettings,
+    Background(Vec<PathBuf>),
+    Shortcuts(Vec<PathBuf>, (f64, f64)),
 }
 
 /// O menu aberto por último: a tela, a janela dela e o que cada item faz.
@@ -57,12 +59,33 @@ struct Builder<'a> {
 
 /// `point`: onde a pessoa clicou, em px da página.
 pub fn popup(app: &AppHandle, window: &WebviewWindow, screen: &str, point: (f64, f64)) {
+    show(app, window, screen, move |app, screen| build(app, screen, point));
+}
+
+/// Fotos e vídeos soltos na mesa: pergunta se viram o fundo ou atalhos.
+pub fn ask_about(app: &AppHandle, window: &WebviewWindow, screen: &str, paths: &[PathBuf], point: (f64, f64)) {
+    let paths = paths.to_vec();
+    show(app, window, screen, move |app, _| {
+        let engine = Arc::clone(&app.state::<Arc<Engine>>());
+        let language = engine.language();
+        let mut builder = Builder { app, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
+        builder.add("Usar como fundo", Action::Background(paths.clone()))?;
+        builder.add("Pôr na mesa como atalhos", Action::Shortcuts(paths, point))?;
+        builder.separator()?;
+        builder.menu.append(&MenuItem::new(app, t(&builder.language, "Cancelar"), true, None::<&str>)?)?;
+        Ok((builder.menu, builder.actions))
+    });
+}
+
+type Built = tauri::Result<(Menu<Wry>, Vec<Action>)>;
+
+fn show(app: &AppHandle, window: &WebviewWindow, screen: &str, build: impl FnOnce(&AppHandle, &str) -> Built + Send + 'static) {
     let (handle, window, screen) = (app.clone(), window.clone(), screen.to_owned());
     // Depois que o WebView2 terminar de avisar: o menu prende a thread enquanto está aberto.
     std::thread::spawn(move || {
         let shown = handle.clone().run_on_main_thread(move || {
             let show = || {
-                let (menu, actions) = build(&handle, &screen, point)?;
+                let (menu, actions) = build(&handle, &screen)?;
                 *handle.state::<DeskMenu>().0.lock().unwrap() = Some((screen.clone(), window.clone(), actions));
                 layer::with_menu_keyboard(&window, || window.popup_menu(&menu))
             };
@@ -75,7 +98,7 @@ pub fn popup(app: &AppHandle, window: &WebviewWindow, screen: &str, point: (f64,
     });
 }
 
-fn build(app: &AppHandle, screen: &str, (x, y): (f64, f64)) -> tauri::Result<(Menu<Wry>, Vec<Action>)> {
+fn build(app: &AppHandle, screen: &str, (x, y): (f64, f64)) -> Built {
     let engine = Arc::clone(&app.state::<Arc<Engine>>());
     let language = engine.language();
     let mut builder = Builder { app, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
@@ -303,6 +326,8 @@ fn run(app: &AppHandle, screen: &str, window: &WebviewWindow, action: Action) ->
         Action::CopyImage => native::copy_image(&native::capture(window, Duration::from_secs(10))?)?,
         Action::LockScreenPhoto => app.state::<Arc<LockScreen>>().refresh_now(),
         Action::WidgetSettings => settings_window::open_at(app, "widgets"),
+        Action::Background(paths) => engine.use_as_background(&paths)?,
+        Action::Shortcuts(paths, point) => had_space(engine.drop_files(&paths, screen, point))?,
     }
     Ok(())
 }

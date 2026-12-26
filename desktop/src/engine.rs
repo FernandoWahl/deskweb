@@ -4,6 +4,7 @@ mod widgets;
 pub use widgets::GridChoice;
 
 use crate::log::Log;
+use crate::photos;
 use crate::shortcuts::Shortcut;
 use crate::texts::t;
 use deskweb_core::accounts::web_links;
@@ -37,10 +38,10 @@ use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tauri::Url;
 
 const COMPILER: &str = include_str!("../ui/widget-compiler.js");
@@ -124,6 +125,8 @@ pub struct Engine {
     areas: Mutex<BTreeMap<String, Bounds>>,
     /// Quadro clicado em "Adicionar widget aqui…": o próximo widget daquela tela tenta ir para ele.
     spot: Mutex<Option<(String, (i64, i64))>>,
+    /// Próxima olhada nas pastas de fotos e as datas delas na última.
+    media: Mutex<(Seconds, Vec<SystemTime>)>,
     /// Ícones dos atalhos já desenhados, pelo caminho.
     icons: Mutex<HashMap<String, Option<String>>>,
     /// `DESKWEB_TEMPO=65`: troca a condição do tempo por um código WMO, para medir a CPU das cenas.
@@ -176,6 +179,7 @@ impl Engine {
             connected: Mutex::default(),
             areas: Mutex::default(),
             spot: Mutex::default(),
+            media: Mutex::new((0, Vec::new())),
             icons: Mutex::default(),
             forced_code: std::env::var("DESKWEB_TEMPO").ok().and_then(|c| c.parse().ok()),
             first_run,
@@ -589,11 +593,51 @@ impl Engine {
         state.iss.apply(sky);
     }
 
+    /// Fotos e vídeos (arquivos e pastas) que a página padrão pode ler.
+    pub fn media_sources(&self) -> Vec<String> {
+        let settings = self.with_settings(|s| s.clone());
+        self.active(&settings).map(|w| w.media_sources(settings.page.wallpaper_options.as_ref())).unwrap_or_default()
+    }
+
+    /// Entrou ou saiu um arquivo de uma pasta acompanhada desde a última vez? Olha de tempos em tempos.
+    fn media_changed(&self) -> bool {
+        const EVERY: Seconds = 10;
+        let mut media = self.media.lock().unwrap();
+        if now() < media.0 {
+            return false;
+        }
+        let date = |path: &String| std::fs::metadata(path).ok().filter(|m| m.is_dir()).and_then(|m| m.modified().ok());
+        let dates: Vec<_> = self.media_sources().iter().filter_map(date).collect();
+        let changed = media.1 != dates;
+        *media = (now() + EVERY, dates);
+        changed
+    }
+
+    /// Põe em uso o papel de parede de fotos com `paths`, somados aos que já estavam nele.
+    pub fn use_as_background(&self, paths: &[PathBuf]) -> Result<(), String> {
+        let (id, key) = photos::WALLPAPER;
+        self.change(|settings| {
+            let page = &mut settings.page;
+            let in_use = page.wallpaper_id.as_deref() == Some(id);
+            let options = page.wallpaper_options.get_or_insert_default();
+            let mut list = options.get(key).filter(|_| in_use).and_then(Value::as_array).cloned().unwrap_or_default();
+            for path in paths.iter().map(|p| json!(p.to_string_lossy())) {
+                if !list.contains(&path) {
+                    list.push(path);
+                }
+            }
+            options.insert(key.to_owned(), list.into());
+            page.wallpaper_id = Some(id.to_owned());
+        })
+    }
+
     pub fn context(&self, screen: Screen) -> serde_json::Result<Value> {
         let interactive = self.is_interactive();
         let state = self.state.lock().unwrap();
         let widgets = self.widget_layer(&state, &screen.id);
-        let wallpaper = self.active(&state.settings);
+        // Dado pessoal: uma página por URL não recebe.
+        let own_page = state.settings.pages.url(&screen.id).is_none();
+        let wallpaper = self.active(&state.settings).filter(|_| own_page);
         let mut weather = state.weather.latest().cloned();
         if let (Some(weather), Some(code)) = (&mut weather, self.forced_code) {
             weather.code = code;
@@ -601,8 +645,6 @@ impl Engine {
         let calm = state.automation.decision.calm;
         let context = Context::new(screen, &self.live(&state.settings), wallpaper.as_deref(), weather.as_ref(), &*self.platform);
         let (agents, inbox) = self.board.lock().unwrap().clone();
-        // Dado pessoal: uma página por URL não recebe.
-        let own_page = state.settings.pages.url(&context.screen.id).is_none();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
         // Lida só para os perfis, a agenda não vai para a página.
         let shows_calendar = state.settings.metrics.calendar && !state.settings.calendars.is_empty();
@@ -633,12 +675,13 @@ impl Engine {
 
     /// O contexto mudou desde a última pergunta? Também percebe idioma, hora, animação e mesa trocados no sistema.
     pub fn take_changes(&self) -> bool {
+        let media_changed = self.media_changed();
         let mut state = self.state.lock().unwrap();
         let system = system_view(&*self.platform, &state.settings);
         let system_changed = state.system != system;
         state.system = system;
         let expired = state.weather.expire(now());
-        self.dirty.swap(false, Ordering::AcqRel) || system_changed || expired
+        self.dirty.swap(false, Ordering::AcqRel) || system_changed || expired || media_changed
     }
 
     /// Busca o tempo numa thread própria, quando for hora.

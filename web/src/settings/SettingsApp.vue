@@ -19,12 +19,14 @@ import ParamsPane from './ParamsPane.vue'
 import ProfileBanner from './ProfileBanner.vue'
 import ProfilesPane from './ProfilesPane.vue'
 import ScreensPane from './ScreensPane.vue'
+import ThemesPane from './ThemesPane.vue'
 import WallpapersPane from './WallpapersPane.vue'
 import WidgetsPane from './WidgetsPane.vue'
 import './style.css'
 
 const PANES: Record<string, Component> = {
   wallpapers: WallpapersPane,
+  themes: ThemesPane,
   lockScreen: LockScreenPane,
   widgets: WidgetsPane,
   accounts: AccountsPane,

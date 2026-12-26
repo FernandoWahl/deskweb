@@ -183,6 +183,7 @@ describe('janela de ajustes', () => {
       read_status: () => status,
       read_updates: () => ({ automatic: true, state: 'available', detail: '0.40.0' }),
       preview_format: () => format,
+      open_release: () => undefined,
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
       read_widgets: () => widgets,
@@ -208,6 +209,17 @@ describe('janela de ajustes', () => {
     const saved = () => invoke.mock.calls.filter(([c]) => c === 'save_settings').map(([, a]) => (a as { settings: typeof settings }).settings)
     return { root, button, click, saved, invoke }
   }
+
+  it('atualiza com um clique e mostra por que não deu', async () => {
+    const { root, click, invoke } = await open({ install_update: () => Promise.reject('A assinatura não confere') })
+    await click('Geral e Sobre')
+    await vi.waitFor(() => expect(root.textContent).toContain('Versão 0.40.0 disponível.'))
+    await click('Atualizar agora')
+    await vi.waitFor(() => expect(root.textContent).toContain('Não foi possível atualizar: A assinatura não confere'))
+    expect(invoke).toHaveBeenCalledWith('install_update', undefined)
+    await click('Abrir página do release')
+    expect(invoke).toHaveBeenCalledWith('open_release', undefined)
+  })
 
   it('tem o mesmo menu dos Ajustes do Mac', async () => {
     const swift = readFileSync(resolve(__dirname, '../../../Sources/DeskWeb/SettingsView.swift'), 'utf8')

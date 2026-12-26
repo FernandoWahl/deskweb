@@ -173,6 +173,7 @@ export const openPlace = (place: 'log' | 'location' | 'author' | 'repository') =
 export const readUpdates = () => invoke<Updates>('read_updates')
 export const checkUpdates = () => invoke<Updates>('check_updates')
 export const setAutomaticUpdates = (on: boolean) => invoke<boolean>('set_automatic_updates', { on })
+export const installUpdate = () => invoke<void>('install_update')
 export const openRelease = () => invoke<void>('open_release')
 export const readNews = () => invoke<{ version: string; notes: string }>('read_news')
 export const openNewsPage = () => invoke<void>('open_release')
@@ -225,6 +226,59 @@ export const setWallpaperUpdates = (on: boolean) => invoke<void>('set_wallpaper_
 /** Vai para a Lixeira. O que vem com o app volta à versão dele. */
 export const removeWallpaper = (file: string) => invoke<void>('remove_wallpaper', { file })
 export const showWallpaperFile = (file: string) => invoke<void>('show_wallpaper_file', { file })
+export interface ThemeCard {
+  /** Nulo: aberto e ainda não guardado. */
+  key: string | null
+  name: string
+  author: string
+  contents: string[]
+  /** Posição dos widgets, em quadros. */
+  blocks: { x: number; y: number; w: number; h: number }[]
+  /** Código que não é da Galeria nem está neste computador. */
+  unknown: { name: string; source: string }[]
+  preview: string | null
+  /** Tem widget que precisa de uma conta do GitHub. */
+  github: boolean
+  active: boolean
+}
+export interface ThemesView {
+  builtIn: ThemeCard[]
+  received: ThemeCard[]
+  open: ThemeCard | null
+  error: string | null
+  /** Nome do perfil em uso. */
+  profile: string | null
+}
+export interface ThemeUsed {
+  missing: string[]
+  previous: { id: string; name: string } | null
+}
+export interface ShareView {
+  contents: string[]
+  own: string[]
+  media: number
+}
+export const readThemes = () => invoke<ThemesView>('read_themes')
+export const chooseTheme = () => invoke<void>('choose_theme')
+export const closeTheme = () => invoke<void>('close_theme')
+export const keepTheme = () => invoke<void>('keep_theme')
+export const deleteTheme = (key: string) => invoke<void>('delete_theme', { key })
+export const useTheme = (key: string | null, accepted: string[]) => invoke<ThemeUsed>('use_theme', { key, accepted })
+export const previewShare = () => invoke<ShareView>('preview_share')
+export const shareTheme = (name: string, author: string, media: boolean) => invoke<string | null>('share_theme', { name, author, media })
+
+export interface MediaItem {
+  path: string
+  name: string
+  url: string
+  video: boolean
+  folder: boolean
+  /** Fotos e vídeos dentro da pasta. */
+  count: number
+  missing: boolean
+}
+export const readMedia = (paths: string[]) => invoke<MediaItem[]>('read_media', { paths })
+export const chooseMedia = (folder: boolean) => invoke<string[]>('choose_media', { folder })
 export const openWallpapersFolder = () => invoke<void>('open_wallpapers_folder')
 export const openWallpaperSource = (id: string) => invoke<void>('open_wallpaper_source', { id })
 export const readGallery = () => invoke<GalleryView>('read_gallery')

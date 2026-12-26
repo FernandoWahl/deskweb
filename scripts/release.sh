@@ -27,6 +27,9 @@ SETUP="DeskWeb-$VERSION-setup.exe"
 cp "$ROOT/build/windows/$SETUP" "$ROOT/dist/$SETUP"
 (cd "$ROOT/dist" && shasum -a 256 "$SETUP" >"$SETUP.sha256")
 
+# O app só se atualiza sozinho com o que foi assinado com a chave do Keychain (scripts/sign-update.swift).
+"$ROOT/scripts/sign-update.swift" "$ROOT/dist/DeskWeb-$VERSION.dmg" "$ROOT/dist/$SETUP"
+
 # Cask do Homebrew (FernandoWahl/homebrew-tap): versão e sha256 do DMG novo, commit e push.
 # Clone do tap em DESKWEB_TAP ou, por padrão, ao lado deste repositório.
 update_tap() {
@@ -52,6 +55,7 @@ if [[ "${1:-}" = "--publish" ]]; then
   "$ROOT/scripts/release-notes.sh" "v$VERSION" >"$notes"
   gh release create "v$VERSION" "$ROOT/dist/DeskWeb-$VERSION.dmg" "$ROOT/dist/DeskWeb-$VERSION.dmg.sha256" \
     "$ROOT/dist/$SETUP" "$ROOT/dist/$SETUP.sha256" \
+    "$ROOT/dist/DeskWeb-$VERSION.dmg.sig" "$ROOT/dist/$SETUP.sig" \
     --repo "$REPO" --title "DeskWeb $VERSION" --notes-file "$notes"
   rm -f "$notes"
   update_tap

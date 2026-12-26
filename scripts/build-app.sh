@@ -45,6 +45,8 @@ xcrun clang -fobjc-arc -dynamiclib -O2 -mmacosx-version-min=13.0 "${NOW_PLAYING_
 mkdir -p "$APP/Contents/Resources/widget-templates"
 cp "$ROOT"/web/widget-templates/*.widget.vue "$APP/Contents/Resources/widget-templates/"
 # Relógio e CPU deixaram de ser embutidos (0.16): o app leva os arquivos da galeria para quem já usava.
+mkdir -p "$APP/Contents/Resources/themes"
+cp "$ROOT"/themes/*.deskwebtheme "$APP/Contents/Resources/themes/"
 mkdir -p "$APP/Contents/Resources/retired-widgets"
 cp "$ROOT"/gallery/relogio.widget.vue "$ROOT"/gallery/cpu.widget.vue "$APP/Contents/Resources/retired-widgets/"
 # Guia de widgets, entregue aos agentes de IA pelo MCP (get_widget_guide).

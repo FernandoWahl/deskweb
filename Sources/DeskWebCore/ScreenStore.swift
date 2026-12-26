@@ -179,6 +179,11 @@ public final class ScreenStore {
         return created
     }
 
+    /// Acrescenta um perfil já montado (temas).
+    public func addProfile(_ profile: Profile) {
+        profiles = profiles + [profile]
+    }
+
     /// Apaga um perfil. O Padrão não pode ser apagado; apagar o ativo volta para o Padrão.
     @discardableResult
     public func deleteProfile(_ id: String) -> Bool {

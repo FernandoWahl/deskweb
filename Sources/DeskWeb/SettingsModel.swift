@@ -47,12 +47,14 @@ final class SettingsModel: ObservableObject {
     let updates: UpdateChecker
     /// Ajustes › Backup: criar e restaurar.
     let backup: BackupController
+    let themes: ThemesController
 
     init(store: ScreenStore, manager: WallpaperManager, updates: UpdateChecker) {
         self.store = store
         self.manager = manager
         self.updates = updates
         backup = BackupController(manager: manager)
+        themes = ThemesController(store: store, manager: manager)
         editingProfile = store.activeProfileID
         activeProfile = store.activeProfileID
         profiles = store.profiles
