@@ -514,6 +514,33 @@
       }
     },
     {
+      "id": "ar-e-chuva",
+      "name": "Ar, UV e chuva",
+      "description": "Qualidade do ar, índice UV e chuva na próxima hora, do Open‑Meteo",
+      "category": "sky",
+      "version": "1.0",
+      "file": "ar-e-chuva.widget.vue",
+      "icon": "aqi.medium",
+      "size": [
+        3,
+        1
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "preview": "previews/ar-e-chuva.png",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Air, UV and Rain",
+          "description": "Air quality, UV index and rain in the next hour, from Open‑Meteo"
+        },
+        "es": {
+          "name": "Aire, UV y lluvia",
+          "description": "Calidad del aire, índice UV y lluvia en la próxima hora, de Open‑Meteo"
+        }
+      }
+    },
+    {
       "id": "fase-da-lua",
       "name": "Fase da lua",
       "description": "A lua de hoje desenhada, com a próxima lua cheia",

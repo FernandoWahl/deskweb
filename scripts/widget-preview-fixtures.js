@@ -41,6 +41,9 @@
   const fetchReal = window.fetch.bind(window)
   window.fetch = (url, init) => {
     if (!String(url).includes('api.open-meteo.com')) return fetchReal(url, init)
+    const json = (dados) => Promise.resolve(new Response(JSON.stringify(dados), { headers: { 'content-type': 'application/json' } }))
+    if (String(url).includes('air-quality')) return json({ current: { us_aqi: 42 } })
+    if (String(url).includes('minutely_15')) return json({ current: { uv_index: 6 }, minutely_15: { precipitation: [0, 0, 0.3, 0.9, 0.6] } })
     const dias = Array.from({ length: 7 }, (_, i) => {
       const data = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + i)
       return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`
@@ -52,7 +55,7 @@
       temperature_2m_min: [18, 16, 15, 16, 18, 19, 19],
       precipitation_probability_max: [10, 80, 60, 20, 0, 5, 70],
     }
-    return Promise.resolve(new Response(JSON.stringify({ daily }), { headers: { 'content-type': 'application/json' } }))
+    return json({ daily })
   }
 
   d.calendar = {
