@@ -36,7 +36,7 @@ struct AboutPane: View {
                     Link("Fernando Wahl", destination: URL(string: "https://github.com/FernandoWahl")!)
                         .fontWeight(.medium)
                 }
-                Text("Qualquer página web como papel de parede do macOS, com uma URL por monitor e acesso à tela e à mesa atual.")
+                Text("Uma mesa viva: papéis de parede que seguem o céu do seu lugar, widgets, agentes de IA à vista e perfis que trocam sozinhos. Ou qualquer página web de fundo, uma por monitor.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 440)

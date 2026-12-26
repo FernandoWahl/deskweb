@@ -31,8 +31,9 @@ async function flip(event: Event, field: 'startsWithSystem' | 'interactionPinned
   <div class="about">
     <img :src="'icon.png'" alt="" width="72" height="72" />
     <h2>DeskWeb</h2>
-    <p>{{ t('Versão {version}', { version: overview.version }) }} · {{ t('prévia para Windows') }}</p>
+    <p>{{ t('Versão {version}', { version: overview.version }) }}</p>
     <p>{{ t('Feito por') }} <button type="button" class="link" @click="openPlace('author')">Fernando Wahl</button></p>
+    <p class="pitch">{{ t('Uma mesa viva: papéis de parede que seguem o céu do seu lugar, widgets, agentes de IA à vista e perfis que trocam sozinhos. Ou qualquer página web de fundo, uma por monitor.') }}</p>
     <section>
       <h3>{{ t('Geral') }}</h3>
       <div class="card list">
@@ -68,6 +69,7 @@ async function flip(event: Event, field: 'startsWithSystem' | 'interactionPinned
 .about { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 h2 { margin: 4px 0 0; font-size: 20px; }
 p { margin: 0; color: var(--dim); }
+.pitch { max-width: 440px; }
 section { width: 100%; max-width: 520px; margin: 16px 0; text-align: left; }
 kbd { padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; font: 13px Consolas, monospace; }
 .link { padding: 0; border: 0; background: none; color: var(--accent); }

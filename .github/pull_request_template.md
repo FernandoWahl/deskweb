@@ -9,6 +9,6 @@
 ## Checklist
 
 - [ ] Li o [CLA](https://github.com/FernandoWahl/deskweb/blob/main/CLA.md) e vou comentar "Li o CLA e concordo com os termos" quando o robô pedir (só no primeiro pull request)
-- [ ] `swift test` e `npm --prefix web test` passam
+- [ ] `swift test`, `cargo test --workspace` e `npm --prefix web test` passam
 - [ ] Textos novos traduzidos em `locales/` (`./scripts/check-strings.sh` sem nada faltando)
-- [ ] `./scripts/build-app.sh` gera o app sem erros
+- [ ] `./scripts/build-app.sh` gera o app sem erros e, se mexeu no app do Windows, `./scripts/build-desktop.sh` também
