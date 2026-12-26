@@ -59,6 +59,10 @@ if [[ "${1:-}" = "--publish" ]]; then
     --repo "$REPO" --title "DeskWeb $VERSION" --notes-file "$notes"
   rm -f "$notes"
   update_tap
+  # A primeira ficha é enviada à mão (scripts/winget.sh --submit). Falhar aqui não desfaz o release.
+  if gh api repos/microsoft/winget-pkgs/contents/manifests/f/FernandoWahl/DeskWeb >/dev/null 2>&1; then
+    "$ROOT/scripts/winget.sh" --submit || echo "AVISO: o WinGet não foi atualizado. Tente de novo: ./scripts/winget.sh --submit" >&2
+  fi
 else
   echo "Pronto. Para publicar: ./scripts/release.sh --publish"
 fi
