@@ -18,7 +18,7 @@ OUT="$ROOT/dist/winget"
 # Do arquivo publicado, não do que está em dist/: é ele que a Microsoft baixa e confere.
 setup="$(mktemp)"
 trap 'rm -f "$setup"' EXIT
-curl -fsSL "$URL" -o "$setup"
+curl --proto '=https' -fsSL "$URL" -o "$setup"
 SHA="$(shasum -a 256 "$setup" | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
 DATE="$(gh release view "v$VERSION" --repo "$REPO" --json publishedAt --jq '.publishedAt[:10]')"
 
