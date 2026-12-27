@@ -48,7 +48,7 @@ Um dia inteiro em cada papel de parede, da madrugada à noite seguinte:
 
 ## Widgets
 
-São 48 widgets prontos na galeria (Ajustes › Galeria de widgets), 45 deles também no Windows, instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
+São 57 widgets prontos na galeria (Ajustes › Galeria de widgets), 54 deles também no Windows, instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
 
 ![Widgets da galeria: clima agora, previsão de 5 dias, calendário, pomodoro, relógio mundial, sol do dia, rede, fase da lua, bateria e cotação](docs/images/widgets.png)
 
@@ -56,20 +56,22 @@ São 48 widgets prontos na galeria (Ajustes › Galeria de widgets), 45 deles ta
 
 Os recursos valem para os dois sistemas, com os nomes e atalhos do Mac; o que muda está em [Diferenças no Windows](#diferenças-no-windows).
 
-- **Uma URL por monitor**, lembrada quando o monitor é reconectado.
+- **Cada monitor do seu jeito** (Ajustes › Telas): um mapa mostra os monitores no lugar em que estão. Cada um segue o perfil ativo ou fica com um perfil fixo, e mostra o papel de parede, fotos e vídeos só dele, um site ou nada. Dá para pôr um apelido, e tudo é lembrado quando o monitor é reconectado. No Mac, uma mesa (Space) também pode ter um perfil só dela; as outras continuam iguais à tela.
 - **Widgets** numa grade por cima da página: os da galeria (relógio, CPU, clima, GitLab e outros) e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
 - **Fotos e vídeos como fundo**: arraste arquivos ou uma pasta para a mesa no modo interação, ou escolha em Ajustes › Papéis de parede › Fotos e vídeos. Trocam por tempo, com os widgets por cima; vídeos tocam sempre sem som. Os arquivos ficam onde estão: o que sair do lugar é pulado.
-- **Temas** (Ajustes › Temas): Dev, Minimalista e Foco põem papel de parede, widgets e posições num clique, num perfil novo. **Compartilhar minha mesa** salva a sua num `.deskwebtheme`, sem contas, chaves, cidade, URLs nem textos, que abre no Mac e no Windows.
+  <!-- Temas escondidos até serem refeitos:
+  - **Temas** (Ajustes › Temas): Dev, Minimalista e Foco põem papel de parede, widgets e posições num clique, num perfil novo. **Compartilhar minha mesa** salva a sua num `.deskwebtheme`, sem contas, chaves, cidade, URLs nem textos, que abre no Mac e no Windows.
+  -->
 - **Dados do Mac para a página**: tela, mesa, ajustes, tempo e métricas do sistema, por JavaScript (`window.deskweb`) ou na URL. Veja a [API](docs/API.md).
 - **Modo interação** (`⌃⌥⌘I`): a página passa para a frente e aceita mouse e teclado; o mesmo atalho devolve ao fundo. Também pode ficar **sempre ligado** (Ajustes › Geral e Sobre), sem os ícones do Finder na mesa. O botão direito abre o **menu da mesa**: adicionar widget no quadro clicado, opções, tamanho, duplicar e remover o widget, papel de parede, perfil, pausar, recarregar e copiar a imagem da mesa; em cima de um link, abrir no navegador e copiar.
 - **Apps, pastas e arquivos na mesa**: arraste do Finder ou do Dock para a mesa no modo interação, ou use Adicionar app… e Adicionar pasta… no botão direito. Um clique abre; o menu da pasta mostra o conteúdo e abre no Terminal. Os widgets também têm links: PRs, MRs, pipelines, cards do kanban e reuniões (botão Entrar) abrem no navegador, e os do Mac abrem o app ou o ajuste do assunto.
 - **Backup e restauração** (Ajustes › Backup, ou no fim da apresentação): escolha o que guardar (perfis, papéis de parede, widgets, ajustes e contas) em um arquivo `.deskwebbackup`. Com as contas, a senha é obrigatória e o arquivo vai criptografado. Dá para desfazer a última restauração.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
-- **Galeria de widgets**: 48 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
+- **Galeria de widgets**: 57 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, água, café, hábitos e outros contadores do dia, os perfis do próprio DeskWeb, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
 - **Contas**: cadastre uma vez o endereço e a chave do GitHub, do GitLab e do Kanbanize em Ajustes › Contas e escolha a conta nas opções de cada widget. O app faz a chamada, então não precisa de proxy, e os widgets nunca veem a chave.
 - **ntfy**: assine tópicos do [ntfy](https://ntfy.sh) numa conta (ntfy.sh, servidor próprio ou um na sua rede) e cada mensagem vira um card no widget **Avisos na mesa**. Scripts também podem publicar direto no DeskWeb no formato do ntfy (`POST /v1/ntfy/<tópico>`). Veja a [API](docs/API.md#ntfy).
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code, do Codex, do Cursor e do Antigravity (`agy`) está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
-- **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal). Também trocam sozinhos pela rede Wi-Fi e pelo horário, e cada perfil escolhe o que fazer durante reuniões da agenda (menos movimento, outro perfil ou pausa).
+- **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal). Também trocam sozinhos pela rede Wi-Fi e pelo horário, e cada perfil escolhe o que fazer durante reuniões da agenda (menos movimento, outro perfil ou pausa). Uma tela com perfil fixo não troca junto.
 - **Energia**: pausa a página quando a mesa está coberta, na bateria, no Modo de Pouca Energia ou com o Mac quente, e reduz o movimento fora da tomada. Cada regra pode ser desligada.
 - **Tela de bloqueio**: uma foto parada do céu, sem relógio nem faixa de informações, vira o papel de parede do macOS e aparece na tela de bloqueio e na de login. Atualiza a cada 2, 5, 10 ou 15 minutos e ao bloquear; ao desligar, volta o papel de parede de antes.
 - **Leve**: desativar fecha todas as páginas. Tudo roda no seu computador; a rede só é usada pelas páginas que você abrir e pelo tempo, quando ligado.

@@ -1,110 +1,44 @@
 # Plano de melhorias
 
-> Ideias para o Mac e o Windows, levantadas em 26/12/2026, com o DeskWeb na 0.33.0. Os itens 1, 2, 3, 8 e 16 estão feitos e esperam a próxima versão. Os tamanhos são estimativas, e a ordem pode mudar.
+> Só o que falta fazer, para o Mac e o Windows. Atualizado em 27/12/2026, com o DeskWeb na 0.35.0 (ainda não publicada). O que ficou pronto sai daqui: veja o [README](../README.md) e as notas de cada versão. Os tamanhos são estimativas, e a ordem pode mudar.
 
-Tudo aqui vale para os dois sistemas, menos o WinGet. O que já existe está no [README](../README.md), e as decisões do app do Windows em [MULTIPLATAFORMA.md](MULTIPLATAFORMA.md).
+Tudo aqui vale para os dois sistemas, menos onde o item diz outra coisa. As decisões do app do Windows estão em [MULTIPLATAFORMA.md](MULTIPLATAFORMA.md).
 
-## Antes de começar
+## Antes de publicar a 0.35.0
 
-- [ ] Testar a 0.33.0 num PC real com Windows 11: dois monitores, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
+- [ ] Completar o [MCP com telas e mesas](#mcp-com-telas-e-mesas).
+- [ ] Testar no Mac: Identificar, perfil fixo por tela, "Nada", troca de mesa com widgets de verdade, os widgets de perfil ("Esta mesa" e as regras ao vivo), Mission Control e a régua da previsão.
+- [ ] Testar num PC real com Windows 11: dois monitores, perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
 
 ## Ordem sugerida
 
 | Ordem | Item | Tamanho | Por quê |
 |---|---|---|---|
-| 1 | [Foto e vídeo como fundo](#1-foto-e-vídeo-como-fundo) | Médio | É o que se espera de um app de papel de parede |
-| 2 | [Temas prontos](#2-temas-prontos) | Médio | A mesa fica pronta em um clique na primeira abertura |
-| 3 | [Atualizar com um clique](#16-atualizar-com-um-clique) | Grande | Mantém as pessoas na versão nova |
-| 4 | [Qualidade do ar, UV e chuva](#8-qualidade-do-ar-uv-e-chuva-na-próxima-hora) | Pequeno | Usa a Open-Meteo, que o app já consulta |
+| 1 | [MCP com telas e mesas](#mcp-com-telas-e-mesas) | Pequeno | Sem ele, o agente pode pôr um widget que não aparece |
+| 2 | [Miniatura da mesa em cada perfil](#telas-e-perfis) | Médio | Reconhecer o perfil pela imagem |
+| 3 | [Trocar ao conectar um monitor](#regras-de-troca-de-perfil) | Médio | O monitor do escritório ativa o Trabalho |
+| 4 | [Atalho de teclado para perfis](#telas-e-perfis) | Pequeno | Trocar sem abrir menu |
+| 5 | [Copiar uma tela para outra](#telas-e-perfis) | Pequeno | Não remontar os widgets |
+| 6 | [Exportar e importar um perfil](#telas-e-perfis) | Médio | Levar para outro computador |
+| 7 | [Trocar por app aberto](#regras-de-troca-de-perfil) | Médio | Por último: pode trocar demais |
 
 Os outros itens ainda não têm ordem.
 
-## Para atrair mais gente
+## Agentes de IA
 
-### 1. Foto e vídeo como fundo
+### MCP com telas e mesas
 
-Hoje, usar uma foto ou um vídeo pede montar um HTML.
+O MCP continua funcionando, mas não conhece o que a 0.35.0 trouxe para as telas.
 
-- [x] Escolher ou arrastar um arquivo ou uma pasta de imagens e vídeos.
-- [ ] Uma pasta diferente por monitor (hoje a lista é a mesma, com uma foto diferente em cada tela).
-- [x] Trocar por tempo, em ordem ou sorteado.
-- [x] Manter os widgets por cima.
-- [x] Parar o vídeo nas mesmas pausas de Energia e trocar por um quadro parado com movimento reduzido.
+- [ ] `get_desk` diz o que cada tela mostra: papel de parede, fotos e vídeos, site ou nada.
+- [ ] `get_desk` lista as mesas com perfil próprio (só no Mac).
+- [ ] `add_widget_to_screen` avisa quando o widget não vai aparecer: a tela mostra "Nada" ou a mesa à vista tem outro perfil.
+- [ ] `activate_profile` avisa quais telas e mesas não trocam, por terem perfil fixo.
+- [ ] Escolher a tela também pelo apelido, além do número e do id.
 
-**Decidido:** os arquivos ficam onde estão, sem cópia, e os vídeos nunca têm som.
+**Decidido:** sem ferramenta nova e sem quebrar quem já usa. **Para depois, se alguém pedir:** pôr um widget direto numa mesa e mudar pelo agente o perfil fixo, o apelido ou o que a tela mostra.
 
-### 2. Temas prontos
-
-- [x] Um tema junta papel de parede, widgets, posições e opções.
-- [x] Três temas iniciais: Dev, Minimalista e Foco.
-- [x] Aplicar como perfil novo, sem apagar a mesa atual.
-- [x] Oferecer os temas na apresentação da primeira abertura.
-
-**Depende de:** nada. Pode usar o formato de perfis e de backup que já existe.
-
-### 3. Compartilhar a mesa
-
-- [x] Exportar o layout num arquivo e importar em outro computador.
-- [x] Nunca levar contas, chaves, endereços `.ics`, URLs particulares nem o lugar da pessoa.
-- [x] Mostrar o que vai no arquivo antes de salvar.
-- [x] Ao importar, avisar que widgets de terceiros são código.
-
-**Depende de:** o formato dos [temas](#2-temas-prontos), que deve ser o mesmo.
-
-### 4. Vídeo curto da mesa
-
-- [ ] Gravar 10 segundos pelo menu da mesa e salvar o arquivo.
-
-**Ponto de partida:** o Lab já grava cenas (`web/src/lab/LabApp.vue`). Falta conferir como fazer o mesmo na janela do app em cada sistema.
-
-## Papéis de parede
-
-### 5. Espaço
-
-- [ ] A Terra com dia e noite reais, nuvens opcionais e a posição da ISS.
-
-**Ponto de partida:** a órbita da ISS já é calculada (`web/src/sky/iss.ts`).
-
-### 6. Cidade brasileira ou litoral tropical
-
-- [ ] Uma paisagem nova do Céu, com hora, tempo, estação e lua como as outras dez.
-
-### 7. Abstrato calmo
-
-- [ ] Gradientes que seguem a hora do dia, com consumo mais baixo que o do Céu. Medir antes e depois.
-
-## Widgets
-
-### 8. Qualidade do ar, UV e chuva na próxima hora
-
-- [x] Um widget com índice de qualidade do ar, índice UV e chuva prevista.
-- [x] Mostrar "sem dado" onde o serviço não cobre o lugar.
-
-**Decidido:** o widget "Ar, UV e chuva" da Galeria consulta a Open-Meteo sozinho, sem mudança no app.
-
-### 9. Notícias por RSS
-
-- [ ] Um ou mais endereços RSS ou Atom, com título, fonte e hora. Um clique abre no navegador.
-- [ ] Tratar o conteúdo do feed como texto, nunca como HTML.
-
-### 10. Tarefas
-
-- [ ] Começar por um arquivo Markdown local e depois avaliar Todoist e Microsoft To Do.
-
-Cobre a falta do widget de lembretes no Windows. **A decidir:** só ler ou também marcar como feito.
-
-### 11. Hábitos
-
-- [ ] Marcação diária com sequência de dias, guardada no computador e incluída no backup.
-
-### 12. Home Assistant
-
-- [ ] Uma conta com endereço e token, e widgets de luz, temperatura e câmera.
-- [ ] Começar só com leitura. Ligar e desligar vem depois, só no modo interação.
-
-**Ponto de partida:** Ajustes › Contas, em que o app faz a chamada e o widget nunca vê a chave.
-
-### 13. Gasto dos agentes de IA
+### Gasto dos agentes de IA
 
 - [ ] Tokens e custo por dia, ao lado dos cards atuais.
 
@@ -112,30 +46,86 @@ Cobre a falta do widget de lembretes no Windows. **A decidir:** só ler ou tamb�
 
 ## Uso no dia a dia
 
-### 14. Perfis por monitor conectado e por app aberto
+### Telas e perfis
 
-- [ ] Regra por monitor conectado (ex.: o do escritório ativa o Trabalho).
-- [ ] Regra por app aberto.
+- [ ] Miniatura da mesa em cada perfil.
+- [ ] Atalho de teclado para o próximo perfil ou um específico.
+- [ ] Copiar uma tela para outra, com os widgets e as opções.
+- [ ] Exportar e importar um perfil, com o "Compartilhar minha mesa" que saiu do menu junto com os [temas](#temas).
+- [ ] Perfil por mesa no Windows. A janela atrás dos ícones aparece em todas as áreas de trabalho: testar mostrar e esconder janelas já carregadas quando a área muda.
+
+### Regras de troca de perfil
+
+- [ ] Por monitor conectado (ex.: o do escritório ativa o Trabalho).
+- [ ] Por app aberto.
 - [ ] Definir qual regra vence. Hoje o Wi-Fi vale acima do horário.
 
-### 15. Modo foco
+**Decidido:** as regras mudam só o perfil ativo. Telas e mesas com perfil fixo não trocam junto.
+
+### Modo foco
 
 - [ ] Um pomodoro que troca o perfil ou esconde widgets escolhidos e devolve tudo no fim, também se o app fechar no meio.
 
-### 16. Atualizar com um clique
+### Acertos pequenos
 
-Até a 0.33.0, o app só avisava, e a pessoa baixava e instalava à mão.
+- [ ] Com a previsão de 7 dias aberta, o botão direito no lugar de um widget escondido ainda abre o menu dele.
+- [ ] No Windows, a tela Parâmetros ainda diz "Painel do Mac".
 
-- [x] Baixar, conferir a autenticidade do arquivo, instalar e reabrir.
-- [x] No Homebrew, deixar a atualização com o `brew`.
+## Para atrair mais gente
 
-**Decidido:** assinatura Ed25519 própria, com a chave no Keychain e fora do repositório. O certificado pago continua opcional: só reduziria os avisos do sistema na primeira instalação.
+### Temas
 
-### 17. WinGet (só Windows)
+- [ ] Refazer a tela e os temas. Enquanto isso, eles ficam fora do menu dos Ajustes e da apresentação, junto com Compartilhar minha mesa; o código continua. Para voltar: `hidden` em `SettingsView.swift`, `HIDDEN` em `panes.ts` e os trechos comentados nas duas apresentações.
 
-- [ ] Publicar o instalador no repositório do WinGet e atualizar a cada release, como já é feito com o Homebrew.
+### Vídeo curto da mesa
 
-**A conferir:** se o instalador sem assinatura passa na validação do WinGet.
+- [ ] Gravar 10 segundos pelo menu da mesa e salvar o arquivo.
+
+**Ponto de partida:** o Lab já grava cenas (`web/src/lab/LabApp.vue`). Falta conferir como fazer o mesmo na janela do app em cada sistema.
+
+### WinGet (só Windows)
+
+- [ ] Esperar a aprovação do [primeiro envio](https://github.com/microsoft/winget-pkgs/pull/518312). Depois, pôr o comando de instalação nos READMEs.
+
+## Papéis de parede
+
+### Espaço
+
+- [ ] A Terra com dia e noite reais, nuvens opcionais e a posição da ISS.
+
+**Ponto de partida:** a órbita da ISS já é calculada (`web/src/sky/iss.ts`).
+
+### Cidade brasileira ou litoral tropical
+
+- [ ] Uma paisagem nova do Céu, com hora, tempo, estação e lua como as outras dez.
+
+### Abstrato calmo
+
+- [ ] Gradientes que seguem a hora do dia, com consumo mais baixo que o do Céu. Medir antes e depois.
+
+## Widgets
+
+### Registros no backup
+
+- [ ] Incluir no backup o que Água, Café, Contador, Pausas, Remédios e Hábitos guardam. Hoje fica só no armazenamento da página (`localStorage`).
+
+### Notícias por RSS
+
+- [ ] Um ou mais endereços RSS ou Atom, com título, fonte e hora. Um clique abre no navegador.
+- [ ] Tratar o conteúdo do feed como texto, nunca como HTML.
+
+### Tarefas
+
+- [ ] Começar por um arquivo Markdown local e depois avaliar Todoist e Microsoft To Do.
+
+Cobre a falta do widget de lembretes no Windows. **A decidir:** só ler ou também marcar como feito.
+
+### Home Assistant
+
+- [ ] Uma conta com endereço e token, e widgets de luz, temperatura e câmera.
+- [ ] Começar só com leitura. Ligar e desligar vem depois, só no modo interação.
+
+**Ponto de partida:** Ajustes › Contas, em que o app faz a chamada e o widget nunca vê a chave.
 
 ## Pronto quando
 
