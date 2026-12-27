@@ -34,8 +34,8 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .gitlab: return "https://gitlab.com"
         case .kanbanize: return "https://empresa.kanbanize.com"
         case .ntfy: return "https://ntfy.sh"
-        case .openGym: return "http://192.168.0.10:8080"
-        case .openNutrition: return "http://192.168.0.10:3000"
+        case .openGym: return "http://localhost:8080"
+        case .openNutrition: return "http://localhost:3000"
         }
     }
 

@@ -115,6 +115,7 @@ async function pedir(id, caminho) {
   if (!r.ok) throw falha('rede')
   return r.json().catch(() => { throw falha('rede') })
 }
+// Trata os próprios erros: nunca rejeita, por isso é chamada com void.
 async function atualizar() {
   clearTimeout(timer)
   const esta = ++rodada
@@ -136,7 +137,7 @@ async function atualizar() {
   timer = setTimeout(atualizar, CINCO_MIN)
 }
 onMounted(() => {
-  atualizar()
+  void atualizar()
   relogio = setInterval(() => { agora.value = Date.now() }, 30 * 1000)
 })
 onUnmounted(() => {
@@ -147,7 +148,7 @@ onUnmounted(() => {
 watch(conta, () => {
   dados.value = null
   erro.value = ''
-  atualizar()
+  void atualizar()
 })
 
 const ICONES = {

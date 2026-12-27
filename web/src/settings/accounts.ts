@@ -56,12 +56,12 @@ export const SERVICES: Record<Service, ServiceInfo> = {
     keyHelp: 'Token de acesso (tk_…) ou usuário:senha. Vazio se o servidor não pede login.',
   },
   opengym: {
-    title: 'openGym', icon: '\ue95e', url: '', placeholder: 'http://192.168.0.10:8080',
+    title: 'openGym', icon: '\ue95e', url: '', placeholder: 'http://localhost:8080',
     urlHelp: 'O endereço do seu servidor, o mesmo que você abre no navegador.',
     keyHelp: 'Token do openGym (Settings › Integrations › API tokens). Marque só See em Workouts, Plans e Body weight: o DeskWeb só lê.',
   },
   opennutrition: {
-    title: 'openNutrition', icon: '\uec32', url: '', placeholder: 'http://192.168.0.10:3000',
+    title: 'openNutrition', icon: '\uec32', url: '', placeholder: 'http://localhost:3000',
     urlHelp: 'O endereço do seu servidor, o mesmo que você abre no navegador.',
     keyHelp: 'Token do openNutrition (Settings › Connected apps) com summary:read: só os totais do dia, sem os alimentos.',
   },
