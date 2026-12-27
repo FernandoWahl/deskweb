@@ -138,10 +138,12 @@ Nos dois casos: o título é o `title` (sem ele, o tópico), o texto é a mensag
 claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
 ```
 (o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado nos Ajustes:
-- sempre: `get_desk` (telas, com o nome ou apelido e o perfil que vale em cada uma, perfis, widgets da biblioteca e de cada tela, sessões e cards);
+- sempre: `get_desk` (telas, com o nome ou apelido, o perfil que vale em cada uma e o que ela mostra em `shows`: `wallpaper`, `media`, `site` ou `none`; no Mac, `desks` traz as mesas com perfil próprio; perfis, widgets da biblioteca e de cada tela, sessões e cards);
 - cards (ligado): `post_card`, `remove_card`;
 - widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`;
 - telas (desligado): `set_screen_url`, `activate_profile`.
+
+A tela pode ser dita pelo id, pelo número (1 = principal) ou pelo nome que aparece em `get_desk`. `add_widget_to_screen` devolve `warning` quando o widget não vai aparecer (a tela mostra um site ou nada, ou a mesa à vista tem outro perfil), e `activate_profile`, quando há telas ou mesas com perfil fixo, que não trocam.
 
 Cada mudança feita por um agente gera um card de aviso que dura 10 minutos.
 

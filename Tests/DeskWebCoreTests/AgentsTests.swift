@@ -436,6 +436,31 @@ final class LocalAPITests: XCTestCase {
     }
 }
 
+final class DeskNotesTests: XCTestCase {
+    private let screens = [DeskNotes.Screen(id: "A", index: 1, title: "Mesa"), .init(id: "B", index: 2, title: "TV da sala"),
+                           .init(id: "C", index: 3, title: "1"), .init(id: "D", index: 4, title: "LG"), .init(id: "E", index: 5, title: "LG")]
+
+    func testFindsTheScreenByIdNumberOrName() throws {
+        for (wanted, id) in [(nil, "A"), ("", "A"), ("B", "B"), ("2", "B"), (" tv da SALA ", "B"), ("1", "A")] {
+            XCTAssertEqual(try DeskNotes.find(wanted, in: screens).id, id, wanted ?? "nil")
+        }
+        XCTAssertThrowsError(try DeskNotes.find("LG", in: screens)) { XCTAssertTrue(($0 as? DeskActionError)?.message.contains("More than one") == true) }
+        XCTAssertThrowsError(try DeskNotes.find("Sofá", in: screens)) { XCTAssertTrue(($0 as? DeskActionError)?.message.contains("2 (TV da sala)") == true) }
+        XCTAssertThrowsError(try DeskNotes.find(nil, in: []))
+    }
+
+    func testSaysWhereTheRequestDoesNotShow() {
+        XCTAssertNil(DeskNotes.hidden(.wallpaper))
+        XCTAssertNil(DeskNotes.hidden(.media))
+        XCTAssertTrue(DeskNotes.hidden(.site)!.contains("custom URL"))
+        XCTAssertTrue(DeskNotes.hidden(.nothing, deskProfile: "Foco")!.contains("nothing"))
+        XCTAssertTrue(DeskNotes.hidden(.media, deskProfile: "Foco")!.contains("(Foco)"))
+        XCTAssertNil(DeskNotes.unchanged([]))
+        XCTAssertEqual(DeskNotes.unchanged([(2, nil, "TV"), (1, 3, "Foco")]),
+                       "These have their own profile and did not change: screen 2 (TV), desk 3 of screen 1 (Foco).")
+    }
+}
+
 final class AgentIntegrationsTests: XCTestCase {
     private let script = "/Users/eu/Library/Application Support/DeskWeb/deskweb-hook"
 

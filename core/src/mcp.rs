@@ -90,9 +90,9 @@ fn is_allowed(tool: &str, settings: &AgentSettings) -> bool {
 
 fn tools(settings: &AgentSettings) -> Vec<Value> {
     use Hint::{Changes, Destructive, ReadOnly};
-    let screen = text("Screen id or index (1 = main). Default: main screen.");
+    let screen = text("Screen id, index (1 = main) or name. Default: main screen.");
     let all = [
-        tool("get_desk", "Screens (id, index, name, URL), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.", ReadOnly, &[], json!({})),
+        tool("get_desk", "Screens (id, index, name, what each one shows, desks with their own profile), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.", ReadOnly, &[], json!({})),
         tool("post_card", "Show a card in the desktop inbox. The same id updates the card. Cards with ttl disappear after that many seconds.", Changes, &["title"], json!({
             "title": text("Short title (up to 120 characters)."),
             "text": text("One or two lines of detail."),
@@ -123,7 +123,7 @@ fn tools(settings: &AgentSettings) -> Vec<Value> {
             "screen": screen,
             "url": text("http(s) URL, localhost or a file path. Empty = built-in page."),
         })),
-        tool("activate_profile", "Switch the active profile (page, widgets and URLs change together).", Changes, &["profile"], json!({
+        tool("activate_profile", "Switch the active profile (page, widgets and URLs change together). Screens and desks with their own profile keep it.", Changes, &["profile"], json!({
             "profile": text("Profile id or name."),
         })),
     ];

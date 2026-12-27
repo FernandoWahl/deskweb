@@ -302,6 +302,16 @@ final class WallpaperManager {
         SpaceResolver.desktops(in: Spaces.managedDisplays(), displayUUID: screen.displayUUID)
     }
 
+    /// Mesas da tela com perfil fixo, para os agentes. O `id` é um `DeskID`.
+    func fixedDesks(of screen: ConnectedScreen) -> [(id: String, index: Int, inView: Bool)] {
+        let spaces = Spaces.managedDisplays()
+        let current = currentDesk(of: screen, spaces: spaces)
+        return SpaceResolver.desktops(in: spaces, displayUUID: screen.displayUUID).compactMap { desktop in
+            let id = DeskID.make(screen: screen.id, desktop: desktop.uuid)
+            return store.fixedProfileID(for: id) == nil ? nil : (id, desktop.index, id == current)
+        }
+    }
+
     /// Trocou de mesa. Uma mesa com perfil pode ter sido criada, apagada ou levada para outra tela.
     private func spaceChanged() {
         let spaces = Spaces.managedDisplays()

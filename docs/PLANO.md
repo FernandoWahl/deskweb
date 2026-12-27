@@ -6,7 +6,6 @@ Tudo aqui vale para os dois sistemas, menos onde o item diz outra coisa. As deci
 
 ## Antes de publicar a 0.35.0
 
-- [ ] Completar o [MCP com telas e mesas](#mcp-com-telas-e-mesas).
 - [ ] Testar no Mac: Identificar, perfil fixo por tela, "Nada", troca de mesa com widgets de verdade, os widgets de perfil ("Esta mesa" e as regras ao vivo), Mission Control e a régua da previsão.
 - [ ] Testar num PC real com Windows 11: dois monitores, perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
 
@@ -14,29 +13,20 @@ Tudo aqui vale para os dois sistemas, menos onde o item diz outra coisa. As deci
 
 | Ordem | Item | Tamanho | Por quê |
 |---|---|---|---|
-| 1 | [MCP com telas e mesas](#mcp-com-telas-e-mesas) | Pequeno | Sem ele, o agente pode pôr um widget que não aparece |
-| 2 | [Miniatura da mesa em cada perfil](#telas-e-perfis) | Médio | Reconhecer o perfil pela imagem |
-| 3 | [Trocar ao conectar um monitor](#regras-de-troca-de-perfil) | Médio | O monitor do escritório ativa o Trabalho |
-| 4 | [Atalho de teclado para perfis](#telas-e-perfis) | Pequeno | Trocar sem abrir menu |
-| 5 | [Copiar uma tela para outra](#telas-e-perfis) | Pequeno | Não remontar os widgets |
-| 6 | [Exportar e importar um perfil](#telas-e-perfis) | Médio | Levar para outro computador |
-| 7 | [Trocar por app aberto](#regras-de-troca-de-perfil) | Médio | Por último: pode trocar demais |
+| 1 | [Miniatura da mesa em cada perfil](#telas-e-perfis) | Médio | Reconhecer o perfil pela imagem |
+| 2 | [Trocar ao conectar um monitor](#regras-de-troca-de-perfil) | Médio | O monitor do escritório ativa o Trabalho |
+| 3 | [Atalho de teclado para perfis](#telas-e-perfis) | Pequeno | Trocar sem abrir menu |
+| 4 | [Copiar uma tela para outra](#telas-e-perfis) | Pequeno | Não remontar os widgets |
+| 5 | [Exportar e importar um perfil](#telas-e-perfis) | Médio | Levar para outro computador |
+| 6 | [Trocar por app aberto](#regras-de-troca-de-perfil) | Médio | Por último: pode trocar demais |
 
 Os outros itens ainda não têm ordem.
 
 ## Agentes de IA
 
-### MCP com telas e mesas
+### MCP: mudar telas e mesas
 
-O MCP continua funcionando, mas não conhece o que a 0.35.0 trouxe para as telas.
-
-- [ ] `get_desk` diz o que cada tela mostra: papel de parede, fotos e vídeos, site ou nada.
-- [ ] `get_desk` lista as mesas com perfil próprio (só no Mac).
-- [ ] `add_widget_to_screen` avisa quando o widget não vai aparecer: a tela mostra "Nada" ou a mesa à vista tem outro perfil.
-- [ ] `activate_profile` avisa quais telas e mesas não trocam, por terem perfil fixo.
-- [ ] Escolher a tela também pelo apelido, além do número e do id.
-
-**Decidido:** sem ferramenta nova e sem quebrar quem já usa. **Para depois, se alguém pedir:** pôr um widget direto numa mesa e mudar pelo agente o perfil fixo, o apelido ou o que a tela mostra.
+Para depois, se alguém pedir: pôr um widget direto numa mesa e mudar pelo agente o perfil fixo, o apelido ou o que a tela mostra.
 
 ### Gasto dos agentes de IA
 

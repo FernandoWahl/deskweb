@@ -474,6 +474,18 @@ impl Settings {
         shown.pages.url(screen).map(|_| Blocked::Url)
     }
 
+    /// O que a tela mostra no perfil que vale nela.
+    pub fn shown_on(&self, screen: &str) -> ContentKind {
+        let pages = self.for_screen(screen).pages;
+        if pages.is_empty(screen) {
+            ContentKind::None
+        } else if pages.url(screen).is_some() {
+            ContentKind::Site
+        } else {
+            pages.contents.get(screen).filter(|c| c.kind == ContentKind::Media).map_or(ContentKind::Wallpaper, |c| c.kind)
+        }
+    }
+
     /// Os ajustes como valem numa tela: no perfil dela e com as fotos e os vídeos escolhidos só para ela.
     pub fn for_screen(&self, screen: &str) -> Self {
         let mut own = self.clone();
@@ -855,6 +867,7 @@ mod tests {
 
         assert_eq!(settings.widgets_blocked("A", Some(&work)), Some(Blocked::Profile { name: "TV".into() }));
         assert_eq!((settings.widgets_blocked("A", None), settings.widgets_blocked("B", None)), (Some(Blocked::Url), None));
+        assert_eq!((settings.shown_on("A"), settings.shown_on("B")), (ContentKind::Site, ContentKind::Wallpaper));
         settings.delete_profile(&tv);
         assert!(settings.pages.profiles.is_empty());
         assert_eq!(settings.profile_on("A"), work);

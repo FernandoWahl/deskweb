@@ -92,7 +92,7 @@ public final class MCPServer {
     private func tools() -> [[String: Any]] {
         let s = actions?.settings ?? AgentSettings()
         var list: [[String: Any]] = [
-            tool("get_desk", "Screens (id, index, name, URL), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.",
+            tool("get_desk", "Screens (id, index, name, what each one shows, desks with their own profile), active profile, profiles, widgets in the library and on each screen, agent sessions and cards.",
                  [:], [], readOnly: true),
         ]
         if s.allowCards {
@@ -121,22 +121,22 @@ public final class MCPServer {
                 ], ["source"]),
                 tool("add_widget_to_screen", "Place a library widget on a screen, in the first free spot.", [
                     "widget": ["type": "string", "description": "Widget id from get_desk (e.g. 'user:dolar' or 'clock')."],
-                    "screen": ["type": "string", "description": "Screen id or index (1 = main). Default: main screen."],
+                    "screen": ["type": "string", "description": "Screen id, index (1 = main) or name. Default: main screen."],
                     "options": ["type": "object", "description": "Option values by key, as in the widget manifest."],
                 ], ["widget"]),
                 tool("remove_widget_from_screen", "Remove a placed widget (instance id from get_desk) from a screen.", [
                     "instance": ["type": "string"],
-                    "screen": ["type": "string", "description": "Screen id or index. Default: main screen."],
+                    "screen": ["type": "string", "description": "Screen id, index or name. Default: main screen."],
                 ], ["instance"], destructive: true),
             ]
         }
         if s.allowScreens {
             list += [
                 tool("set_screen_url", "Show a web page on a screen, or go back to the built-in page with url empty.", [
-                    "screen": ["type": "string", "description": "Screen id or index. Default: main screen."],
+                    "screen": ["type": "string", "description": "Screen id, index or name. Default: main screen."],
                     "url": ["type": "string", "description": "http(s) URL, localhost or a file path. Empty = built-in page."],
                 ], []),
-                tool("activate_profile", "Switch the active profile (page, widgets and URLs change together).", [
+                tool("activate_profile", "Switch the active profile (page, widgets and URLs change together). Screens and desks with their own profile keep it.", [
                     "profile": ["type": "string", "description": "Profile id or name."],
                 ], ["profile"]),
             ]

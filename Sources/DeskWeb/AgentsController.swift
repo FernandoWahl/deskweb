@@ -361,11 +361,20 @@ extension AgentsController: DeskActions {
                 "id": info.id, "index": info.index, "name": manager.title(of: info), "profile": store.profileID(for: info.id),
                 "widgets": layer.widgets.map { ["instance": $0.id, "widget": $0.widget, "x": $0.x, "y": $0.y, "w": $0.w, "h": $0.h] },
             ]
+            let shows = store.content(for: info.id).kind
+            screen["shows"] = shows.rawValue
             if let url = store.effectiveURL(for: info.id) {
                 screen["url"] = url
                 screen["note"] = "Shows a custom URL: widgets are not visible on this screen."
             } else {
                 screen["page"] = store.pageSettings(on: info.id).template.rawValue
+                if shows == .nothing { screen["note"] = "Shows nothing from DeskWeb: widgets are not visible on this screen." }
+            }
+            let desks = manager.fixedDesks(of: info)
+            if !desks.isEmpty {
+                screen["desks"] = desks.map { desk in
+                    ["index": desk.index, "profile": store.profileID(for: desk.id), "shows": store.content(for: desk.id).kind.rawValue, "inView": desk.inView]
+                }
             }
             return screen
         }
@@ -438,7 +447,9 @@ extension AgentsController: DeskActions {
         let title = manager.widgetSpecs()[widget]?.title ?? widget
         notice(String(localized: "\(title) posto na tela \(info.index) por um agente", bundle: .ui), nil)
         var result: [String: Any] = ["instance": placed.id, "screen": info.index, "x": placed.x, "y": placed.y, "w": placed.w, "h": placed.h]
-        if store.effectiveURL(for: info.id) != nil { result["warning"] = "This screen shows a custom URL, so the widget is not visible until it goes back to the built-in page." }
+        let onScreen = store.profileID(for: info.id)
+        let other = manager.fixedDesks(of: info).first { $0.inView }.map { store.profileID(for: $0.id) }.flatMap { $0 == onScreen ? nil : $0 }
+        result["warning"] = DeskNotes.hidden(store.content(for: info.id).kind, deskProfile: other.map(profileName))
         return result
     }
 
@@ -472,19 +483,24 @@ extension AgentsController: DeskActions {
         }
         manager.activateProfile(found.id)
         notice(String(localized: "Perfil \(found.name) ativado por um agente", bundle: .ui), nil)
-        return ["activeProfile": found.id, "name": found.name]
+        let places = manager.connected.flatMap { info in
+            [(id: info.id, screen: info.index, desk: Int?.none)] + manager.fixedDesks(of: info).map { ($0.id, info.index, $0.index) }
+        }
+        let kept = places.compactMap { place in
+            store.fixedProfileID(for: place.id).flatMap { $0 == found.id ? nil : (place.screen, place.desk, profileName($0)) }
+        }
+        var result: [String: Any] = ["activeProfile": found.id, "name": found.name]
+        result["warning"] = DeskNotes.unchanged(kept)
+        return result
     }
 
-    /// Tela por id ou índice ("1" = principal); sem nada, a principal.
     private func resolveScreen(_ value: String?) throws -> ConnectedScreen {
-        guard let manager else { throw DeskActionError("DeskWeb is not ready") }
-        let list = manager.connected
-        guard !list.isEmpty else { throw DeskActionError("No screens connected") }
-        guard let value, !value.isEmpty else { return list.first { $0.index == 1 } ?? list[0] }
-        if let found = list.first(where: { $0.id == value }) { return found }
-        if let index = Int(value), let found = list.first(where: { $0.index == index }) { return found }
-        throw DeskActionError("No screen \(value). Screens: \(list.map { "\($0.index) (\($0.name))" }.joined(separator: ", "))")
+        let list = manager?.connected ?? []
+        let found = try DeskNotes.find(value, in: list.map { .init(id: $0.id, index: $0.index, title: manager?.title(of: $0) ?? $0.name) })
+        return list.first { $0.id == found.id } ?? list[0]
     }
+
+    private func profileName(_ id: String) -> String { store.profile(id)?.name ?? id }
 
     private static func optionValue(_ value: Any) -> WidgetOptionValue? {
         if let number = value as? NSNumber {

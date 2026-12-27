@@ -8,9 +8,11 @@ use crate::texts::t;
 use deskweb_core::agent_hooks::{self, Agent, HookError};
 use deskweb_core::agents::{AgentEvent, AgentSession, AgentSettings, AgentStore, now_millis};
 use deskweb_core::context::Screen;
+use deskweb_core::desk_notes;
 use deskweb_core::inbox::{Card, CardInput, Inbox};
 use deskweb_core::local_api::{ActionResult, Desk, LocalApi, SavedWidget};
 use deskweb_core::local_http::Server;
+use deskweb_core::profiles::ContentKind;
 use deskweb_core::widget_library::Widget;
 use deskweb_core::widgets::{Placement, Sizes};
 use serde::{Deserialize, Serialize};
@@ -211,13 +213,11 @@ impl Agents {
         item
     }
 
-    /// Tela por id ou número; sem nada, a principal.
+    /// Tela por id, número ou nome; sem nada, a principal. Sai com o apelido em `name`.
     fn screen(&self, wanted: Option<&str>) -> ActionResult<Screen> {
-        let screens = self.engine.connected();
-        let Some(wanted) = wanted else { return screens.into_iter().next().ok_or_else(|| "No screens connected".into()) };
-        let names: Vec<_> = screens.iter().map(|s| format!("{} ({})", s.index, s.name)).collect();
-        let found = screens.into_iter().find(|s| s.id == wanted || s.index.to_string() == wanted);
-        found.ok_or_else(|| format!("No screen {wanted}. Screens: {}", names.join(", ")))
+        let named = |screen: Screen| Screen { name: self.engine.title(&screen), ..screen };
+        let screens: Vec<_> = self.engine.connected().into_iter().map(named).collect();
+        desk_notes::find(wanted, &screens).cloned()
     }
 }
 
@@ -288,6 +288,11 @@ impl Desk for Agents {
             let placed = |item: Placement| json!({ "instance": item.id, "widget": item.widget, "x": item.x, "y": item.y, "w": item.w, "h": item.h });
             let widgets: Vec<_> = self.placements(&screen.id).into_iter().map(placed).collect();
             let mut value = json!({ "id": screen.id, "index": screen.index, "name": self.engine.title(&screen), "profile": self.engine.with_settings(|s| s.profile_on(&screen.id).to_owned()), "widgets": widgets });
+            let shows = self.engine.with_settings(|s| s.shown_on(&screen.id));
+            value["shows"] = json!(shows);
+            if shows == ContentKind::None {
+                value["note"] = "Shows nothing from DeskWeb: widgets are not visible on this screen.".into();
+            }
             match self.engine.page_url(&screen.id) {
                 Some(url) => {
                     value["url"] = url.as_str().into();
@@ -345,8 +350,8 @@ impl Desk for Agents {
         if let Some(item) = self.placements(&screen.id).into_iter().find(|item| item.id == instance) {
             (result["x"], result["y"], result["w"], result["h"]) = (item.x.into(), item.y.into(), item.w.into(), item.h.into());
         }
-        if self.engine.page_url(&screen.id).is_some() {
-            result["warning"] = "This screen shows a custom URL, so the widget is not visible until it goes back to the built-in page.".into();
+        if let Some(warning) = desk_notes::hidden(self.engine.with_settings(|s| s.shown_on(&screen.id))) {
+            result["warning"] = warning.into();
         }
         Ok(result)
     }
@@ -391,10 +396,19 @@ impl Desk for Agents {
             return Err(format!("No profile {wanted}. Profiles: {}", names.join(", ")));
         };
         self.engine.activate_profile(id)?;
+        let screens = self.engine.connected(); // antes de travar os ajustes
         let language = self.engine.language();
         let shown = crate::tray::profile_name(&language, id, name);
         self.notice(t(&language, "Perfil %@ ativado por um agente").replace("%@", shown), None);
-        Ok(json!({ "activeProfile": id, "name": name }))
+        let mut result = json!({ "activeProfile": id, "name": name });
+        let kept: Vec<_> = self.engine.with_settings(|s| {
+            let fixed = |screen: Screen| Some((screen.index, s.fixed_profile(&screen.id).filter(|p| p.id != *id)?.name.clone()));
+            screens.into_iter().filter_map(fixed).collect()
+        });
+        if let Some(warning) = desk_notes::unchanged(&kept) {
+            result["warning"] = warning.into();
+        }
+        Ok(result)
     }
 }
 
