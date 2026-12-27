@@ -437,6 +437,90 @@
       "changes": "No modo interação, um clique no widget abre os ajustes de Som."
     },
     {
+      "id": "perfil",
+      "name": "Perfil",
+      "description": "Mostra o perfil atual e troca com um clique, em todas as telas ou só nesta",
+      "category": "mac",
+      "group": "computer.deskweb",
+      "version": "1.0",
+      "file": "perfil.widget.vue",
+      "icon": "person.crop.rectangle.stack",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Profile",
+          "description": "Shows the current profile and switches with one click, on every screen or just this one"
+        },
+        "es": {
+          "name": "Perfil",
+          "description": "Muestra el perfil actual y lo cambia con un clic, en todas las pantallas o solo en esta"
+        }
+      },
+      "preview": "previews/perfil.png"
+    },
+    {
+      "id": "por-que-trocou",
+      "name": "Por que trocou",
+      "description": "O motivo da última troca de perfil, com um botão para voltar",
+      "category": "mac",
+      "group": "computer.deskweb",
+      "version": "1.0",
+      "file": "por-que-trocou.widget.vue",
+      "icon": "questionmark.circle",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Why it switched",
+          "description": "The reason for the last profile switch, with a button to go back"
+        },
+        "es": {
+          "name": "Por qué cambió",
+          "description": "El motivo del último cambio de perfil, con un botón para volver"
+        }
+      },
+      "preview": "previews/por-que-trocou.png"
+    },
+    {
+      "id": "proxima-troca",
+      "name": "Próxima troca",
+      "description": "Qual perfil vem depois, a que horas, e o dia inteiro numa faixa",
+      "category": "mac",
+      "group": "computer.deskweb",
+      "version": "1.0",
+      "file": "proxima-troca.widget.vue",
+      "icon": "calendar.badge.clock",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Next switch",
+          "description": "Which profile comes next, when, and the whole day in one strip"
+        },
+        "es": {
+          "name": "Próximo cambio",
+          "description": "Qué perfil viene después, a qué hora, y el día entero en una franja"
+        }
+      },
+      "preview": "previews/proxima-troca.png"
+    },
+    {
       "id": "swap-e-pressao",
       "name": "Swap e pressão",
       "description": "Pressão de memória com o swap usado e a memória comprimida, para ver quando o Mac começa a engasgar",

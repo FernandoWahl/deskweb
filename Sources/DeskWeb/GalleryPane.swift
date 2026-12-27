@@ -9,6 +9,7 @@ extension GalleryGroup {
         case .computerPerformance: return String(localized: "Desempenho", bundle: .ui)
         case .computerNetwork: return String(localized: "Disco e rede", bundle: .ui)
         case .computerSystem: return String(localized: "Sistema", bundle: .ui)
+        case .computerDeskWeb: return "DeskWeb"
         case .development: return String(localized: "Desenvolvimento", bundle: .ui)
         case .developmentGitHub: return "GitHub"
         case .developmentGitLab: return "GitLab"

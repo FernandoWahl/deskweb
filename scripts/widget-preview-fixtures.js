@@ -49,6 +49,19 @@
     artwork: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(capa)}`, artworkWidth: 320, artworkHeight: 320,
   }
 
+  // Perfis: Trabalho pela regra de horário, com uma reunião às 14:00.
+  const trecho = (h, profile, kind, from) => ({ at: horaDe(h, 0), profile, kind, ...(from && { from }) })
+  const comTodos = ['perfil', 'por-que-trocou', 'proxima-troca']
+  d.profiles = {
+    list: [['trabalho', 'Trabalho', 'briefcase', 'blue'], ['pessoal', 'Pessoal', 'house', 'green'], ['foco', 'Foco', 'moon', 'purple'],
+      ['viagem', 'Viagem', 'airplane', 'orange']].map(([id, name, symbol, color]) => ({ id, name, symbol, color, widgets: comTodos })),
+    current: 'trabalho', active: 'trabalho', desks: true, automatic: true, chosen: false,
+    reason: { kind: 'rule', until: horaDe(18, 0), start: 480, end: 1080, weekdays: [2, 3, 4, 5, 6] },
+    history: [trecho(8, 'trabalho', 'rule', 'pessoal')],
+    next: [trecho(14, 'foco', 'meeting'), trecho(15, 'trabalho', 'rule'), trecho(18, 'pessoal', 'fallback')],
+    day: [trecho(0, 'pessoal', 'fallback'), trecho(8, 'trabalho', 'rule'), trecho(14, 'foco', 'meeting'), trecho(15, 'trabalho', 'rule'), trecho(18, 'pessoal', 'fallback')],
+  }
+
   // Previsão de 7 dias (Open-Meteo) sem rede.
   const fetchReal = window.fetch.bind(window)
   window.fetch = (url, init) => {

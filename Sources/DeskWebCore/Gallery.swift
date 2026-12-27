@@ -13,6 +13,7 @@ public enum GalleryGroup: String, CaseIterable {
     case computerPerformance = "computer.performance"
     case computerNetwork = "computer.network"
     case computerSystem = "computer.system"
+    case computerDeskWeb = "computer.deskweb"
     case development
     case developmentGitHub = "development.github"
     case developmentGitLab = "development.gitlab"

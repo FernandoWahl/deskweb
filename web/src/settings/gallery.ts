@@ -70,6 +70,7 @@ export const GROUPS: Record<string, string> = {
   'computer.performance': 'Desempenho',
   'computer.network': 'Disco e rede',
   'computer.system': 'Sistema',
+  'computer.deskweb': 'DeskWeb',
   development: 'Desenvolvimento',
   'development.github': 'GitHub',
   'development.gitlab': 'GitLab',

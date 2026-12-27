@@ -52,7 +52,7 @@ describe('galeria', () => {
   })
 
   it('as categorias do menu estão em todos os idiomas', () => {
-    const names = ['GitHub', 'GitLab', 'Kanban']
+    const names = ['GitHub', 'GitLab', 'Kanban', 'DeskWeb']
     for (const language of ['en', 'es']) {
       const texts = JSON.parse(readFileSync(join(__dirname, `../../../locales/${language}.json`), 'utf8'))
       expect(Object.values(GROUPS).filter((title) => !names.includes(title) && !texts[title])).toEqual([])

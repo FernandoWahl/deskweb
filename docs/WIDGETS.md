@@ -154,6 +154,17 @@ No modo interação os widgets recebem clique (0.29). Um `<a href="https://..." 
 
 `window.deskweb.media(acao, posicao)` controla o que está tocando (precisa de Ajustes › Monitoramento › Tocando agora): `'play'`, `'pause'`, `'toggle'`, `'next'`, `'previous'` ou `'seek'` com a posição em segundos (`deskweb.media('seek', 90)`). O app tocando responde, e o novo estado chega em `context.nowPlaying`. Só na página padrão e no modo interação, como os cliques.
 
+### Perfis: `deskweb.profile`
+
+`window.deskweb.profile(acao, { id, where, widget })` troca o perfil (desde a 0.35, no Mac e no Windows; confira com `typeof window.deskweb?.profile === 'function'`). Só na página padrão e no modo interação, como os cliques, e nunca durante a edição dos widgets. O novo estado chega em `context.profiles`.
+
+| Ação | O que faz |
+|---|---|
+| `'switch'` | Troca para o perfil `id`. `where` diz onde: `'all'` (padrão, todas as telas), `'screen'` (só esta tela) ou `'desk'` (só esta mesa, no Mac). Com `widget: '<id do seu widget>'`, ele vai junto para o perfil de destino nesta tela, para a pessoa poder voltar |
+| `'resume'` | Volta à troca automática |
+| `'follow'` | Solta o perfil fixo desta mesa ou tela |
+| `'settings'` | Abre Ajustes › Perfis |
+
 ## Props: o que o widget recebe
 
 Declare as props com `defineProps(['size', 'options', 'system', 'context', 'format'])`. Tudo é reativo: o widget se atualiza sozinho a cada coleta do Monitoramento, ao mudar de tamanho e ao salvar as Opções.
@@ -206,6 +217,7 @@ const download = computed(() => (props.system?.network?.download ?? 0) / 1e6) //
 | `reminders` | Lembretes por fazer, com prazo primeiro: `{ access, items: [{ id, title, due, dueTime, priority, list, color }] }`. `due` em ms ou `null`; `dueTime` diz se o prazo tem hora. `priority` segue o macOS: 0 sem, 1–4 alta, 5 média, 6–9 baixa. Mesmas regras de `calendar`. |
 | `inbox` | Avisos (cards) mandados ao DeskWeb por scripts, n8n e agentes, mais recentes primeiro: `{ id, title, text, level, source, icon, created, updated, expires }`. `level` é `info`, `ok`, `warning` ou `error`. |
 | `nowPlaying` | Música ou vídeo tocando em qualquer app (Música, Spotify, YouTube no navegador…): `{ app: { name, bundleId }, title, artist, album, kind, playing, rate, duration, elapsed, elapsedAt, artwork, artworkWidth, artworkHeight }`. `kind` é `music` ou `video` (dedução pelo app e pela capa). `artwork` é a capa em `data:image/jpeg;base64,…` (até 320 px), pronta para `<img :src>`. A posição não chega a cada segundo: calcule com `elapsed + (Date.now() - elapsedAt) / 1000 * rate` enquanto `playing`, sem passar de `duration`. Precisa de Ajustes › Monitoramento › Tocando agora ligado; `null` sem nada tocando, desligado ou fora da página padrão; ausente em versões antigas. |
+| `profiles` | Perfis e as trocas deles (0.35): `{ list: [{ id, name, symbol, color, widgets }], current, active, fixed, desks, automatic, chosen, chosenUntil, reason, history, next, day }`. `current` é o desta tela, `active` o das telas sem perfil fixo, e `fixed` (`'screen'` ou `'desk'`) só existe quando este lugar tem o seu. `widgets` são os ids do perfil nesta tela, e falta quando ele mostra um site ou nada. `reason` é `{ kind, ssid, until, start, end, weekdays }`, com `kind` `manual`, `wifi`, `rule`, `fallback` (fora das regras) ou `meeting`; `start` e `end` em minutos, dias de 1 (domingo) a 7. `history` (desde que o app abriu), `next` (até 5 trocas em 8 dias) e `day` (hoje) trazem `{ at, profile, kind }`, com `at` em ms. `undefined` em versões antigas, `null` fora da página padrão |
 | `iss` | Órbita da ISS (TLE do Celestrak), para os Céus calcularem as passagens: `{ name, line1, line2, fetched }`. O app busca 2 vezes por dia só com um Céu ativo; `null` antes da primeira busca, sem rede há dias ou sem Céu; ausente em versões antigas. |
 
 ### `props.format`
