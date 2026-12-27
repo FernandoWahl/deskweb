@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import { exportWidget, openGallerySource, openWidgetFile, showWidgetFile } from './app'
-import { badgeOf, CATEGORIES, hasUpdate, isInstalled, nameOf, summaryOf, usesNetwork, type CatalogItem, type GalleryEntry } from './gallery'
+import { badgeOf, groupTitle, hasUpdate, isInstalled, nameOf, summaryOf, usesNetwork, type CatalogItem, type GalleryEntry } from './gallery'
 import WidgetPreview from './WidgetPreview.vue'
 
 const props = defineProps<{ item: CatalogItem; message: string }>()
@@ -13,7 +13,7 @@ const local = computed(() => props.item.local)
 const manifest = computed(() => local.value?.manifest)
 const byline = computed(() => {
   const author = entry.value?.author ?? manifest.value?.author ?? entry.value?.github ?? manifest.value?.github
-  return [entry.value ? t(CATEGORIES[entry.value.category] ?? '') : t('Criado ou importado por você'), author && t('por {author}', { author })].filter(Boolean).join(' · ')
+  return [entry.value ? groupTitle(entry.value) : t('Criado ou importado por você'), author && t('por {author}', { author })].filter(Boolean).join(' · ')
 })
 
 const facts = computed(() => {

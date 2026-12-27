@@ -3,7 +3,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { t } from '../i18n/messages'
 import { cancelMissingWidgets, chooseWidgetFile, deleteWidget, finishImport, installMissingWidgets, installWidget, openWidgetsFolder, readGallery, refreshGallery, skipWidgetUpdate } from './app'
-import { ago, badgeOf, bulkMessage, catalog, CATEGORIES, FILTERS, hasUpdate, isInstalled, listed, nameOf, summaryOf, usesNetwork, type CatalogItem, type FilterId, type GalleryEntry, type GalleryView } from './gallery'
+import { ago, badgeOf, bulkMessage, catalog, FILTERS, GROUPS, hasUpdate, inGroup, isInstalled, listed, nameOf, summaryOf, usesNetwork, type CatalogItem, type FilterId, type GalleryEntry, type GalleryView } from './gallery'
 import GalleryDetail from './GalleryDetail.vue'
 import ImportWidget from './ImportWidget.vue'
 import ModalBox from './ModalBox.vue'
@@ -35,7 +35,7 @@ const tabs = computed(() =>
 const shown = computed(() =>
   items.value.filter((item) => {
     if (!FILTERS.find((f) => f.id === filter.value)!.keeps(item)) return false
-    return (!category.value || item.entry?.category === category.value) && matches(query.value, `${nameOf(item)} ${summaryOf(item)}`)
+    return (!category.value || inGroup(item.entry, category.value)) && matches(query.value, `${nameOf(item)} ${summaryOf(item)}`)
   }),
 )
 
@@ -160,7 +160,7 @@ function deletionDetail({ local }: CatalogItem) {
         </div>
         <select v-model="category" :aria-label="t('Categoria')">
           <option value="">{{ t('Todas') }}</option>
-          <option v-for="(title, id) in CATEGORIES" :key="id" :value="id">{{ t(title) }}</option>
+          <option v-for="(title, id) in GROUPS" :key="id" :value="id">{{ id.includes('.') ? '\u00a0\u00a0\u00a0\u00a0' : '' }}{{ t(title) }}</option>
         </select>
         <input v-model="query" type="search" :placeholder="t('Buscar widget')" :aria-label="t('Buscar widget')" />
       </div>

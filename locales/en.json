@@ -639,7 +639,6 @@
   "Muito quente": "Very hot",
   "Máx. %lld pt": "Max. %lld pt",
   "Média": "Medium",
-  "Métricas do Mac": "Mac metrics",
   "Mín. %lld pt": "Min. %lld pt",
   "Música ou vídeo de qualquer app (Música, Spotify, YouTube no navegador…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.": "Music or video from any app (Music, Spotify, YouTube in the browser…), with artwork, progress and controls to play, pause, skip and jump to a point.",
   "NASCER 05:14": "SUNRISE 5:14 AM",
@@ -1635,5 +1634,13 @@
   "Não foi possível atualizar: %@": "Couldn't update: %@",
   "Instalado pelo Homebrew. Para atualizar: brew upgrade --cask deskweb": "Installed with Homebrew. To update: brew upgrade --cask deskweb",
   "A assinatura não confere, e nada foi instalado. Baixe pela página do release.": "The signature doesn't match, and nothing was installed. Download it from the release page.",
-  "Não deu para abrir o arquivo baixado.": "Couldn't open the downloaded file."
+  "Não deu para abrir o arquivo baixado.": "Couldn't open the downloaded file.",
+  "Computador": "Computer",
+  "Desempenho": "Performance",
+  "Disco e rede": "Disk and network",
+  "Desenvolvimento": "Development",
+  "Calendário": "Calendar",
+  "Sol e lua": "Sun and moon",
+  "Música": "Music",
+  "Informação": "Information"
 }

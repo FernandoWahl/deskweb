@@ -9,6 +9,8 @@ export interface GalleryEntry {
   name: string
   description: string
   category: string
+  /** Lugar no menu: "computer.network" (ver GROUPS). */
+  group?: string | null
   version: string
   file: string
   size: number[]
@@ -62,7 +64,32 @@ export interface CatalogItem {
   local?: LibraryWidget
 }
 
-export const CATEGORIES: Record<string, string> = { mac: 'Métricas do computador', sky: 'Clima e céu', time: 'Tempo e datas', productivity: 'Produtividade' }
+/** Categorias e subcategorias (com ponto), na ordem do menu. As mesmas de `GalleryGroup`, em Gallery.swift. */
+export const GROUPS: Record<string, string> = {
+  computer: 'Computador',
+  'computer.performance': 'Desempenho',
+  'computer.network': 'Disco e rede',
+  'computer.system': 'Sistema',
+  development: 'Desenvolvimento',
+  'development.github': 'GitHub',
+  'development.gitlab': 'GitLab',
+  'development.kanban': 'Kanban',
+  'development.agents': 'Agentes de IA',
+  time: 'Tempo e datas',
+  'time.clocks': 'Relógios',
+  'time.calendar': 'Calendário',
+  weather: 'Clima e céu',
+  'weather.forecast': 'Clima',
+  'weather.sky': 'Sol e lua',
+  productivity: 'Produtividade',
+  music: 'Música',
+  information: 'Informação',
+}
+
+export const inGroup = (entry: GalleryEntry | undefined, id: string) => entry?.group === id || !!entry?.group?.startsWith(`${id}.`)
+/** "Computador › Sistema". Subcategoria que esta versão não conhece fica só com a categoria. */
+export const groupTitle = (entry: GalleryEntry) =>
+  Object.keys(GROUPS).filter((id) => inGroup(entry, id)).map((id) => t(GROUPS[id]!)).join(' › ')
 
 export const FILTERS = [
   { id: 'all', title: 'Todos', keeps: () => true },

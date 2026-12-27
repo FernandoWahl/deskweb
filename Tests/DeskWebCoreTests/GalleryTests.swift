@@ -48,6 +48,19 @@ final class GalleryTests: XCTestCase {
         XCTAssertEqual(index.widgets[1].translated(to: "en").name, "Sol")
     }
 
+    func testGroupsMatchTheMenu() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let widgets = try GalleryIndex.decode(Data(contentsOf: root.appendingPathComponent("gallery/index.json"))).widgets
+        for widget in widgets { XCTAssertEqual(GalleryGroup.path(of: widget.group).last?.rawValue, widget.group, widget.id) }
+        XCTAssertEqual(Set(widgets.flatMap { GalleryGroup.path(of: $0.group) }), Set(GalleryGroup.allCases), "categoria vazia no menu")
+
+        XCTAssertTrue(GalleryGroup.computer.contains("computer.network"))
+        XCTAssertFalse(GalleryGroup.computerSystem.contains("computer.network"))
+        XCTAssertFalse(GalleryGroup.time.contains("timer"))
+        XCTAssertEqual(GalleryGroup.path(of: "computer.nova"), [.computer], "subcategoria que esta versão não conhece")
+        XCTAssertEqual(GalleryGroup.path(of: nil), [])
+    }
+
     func testDecodeRejectsNonJSON() {
         XCTAssertThrowsError(try GalleryIndex.decode(Data("<html>404</html>".utf8)))
     }

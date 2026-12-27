@@ -283,7 +283,7 @@ describe('galeria de widgets', () => {
   })
   const edited = entry('hora', { local: 'hora.widget.vue', status: { installed: true, update: true, edited: true, version: '1.0' } })
   const local = { id: 'user:hora', file: 'hora.widget.vue', title: 'Hora', screens: 2, manifest }
-  const gallery = { items: [edited, entry('cpu')], library: [local], loading: false, bulk: null, import: null, fetched: Date.now(), error: null, folder: 'C:\\w' }
+  const gallery = { items: [edited, entry('cpu', { group: 'computer.system' })], library: [local], loading: false, bulk: null, import: null, fetched: Date.now(), error: null, folder: 'C:\\w' }
   const open = async (answers: Answers = {}) => {
     const go = vi.fn()
     // Uma cópia por leitura: a tela marca `busy` no item enquanto instala.
@@ -298,9 +298,14 @@ describe('galeria de widgets', () => {
     const names = () => [...root.querySelectorAll('.grid strong')].map((e) => e.textContent)
     await set(find('input[type=search]'), 'cpu', 'input')
     expect(names()).toEqual(['CPU'])
-    await set(find('select'), 'mac')
+    await set(find('select'), 'computer.network')
     expect(names()).toEqual([])
     expect(root.textContent).toContain('Nenhum widget com esse filtro.')
+    await set(find('input[type=search]'), '', 'input')
+    for (const group of ['computer', 'computer.system']) {
+      await set(find('select'), group)
+      expect(names()).toEqual(['CPU'])
+    }
   })
 
   it('mantém o arquivo mudado, ou descarta as mudanças', async () => {

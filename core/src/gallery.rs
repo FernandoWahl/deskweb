@@ -44,6 +44,9 @@ pub struct Entry {
     #[serde(default)]
     description: String,
     category: String,
+    /// Lugar no menu da Galeria de widgets: "computer.network". Quem conhece os nomes é a página (gallery.ts).
+    #[serde(default)]
+    group: Option<String>,
     pub version: String,
     /// Arquivo dentro da pasta da galeria.
     pub file: String,

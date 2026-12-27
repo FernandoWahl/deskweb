@@ -11,7 +11,8 @@ Widgets prontos que o DeskWeb mostra em **Ajustes › Galeria de widgets**. O ap
 |---|---|
 | `id` | Minúsculas, números e `-`; vira o nome do arquivo instalado |
 | `name`, `description`, `icon`, `size`, `network`, `platform` | Os mesmos do bloco `<widget>` (o teste confere) |
-| `category` | `mac`, `sky`, `time` ou `productivity` |
+| `category` | `mac`, `sky`, `time` ou `productivity`: só para as versões até a 0.34.0, que não conhecem `group` e pulam categoria desconhecida |
+| `group` | Lugar no menu: `computer` (`.performance`, `.network`, `.system`), `development` (`.github`, `.gitlab`, `.kanban`, `.agents`), `time` (`.clocks`, `.calendar`), `weather` (`.forecast`, `.sky`), `productivity`, `music` ou `information`. Com subcategoria, use sempre ela: `computer.network` |
 | `version` | `1.0`, `1.1`... Subir a versão avisa quem instalou |
 | `file` | O arquivo nesta pasta |
 | `changes` | O que mudou nesta versão (opcional, aparece no detalhe) |

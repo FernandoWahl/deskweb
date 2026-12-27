@@ -6,12 +6,13 @@ import * as Vue from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { createFormatter, DEFAULT_FORMAT } from '../i18n/format'
+import { GROUPS } from '../settings/gallery'
 import { compileWidget, type CompiledWidget } from './compile'
 import { defaultOptions } from './manifest'
 
 const GALLERY = join(__dirname, '../../../gallery')
 const index = JSON.parse(readFileSync(join(GALLERY, 'index.json'), 'utf8')) as {
-  widgets: { id: string; name: string; description: string; category: string; version: string; file: string; icon: string; size: number[]; network: boolean; platform?: string }[]
+  widgets: { id: string; name: string; description: string; category: string; group: string; version: string; file: string; icon: string; size: number[]; network: boolean; platform?: string }[]
 }
 const files = readdirSync(GALLERY).filter((f) => f.endsWith('.widget.vue'))
 
@@ -44,6 +45,20 @@ const context = {
 }
 
 describe('galeria', () => {
+  it('todo widget fica numa categoria do menu, na subcategoria quando ela tem', () => {
+    const ids = Object.keys(GROUPS)
+    const places = ids.filter((id) => !ids.some((other) => other.startsWith(`${id}.`)))
+    expect([...new Set(index.widgets.map((w) => w.group))].sort()).toEqual(places.sort())
+  })
+
+  it('as categorias do menu estão em todos os idiomas', () => {
+    const names = ['GitHub', 'GitLab', 'Kanban']
+    for (const language of ['en', 'es']) {
+      const texts = JSON.parse(readFileSync(join(__dirname, `../../../locales/${language}.json`), 'utf8'))
+      expect(Object.values(GROUPS).filter((title) => !names.includes(title) && !texts[title])).toEqual([])
+    }
+  })
+
   it('o index.json lista todos os arquivos, sem sobras', () => {
     expect(index.widgets.map((w) => w.file).sort()).toEqual([...files].sort())
     for (const w of index.widgets) {

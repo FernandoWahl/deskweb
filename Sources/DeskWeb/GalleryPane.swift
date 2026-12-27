@@ -2,22 +2,27 @@ import AppKit
 import DeskWebCore
 import SwiftUI
 
-extension GalleryCategory {
+extension GalleryGroup {
     var title: String {
         switch self {
-        case .mac: return String(localized: "Métricas do Mac", bundle: .ui)
-        case .sky: return String(localized: "Clima e céu", bundle: .ui)
+        case .computer: return String(localized: "Computador", bundle: .ui)
+        case .computerPerformance: return String(localized: "Desempenho", bundle: .ui)
+        case .computerNetwork: return String(localized: "Disco e rede", bundle: .ui)
+        case .computerSystem: return String(localized: "Sistema", bundle: .ui)
+        case .development: return String(localized: "Desenvolvimento", bundle: .ui)
+        case .developmentGitHub: return "GitHub"
+        case .developmentGitLab: return "GitLab"
+        case .developmentKanban: return "Kanban"
+        case .developmentAgents: return String(localized: "Agentes de IA", bundle: .ui)
         case .time: return String(localized: "Tempo e datas", bundle: .ui)
+        case .timeClocks: return String(localized: "Relógios", bundle: .ui)
+        case .timeCalendar: return String(localized: "Calendário", bundle: .ui)
+        case .weather: return String(localized: "Clima e céu", bundle: .ui)
+        case .weatherForecast: return String(localized: "Clima", bundle: .ui)
+        case .weatherSky: return String(localized: "Sol e lua", bundle: .ui)
         case .productivity: return String(localized: "Produtividade", bundle: .ui)
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .mac: return .blue
-        case .sky: return .orange
-        case .time: return .purple
-        case .productivity: return .teal
+        case .music: return String(localized: "Música", bundle: .ui)
+        case .information: return String(localized: "Informação", bundle: .ui)
         }
     }
 }
@@ -31,7 +36,7 @@ struct GalleryPane: View {
     @ObservedObject var gallery: GalleryService
 
     @State private var query = ""
-    @State private var category: GalleryCategory?
+    @State private var category: GalleryGroup?
     @State var filter: CatalogFilter = .all
     @State var detailID: String?
     @State private var conflict: GalleryEntry?
@@ -50,7 +55,7 @@ struct GalleryPane: View {
 
     private var shownItems: [WidgetItem] {
         Catalog.filter(items, by: filter).filter { item in
-            if let category, item.entry?.category != category { return false }
+            if let category, !category.contains(item.entry?.group) { return false }
             return Catalog.matches(query: query, text: "\(name(item)) \(summary(item))")
         }
     }
@@ -123,8 +128,8 @@ struct GalleryPane: View {
             }
             CatalogFilterBar(filter: $filter, query: $query, counts: Catalog.counts(items), searchPrompt: "Buscar widget") {
                 Picker("Categoria", selection: $category) {
-                    Text("Todas").tag(GalleryCategory?.none)
-                    ForEach(GalleryCategory.allCases, id: \.self) { Text($0.title).tag(GalleryCategory?.some($0)) }
+                    Text("Todas").tag(GalleryGroup?.none)
+                    ForEach(GalleryGroup.allCases, id: \.self) { Text(verbatim: ($0.isSubgroup ? "    " : "") + $0.title).tag(GalleryGroup?.some($0)) }
                 }
                 .fixedSize()
                 .controlSize(.small)
@@ -395,7 +400,7 @@ struct GalleryPane: View {
         let github = item.entry?.github ?? item.local?.compiled?.manifest.github
         HStack(spacing: 4) {
             if let entry = item.entry {
-                Text(verbatim: entry.category.title)
+                Text(verbatim: GalleryGroup.path(of: entry.group).map(\.title).joined(separator: " › "))
             } else {
                 Text("Criado ou importado por você")
             }

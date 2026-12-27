@@ -1,9 +1,41 @@
 import CryptoKit
 import Foundation
 
-/// Categorias da galeria, na ordem dos filtros.
+/// Categoria antiga (`category`): continua na lista porque as versões até a 0.34.0 só conhecem estas. A tela usa `GalleryGroup`.
 public enum GalleryCategory: String, CaseIterable, Codable {
     case mac, sky, time, productivity
+}
+
+/// Categorias e subcategorias do menu da Galeria, na ordem dele (campo `group` do index.json). A subcategoria tem ponto.
+/// As mesmas de `GROUPS`, em web/src/settings/gallery.ts.
+public enum GalleryGroup: String, CaseIterable {
+    case computer
+    case computerPerformance = "computer.performance"
+    case computerNetwork = "computer.network"
+    case computerSystem = "computer.system"
+    case development
+    case developmentGitHub = "development.github"
+    case developmentGitLab = "development.gitlab"
+    case developmentKanban = "development.kanban"
+    case developmentAgents = "development.agents"
+    case time
+    case timeClocks = "time.clocks"
+    case timeCalendar = "time.calendar"
+    case weather
+    case weatherForecast = "weather.forecast"
+    case weatherSky = "weather.sky"
+    case productivity
+    case music
+    case information
+
+    public var isSubgroup: Bool { rawValue.contains(".") }
+
+    public func contains(_ group: String?) -> Bool {
+        group.map { $0 == rawValue || $0.hasPrefix(rawValue + ".") } ?? false
+    }
+
+    /// A categoria e a subcategoria de um widget. Subcategoria que esta versão não conhece fica só com a categoria.
+    public static func path(of group: String?) -> [GalleryGroup] { allCases.filter { $0.contains(group) } }
 }
 
 /// Nome, descrição e novidades em outro idioma (campo `localized` do index.json, por código: "en", "es").
@@ -26,6 +58,8 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
     public var name: String
     public var description: String
     public var category: GalleryCategory
+    /// Lugar no menu: "computer.network" (ver `GalleryGroup`).
+    public var group: String?
     public var version: String
     /// Arquivo dentro da pasta da galeria ("memoria.widget.vue").
     public var file: String
@@ -70,6 +104,7 @@ public struct GalleryEntry: Codable, Equatable, Identifiable {
         name = try c.decode(String.self, forKey: .name)
         description = try c.decode(String.self, forKey: .description)
         category = try c.decode(GalleryCategory.self, forKey: .category)
+        group = try c.decodeIfPresent(String.self, forKey: .group)
         version = try c.decode(String.self, forKey: .version)
         file = try c.decode(String.self, forKey: .file)
         icon = try c.decode(String.self, forKey: .icon)

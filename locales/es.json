@@ -639,7 +639,6 @@
   "Muito quente": "Muy caliente",
   "Máx. %lld pt": "Máx. %lld pt",
   "Média": "Media",
-  "Métricas do Mac": "Métricas del Mac",
   "Mín. %lld pt": "Mín. %lld pt",
   "Música ou vídeo de qualquer app (Música, Spotify, YouTube no navegador…), com capa, minutagem e os controles de tocar, pausar, avançar e ir para um ponto.": "Música o video de cualquier app (Música, Spotify, YouTube en el navegador…), con portada, progreso y controles para reproducir, pausar, avanzar e ir a un punto.",
   "NASCER 05:14": "SALIDA 05:14",
@@ -1635,5 +1634,13 @@
   "Não foi possível atualizar: %@": "No se pudo actualizar: %@",
   "Instalado pelo Homebrew. Para atualizar: brew upgrade --cask deskweb": "Instalado con Homebrew. Para actualizar: brew upgrade --cask deskweb",
   "A assinatura não confere, e nada foi instalado. Baixe pela página do release.": "La firma no coincide y no se instaló nada. Descárgalo desde la página de la release.",
-  "Não deu para abrir o arquivo baixado.": "No se pudo abrir el archivo descargado."
+  "Não deu para abrir o arquivo baixado.": "No se pudo abrir el archivo descargado.",
+  "Computador": "Equipo",
+  "Desempenho": "Rendimiento",
+  "Disco e rede": "Disco y red",
+  "Desenvolvimento": "Desarrollo",
+  "Calendário": "Calendario",
+  "Sol e lua": "Sol y luna",
+  "Música": "Música",
+  "Informação": "Información"
 }
