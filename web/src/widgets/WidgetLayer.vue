@@ -284,6 +284,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 /* Widgets e atalhos recebem clique (links, botões); a camada em volta, não. */
 .widget { position: absolute; pointer-events: auto; opacity: var(--widget-opacity, 1); transition: opacity 0.2s; }
 .editing .widget { opacity: 1; }
+/* Previsão de 7 dias aberta (SkyScene.vue). Só escondidos: os widgets seguem rodando. Editando, eles aparecem.
+   Recortados, e não `visibility` ou `pointer-events`: o `all: initial` do Shadow DOM desfaz os dois, e o widget
+   transparente continuaria a receber os cliques da régua. */
+:global(:root.deskweb-forecast-open .layer:not(.editing) .widget) { opacity: 0; clip-path: inset(50%); transition: opacity 0.2s, clip-path 0s 0.2s; }
 .widget.clickable { cursor: pointer; }
 .editing .widget { cursor: grab; outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; border-radius: 18px; }
 .editing .widget.dragging { cursor: grabbing; opacity: 0.85; z-index: 2; transition: none; }

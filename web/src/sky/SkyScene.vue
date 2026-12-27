@@ -220,6 +220,10 @@ function toggleTimeline() {
   timelineOpen.value = !timelineOpen.value
   if (!timelineOpen.value) forecastIndex.value = 0
 }
+/** Com a régua aberta, os widgets somem (WidgetLayer.vue): a cena fica livre. A camada deles é outra, por isso a classe. */
+const showWidgets = (shown: boolean) => document.documentElement.classList.toggle('deskweb-forecast-open', !shown)
+watch(timelineOpen, (open) => showWidgets(!open))
+onBeforeUnmount(() => showWidgets(true))
 // Saiu do modo interação (ou a previsão sumiu): fecha a régua e a cena volta para agora.
 watch(canForecast, (ok) => {
   if (!ok) {
