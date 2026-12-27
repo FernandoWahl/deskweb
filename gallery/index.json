@@ -917,6 +917,174 @@
       "changes": "No modo interação, um clique no widget abre os Lembretes."
     },
     {
+      "id": "agua",
+      "name": "Água",
+      "description": "Quanto você bebeu hoje: o cartão enche até a sua meta",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "agua.widget.vue",
+      "icon": "drop",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Water",
+          "description": "How much you drank today: the card fills up to your goal"
+        },
+        "es": {
+          "name": "Agua",
+          "description": "Cuánto bebiste hoy: la tarjeta se llena hasta tu meta"
+        }
+      },
+      "preview": "previews/agua.png"
+    },
+    {
+      "id": "cafe",
+      "name": "Café",
+      "description": "Quantos cafés você tomou hoje, o limite do dia e a hora do último",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "cafe.widget.vue",
+      "icon": "cup.and.saucer",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Coffee",
+          "description": "How many coffees you had today, the daily limit and the time of the last one"
+        },
+        "es": {
+          "name": "Café",
+          "description": "Cuántos cafés tomaste hoy, el límite del día y la hora del último"
+        }
+      },
+      "preview": "previews/cafe.png"
+    },
+    {
+      "id": "contador",
+      "name": "Contador",
+      "description": "Conte o que quiser no dia: frutas, páginas, copos. Um clique soma",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "contador.widget.vue",
+      "icon": "plus.forwardslash.minus",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Counter",
+          "description": "Count anything during the day: fruit, pages, glasses. One click adds"
+        },
+        "es": {
+          "name": "Contador",
+          "description": "Cuenta lo que quieras en el día: frutas, páginas, vasos. Un clic suma"
+        }
+      },
+      "preview": "previews/contador.png"
+    },
+    {
+      "id": "habitos",
+      "name": "Hábitos",
+      "description": "Marque o que fez hoje e veja a sequência de cada hábito",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "habitos.widget.vue",
+      "icon": "checkmark.circle",
+      "size": [
+        3,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Habits",
+          "description": "Check off what you did today and see the streak of each habit"
+        },
+        "es": {
+          "name": "Hábitos",
+          "description": "Marca lo que hiciste hoy y mira la racha de cada hábito"
+        }
+      },
+      "preview": "previews/habitos.png"
+    },
+    {
+      "id": "pausas",
+      "name": "Pausas",
+      "description": "Há quanto tempo você não levanta, no horário que escolher",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "pausas.widget.vue",
+      "icon": "figure.walk",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Breaks",
+          "description": "How long since you last stood up, within the hours you choose"
+        },
+        "es": {
+          "name": "Pausas",
+          "description": "Cuánto hace que no te levantas, en el horario que elijas"
+        }
+      },
+      "preview": "previews/pausas.png"
+    },
+    {
+      "id": "remedios",
+      "name": "Remédios",
+      "description": "As doses do dia: um clique marca, e a que passou da hora fica em destaque",
+      "category": "productivity",
+      "group": "productivity",
+      "version": "1.0",
+      "file": "remedios.widget.vue",
+      "icon": "pills",
+      "size": [
+        2,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Medication",
+          "description": "The doses of the day: one click checks them, and overdue ones stand out"
+        },
+        "es": {
+          "name": "Medicamentos",
+          "description": "Las dosis del día: un clic marca, y la que se pasó de hora queda destacada"
+        }
+      },
+      "preview": "previews/remedios.png"
+    },
+    {
       "id": "cotacao",
       "name": "Cotação de moedas",
       "description": "Dólar, euro e bitcoin em reais, atualizados a cada hora",

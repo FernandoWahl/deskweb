@@ -17,6 +17,18 @@
   }
   window.Date = PreviewDate
 
+  // Registros dos widgets do dia a dia (água, café, contador, hábitos, pausas e remédios): hoje e os seis dias anteriores.
+  const diaDe = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const horaDe = (h, m) => new Date().setHours(h, m, 0, 0)
+  const registros = (nome, hoje, antes) => localStorage.setItem(`deskweb.registros.${nome}`, JSON.stringify(Object.fromEntries([hoje, ...antes].map((v, n) => [diaDe(n), v]).filter(([, v]) => v))))
+  const totais = (...valores) => valores.map((v) => v && [[0, v]])
+  registros('agua', [[horaDe(7, 40), 500], [horaDe(9, 5), 200], [horaDe(10, 10), 500]], totais(1700, 0, 2200, 1500, 2000, 1800))
+  registros('cafe', [[horaDe(7, 50), 1], [horaDe(9, 30), 1]], totais(3, 2, 4, 3, 4, 2))
+  registros('contador.frutas', [[horaDe(7, 45), 1], [horaDe(10, 0), 1]], totais(3, 1, 2, 3, 0, 2))
+  registros('pausas', [horaDe(9, 20), horaDe(9, 54)], [])
+  registros('remedios', { 'Vitamina D#1': horaDe(8, 12) }, [])
+  registros('habitos', ['Treinar', 'Estudar inglês'], [['Treinar', 'Ler 20 minutos'], ['Treinar', 'Ler 20 minutos', 'Meditar'], ['Ler 20 minutos', 'Estudar inglês'], ['Ler 20 minutos', 'Meditar', 'Estudar inglês'], ['Treinar', 'Ler 20 minutos', 'Estudar inglês'], ['Ler 20 minutos', 'Meditar']])
+
   const now = Date.now()
   const min = 60 * 1000
   const hora = 60 * min
