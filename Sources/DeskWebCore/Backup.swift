@@ -34,12 +34,18 @@ public struct BackupProfiles: Codable, Equatable {
     public var active: String
     public var schedule: ProfileSchedule
     public var screens: [BackupScreen]
+    /// Perfil fixo e apelido de cada tela; nil nos backups feitos até a 0.34.
+    public var screenProfiles: [String: String]?
+    public var aliases: [String: String]?
 
-    public init(profiles: [Profile], active: String, schedule: ProfileSchedule, screens: [BackupScreen]) {
+    public init(profiles: [Profile], active: String, schedule: ProfileSchedule, screens: [BackupScreen],
+                screenProfiles: [String: String]? = nil, aliases: [String: String]? = nil) {
         self.profiles = profiles
         self.active = active
         self.schedule = schedule
         self.screens = screens
+        self.screenProfiles = screenProfiles
+        self.aliases = aliases
     }
 
     /// Widgets e URLs são gravados pelo id do monitor, que muda de um Mac para outro. Cada tela conectada que o
@@ -53,7 +59,9 @@ public struct BackupProfiles: Codable, Equatable {
             for index in copy.profiles.indices {
                 copy.profiles[index].widgets[target] = copy.profiles[index].widgets[source]
                 copy.profiles[index].urls[target] = copy.profiles[index].urls[source]
+                copy.profiles[index].contents[target] = copy.profiles[index].contents[source]
             }
+            copy.screenProfiles?[target] = screenProfiles?[source]
         }
         return copy
     }

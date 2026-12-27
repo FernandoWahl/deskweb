@@ -103,7 +103,9 @@ function setCell(side: 'min' | 'max', event: Event) {
         <SegmentedControl v-if="view!.screens.length > 1" v-model="chosenScreen" :label="t('Tela')" :choices="view!.screens.map((s) => ({ value: s.screen.id, label: s.screen.name }))" />
       </div>
       <div class="card list">
-        <small v-if="current.showsUrl">{{ t('Esta tela mostra uma URL: os widgets só aparecem na página padrão.') }}</small>
+        <small v-if="current.blocked?.why === 'url'">{{ t('Esta tela mostra uma URL: os widgets só aparecem na página padrão.') }}</small>
+        <small v-else-if="current.blocked?.why === 'empty'">{{ t('Neste perfil, o DeskWeb não aparece nesta tela.') }}</small>
+        <small v-else-if="current.blocked">{{ t('Esta tela usa sempre o perfil “{name}”: os widgets deste perfil não aparecem nela.', { name: current.blocked.name }) }}</small>
         <ScreenMap :grid="current.grid" :items="current.items" :title-of="titleOf" />
         <p v-if="!current.items.length" class="none">{{ t('Nenhum widget nesta tela.') }}</p>
         <div v-for="item in current.items" :key="item.id" class="row">

@@ -12,8 +12,6 @@ use std::sync::Arc;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager, State, UriSchemeResponder, WebviewWindow};
 
-/// Papel de parede que mostra fotos e vídeos, e a opção dele com a lista.
-pub const WALLPAPER: (&str, &str) = ("fotos-e-videos", "arquivos");
 /// Começo do nome das janelas com a página padrão. As que mostram um site têm outro: um site nunca lê arquivos daqui.
 pub const PAGE: &str = "tela-";
 /// O vídeo pede "daqui até o fim"; cada resposta leva só um pedaço, para não carregar o arquivo inteiro.

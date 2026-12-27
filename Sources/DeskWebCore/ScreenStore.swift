@@ -14,7 +14,9 @@ public struct ScreenRecord: Codable, Equatable {
 /// Persistência: perfis (página padrão, widgets e URLs por tela), o perfil ativo e o que vale para o app todo
 /// (idioma e formatos, energia, monitoramento, telas conhecidas).
 ///
-/// As funções com `in profileID` leem ou gravam aquele perfil; sem ele (nil), o perfil ativo.
+/// As funções com `in profileID` leem ou gravam aquele perfil; sem ele (nil), o perfil ativo. As que tratam de uma
+/// tela (`for id`), sem perfil, usam o que vale nela: o fixo, se a pessoa escolheu um, senão o ativo. O id também
+/// pode ser o de uma mesa (`DeskID`): vale o perfil dela, senão o da tela; os dados são sempre os da tela.
 /// Antes dos perfis (até 0.12), página, widgets e URLs ficavam soltos; na primeira leitura viram o perfil
 /// "Padrão". As chaves antigas não são apagadas (servem de cópia para voltar a uma versão anterior).
 public final class ScreenStore {
@@ -33,6 +35,8 @@ public final class ScreenStore {
         static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
         static let schedule = "profileSchedule"      // Ajustes › Perfis › Agendar
         static let followsLocation = "followsLocation" // Página padrão › Localização › Usar a localização do Mac
+        static let screenProfiles = "screenProfiles" // telas e mesas com perfil fixo
+        static let aliases = "screenAliases"         // apelidos que a pessoa deu às telas
         static let interactionPinned = "interactionPinned" // Geral e Sobre › Manter o modo interação sempre ligado
     }
 
@@ -94,6 +98,32 @@ public final class ScreenStore {
 
     public func profile(_ id: String) -> Profile? {
         profiles.first { $0.id == id }
+    }
+
+    /// Telas e mesas (`DeskID`) com perfil fixo, pelo id. As outras telas acompanham o ativo; as outras mesas, a tela.
+    public var screenProfiles: [String: String] {
+        get { defaults.dictionary(forKey: Key.screenProfiles) as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.screenProfiles) }
+    }
+
+    /// Perfil fixo da tela ou da mesa, se existir.
+    public func fixedProfileID(for id: String) -> String? {
+        screenProfiles[id].flatMap(profile)?.id
+    }
+
+    /// Perfil que vale na tela ou na mesa: o da mesa, senão o da tela, senão o ativo.
+    public func profileID(for id: String) -> String {
+        fixedProfileID(for: id) ?? fixedProfileID(for: DeskID.screen(of: id)) ?? activeProfileID
+    }
+
+    private func profile(for screen: String, in profileID: String?) -> Profile {
+        profile(profileID ?? self.profileID(for: screen)) ?? activeProfile
+    }
+
+    /// Apelido de cada tela, pelo id.
+    public var aliases: [String: String] {
+        get { defaults.dictionary(forKey: Key.aliases) as? [String: String] ?? [:] }
+        set { defaults.set(newValue.compactMapValues(Self.clean), forKey: Key.aliases) }
     }
 
     /// Muda um perfil (nada acontece se ele não existir).
@@ -197,6 +227,7 @@ public final class ScreenStore {
             }
             return profile
         }
+        screenProfiles = screenProfiles.filter { $0.value != id }
         // Regras dele saem; se era o perfil de fora das regras, volta o Padrão.
         var plan = schedule
         if plan.rules.contains(where: { $0.profileID == id }) || plan.wifiRules.contains(where: { $0.profileID == id })
@@ -217,7 +248,8 @@ public final class ScreenStore {
         let ids = Set(connected.map(\.id))
         let others = screenNames.filter { !ids.contains($0.key) }.map { BackupScreen(id: $0.key, name: $0.value) }
         return BackupProfiles(profiles: profiles, active: activeProfileID, schedule: schedule,
-                              screens: connected + others.sorted { ($0.name, $0.id) < ($1.name, $1.id) })
+                              screens: connected + others.sorted { ($0.name, $0.id) < ($1.name, $1.id) },
+                              screenProfiles: screenProfiles, aliases: aliases)
     }
 
     /// Troca todos os perfis pelos do backup, já ajustados às telas conectadas.
@@ -227,6 +259,8 @@ public final class ScreenStore {
         schedule = adapted.schedule
         activeProfileID = profile(adapted.active) == nil ? Profile.defaultID : adapted.active
         for screen in adapted.screens { register(id: screen.id, name: screen.name) }
+        screenProfiles = adapted.screenProfiles ?? [:]
+        aliases = adapted.aliases ?? [:]
     }
 
     // MARK: - Página padrão (do perfil) e o que é global
@@ -247,6 +281,17 @@ public final class ScreenStore {
         stored.formats = FormatSettings()
         stored.energy = EnergySettings()
         updateProfile(profileID) { $0.page = stored }
+    }
+
+    /// A página como vale numa tela: a do perfil dela, com as fotos e os vídeos escolhidos só para ela.
+    public func pageSettings(on screen: String) -> PageSettings {
+        let id = profileID(for: screen)
+        var page = pageSettings(in: id)
+        if let content = profile(id)?.contents[DeskID.screen(of: screen)], content.kind == .media {
+            page.wallpaperId = MediaFiles.wallpaper.id
+            page.wallpaperOptions = (page.wallpaperOptions ?? [:]).merging([MediaFiles.wallpaper.key: .list(content.media)]) { $1 }
+        }
+        return page
     }
 
     /// Perfil ativo.
@@ -315,21 +360,34 @@ public final class ScreenStore {
 
     /// Define a URL própria da tela no perfil. Vazio ou nil volta a usar a padrão.
     public func setURL(_ url: String?, for id: String, in profileID: String? = nil) {
-        updateProfile(profileID) { $0.urls[id] = Self.clean(url) }
+        updateProfile(profileID ?? self.profileID(for: id)) { $0.urls[DeskID.screen(of: id)] = Self.clean(url) }
     }
 
-    /// URL efetiva da tela no perfil: a própria, senão a padrão.
+    /// URL que a tela mostra no perfil: a própria, senão a padrão. Nil com papel de parede, fotos ou nada.
     public func effectiveURL(for id: String, in profileID: String? = nil) -> String? {
-        let profile = profileID.flatMap(profile) ?? activeProfile
-        return profile.urls[id] ?? profile.defaultURL
+        profile(for: id, in: profileID).url(on: DeskID.screen(of: id))
     }
 
-    /// Esquece a tela: nome e URLs em todos os perfis.
+    /// O que a tela mostra no perfil.
+    public func content(for id: String, in profileID: String? = nil) -> ScreenContent {
+        let profile = profile(for: id, in: profileID)
+        let screen = DeskID.screen(of: id)
+        return ScreenContent(kind: profile.kind(on: screen), media: profile.contents[screen]?.media ?? [])
+    }
+
+    /// Nil volta ao que vale sem escolha: a URL da tela, senão a padrão, senão o papel de parede.
+    public func setContent(_ content: ScreenContent?, for id: String, in profileID: String? = nil) {
+        updateProfile(profileID ?? self.profileID(for: id)) { $0.contents[DeskID.screen(of: id)] = content }
+    }
+
+    /// Esquece a tela: nome, apelido, perfil fixo (o dela e o das mesas) e, em todos os perfis, a URL e o que ela mostra.
     public func forget(id: String) {
         var names = screenNames
         names[id] = nil
         screenNames = names
-        profiles = profiles.map { var p = $0; p.urls[id] = nil; return p }
+        aliases[id] = nil
+        screenProfiles = screenProfiles.filter { DeskID.screen(of: $0.key) != id }
+        profiles = profiles.map { var p = $0; p.urls[id] = nil; p.contents[id] = nil; return p }
     }
 
     // MARK: - Widgets (do perfil)
@@ -342,11 +400,11 @@ public final class ScreenStore {
     public var allWidgets: [String: ScreenWidgets] { allWidgets() }
 
     public func widgets(for id: String, in profileID: String? = nil) -> ScreenWidgets {
-        allWidgets(in: profileID)[id] ?? ScreenWidgets()
+        profile(for: id, in: profileID).widgets[DeskID.screen(of: id)] ?? ScreenWidgets()
     }
 
     public func setWidgets(_ widgets: ScreenWidgets, for id: String, in profileID: String? = nil) {
-        updateProfile(profileID) { $0.widgets[id] = widgets }
+        updateProfile(profileID ?? self.profileID(for: id)) { $0.widgets[DeskID.screen(of: id)] = widgets }
     }
 
     // MARK: - Gravação

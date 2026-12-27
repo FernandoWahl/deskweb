@@ -59,6 +59,7 @@ fn main() {
             settings_window::save_settings,
             settings_window::check_url,
             settings_window::reload_screen,
+            settings_window::identify_screens,
             settings_window::read_status,
             settings_window::preview_format,
             settings_window::set_paused,

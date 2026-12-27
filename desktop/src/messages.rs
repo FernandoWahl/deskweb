@@ -6,6 +6,7 @@ use crate::log::Log;
 use crate::{bridge, desk_menu, media, native, settings_window};
 use deskweb_core::links;
 use deskweb_core::now_playing::Command;
+use deskweb_core::profile_feed::Command as ProfileCommand;
 use serde_json::{Value, json};
 use std::sync::Arc;
 #[cfg(windows)]
@@ -22,6 +23,8 @@ enum Message {
     OpenApp(String),
     /// `deskweb.media(ação, posição)`
     Media(Command),
+    /// `deskweb.profile(ação, { id, where, widget })`
+    Profile(ProfileCommand),
     /// Nova disposição, depois de arrastar ou redimensionar.
     Layout(Vec<Value>),
     /// Esc ou "Concluir".
@@ -43,6 +46,7 @@ impl Message {
             "open" => Self::Open(links::url(body["url"].as_str()?)?.to_owned()),
             "openApp" => Self::OpenApp(id()?),
             "media" => Self::Media(Command::parse(body["action"].as_str()?, &body["position"])?),
+            "profile" => Self::Profile(ProfileCommand::parse(body)?),
             "layout" => Self::Layout(body["items"].as_array()?.clone()),
             "doneEditing" => Self::DoneEditing,
             "openOptions" => Self::OpenOptions(id()?),
@@ -95,6 +99,8 @@ impl Desk {
                 None => _ = native::bring_to_front(&id),
             },
             Message::Media(command) if engine.wants_now_playing() && !editing => media::send(command, Arc::clone(&self.log)),
+            Message::Profile(ProfileCommand::Settings) => settings_window::open_at(app, "profiles"),
+            Message::Profile(command) if !editing => engine.follow_widget(command, screen)?,
             Message::Layout(items) if editing => engine.arrange_widgets(&items, screen)?,
             Message::DoneEditing => engine.set_editing(false),
             Message::OpenOptions(id) if editing => settings_window::open_widget_options(app, screen, &id),
@@ -152,6 +158,7 @@ mod tests {
     fn reads_known_messages_and_ignores_the_rest() {
         assert_eq!(Message::parse(&json!({ "type": "openWallpaperGallery" })), Some(Message::OpenWallpaperGallery));
         assert_eq!(Message::parse(&json!({ "type": "media", "action": "seek", "position": 3 })), Some(Message::Media(Command::Seek(3.0))));
+        assert_eq!(Message::parse(&json!({ "type": "profile", "action": "follow" })), Some(Message::Profile(ProfileCommand::Follow)));
         assert!(matches!(Message::parse(&json!({ "type": "open", "url": "https://a.com" })), Some(Message::Open(_))));
         assert_eq!(Message::parse(&json!({ "type": "openOptions", "id": "a" })), Some(Message::OpenOptions("a".into())));
         assert_eq!(Message::parse(&json!({ "type": "layout", "items": [] })), Some(Message::Layout(vec![])));

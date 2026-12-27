@@ -4,7 +4,6 @@ mod widgets;
 pub use widgets::GridChoice;
 
 use crate::log::Log;
-use crate::photos;
 use crate::shortcuts::Shortcut;
 use crate::texts::t;
 use deskweb_core::accounts::web_links;
@@ -21,12 +20,14 @@ use deskweb_core::http::Http;
 use deskweb_core::inbox::Card;
 use deskweb_core::library::Library;
 use deskweb_core::location::Location;
+use deskweb_core::media_files;
 use deskweb_core::metrics::{Sampler, Snapshot};
 use deskweb_core::now_playing::NowPlaying;
-use deskweb_core::open_meteo;
+use deskweb_core::open_meteo::{self, Weather};
 use deskweb_core::platform::{Denied, Platform, Power, Space};
-use deskweb_core::profile_automation::{Decision, Manual, Moment, Reason, decide};
-use deskweb_core::profiles::Profile;
+use deskweb_core::profile_automation::{Decision, Manual, Moment, Plan, Reason, Switch, decide, plan};
+use deskweb_core::profile_feed::{Command as ProfileCommand, ProfileFeed};
+use deskweb_core::profiles::{ContentKind, Profile};
 use deskweb_core::satellite::{self, IssService};
 use deskweb_core::settings::{Settings, SettingsFile};
 use deskweb_core::time::{Seconds, now};
@@ -37,7 +38,7 @@ use deskweb_core::widgets::Bounds;
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -60,7 +61,8 @@ pub enum Reload {
 
 struct State {
     settings: Settings,
-    weather: WeatherService,
+    /// O tempo em cada cidade em uso. O primeiro é o do perfil ativo; os outros, de telas com perfil fixo.
+    weather: Vec<WeatherService>,
     iss: IssService,
     gate: EnergyGate,
     /// Preferências do sistema já enviadas às páginas.
@@ -85,9 +87,22 @@ struct Automation {
     /// A escolha da pessoa, enquanto vale por cima das regras.
     manual: Option<Manual>,
     decision: Decision,
+    /// Próximas trocas e o dia de hoje, para os widgets de perfil.
+    plan: Plan,
+    /// Trocas desde que o app abriu, da mais antiga para a mais nova.
+    history: Vec<Switch>,
     wifi: Result<Option<String>, Denied>,
     events: Vec<AgendaEvent>,
     last: Seconds,
+}
+
+impl Automation {
+    fn remember(&mut self, profile: &str, from: &str, kind: &'static str) {
+        let excess = self.history.len().saturating_sub(19);
+        self.history.drain(..excess);
+        let at = jiff::Timestamp::now().as_millisecond() as f64;
+        self.history.push(Switch { at, profile: profile.to_owned(), from: from.to_owned(), kind });
+    }
 }
 
 struct Metrics {
@@ -102,6 +117,7 @@ pub struct Engine {
     platform: Box<dyn Platform>,
     pub http: Arc<dyn Http>,
     file: SettingsFile,
+    cache: PathBuf,
     pub widgets: Shelf,
     pub gallery: Gallery,
     /// Papéis de parede da pessoa.
@@ -123,6 +139,8 @@ pub struct Engine {
     connected: Mutex<Vec<Screen>>,
     /// A área de cada tela em que os widgets ficam, pelo id dela.
     areas: Mutex<BTreeMap<String, Bounds>>,
+    /// Onde cada monitor está na mesa, em pixels, para o mapa em Telas.
+    frames: Mutex<BTreeMap<String, Bounds>>,
     /// Quadro clicado em "Adicionar widget aqui…": o próximo widget daquela tela tenta ir para ele.
     spot: Mutex<Option<(String, (i64, i64))>>,
     /// Próxima olhada nas pastas de fotos e as datas delas na última.
@@ -161,13 +179,13 @@ impl Engine {
             catalog,
             state: Mutex::new(State {
                 settings,
-                weather: WeatherService::new(Cache::new(cache.join("weather.json"))),
+                weather: Vec::new(),
                 iss: IssService::default(),
                 gate: EnergyGate::default(),
                 system,
                 interactive: false,
                 editing: false,
-                automation: Automation { manual: None, decision: Decision::default(), wifi: Ok(None), events: Vec::new(), last: 0 },
+                automation: Automation { manual: None, decision: Decision::default(), plan: Plan::default(), history: Vec::new(), wifi: Ok(None), events: Vec::new(), last: 0 },
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
             location: Mutex::default(),
@@ -178,6 +196,7 @@ impl Engine {
             wake: Default::default(),
             connected: Mutex::default(),
             areas: Mutex::default(),
+            frames: Mutex::default(),
             spot: Mutex::default(),
             media: Mutex::new((0, Vec::new())),
             icons: Mutex::default(),
@@ -187,6 +206,7 @@ impl Engine {
             platform,
             http,
             file,
+            cache: cache.to_owned(),
             gallery: Gallery::new(gallery::WIDGETS, &library, config.join("gallery-index.json")),
             widgets: Shelf::widgets(library, COMPILER),
         });
@@ -223,8 +243,63 @@ impl Engine {
         }
     }
 
-    pub fn active_id(&self) -> Option<String> {
-        self.active(&self.state.lock().unwrap().settings).map(|w| w.id.clone())
+    /// Papel de parede do perfil ativo ou, com `screen`, o que vale nela.
+    pub fn active_id(&self, screen: Option<&str>) -> Option<String> {
+        let settings = self.with_settings(|s| screen.map_or_else(|| s.clone(), |id| s.for_screen(id)));
+        self.active(&settings).map(|w| w.id.clone())
+    }
+
+    /// Os ajustes do perfil ativo e os que valem em cada tela ligada.
+    fn in_use(&self, settings: &Settings) -> Vec<Settings> {
+        let screens = self.connected();
+        std::iter::once(settings.clone()).chain(screens.iter().map(|s| settings.for_screen(&s.id))).collect()
+    }
+
+    /// Escolhido num menu: vai para o perfil que vale na tela ou, sem ela, para o ativo.
+    pub fn choose_wallpaper(&self, id: &str, screen: Option<&str>) -> Result<(), String> {
+        self.change(|settings| match screen {
+            None => settings.page.wallpaper_id = Some(id.to_owned()),
+            Some(screen) => {
+                let profile = settings.profile_on(screen).to_owned();
+                settings.edit_profile(&profile, |p| {
+                    p.page.wallpaper_id = Some(id.to_owned());
+                    if let Some(content) = p.contents.get_mut(screen).filter(|c| c.kind == ContentKind::Media) {
+                        content.kind = ContentKind::Wallpaper;
+                    }
+                });
+            }
+        })
+    }
+
+    /// Perfil fixo da tela; nada volta a seguir o ativo.
+    pub fn set_screen_profile(&self, screen: &str, profile: Option<&str>) -> Result<(), String> {
+        self.change(|settings| match profile {
+            Some(profile) => _ = settings.pages.profiles.insert(screen.to_owned(), profile.to_owned()),
+            None => _ = settings.pages.profiles.remove(screen),
+        })
+    }
+
+    /// Id do perfil fixo da tela, se ela tem um.
+    pub fn screen_profile(&self, screen: &str) -> Option<String> {
+        self.with_settings(|s| s.fixed_profile(screen).map(|p| p.id.clone()))
+    }
+
+    /// O apelido da tela ou, sem ele, o nome do monitor.
+    pub fn title(&self, screen: &Screen) -> String {
+        self.with_settings(|s| s.pages.aliases.get(&screen.id).unwrap_or(&screen.name).clone())
+    }
+
+    /// O DeskWeb aparece nesta tela?
+    pub fn is_shown(&self, screen: &str) -> bool {
+        self.with_settings(|s| !s.for_screen(screen).pages.is_empty(screen))
+    }
+
+    pub fn frames(&self) -> BTreeMap<String, Bounds> {
+        self.frames.lock().unwrap().clone()
+    }
+
+    pub fn set_frames(&self, frames: BTreeMap<String, Bounds>) {
+        *self.frames.lock().unwrap() = frames;
     }
 
     /// Muda e grava os ajustes. As páginas e a bandeja recebem na próxima passada de `Stage::watch`.
@@ -361,11 +436,16 @@ impl Engine {
         let moment = Moment { now: &time, ssid: wifi.as_ref().ok().and_then(Option::as_deref), events };
         manual.take_if(|m| m.stretch != settings.schedule.stretch(moment.now, moment.ssid, moment.events));
         let decision = decide(&settings.schedule, &settings.profiles(), settings.active_profile(), manual.as_ref(), &moment);
-        if decision == automation.decision && decision.profile == settings.active_profile() {
+        let ahead = plan(&settings.schedule, &settings.profiles(), &decision.profile, manual.as_ref(), &moment);
+        if decision == automation.decision && decision.profile == settings.active_profile() && ahead == automation.plan {
             return;
         }
+        automation.plan = ahead;
         gate.meeting = decision.pause;
         let profile = (decision.profile != settings.active_profile()).then(|| decision.profile.clone());
+        if let Some(profile) = &profile {
+            automation.remember(profile, settings.active_profile(), decision.reason.kind());
+        }
         automation.decision = decision;
         drop(state);
         if let Some(profile) = profile {
@@ -387,9 +467,34 @@ impl Engine {
                 _ => None,
             };
             automation.manual = Some(Manual { profile: id.to_owned(), stretch, meeting_until });
+            if settings.active_profile() != id {
+                automation.remember(id, settings.active_profile(), Reason::Manual.kind());
+            }
         }
         self.change(|settings| _ = settings.activate(id))?;
         self.follow_profiles();
+        Ok(())
+    }
+
+    /// Pedido de um widget de perfil na tela.
+    pub fn follow_widget(&self, command: ProfileCommand, screen: &str) -> Result<(), String> {
+        match command {
+            ProfileCommand::Settings => {} // a janela é de quem recebe o pedido
+            ProfileCommand::Resume => self.resume_profiles(),
+            ProfileCommand::Follow => self.set_screen_profile(screen, None)?,
+            ProfileCommand::Activate { id, everywhere, widget } => {
+                let there = self.with_settings(|s| s.profile(&id).map(|_| s.screen_widgets(&id, screen).widgets));
+                let Some(there) = there else { return Err("o perfil não existe".into()) };
+                if let Some(widget) = widget.filter(|widget| there.iter().all(|w| w.widget != *widget)) {
+                    self.add_widget(&widget, screen, Some(&id))?;
+                }
+                // Quem clicou quer ver a troca aqui: com todas as telas, o perfil fixo desta deixa de valer.
+                self.set_screen_profile(screen, (!everywhere).then_some(id.as_str()))?;
+                if everywhere {
+                    self.activate_profile(&id)?;
+                }
+            }
+        }
         Ok(())
     }
 
@@ -447,6 +552,12 @@ impl Engine {
         for key in ["profiles", "activeProfile", "profileSchedule", "agents", "accounts", "calendars", "updates"] {
             edited.as_object_mut().map(|object| object.remove(key));
         }
+        let frames = self.frames();
+        let connected: Vec<Value> = self
+            .connected()
+            .into_iter()
+            .map(|s| json!({ "id": s.id, "name": s.name, "index": s.index, "frame": frames.get(&s.id) }))
+            .collect();
         let wallpapers: Vec<Value> =
             self.wallpapers().iter().map(|w| json!({ "id": w.id, "manifest": w.manifest.document() })).collect();
         Ok(json!({
@@ -463,7 +574,7 @@ impl Engine {
                 "interactive": Shortcut::Interactive.display(),
                 "settings": Shortcut::Settings.display(),
             },
-            "connected": *self.connected.lock().unwrap(),
+            "connected": connected,
         }))
     }
 
@@ -558,7 +669,7 @@ impl Engine {
         std::mem::take(&mut *self.reload.lock().unwrap())
     }
 
-    /// Guarda as telas ligadas agora, a área útil delas e o nome das que ainda não conhecia, para Telas e URLs.
+    /// Guarda as telas ligadas agora, a área útil delas e o nome das que ainda não conhecia, para Telas.
     pub fn set_connected(&self, screens: Vec<Screen>, areas: BTreeMap<String, Bounds>) {
         let before = std::mem::replace(&mut *self.areas.lock().unwrap(), areas.clone());
         if before != areas {
@@ -566,7 +677,17 @@ impl Engine {
         }
         let names = self.state.lock().unwrap().settings.pages.names.clone();
         let new: Vec<_> = screens.iter().filter(|s| names.get(&s.id) != Some(&s.name)).cloned().collect();
-        *self.connected.lock().unwrap() = screens;
+        let ids = |list: &[Screen]| list.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+        let changed = {
+            let mut connected = self.connected.lock().unwrap();
+            let changed = ids(&connected) != ids(&screens);
+            *connected = screens;
+            changed
+        };
+        if changed {
+            // Uma tela com perfil fixo pode pedir o tempo de outra cidade.
+            self.follow_settings(&mut self.state.lock().unwrap());
+        }
         if !new.is_empty() {
             // Se não gravar, `change` já anota no registro.
             let _ = self.change(|s| s.pages.names.extend(new.into_iter().map(|s| (s.id, s.name))));
@@ -575,7 +696,7 @@ impl Engine {
 
     /// O site ou arquivo que a tela mostra no lugar da página padrão.
     pub fn page_url(&self, screen: &str) -> Option<Url> {
-        self.state.lock().unwrap().settings.pages.url(screen).and_then(parse_url)
+        self.with_settings(|s| s.for_screen(screen).pages.url(screen).and_then(parse_url))
     }
 
     pub fn find_city(&self, name: &str) -> Result<Vec<City>, String> {
@@ -587,16 +708,42 @@ impl Engine {
     }
 
     fn follow_settings(&self, state: &mut State) {
-        let place = self.active(&state.settings).and_then(|w| w.weather_place(&self.live(&state.settings).page));
-        state.weather.apply(place, now());
-        let sky = state.settings.enabled && self.active(&state.settings).is_some_and(|w| w.is_sky());
+        let in_use = self.in_use(&state.settings);
+        let mut places: Vec<_> = in_use.iter().take(1).map(|s| self.weather_place(s)).collect();
+        for place in in_use.iter().skip(1).filter_map(|s| self.weather_place(s)) {
+            if !places.contains(&Some(place)) {
+                places.push(Some(place));
+            }
+        }
+        while state.weather.len() < places.len() {
+            let name = if state.weather.is_empty() { "weather.json".into() } else { format!("weather-{}.json", state.weather.len() + 1) };
+            state.weather.push(WeatherService::new(Cache::new(self.cache.join(name))));
+        }
+        places.resize(state.weather.len(), None);
+        for (service, place) in state.weather.iter_mut().zip(places) {
+            service.apply(place, now());
+        }
+        let sky = state.settings.enabled && in_use.iter().any(|s| self.active(s).is_some_and(|w| w.is_sky()));
         state.iss.apply(sky);
     }
 
-    /// Fotos e vídeos (arquivos e pastas) que a página padrão pode ler.
+    /// Onde o papel de parede quer saber o tempo.
+    fn weather_place(&self, settings: &Settings) -> Option<Coordinate> {
+        self.active(settings).and_then(|w| w.weather_place(&self.live(settings).page))
+    }
+
+    /// O tempo na cidade da tela.
+    fn weather_for(&self, state: &State, settings: &Settings) -> Option<Weather> {
+        let place = self.weather_place(settings);
+        let service = state.weather.iter().find(|w| place.is_some_and(|p| w.is_at(p)));
+        service.or(state.weather.first())?.latest().cloned()
+    }
+
+    /// Fotos e vídeos (arquivos e pastas) que as telas podem ler.
     pub fn media_sources(&self) -> Vec<String> {
         let settings = self.with_settings(|s| s.clone());
-        self.active(&settings).map(|w| w.media_sources(settings.page.wallpaper_options.as_ref())).unwrap_or_default()
+        let of = |s: &Settings| self.active(s).map(|w| w.media_sources(s.page.wallpaper_options.as_ref())).unwrap_or_default();
+        self.in_use(&settings).iter().flat_map(of).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     /// Entrou ou saiu um arquivo de uma pasta acompanhada desde a última vez? Olha de tempos em tempos.
@@ -613,55 +760,75 @@ impl Engine {
         changed
     }
 
-    /// Põe em uso o papel de parede de fotos com `paths`, somados aos que já estavam nele.
-    pub fn use_as_background(&self, paths: &[PathBuf]) -> Result<(), String> {
-        let (id, key) = photos::WALLPAPER;
-        self.change(|settings| {
-            let page = &mut settings.page;
-            let in_use = page.wallpaper_id.as_deref() == Some(id);
-            let options = page.wallpaper_options.get_or_insert_default();
-            let mut list = options.get(key).filter(|_| in_use).and_then(Value::as_array).cloned().unwrap_or_default();
-            for path in paths.iter().map(|p| json!(p.to_string_lossy())) {
+    /// Põe em uso as fotos de `paths`, somadas às que a tela já mostrava: só nela, se ela tem fotos próprias, senão no
+    /// perfil dela.
+    pub fn use_as_background(&self, paths: &[PathBuf], screen: &str) -> Result<(), String> {
+        fn add(list: &mut Vec<String>, paths: &[PathBuf]) {
+            for path in paths.iter().map(|p| p.to_string_lossy().into_owned()) {
                 if !list.contains(&path) {
                     list.push(path);
                 }
             }
-            options.insert(key.to_owned(), list.into());
-            page.wallpaper_id = Some(id.to_owned());
+        }
+        let (id, key) = media_files::WALLPAPER;
+        self.change(|settings| {
+            let profile = settings.profile_on(screen).to_owned();
+            settings.edit_profile(&profile, |p| {
+                if let Some(content) = p.contents.get_mut(screen).filter(|c| c.kind == ContentKind::Media) {
+                    return add(&mut content.media, paths);
+                }
+                let page = &mut p.page;
+                let in_use = page.wallpaper_id.as_deref() == Some(id);
+                let options = page.wallpaper_options.get_or_insert_default();
+                let current = options.get(key).filter(|_| in_use).cloned();
+                let mut list = current.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+                add(&mut list, paths);
+                options.insert(key.to_owned(), json!(list));
+                page.wallpaper_id = Some(id.to_owned());
+            });
         })
     }
 
     pub fn context(&self, screen: Screen) -> serde_json::Result<Value> {
         let interactive = self.is_interactive();
+        let screen_id = screen.id.clone();
         let state = self.state.lock().unwrap();
-        let widgets = self.widget_layer(&state, &screen.id);
+        let settings = state.settings.for_screen(&screen.id);
+        let widgets = self.widget_layer(&state, &settings, &screen.id);
         // Dado pessoal: uma página por URL não recebe.
-        let own_page = state.settings.pages.url(&screen.id).is_none();
-        let wallpaper = self.active(&state.settings).filter(|_| own_page);
-        let mut weather = state.weather.latest().cloned();
+        let own_page = settings.pages.url(&screen.id).is_none();
+        let wallpaper = self.active(&settings).filter(|_| own_page);
+        let mut weather = self.weather_for(&state, &settings);
         if let (Some(weather), Some(code)) = (&mut weather, self.forced_code) {
             weather.code = code;
         }
         let calm = state.automation.decision.calm;
-        let context = Context::new(screen, &self.live(&state.settings), wallpaper.as_deref(), weather.as_ref(), &*self.platform);
+        let context = Context::new(screen, &self.live(&settings), wallpaper.as_deref(), weather.as_ref(), &*self.platform);
         let (agents, inbox) = self.board.lock().unwrap().clone();
         let now_playing = self.now_playing.lock().unwrap().clone().ok().flatten().filter(|_| own_page);
         // Lida só para os perfis, a agenda não vai para a página.
         let shows_calendar = state.settings.metrics.calendar && !state.settings.calendars.is_empty();
         let calendar = widgets.is_some().then(|| CalendarFeed::new(shows_calendar, &state.automation.events));
         let accounts = widgets.is_some().then(|| web_links(&state.settings.accounts));
-        serde_json::to_value(Context { interactive, accounts, calendar, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, ..context })
+        let automation = &state.automation;
+        let profiles = widgets.is_some().then(|| {
+            let chosen = automation.manual.is_some() && state.settings.schedule.enabled;
+            ProfileFeed::new(&state.settings, &screen_id, chosen, &automation.decision.reason, &automation.history, &automation.plan)
+        });
+        serde_json::to_value(Context { interactive, accounts, calendar, calm, iss: state.iss.latest().cloned(), now_playing, agents, inbox, widgets, profiles, ..context })
     }
 
     /// O papel de parede como sai na foto da tela de bloqueio; nada quando a tela mostra uma URL ou ele não serve.
     pub fn lock_screen_context(&self, screen: Screen) -> Option<Value> {
         let state = self.state.lock().unwrap();
-        if state.settings.pages.url(&screen.id).is_some() {
+        let own = state.settings.for_screen(&screen.id);
+        if own.pages.url(&screen.id).is_some() {
             return None;
         }
-        let settings = self.live(&state.settings);
+        let weather = self.weather_for(&state, &own);
+        let settings = self.live(&own);
         let wallpaper = self.active(&settings)?.for_lock_screen(settings.page.wallpaper_options.as_ref())?;
-        let context = Context::new(screen, &settings, None, state.weather.latest(), &*self.platform);
+        let context = Context::new(screen, &settings, None, weather.as_ref(), &*self.platform);
         serde_json::to_value(Context { reduced_motion: true, wallpaper: Some(wallpaper), ..context }).ok()
     }
 
@@ -680,15 +847,20 @@ impl Engine {
         let system = system_view(&*self.platform, &state.settings);
         let system_changed = state.system != system;
         state.system = system;
-        let expired = state.weather.expire(now());
+        let mut expired = false;
+        for weather in &mut state.weather {
+            expired |= weather.expire(now());
+        }
         self.dirty.swap(false, Ordering::AcqRel) || system_changed || expired || media_changed
     }
 
     /// Busca o tempo numa thread própria, quando for hora.
     pub fn fetch_weather_if_due(self: &Arc<Self>) {
-        let Some(place) = self.state.lock().unwrap().weather.due(now()) else { return };
-        let engine = Arc::clone(self);
-        std::thread::spawn(move || engine.fetch_weather(place));
+        let due: Vec<_> = self.state.lock().unwrap().weather.iter_mut().filter_map(|w| w.due(now())).collect();
+        for place in due {
+            let engine = Arc::clone(self);
+            std::thread::spawn(move || engine.fetch_weather(place));
+        }
     }
 
     fn fetch_weather(&self, place: Coordinate) {
@@ -698,7 +870,11 @@ impl Engine {
             Ok(w) => format!("clima: {}°, código {}", w.temperature, w.code),
             Err(error) => format!("clima indisponível: {error:?}"),
         });
-        let (changed, saved) = self.state.lock().unwrap().weather.finish(place, result, now());
+        let mut state = self.state.lock().unwrap();
+        // Trocado o lugar durante a busca, não serve mais para ninguém.
+        let Some(service) = state.weather.iter_mut().find(|w| w.is_at(place)) else { return };
+        let (changed, saved) = service.finish(place, result, now());
+        drop(state);
         if let Err(error) = saved {
             self.log.write(&format!("clima não guardado: {error}"));
         }
@@ -727,12 +903,12 @@ impl Engine {
 
     /// O papel de parede ou algum widget mostra dados do computador?
     pub fn wants_metrics(&self) -> bool {
-        let settings = &self.state.lock().unwrap().settings;
-        if self.has_widgets(settings) {
+        let settings = self.with_settings(Settings::clone);
+        if self.has_widgets(&settings) {
             return true;
         }
         // Uma página da pessoa pode ler `window.deskweb.system`.
-        settings.pages.all().next().is_some() || self.active(settings).is_some_and(|w| w.uses_system())
+        self.in_use(&settings).iter().any(|s| s.pages.all().next().is_some() || self.active(s).is_some_and(|w| w.uses_system()))
     }
 
     /// Leitura nova das métricas, quando for hora.

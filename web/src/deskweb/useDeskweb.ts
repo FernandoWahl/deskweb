@@ -13,7 +13,7 @@ export interface DeskwebState {
 }
 
 function contextOf(api: DeskwebAPI): DeskContext {
-  const { platform, screen, space, interactive, settings, weather, widgets, format, reducedMotion, calm, agents, inbox, calendar, reminders, wallpaper, nowPlaying, iss } = api
+  const { platform, screen, space, interactive, settings, weather, widgets, format, reducedMotion, calm, agents, inbox, calendar, reminders, wallpaper, nowPlaying, profiles, iss } = api
   return {
     platform,
     screen,
@@ -33,6 +33,8 @@ function contextOf(api: DeskwebAPI): DeskContext {
     wallpaper: wallpaper ?? null,
     // Tocando agora: undefined em versão antiga, null desligado ou sem nada tocando.
     nowPlaying,
+    // Perfis: undefined em versão antiga.
+    profiles,
     // Órbita da ISS: só com um Céu ativo e depois da primeira busca no Celestrak.
     iss: iss ?? null,
   }

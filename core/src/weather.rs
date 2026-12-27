@@ -86,6 +86,11 @@ impl WeatherService {
         self.latest.as_ref()
     }
 
+    /// Está neste lugar?
+    pub fn is_at(&self, place: Coordinate) -> bool {
+        self.target.is_some_and(|t| t.within(place, 0.0001))
+    }
+
     pub fn status(&self) -> &Status {
         &self.status
     }

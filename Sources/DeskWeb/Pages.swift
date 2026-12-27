@@ -7,7 +7,7 @@ enum Pages {
     static func bridge(contextJSON: String, systemJSON: String) -> String {
         """
         (function () {
-          var api = { version: '0.34.1' };
+          var api = { version: '0.35.0' };
           var assign = function (data) { Object.keys(data).forEach(function (k) { api[k] = data[k]; }); };
           assign(\(contextJSON));
           api.system = \(systemJSON);
@@ -73,6 +73,16 @@ enum Pages {
               var message = { type: 'media', action: String(action || '') };
               if (typeof position === 'number' && isFinite(position)) message.position = position;
               return post(message);
+            }
+          });
+          // deskweb.profile(acao, { id, where, widget }): 'switch' troca (where: 'all', 'screen' ou 'desk'; widget: leva
+          // este widget para o perfil), 'resume' volta às regras, 'follow' solta o perfil fixo, 'settings' abre os Ajustes.
+          Object.defineProperty(api, 'profile', {
+            enumerable: false,
+            value: function (action, options) {
+              options = options || {};
+              return post({ type: 'profile', action: String(action || ''), id: String(options.id || ''),
+                where: String(options.where || 'all'), widget: String(options.widget || '') });
             }
           });
           window.deskweb = api;

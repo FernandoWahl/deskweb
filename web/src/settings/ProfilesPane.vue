@@ -40,14 +40,14 @@ const urls = (p: Profile) => [
   Object.keys(p.urls).length && plural(Object.keys(p.urls).length, '1 tela com URL própria', '{n} telas com URL própria'),
 ].filter(Boolean).join(' · ') || t('Sem URL: as telas usam a página padrão')
 const widgets = (p: Profile) => {
-  const nameById = Object.fromEntries(props.model.overview.value!.connected.map((screen) => [screen.id, screen.name]))
+  const nameById = Object.fromEntries(props.model.overview.value!.connected.map((screen) => [screen.id, props.model.draft.value!.screenAliases[screen.id] ?? screen.name]))
   const filled = Object.entries(p.widgets).filter(([, layer]) => layer.widgets?.length)
   return filled.map(([id, layer]) => `${nameById[id] ?? id}: ${layer.widgets!.length}`).sort((a, b) => a.localeCompare(b)).join(' · ') || t('Nenhum widget')
 }
 const contents = computed(() => [
   { pane: 'wallpapers', title: t('Papéis de parede'), text: wallpaper(current.value) },
   { pane: 'widgets', title: t('Widgets'), text: widgets(current.value) },
-  { pane: 'screens', title: t('Telas e URLs'), text: urls(current.value) },
+  { pane: 'screens', title: t('Telas'), text: urls(current.value) },
 ])
 
 const { runProfiles: run } = props.model

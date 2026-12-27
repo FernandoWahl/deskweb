@@ -10,6 +10,10 @@ final class ProfileAutomationController: ObservableObject {
     @Published private(set) var calm = false
     /// Existe uma troca manual valendo por cima das regras.
     @Published private(set) var hasManualChoice = false
+    /// Próximas trocas e o dia de hoje, para os widgets de perfil.
+    private(set) var plan = ProfilePlan()
+    /// Trocas desde que o app abriu, da mais antiga para a mais nova.
+    private(set) var history: [ProfileSwitch] = []
 
     let wifi = WifiMonitor()
 
@@ -57,14 +61,19 @@ final class ProfileAutomationController: ObservableObject {
 
     /// Você escolheu um perfil (menu, Ajustes, atalho ou MCP): vale até o trecho mudar e, se for no meio
     /// de uma reunião, desliga os efeitos dela até ela acabar.
-    func noteManual(_ profileID: String) {
+    func noteManual(_ profileID: String, from previous: String) {
         let now = Date()
+        remember(ProfileSwitch(at: now, profile: profileID, from: previous, kind: AutomationReason.manual.kind))
         let schedule = store.schedule
         let key = ProfileAutomation.scheduleKey(schedule, now: now, ssid: wifi.ssid, holiday: holiday)
         var meetingUntil: Date?
         if case .meeting(let span) = reason { meetingUntil = span.end }
         manual = ManualOverride(profileID: profileID, scheduleKey: key, meetingUntil: meetingUntil)
         evaluate()
+    }
+
+    private func remember(_ change: ProfileSwitch) {
+        history = history.suffix(19) + [change]
     }
 
     /// Volta a seguir as regras agora (some a troca manual).
@@ -87,17 +96,21 @@ final class ProfileAutomationController: ObservableObject {
            current.scheduleKey != ProfileAutomation.scheduleKey(schedule, now: now, ssid: wifi.ssid, holiday: holiday) {
             manual = nil
         }
-        if result.profileID != store.activeProfileID {
+        let previous = store.activeProfileID
+        if result.profileID != previous {
             manager.switchProfileAutomatically(result.profileID)
+            remember(ProfileSwitch(at: now, profile: result.profileID, from: previous, kind: result.reason.kind))
         }
-        if result.calm != calm {
-            calm = result.calm
-            manager.refreshContexts()
-        }
+        if result.calm != calm { calm = result.calm }
         manager.energy.meeting = result.pause
         if result.reason != reason { reason = result.reason }
         let hasManual = manual != nil && schedule.enabled
         if hasManual != hasManualChoice { hasManualChoice = hasManual }
+        plan = ProfileAutomation.plan(
+            now: now, schedule: schedule, profiles: store.profiles, events: events(),
+            current: store.activeProfileID, manual: manual, ssid: wifi.ssid
+        )
+        manager.refreshContexts() // só chega à página o que mudou
     }
 
     private func holiday(_ day: Date) -> Bool {

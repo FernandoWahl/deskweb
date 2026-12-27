@@ -8,7 +8,8 @@ use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
 use crate::lock_screen::LockScreenSettings;
 use crate::profile_automation::ProfileSchedule;
-use crate::profiles::{Profile, new_id};
+use crate::media_files;
+use crate::profiles::{ContentKind, Contents, Profile, contents, new_id, shown_url};
 use crate::time::Seconds;
 use crate::widgets::ScreenWidgets;
 use serde::de::DeserializeOwned;
@@ -180,16 +181,34 @@ pub struct ScreenPages {
     pub urls: BTreeMap<String, String>,
     /// Nome de cada tela já vista, pelo id.
     pub names: BTreeMap<String, String>,
+    /// O que cada tela mostra, quando a pessoa escolheu.
+    pub contents: Contents,
+    /// Telas com perfil fixo (id da tela → id do perfil), iguais em todos os perfis. As outras seguem o ativo.
+    pub profiles: BTreeMap<String, String>,
+    /// Apelido de cada tela, igual em todos os perfis.
+    pub aliases: BTreeMap<String, String>,
 }
 
 impl ScreenPages {
     fn from_value(value: &Value) -> Self {
-        Self { default_url: clean_text(value["defaultURL"].as_str()), urls: texts(&value["urls"]), names: texts(&value["screens"]) }
+        Self {
+            default_url: clean_text(value["defaultURL"].as_str()),
+            urls: texts(&value["urls"]),
+            names: texts(&value["screens"]),
+            contents: contents(&value["contents"]),
+            profiles: texts(&value["screenProfiles"]),
+            aliases: texts(&value["screenAliases"]),
+        }
     }
 
-    /// O que a tela mostra: a URL própria, senão a padrão.
+    /// URL que a tela mostra, se mostra uma.
     pub fn url(&self, screen: &str) -> Option<&str> {
-        self.urls.get(screen).or(self.default_url.as_ref()).map(String::as_str)
+        shown_url(&self.contents, &self.urls, self.default_url.as_ref(), screen)
+    }
+
+    /// A tela fica com o papel de parede do sistema.
+    pub fn is_empty(&self, screen: &str) -> bool {
+        self.contents.get(screen).is_some_and(|c| c.kind == ContentKind::None)
     }
 
     /// Tudo o que a pessoa digitou.
@@ -236,7 +255,18 @@ impl UpdateSettings {
     }
 }
 
-/// `page`, `lock_screen` e as URLs de `pages` são do perfil ativo; o resto vale para todos.
+/// Por que os widgets não aparecem numa tela.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase", tag = "why")]
+pub enum Blocked {
+    /// Ela usa sempre outro perfil.
+    Profile { name: String },
+    Url,
+    /// O DeskWeb não aparece nela.
+    Empty,
+}
+
+/// `page`, `lock_screen`, as URLs e o conteúdo das telas em `pages` são do perfil ativo; o resto vale para todos.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// Papel de parede ligado.
@@ -317,12 +347,15 @@ impl Settings {
             active: self.active.clone(),
             schedule: self.schedule.clone(),
             screens: connected.iter().cloned().chain(others).collect(),
+            screen_profiles: self.pages.profiles.clone(),
+            aliases: self.pages.aliases.clone(),
         }
     }
 
     /// Troca todos os perfis pelos do backup, já ajustados às telas conectadas.
     pub fn restore_profiles(&mut self, backup: BackupProfiles, connected: &[String]) {
-        let BackupProfiles { profiles, active, schedule, screens } = backup.adapted(connected);
+        let BackupProfiles { profiles, active, schedule, screens, screen_profiles, aliases } = backup.adapted(connected);
+        (self.pages.profiles, self.pages.aliases) = (screen_profiles, aliases);
         (self.stored, self.schedule, self.active) = (profiles, schedule, active);
         self.keep_default();
         if self.profile(&self.active).is_none() {
@@ -386,15 +419,15 @@ impl Settings {
 
     fn store_active(&mut self) {
         let (page, lock_screen) = (self.page.clone(), self.lock_screen.clone());
-        let (default_url, urls) = (self.pages.default_url.clone(), self.pages.urls.clone());
+        let (default_url, urls, contents) = (self.pages.default_url.clone(), self.pages.urls.clone(), self.pages.contents.clone());
         let slot = self.slot();
-        *slot = Profile { page, lock_screen, default_url, urls, ..slot.clone() };
+        *slot = Profile { page, lock_screen, default_url, urls, contents, ..slot.clone() };
     }
 
     fn load_active(&mut self) {
-        let Profile { page, lock_screen, default_url, urls, .. } = self.slot().clone();
+        let Profile { page, lock_screen, default_url, urls, contents, .. } = self.slot().clone();
         (self.page, self.lock_screen) = (page, lock_screen);
-        (self.pages.default_url, self.pages.urls) = (default_url, urls);
+        (self.pages.default_url, self.pages.urls, self.pages.contents) = (default_url, urls, contents);
     }
 
     /// Devolve se o perfil existe.
@@ -416,6 +449,44 @@ impl Settings {
             profile.id = id.to_owned();
         }
         self.load_active();
+    }
+
+    /// Perfil que vale na tela: o fixo dela, se ele existe, senão o ativo.
+    pub fn profile_on(&self, screen: &str) -> &str {
+        self.fixed_profile(screen).map_or(&self.active, |p| &p.id)
+    }
+
+    pub fn fixed_profile(&self, screen: &str) -> Option<&Profile> {
+        self.pages.profiles.get(screen).and_then(|id| self.profile(id))
+    }
+
+    /// Por que os widgets de um perfil não aparecem numa tela.
+    pub fn widgets_blocked(&self, screen: &str, profile: Option<&str>) -> Option<Blocked> {
+        let profile = profile.unwrap_or(self.profile_on(screen));
+        if let Some(fixed) = self.fixed_profile(screen).filter(|p| p.id != profile) {
+            return Some(Blocked::Profile { name: fixed.name.clone() });
+        }
+        let mut shown = self.clone();
+        shown.activate(profile);
+        if shown.pages.is_empty(screen) {
+            return Some(Blocked::Empty);
+        }
+        shown.pages.url(screen).map(|_| Blocked::Url)
+    }
+
+    /// Os ajustes como valem numa tela: no perfil dela e com as fotos e os vídeos escolhidos só para ela.
+    pub fn for_screen(&self, screen: &str) -> Self {
+        let mut own = self.clone();
+        let profile = self.profile_on(screen);
+        if profile != self.active {
+            own.activate(profile);
+        }
+        if let Some(content) = own.pages.contents.get(screen).filter(|c| c.kind == ContentKind::Media) {
+            let (id, key) = media_files::WALLPAPER;
+            own.page.wallpaper_options.get_or_insert_default().insert(key.to_owned(), json!(content.media));
+            own.page.wallpaper_id = Some(id.to_owned());
+        }
+        own
     }
 
     /// Widgets da tela num perfil (o ativo, se ele não existir).
@@ -484,6 +555,7 @@ impl Settings {
             self.activate(Profile::DEFAULT_ID);
         }
         self.stored.retain(|p| p.id != id);
+        self.pages.profiles.retain(|_, profile| profile != id);
         self.schedule.forget(id);
         for meeting in self.stored.iter_mut().map(|p| &mut p.meeting) {
             if meeting.target_profile.as_deref() == Some(id) {
@@ -504,7 +576,13 @@ impl Settings {
         self.activate(&active);
         for id in before.keys().filter(|id| !self.pages.names.contains_key(*id)) {
             self.pages.urls.remove(id);
-            self.stored.iter_mut().for_each(|p| _ = p.urls.remove(id));
+            self.pages.contents.remove(id);
+            self.pages.profiles.remove(id);
+            self.pages.aliases.remove(id);
+            for profile in &mut self.stored {
+                profile.urls.remove(id);
+                profile.contents.remove(id);
+            }
         }
     }
 
@@ -525,6 +603,9 @@ impl Settings {
         value["defaultURL"] = json!(self.pages.default_url);
         value["urls"] = json!(self.pages.urls);
         value["screens"] = json!(self.pages.names);
+        value["contents"] = json!(self.pages.contents);
+        value["screenProfiles"] = json!(self.pages.profiles);
+        value["screenAliases"] = json!(self.pages.aliases);
         value["profiles"] = self.profiles().iter().map(Profile::to_value).collect::<serde_json::Result<_>>()?;
         value["activeProfile"] = json!(self.active);
         value["profileSchedule"] = json!(self.schedule);
@@ -753,5 +834,62 @@ mod tests {
         assert_eq!(settings.schedule.holiday_calendar.as_deref(), Some("Família"));
         assert!(settings.schedule.wants_calendar(&settings.profiles()));
         assert_eq!(Settings::from_value(&settings.to_value().unwrap()).calendars, settings.calendars);
+    }
+
+    #[test]
+    fn a_fixed_screen_keeps_its_profile_when_the_active_changes() {
+        let mut settings = Settings::default();
+        let tv = settings.create_profile("TV", "star", "red", None);
+        let work = settings.create_profile("Trabalho", "star", "blue", None);
+        settings.edit_profile(&tv, |p| {
+            p.page.wallpaper_id = Some("ceu-mar".into());
+            p.urls.insert("A".into(), "https://tv.test".into());
+        });
+        settings.pages.profiles.insert("A".into(), tv.clone());
+        settings.activate(&work);
+
+        assert_eq!((settings.profile_on("A"), settings.profile_on("B")), (tv.as_str(), work.as_str()));
+        let (fixed, free) = (settings.for_screen("A"), settings.for_screen("B"));
+        assert_eq!((fixed.pages.url("A"), fixed.page.wallpaper_id.as_deref()), (Some("https://tv.test"), Some("ceu-mar")));
+        assert_eq!((free.pages.url("B"), free.page.wallpaper_id.as_deref()), (None, None));
+
+        assert_eq!(settings.widgets_blocked("A", Some(&work)), Some(Blocked::Profile { name: "TV".into() }));
+        assert_eq!((settings.widgets_blocked("A", None), settings.widgets_blocked("B", None)), (Some(Blocked::Url), None));
+        settings.delete_profile(&tv);
+        assert!(settings.pages.profiles.is_empty());
+        assert_eq!(settings.profile_on("A"), work);
+    }
+
+    #[test]
+    fn the_content_decides_what_the_screen_shows() {
+        let value = json!({
+            "defaultURL": "https://padrao.test",
+            "contents": { "A": { "kind": "wallpaper" }, "B": { "kind": "media", "media": ["/fotos"] }, "C": { "kind": "none" }, "D": { "kind": "futuro" } },
+        });
+        let settings = Settings::from_value(&value);
+        let urls: Vec<_> = ["A", "B", "C", "D", "E"].map(|id| settings.pages.url(id)).into();
+        assert_eq!(urls, [None, None, None, None, Some("https://padrao.test")]);
+        assert!(settings.pages.is_empty("C") && !settings.pages.is_empty("D"));
+        let page = settings.for_screen("B").page;
+        assert_eq!(page.wallpaper_id.as_deref(), Some(media_files::WALLPAPER.0));
+        assert_eq!(page.wallpaper_options.unwrap()[media_files::WALLPAPER.1], json!(["/fotos"]));
+        assert_eq!(settings.page.wallpaper_id, None);
+        assert_eq!(Settings::from_value(&settings.to_value().unwrap()).pages, settings.pages);
+    }
+
+    #[test]
+    fn the_backup_takes_fixed_profiles_and_new_screens_inherit_them() {
+        let mut settings = Settings::default();
+        let tv = settings.create_profile("TV", "star", "red", None);
+        settings.pages.profiles.insert("A".into(), tv.clone());
+        settings.pages.aliases.insert("A".into(), "Sala".into());
+        settings.edit_profile(&tv, |p| _ = p.contents.insert("A".into(), crate::profiles::ScreenContent { kind: ContentKind::None, media: vec![] }));
+        let backup = settings.backup_profiles(&[BackupScreen { id: "A".into(), name: "LG".into() }]);
+        let mut other = Settings::default();
+        other.restore_profiles(backup, &["nova".into()]);
+        assert_eq!(other.profile_on("nova"), tv);
+        assert!(other.for_screen("nova").pages.is_empty("nova"));
+        // O apelido é do monitor, não passa para outro.
+        assert_eq!(other.pages.aliases.keys().collect::<Vec<_>>(), ["A"]);
     }
 }

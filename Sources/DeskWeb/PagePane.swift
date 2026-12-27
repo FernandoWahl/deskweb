@@ -5,7 +5,7 @@ private struct PagePane: View {
     @ObservedObject var model: SettingsModel
 
     private var meta: String {
-        model.connected.first.map { "\($0.name) · \(model.meta(for: $0.id))" } ?? ""
+        model.connected.first.map { "\($0.title) · \(model.meta(for: $0.id))" } ?? ""
     }
 
     var body: some View {

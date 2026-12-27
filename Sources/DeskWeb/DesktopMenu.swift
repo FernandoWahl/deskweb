@@ -161,7 +161,7 @@ struct DesktopMenu {
             items.append(edit)
             if let wallpapers = wallpaperItem() { items.append(wallpapers) }
         }
-        if let profile = StatusMenuController.profileItem(manager: manager, openSettings: { manager.openSettings?($0) }) {
+        if let profile = StatusMenuController.profileItem(manager: manager, screen: screen, openSettings: { manager.openSettings?($0) }) {
             items.append(profile)
         }
         items.append(.separator())
@@ -203,8 +203,8 @@ struct DesktopMenu {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         let submenu = NSMenu()
         for wallpaper in installed {
-            let item = ActionItem(wallpaper.title) { manager.selectWallpaper(wallpaper.id) }
-            item.state = wallpaper.id == manager.activeWallpaperID ? .on : .off
+            let item = ActionItem(wallpaper.title) { manager.selectWallpaper(wallpaper.id, on: screen) }
+            item.state = wallpaper.id == manager.activeWallpaperID(on: screen) ? .on : .off
             submenu.addItem(item)
         }
         if !installed.isEmpty { submenu.addItem(.separator()) }

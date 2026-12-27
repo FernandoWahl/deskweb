@@ -6,7 +6,7 @@ use crate::accounts::Account;
 use crate::agenda::CalendarSource;
 use crate::profile_automation::ProfileSchedule;
 use crate::profiles::Profile;
-use crate::settings::read;
+use crate::settings::{read, texts};
 use crate::time::{Seconds, iso};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -70,6 +70,9 @@ pub struct BackupProfiles {
     pub active: String,
     pub schedule: ProfileSchedule,
     pub screens: Vec<BackupScreen>,
+    /// Perfil fixo e apelido de cada tela.
+    pub screen_profiles: BTreeMap<String, String>,
+    pub aliases: BTreeMap<String, String>,
 }
 
 impl BackupProfiles {
@@ -79,13 +82,16 @@ impl BackupProfiles {
             active: read(value, "active").unwrap_or_else(|| Profile::DEFAULT_ID.into()),
             schedule: ProfileSchedule::from_value(&value["schedule"]),
             screens: read(value, "screens").unwrap_or_default(),
+            screen_profiles: texts(&value["screenProfiles"]),
+            aliases: texts(&value["aliases"]),
             profiles: Some(profiles).filter(|p| !p.is_empty())?,
         })
     }
 
     fn to_value(&self) -> serde_json::Result<Value> {
         let profiles: Vec<Value> = self.profiles.iter().map(Profile::to_value).collect::<Result<_, _>>()?;
-        Ok(json!({ "profiles": profiles, "active": self.active, "schedule": self.schedule, "screens": self.screens }))
+        Ok(json!({ "profiles": profiles, "active": self.active, "schedule": self.schedule, "screens": self.screens,
+            "screenProfiles": self.screen_profiles, "aliases": self.aliases }))
     }
 
     /// Widgets e URLs são gravados pelo id do monitor, que muda de um computador para outro. Cada tela conectada que o
@@ -102,6 +108,12 @@ impl BackupProfiles {
                 if let Some(url) = profile.urls.get(source).cloned() {
                     profile.urls.insert(target.clone(), url);
                 }
+                if let Some(content) = profile.contents.get(source).cloned() {
+                    profile.contents.insert(target.clone(), content);
+                }
+            }
+            if let Some(profile) = self.screen_profiles.get(source).cloned() {
+                self.screen_profiles.insert(target.clone(), profile);
             }
         }
         self

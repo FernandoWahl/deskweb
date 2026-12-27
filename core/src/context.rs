@@ -8,6 +8,7 @@ use crate::inbox::Card;
 use crate::now_playing::NowPlaying;
 use crate::open_meteo::Weather;
 use crate::platform::{Platform, Space};
+use crate::profile_feed::ProfileFeed;
 use crate::satellite::Orbit;
 use crate::settings::{PageSettings, Settings};
 use crate::widgets::Layer;
@@ -51,6 +52,8 @@ pub struct Context {
     pub calendar: Option<CalendarFeed>,
     /// Sem fonte no Windows: não há uma lista comum a todos os apps.
     pub reminders: Option<()>,
+    /// Só com widgets, como a agenda.
+    pub profiles: Option<ProfileFeed>,
     pub iss: Option<Orbit>,
 }
 
@@ -79,6 +82,7 @@ impl Context {
             accounts: None,
             calendar: None,
             reminders: None,
+            profiles: None,
             now_playing: None,
             iss: None,
         }

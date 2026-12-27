@@ -50,6 +50,7 @@ enum Action {
 pub struct DeskMenu(Mutex<Option<(String, WebviewWindow, Vec<Action>)>>);
 
 struct Builder<'a> {
+    screen: &'a str,
     app: &'a AppHandle,
     engine: Arc<Engine>,
     language: String,
@@ -65,10 +66,10 @@ pub fn popup(app: &AppHandle, window: &WebviewWindow, screen: &str, point: (f64,
 /// Fotos e vídeos soltos na mesa: pergunta se viram o fundo ou atalhos.
 pub fn ask_about(app: &AppHandle, window: &WebviewWindow, screen: &str, paths: &[PathBuf], point: (f64, f64)) {
     let paths = paths.to_vec();
-    show(app, window, screen, move |app, _| {
+    show(app, window, screen, move |app, screen| {
         let engine = Arc::clone(&app.state::<Arc<Engine>>());
         let language = engine.language();
-        let mut builder = Builder { app, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
+        let mut builder = Builder { app, screen, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
         builder.add("Usar como fundo", Action::Background(paths.clone()))?;
         builder.add("Pôr na mesa como atalhos", Action::Shortcuts(paths, point))?;
         builder.separator()?;
@@ -101,7 +102,7 @@ fn show(app: &AppHandle, window: &WebviewWindow, screen: &str, build: impl FnOnc
 fn build(app: &AppHandle, screen: &str, (x, y): (f64, f64)) -> Built {
     let engine = Arc::clone(&app.state::<Arc<Engine>>());
     let language = engine.language();
-    let mut builder = Builder { app, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
+    let mut builder = Builder { app, screen, engine, language, menu: Menu::new(app)?, actions: Vec::new() };
     let layout = builder.engine.layout(screen);
     let hit = layout.as_ref().and_then(|(grid, items)| grid.item_at(x, y, items));
     let spot = layout.as_ref().filter(|_| hit.is_none()).and_then(|(grid, items)| {
@@ -226,9 +227,9 @@ impl Builder<'_> {
             self.actions.push(Action::Edit);
             let (id, text) = (format!("{PREFIX}{}", self.actions.len() - 1), t(&self.language, "Editar widgets"));
             self.menu.append(&CheckMenuItem::with_id(self.app, id, text, true, self.engine.is_editing(), None::<&str>)?)?;
-            self.menu.append(&tray::wallpapers_menu(self.app, &self.engine, &self.language)?)?;
+            self.menu.append(&tray::wallpapers_menu(self.app, &self.engine, &self.language, Some(self.screen))?)?;
         }
-        self.menu.append(&tray::profiles_menu(self.app, &self.engine, &self.language)?)?;
+        self.menu.append(&tray::desk_profiles_menu(self.app, &self.engine, &self.language, self.screen)?)?;
         self.separator()?;
 
         match self.engine.pause_reason() {
@@ -326,7 +327,7 @@ fn run(app: &AppHandle, screen: &str, window: &WebviewWindow, action: Action) ->
         Action::CopyImage => native::copy_image(&native::capture(window, Duration::from_secs(10))?)?,
         Action::LockScreenPhoto => app.state::<Arc<LockScreen>>().refresh_now(),
         Action::WidgetSettings => settings_window::open_at(app, "widgets"),
-        Action::Background(paths) => engine.use_as_background(&paths)?,
+        Action::Background(paths) => engine.use_as_background(&paths, screen)?,
         Action::Shortcuts(paths, point) => had_space(engine.drop_files(&paths, screen, point))?,
     }
     Ok(())

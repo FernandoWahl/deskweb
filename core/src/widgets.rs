@@ -107,7 +107,7 @@ impl ScreenWidgets {
 }
 
 /// O retângulo da página em que a grade fica: a tela sem a barra de tarefas.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Bounds {
     pub x: f64,
     pub y: f64,

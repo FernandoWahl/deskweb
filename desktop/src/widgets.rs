@@ -37,8 +37,9 @@ fn view(engine: &Engine, profile: Option<&str>) -> Value {
     let screens = engine.connected().into_iter().filter_map(|screen| {
         let (layer, grid, items) = engine.layout_in(&screen.id, profile)?;
         let items: Vec<_> = items.iter().map(describe).collect();
-        let url = engine.page_url(&screen.id).is_some();
-        Some(json!({ "screen": screen, "layer": layer, "grid": grid, "items": items, "showsUrl": url }))
+        let blocked = engine.with_settings(|s| s.widgets_blocked(&screen.id, profile));
+        let title = engine.title(&screen);
+        Some(json!({ "screen": { "id": screen.id, "name": title, "index": screen.index }, "layer": layer, "grid": grid, "items": items, "blocked": blocked }))
     });
     json!({
         "loaded": engine.widgets.is_loaded(),

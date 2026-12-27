@@ -1,37 +1,47 @@
+<script lang="ts">
+import { ref } from 'vue'
+
+// Fora do componente: trocar o perfil em edição refaz a tela, e a escolha continua.
+const selected = ref('')
+</script>
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { reloadScreen } from './app'
+import { identifyScreens, reloadScreen } from './app'
 import type { Model } from './model'
+import MonitorMap from './MonitorMap.vue'
+import ScreenCard from './ScreenCard.vue'
 import UrlField from './UrlField.vue'
 
 const props = defineProps<{ model: Model }>()
+const emit = defineEmits<{ go: [pane: string] }>()
 const draft = computed(() => props.model.draft.value!)
 const connected = computed(() => props.model.overview.value!.connected)
+const titleOf = ({ id, name }: { id: string; name: string }) => draft.value.screenAliases[id]?.trim() || name
 const saved = computed(() =>
   Object.entries(draft.value.screens)
     .filter(([id]) => !connected.value.some((s) => s.id === id))
     .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    .sort((a, b) => titleOf(a).localeCompare(titleOf(b)) || a.id.localeCompare(b.id)),
 )
-const sections = computed(() => [
-  { title: t('Telas conectadas'), on: true, screens: connected.value.map((s) => ({ ...s, meta: t('Tela {n}', { n: s.index }) })) },
-  { title: t('Telas salvas (desconectadas)'), on: false, screens: saved.value.map((s) => ({ ...s, meta: t('Desconectada') })) },
-])
+const current = computed(() => connected.value.find((s) => s.id === selected.value) ?? connected.value[0])
+/** Uma tela desconectada aberta para editar. */
+const open = ref('')
 
-function setUrl(id: string, text: string) {
-  if (text) draft.value.urls[id] = text
-  else delete draft.value.urls[id]
+function profileOf({ id }: { id: string }) {
+  const { profiles, active } = props.model.profiles.value!
+  return profiles.find((p) => p.id === draft.value.screenProfiles[id]) ?? profiles.find((p) => p.id === active)
 }
 
 function forget(id: string) {
-  delete draft.value.urls[id]
-  delete draft.value.screens[id]
+  const { urls, contents, screenProfiles, screenAliases, screens } = draft.value
+  for (const map of [urls, contents, screenProfiles, screenAliases, screens]) delete map[id]
 }
 
-async function reload(id: string) {
+async function run(action: Promise<void>) {
   try {
-    await reloadScreen(id)
+    await action
   } catch (error) {
     props.model.report(error)
   }
@@ -40,52 +50,55 @@ async function reload(id: string) {
 
 <template>
   <div class="stack">
+    <section v-if="current">
+      <div class="tools">
+        <h3>{{ t('Telas conectadas') }}</h3>
+        <button type="button" :title="t('Mostra o número e o nome em cada tela por alguns segundos.')" @click="run(identifyScreens())">{{ t('Identificar') }}</button>
+      </div>
+      <div class="card monitors">
+        <MonitorMap :screens="connected" :selected="current.id" :title-of="titleOf" :profile-of="profileOf" @select="selected = $event" />
+      </div>
+      <ScreenCard :key="current.id" :model="model" :screen="current" :title="titleOf(current)" :meta="t('Tela {n}', { n: current.index })" @go="emit('go', $event)">
+        <button type="button" @click="run(reloadScreen(current.id))">{{ t('Recarregar') }}</button>
+      </ScreenCard>
+    </section>
+
+    <section v-if="saved.length">
+      <h3>{{ t('Telas salvas (desconectadas)') }}</h3>
+      <template v-for="screen in saved" :key="screen.id">
+        <ScreenCard v-if="open === screen.id" :model="model" :screen="screen" :title="titleOf(screen)" :meta="t('Desconectada')" @go="emit('go', $event)">
+          <button type="button" @click="forget(screen.id)">{{ t('Esquecer') }}</button>
+        </ScreenCard>
+        <div v-else class="card closed">
+          <strong>{{ titleOf(screen) }}</strong>
+          <span class="badge">{{ t('Desconectada') }}</span>
+          <button type="button" :aria-label="`${t('Editar')}: ${titleOf(screen)}`" @click="open = screen.id">{{ t('Editar') }}</button>
+          <button type="button" :aria-label="`${t('Esquecer')}: ${titleOf(screen)}`" @click="forget(screen.id)">{{ t('Esquecer') }}</button>
+        </div>
+      </template>
+    </section>
+
     <section>
-      <h3>{{ t('URL padrão') }}</h3>
+      <h3>{{ t('Site padrão') }}</h3>
       <div class="card list">
         <div>
-          <p class="title">{{ t('Usada por toda tela sem URL própria, inclusive telas novas') }}</p>
+          <p class="title">{{ t('Aparece em toda tela sem escolha própria, inclusive telas novas') }}</p>
           <UrlField
-            :model-value="draft.defaultURL ?? ''" :label="t('URL padrão')" :placeholder="t('Vazio = página padrão do DeskWeb')"
+            :model-value="draft.defaultURL ?? ''" :label="t('Site padrão')" :placeholder="t('Vazio = papel de parede')"
             @update:model-value="draft.defaultURL = $event || null"
           />
+          <small>{{ t('Aceita https://site.com, site.com, localhost:5173 ou ~/pasta/pagina.html.') }}</small>
         </div>
       </div>
     </section>
-
-    <template v-for="section in sections" :key="section.title">
-      <section v-if="section.screens.length">
-        <h3>{{ section.title }}</h3>
-        <div class="card list">
-          <div v-for="screen in section.screens" :key="screen.id" class="screen">
-            <span class="icon" aria-hidden="true">&#xe7f4;</span>
-            <div>
-              <div class="head">
-                <strong>{{ screen.name }}</strong>
-                <span class="badge">{{ screen.meta }}</span>
-                <button v-if="section.on" type="button" :aria-label="`${t('Recarregar')}: ${screen.name}`" @click="reload(screen.id)">{{ t('Recarregar') }}</button>
-                <button v-else type="button" :aria-label="`${t('Esquecer')}: ${screen.name}`" @click="forget(screen.id)">{{ t('Esquecer') }}</button>
-              </div>
-              <UrlField
-                :model-value="draft.urls[screen.id] ?? ''" :label="`URL: ${screen.name}`" :placeholder="t('Usa a URL padrão')"
-                @update:model-value="setUrl(screen.id, $event)"
-              />
-              <code>{{ screen.id }}</code>
-            </div>
-          </div>
-        </div>
-      </section>
-    </template>
-
-    <p class="intro">{{ t('Aceita https://site.com, site.com, localhost:5173 ou ~/pasta/pagina.html. Campo vazio na tela = usa a URL padrão. Telas desconectadas ficam salvas e voltam com a mesma URL.') }}</p>
   </div>
 </template>
 
 <style scoped>
 .title { margin: 0 0 8px; }
-.screen { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; }
-.screen > .icon { margin-top: 4px; color: var(--dim); font-size: 26px; }
-.head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.head button { margin-left: auto; }
-code { display: block; margin-top: 6px; color: var(--dim); font-size: 11px; overflow-wrap: anywhere; user-select: text; }
+.tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.tools h3 { margin: 0; }
+.monitors { margin-bottom: 12px; padding: 14px; }
+.closed { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 11px 16px; }
+.closed .badge { margin-right: auto; }
 </style>

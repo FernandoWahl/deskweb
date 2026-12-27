@@ -82,8 +82,8 @@ describe('apresentação', () => {
       },
     })
     await click('Pular apresentação')
-    expect([...root.querySelectorAll('.scenes button')].map((b) => b.textContent!.trim().slice(-6))).toEqual(['a Foco', expect.stringContaining('Mar'), 'Aurora'])
-    root.querySelectorAll<HTMLButtonElement>('.scenes button')[2]!.click()
+    expect([...root.querySelectorAll('.scenes button')].map((b) => b.textContent!.trim().slice(-6))).toEqual([expect.stringContaining('Mar'), 'Aurora'])
+    root.querySelectorAll<HTMLButtonElement>('.scenes button')[1]!.click()
     await next()
     await vi.waitFor(() => expect(root.textContent).toContain('Não foi possível instalar Aurora: sem internet'))
     expect(settings().page.wallpaperId).toBe('mar')
@@ -93,7 +93,8 @@ describe('apresentação', () => {
     expect(settings().page.wallpaperId).toBe('aurora')
   })
 
-  it('começa por um tema pronto, e avisa o que não deu para baixar', async () => {
+  // Temas escondidos até serem refeitos (HIDDEN em panes.ts).
+  it.skip('começa por um tema pronto, e avisa o que não deu para baixar', async () => {
     const { root, next, click, invoke } = await open({ use_theme: () => ({ missing: ['pomodoro'], previous: null }) })
     await click('Pular apresentação')
     root.querySelector<HTMLButtonElement>('.scenes button')!.click()

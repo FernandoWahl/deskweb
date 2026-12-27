@@ -142,9 +142,8 @@ impl ProfileSchedule {
                 if !rule.weekdays.contains(&weekday) || (rule.skip_holidays && self.is_holiday(day, now, events)) {
                     return None;
                 }
-                let at = |minutes: i64| day.to_datetime(jiff::civil::Time::midnight()).checked_add(minutes.minutes()).ok()?.to_zoned_datetime(now.time_zone().clone()).ok();
-                let until = at(rule.start + rule.length())?;
-                (at(rule.start)? <= *now && *now < until).then_some((rule, until))
+                let until = minutes_into(day, rule.start + rule.length(), now)?;
+                (minutes_into(day, rule.start, now)? <= *now && *now < until).then_some((rule, until))
             })
         });
         active.min_by_key(|(rule, _)| rule.length())
@@ -199,8 +198,8 @@ pub enum Reason {
     #[default]
     Manual,
     Wifi { ssid: String },
-    /// Horas em milissegundos.
-    Rule { until: f64 },
+    /// `until` em milissegundos; `start` e `end`, os da regra.
+    Rule { until: f64, start: i64, end: i64, weekdays: Vec<i8> },
     Fallback,
     Meeting { until: f64 },
 }
@@ -213,7 +212,12 @@ pub struct Decision {
     pub reason: Reason,
 }
 
+fn millis(time: &ZonedDateTime) -> f64 {
+    time.timestamp().as_millisecond() as f64
+}
+
 /// O que se sabe na hora de decidir.
+#[derive(Clone, Copy)]
 pub struct Moment<'a> {
     pub now: &'a ZonedDateTime,
     pub ssid: Option<&'a str>,
@@ -231,7 +235,10 @@ pub fn decide(schedule: &ProfileSchedule, profiles: &[Profile], current: &str, m
     } else if let Some(wifi) = wifi {
         (wifi.profile_id.as_str(), Reason::Wifi { ssid: wifi.ssid.clone() })
     } else if let Some((rule, until)) = &rule {
-        (rule.profile_id.as_str(), Reason::Rule { until: until.timestamp().as_millisecond() as f64 })
+        (
+            rule.profile_id.as_str(),
+            Reason::Rule { until: millis(until), start: rule.start, end: rule.end, weekdays: rule.weekdays.clone() },
+        )
     } else if schedule.enabled && find(&schedule.fallback_profile).is_some() {
         (schedule.fallback_profile.as_str(), Reason::Fallback)
     } else {
@@ -254,6 +261,99 @@ pub fn decide(schedule: &ProfileSchedule, profiles: &[Profile], current: &str, m
             None => plain,
         },
     }
+}
+
+/// A partir de `at` (ms), vale `profile`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Step {
+    pub at: f64,
+    pub profile: String,
+    /// `kind` de `Reason`.
+    pub kind: &'static str,
+}
+
+/// Uma troca que aconteceu com o app aberto.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Switch {
+    pub at: f64,
+    pub profile: String,
+    pub from: String,
+    pub kind: &'static str,
+}
+
+/// O que as regras e a agenda conhecida vão fazer.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Plan {
+    pub next: Vec<Step>,
+    /// O dia de hoje pelas regras, desde 00:00, sem a escolha da pessoa.
+    pub day: Vec<Step>,
+    /// Até quando vale a escolha da pessoa, se alguma regra a termina.
+    pub chosen_until: Option<f64>,
+}
+
+impl Reason {
+    /// O nome com que ele vai para a página.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::Wifi { .. } => "wifi",
+            Self::Rule { .. } => "rule",
+            Self::Fallback => "fallback",
+            Self::Meeting { .. } => "meeting",
+        }
+    }
+}
+
+/// As próximas trocas (até 8 dias) e o dia de hoje: repete a decisão em cada instante em que uma regra ou reunião começa
+/// ou termina, com o Wi-Fi de agora.
+pub fn plan(schedule: &ProfileSchedule, profiles: &[Profile], current: &str, manual: Option<&Manual>, at: &Moment) -> Plan {
+    let midnight = |days: i64| at.now.date().checked_add(days.days()).ok()?.to_zoned_datetime(at.now.time_zone().clone()).ok();
+    let (Some(today), Some(tomorrow), Some(horizon)) = (midnight(0), midnight(1), midnight(8)) else { return Plan::default() };
+
+    let mut marks: Vec<ZonedDateTime> = Vec::new();
+    for rule in schedule.rules.iter().filter(|_| schedule.enabled) {
+        for day in (-1..=8).filter_map(|days: i64| at.now.date().checked_add(days.days()).ok()) {
+            if rule.weekdays.contains(&day.weekday().to_sunday_one_offset()) {
+                marks.extend([rule.start, rule.start + rule.length()].iter().filter_map(|m| minutes_into(day, *m, at.now)));
+            }
+        }
+    }
+    if profiles.iter().any(|p| p.meeting.action == MeetingAction::SwitchProfile) {
+        let instants = at.events.iter().filter(|e| e.busy && !e.all_day).flat_map(|e| [e.start, e.end]);
+        marks.extend(instants.filter_map(|ms| Some(jiff::Timestamp::from_millisecond(ms as i64).ok()?.to_zoned_datetime(at.now.time_zone().clone()))));
+    }
+    marks.sort();
+    marks.dedup();
+
+    let mut plan = Plan::default();
+    let mut steps = |start: &ZonedDateTime, end: &ZonedDateTime, mut manual: Option<&Manual>, limit: usize| {
+        let first = decide(schedule, profiles, current, manual, &Moment { now: start, ..*at });
+        let mut found = vec![Step { at: millis(start), kind: first.reason.kind(), profile: first.profile }];
+        for time in marks.iter().filter(|t| *t > start && *t < end) {
+            if found.len() > limit {
+                break;
+            }
+            // Como no app: a escolha que deixou de valer é esquecida.
+            if manual.is_some_and(|m| m.stretch != schedule.stretch(time, at.ssid, at.events)) {
+                manual = None;
+                plan.chosen_until = Some(millis(time));
+            }
+            let last = &found[found.len() - 1].profile;
+            let decision = decide(schedule, profiles, last, manual, &Moment { now: time, ..*at });
+            if decision.profile != *last {
+                found.push(Step { at: millis(time), kind: decision.reason.kind(), profile: decision.profile });
+            }
+        }
+        found
+    };
+    let day = steps(&today, &tomorrow, None, usize::MAX);
+    let next = steps(at.now, &horizon, manual, 5).split_off(1);
+    Plan { day, next, ..plan }
+}
+
+/// O instante a tantos minutos da meia-noite do dia.
+fn minutes_into(day: Date, minutes: i64, now: &ZonedDateTime) -> Option<ZonedDateTime> {
+    day.to_datetime(jiff::civil::Time::midnight()).checked_add(minutes.minutes()).ok()?.to_zoned_datetime(now.time_zone().clone()).ok()
 }
 
 /// Fim da reunião que está valendo, contando as coladas nela. Dia inteiro e "livre" não contam.
@@ -366,6 +466,33 @@ mod tests {
         let moment = Moment { now: &at(21, 10, 0), ssid: Some("Escritório"), events: &[] };
         assert_eq!(decide(&off, &profiles(json!({})), "foco", None, &moment).profile, "foco");
         assert_eq!(decide(&off, &profiles(json!({})), "sumiu", None, &moment).profile, "default");
+    }
+
+    /// As mesmas situações de ProfileAutomationTests.swift.
+    #[test]
+    fn the_plan_follows_rules_and_meetings_and_forgets_the_choice() {
+        let steps = |found: &[Step]| -> Vec<String> {
+            let minutes = |at: f64| (at - ms(self::at(21, 0, 0))) as i64 / 60_000;
+            found.iter().map(|s| format!("{}d{}h {} {}", minutes(s.at) / DAY, minutes(s.at) % DAY / 60, s.profile, s.kind)).collect()
+        };
+        let mut schedule = schedule();
+        schedule.rules.retain(|r| r.id == "trabalho");
+        let people = profiles(json!({ "action": "switchProfile", "targetProfile": "foco" }));
+        let meeting = [event("Agenda", at(22, 10, 0), at(22, 11, 0), false, true)];
+        let run = |now: ZonedDateTime, manual: Option<&Manual>, ssid: Option<&str>| {
+            plan(&schedule, &people, "trabalho", manual, &Moment { now: &now, ssid, events: &meeting })
+        };
+        let found = run(at(21, 17, 40), None, None);
+        assert_eq!(steps(&found.next), ["0d18h default fallback", "1d9h trabalho rule", "1d10h foco meeting", "1d11h trabalho rule", "1d18h default fallback"]);
+        assert_eq!(steps(&found.day), ["0d0h default fallback", "0d9h trabalho rule", "0d18h default fallback"]);
+        assert_eq!(found.chosen_until, None);
+
+        let manual = Manual { profile: "foco".into(), stretch: "fallback".into(), meeting_until: None };
+        let found = run(at(22, 20, 0), Some(&manual), None);
+        assert_eq!(steps(&found.next)[..2], ["2d9h trabalho rule", "2d18h default fallback"]);
+        assert_eq!(found.chosen_until, Some(ms(at(23, 9, 0))));
+
+        assert_eq!(run(at(23, 10, 0), None, Some("Escritório")).next, []);
     }
 
     #[test]

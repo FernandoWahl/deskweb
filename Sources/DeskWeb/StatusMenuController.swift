@@ -169,9 +169,14 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
     }
 
-    /// Item "Perfil: <ativo>" com o submenu dos perfis; também usado no menu da mesa.
-    static func profileItem(manager: WallpaperManager, openSettings: @escaping (SettingsPane?) -> Void) -> NSMenuItem? {
+    /// Item "Perfil: <ativo>" com o submenu dos perfis; também usado no menu da mesa (`screen`), onde uma tela com
+    /// perfil fixo mostra e troca o dela.
+    static func profileItem(manager: WallpaperManager, screen: String? = nil,
+                            openSettings: @escaping (SettingsPane?) -> Void) -> NSMenuItem? {
         let profiles = manager.profiles
+        if let screen, let fixed = profiles.first(where: { $0.id == manager.store.fixedProfileID(for: screen) }) {
+            return fixedProfileItem(fixed, manager: manager, screen: screen, openSettings: openSettings)
+        }
         guard let active = profiles.first(where: { $0.id == manager.activeProfileID }) else { return nil }
         let submenu = NSMenu()
         let automation = manager.automation
@@ -195,6 +200,30 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             ?? String(localized: "Perfil: \(active.name)", bundle: .ui)
         let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         root.image = profileImage(active)
+        root.submenu = submenu
+        return root
+    }
+
+    private static func fixedProfileItem(_ fixed: Profile, manager: WallpaperManager, screen: String,
+                                         openSettings: @escaping (SettingsPane?) -> Void) -> NSMenuItem {
+        let submenu = NSMenu()
+        let isDesk = DeskID.isDesk(screen)
+        submenu.addItem(ActionItem(isDesk ? String(localized: "Igual à tela", bundle: .ui) : String(localized: "Seguir o perfil ativo", bundle: .ui)) { [weak manager] in
+            manager?.setProfile(nil, on: screen)
+        })
+        submenu.addItem(.separator())
+        for profile in manager.profiles {
+            let item = ActionItem(profile.name) { [weak manager] in manager?.setProfile(profile.id, on: screen) }
+            item.state = profile.id == fixed.id ? .on : .off
+            item.image = profileImage(profile)
+            submenu.addItem(item)
+        }
+        submenu.addItem(.separator())
+        submenu.addItem(ActionItem(String(localized: "Gerenciar telas…", bundle: .ui)) { openSettings(.screens) })
+        let title = isDesk ? String(localized: "Perfil desta mesa: \(fixed.name)", bundle: .ui)
+            : String(localized: "Perfil desta tela: \(fixed.name)", bundle: .ui)
+        let root = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        root.image = profileImage(fixed)
         root.submenu = submenu
         return root
     }

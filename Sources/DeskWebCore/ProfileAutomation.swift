@@ -365,6 +365,59 @@ public enum ProfileAutomation {
         }
     }
 
+    // MARK: - Próximas trocas
+
+    /// O que as regras e a agenda conhecida vão fazer: as próximas trocas (até 8 dias) e o dia de hoje inteiro.
+    /// Repete a decisão em cada instante em que uma regra ou reunião começa ou termina, com o Wi-Fi de agora.
+    public static func plan(now: Date, schedule: ProfileSchedule, profiles: [Profile], events: [AgendaEvent], current: String,
+                            manual: ManualOverride?, ssid: String? = nil, calendar: Calendar = .current) -> ProfilePlan {
+        let today = calendar.startOfDay(for: now)
+        let day = { (offset: Int) in calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+        var marks: Set<Date> = []
+        if schedule.enabled {
+            for rule in schedule.rules {
+                for offset in -1...8 where rule.weekdays.contains(calendar.component(.weekday, from: day(offset))) {
+                    guard let start = calendar.date(byAdding: .minute, value: rule.start, to: day(offset)),
+                          let end = calendar.date(byAdding: .minute, value: rule.length, to: start) else { continue }
+                    marks.formUnion([start, end])
+                }
+            }
+        }
+        if profiles.contains(where: { $0.meeting.action == .switchProfile }) {
+            for event in events where event.busy && !event.allDay {
+                marks.formUnion([event.start, event.end].map { Date(timeIntervalSince1970: $0 / 1000) })
+            }
+        }
+        let holiday = { (day: Date) in isHoliday(day, events: events, holidayCalendar: schedule.holidayCalendar, calendar: calendar) }
+        var plan = ProfilePlan()
+
+        /// As trocas entre dois instantes, partindo do que vale no primeiro.
+        func steps(from start: Date, to end: Date, manual: ManualOverride?, limit: Int = .max) -> [ProfileStep] {
+            var manual = manual
+            let decide = { (time: Date, current: String, manual: ManualOverride?) in
+                resolve(now: time, schedule: schedule, profiles: profiles, events: events, current: current, manual: manual,
+                        ssid: ssid, calendar: calendar)
+            }
+            let first = decide(start, current, manual)
+            var found = [ProfileStep(at: start, profile: first.profileID, kind: first.reason.kind)]
+            for time in marks.filter({ $0 > start && $0 < end }).sorted() where found.count <= limit {
+                // Como no app: a escolha que deixou de valer é esquecida.
+                if let choice = manual, choice.scheduleKey != scheduleKey(schedule, now: time, ssid: ssid, holiday: holiday, calendar: calendar) {
+                    manual = nil
+                    plan.chosenUntil = time.milliseconds
+                }
+                let result = decide(time, found[found.count - 1].profile, manual)
+                if result.profileID != found[found.count - 1].profile {
+                    found.append(ProfileStep(at: time, profile: result.profileID, kind: result.reason.kind))
+                }
+            }
+            return found
+        }
+        plan.day = steps(from: today, to: day(1), manual: nil)
+        plan.next = Array(steps(from: now, to: day(8), manual: manual, limit: 5).dropFirst())
+        return plan
+    }
+
     /// A agenda precisa ser lida (para reuniões ou feriados)?
     public static func needsCalendar(schedule: ProfileSchedule, profiles: [Profile]) -> Bool {
         profiles.contains { $0.meeting.action != .none }

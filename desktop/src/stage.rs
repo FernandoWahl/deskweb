@@ -39,8 +39,16 @@ pub const BROWSER_ARGS: &str =
 struct Screen {
     id: String,
     name: String,
+    /// 1 = principal
+    index: usize,
     area: Area,
     scale: f64,
+}
+
+impl From<Area> for Bounds {
+    fn from(area: Area) -> Self {
+        Self { x: area.x.into(), y: area.y.into(), width: area.width.into(), height: area.height.into() }
+    }
 }
 
 impl Screen {
@@ -124,7 +132,7 @@ impl Stage {
     }
 
     fn follow_lock_screen(&self, just_locked: bool) {
-        let main = self.placed.lock().unwrap().first().map(|p| {
+        let main = self.placed.lock().unwrap().iter().find(|p| p.index == 1).map(|p| {
             let screen = PageScreen { id: p.screen.id.clone(), name: p.screen.name.clone(), index: p.index };
             (screen, (p.screen.area.width as u32, p.screen.area.height as u32))
         });
@@ -202,12 +210,17 @@ impl Stage {
     ) -> Result<(), String> {
         let (screens, areas) = self.screens()?;
         self.engine.set_connected(
-            screens.iter().enumerate().map(|(i, s)| PageScreen { id: s.id.clone(), name: s.name.clone(), index: i + 1 }).collect(),
+            screens.iter().map(|s| PageScreen { id: s.id.clone(), name: s.name.clone(), index: s.index }).collect(),
             areas,
         );
+        self.engine.set_frames(screens.iter().map(|s| (s.id.clone(), s.area.into())).collect());
+        // "Nada" numa tela: sem janela, aparece o papel de parede do Windows.
+        let connected = screens.len();
+        let screens: Vec<Screen> = screens.into_iter().filter(|s| self.engine.is_shown(&s.id)).collect();
+        let some_empty = screens.len() < connected;
         let reloads = self.engine.take_reloads();
-        if !self.engine.is_enabled() {
-            // Pausado: fecha as janelas, e volta a aparecer o papel de parede do Windows.
+        if !self.engine.is_enabled() || (screens.is_empty() && some_empty) {
+            // Desligado ou sem nada em tela nenhuma: fecha as janelas, e volta a aparecer o papel de parede do Windows.
             if host.take().is_some() {
                 self.clear();
                 layer::restore_wallpaper();
@@ -238,6 +251,9 @@ impl Stage {
         *waiting = None;
         *host = None;
         self.clear();
+        if some_empty {
+            layer::restore_wallpaper();
+        }
         let found = Host::find()?;
         self.log.write(&format!("camada: {}", found.describe()));
         *generation += 1;
@@ -266,6 +282,7 @@ impl Stage {
                 Screen {
                     id,
                     name,
+                    index: 0,
                     area: Area {
                         x: m.position().x,
                         y: m.position().y,
@@ -278,8 +295,11 @@ impl Stage {
             .collect();
         // A principal é a que começa em 0,0.
         screens.sort_by_key(|s| (s.area.x, s.area.y) != (0, 0));
-        for (i, screen) in screens.iter_mut().enumerate().filter(|(_, s)| s.name.is_empty()) {
-            screen.name = format!("{} {}", t(&self.engine.language(), "Tela"), i + 1);
+        for (i, screen) in screens.iter_mut().enumerate() {
+            screen.index = i + 1;
+            if screen.name.is_empty() {
+                screen.name = format!("{} {}", t(&self.engine.language(), "Tela"), i + 1);
+            }
         }
         Ok((screens, areas))
     }
@@ -352,8 +372,8 @@ impl Stage {
     }
 
     fn build(&self, host: &Host, screens: Vec<Screen>, generation: usize) -> Result<(), String> {
-        for (i, screen) in screens.into_iter().enumerate() {
-            let index = i + 1;
+        for screen in screens {
+            let index = screen.index;
             self.log.write(&format!("tela {index}: {} {:?} escala {}", screen.name, screen.area, screen.scale));
             let page = Page::new(self.engine.page_url(&screen.id));
             self.place(host, screen, index, page, generation, |all, placed| all.push(placed))?;
@@ -527,7 +547,7 @@ impl Stage {
                 let texts = json!({
                     "title": t(&language, "Não foi possível carregar"),
                     "address": address.as_str(),
-                    "help": t(&language, "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas e URLs."),
+                    "help": t(&language, "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas."),
                 });
                 builder.initialization_script(format!("window.deskwebError = {texts};"))
             }

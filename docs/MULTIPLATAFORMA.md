@@ -214,7 +214,7 @@ CPU em 1024x768, com o Céu · Montanhas à noite, em 20 s: 5,3% da máquina com
 
 Na ordem em que entram (decidido em 23/12/2026):
 
-1. Telas e URLs e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
+1. Telas e a Documentação: Guia de papéis de parede, Guia de widgets e Parâmetros (prontas).
 2. Modo interação (pronto).
 3. Aviso de versão nova e "O que há de novo" (prontos). Só conta o release que traz o instalador do Windows.
 4. Tela de bloqueio: foto do papel de parede da tela principal (pronta).
@@ -225,7 +225,7 @@ Na ordem em que entram (decidido em 23/12/2026):
 9. Widgets, Galeria de widgets e papéis de parede da pessoa e da galeria (prontos; cada widget diz no manifesto em que sistemas funciona), com o que eles usam: contas, agenda, ntfy e "Usar a localização do computador" (prontos). Ficam só no Mac os widgets de e-mail, lembretes, estado térmico e memória swap, por dependerem de apps ou medidas do macOS.
 10. Apresentação da primeira abertura (pronta).
 
-**Telas e URLs no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
+**Telas no Windows:** a página da pessoa recebe no endereço os mesmos parâmetros `deskweb_*` do Mac, fora os que o Windows não tem (a tela Parâmetros de cada sistema lista só os dele), e os dados ao vivo em `window.deskweb`. Ela não alcança os comandos do app nem baixa arquivos, e uma janela nova só abre no navegador, com clique. Uma URL que não abre mostra um aviso e é tentada de novo a cada minuto. Cada tela é reconhecida pelo modelo do monitor e pela porta em que está ligado.
 
 **Modo interação no Windows:** liga pela bandeja, por `Ctrl+Alt+Win+I` ou em Geral e Sobre (sempre ligado). A janela da página troca de lugar com os ícones: fica na frente deles e atrás de todas as outras janelas. Ligado pela bandeja ou pelo atalho, nada pausa; sempre ligado, as pausas de Energia continuam valendo. Na página padrão, um link abre no navegador; nas URLs da pessoa, só os que pedem janela nova. O botão direito abre o menu do DeskWeb, menos em campos de texto e quando a página trata o clique.
 

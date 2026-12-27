@@ -381,6 +381,8 @@ public enum PageMessage: Equatable {
     case openShortcut(String)
     /// Comando para o que está tocando (`deskweb.media(acao, posicao)`).
     case media(NowPlayingCommand)
+    /// Trocar ou soltar o perfil (`deskweb.profile(acao, { id, where, widget })`).
+    case profile(ProfileCommand)
 
     /// `{type: "layout", items: [...]}`, `{type: "doneEditing"}`, `{type: "openOptions", id}`, `{type: "removeWidget", id}`
     /// ou `{type: "addWidget", x?, y?}`; qualquer outra coisa é ignorada.
@@ -413,6 +415,8 @@ public enum PageMessage: Equatable {
         case "media":
             let position = (object["position"] as? NSNumber)?.doubleValue
             return (object["action"] as? String).flatMap { NowPlayingCommand(action: $0, position: position) }.map(PageMessage.media)
+        case "profile":
+            return ProfileCommand(object).map(PageMessage.profile)
         default:
             return nil
         }

@@ -448,7 +448,7 @@ describe('regras de perfil', () => {
   it('duplica, renomeia e apaga um perfil', async () => {
     const work = { ...profile('p2', 'Trabalho'), defaultURL: 'site.com', urls: { dell: 'a.com' }, widgets: { lg: { widgets: [{}] }, dell: { widgets: [{}, {}] } } }
     const profiles = { ...view, profiles: [view.profiles[0], work] }
-    const settings = { page: { formats: {} } }
+    const settings = { screenAliases: {}, page: { formats: {} } }
     const overview = { format, settings, editing: 'default', profiles, wallpapers: [], wallpaperId: 'mar', connected: [{ id: 'dell', name: 'DELL', index: 1 }] }
     const invoke = backend({ read_settings: overview, create_profile: ['p2', profiles], update_profile: profiles, delete_profile: () => Promise.reject('disco cheio') })
     const model = createModel()
@@ -546,7 +546,7 @@ describe('telas que usam o rascunho', () => {
   })
 
   it('muda a grade, os ícones e os widgets de uma tela', async () => {
-    const screen = (id: string, items: object[], layer: object) => ({ screen: { id, name: id.toUpperCase(), index: 1 }, layer, showsUrl: true, grid: { columns: 12, rows: 6, cell: 100, reserved: null }, items })
+    const screen = (id: string, items: object[], layer: object) => ({ screen: { id, name: id.toUpperCase(), index: 1 }, layer, blocked: { why: 'url' }, grid: { columns: 12, rows: 6, cell: 100, reserved: null }, items })
     const view = {
       loaded: true, desktopIcons: true, editing: false, enabled: true, library: [{ id: 'user:nota', file: 'nota.widget.vue', title: 'Nota', screens: 1, manifest }],
       screens: [

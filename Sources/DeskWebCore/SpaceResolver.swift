@@ -6,12 +6,39 @@ import Foundation
 public enum SpaceResolver {
     private static let desktopType = 0
 
-    public static func current(in displays: [[String: Any]], displayUUID: String) -> DeskContext.Space? {
-        let entry = displays.first {
+    /// Uma mesa da tela, sem contar apps em tela cheia.
+    public struct Desktop: Equatable {
+        /// "Mesa N" do Mission Control.
+        public let index: Int
+        /// Continua o mesmo ao reabrir o Mac; `id` pode mudar.
+        public let uuid: String
+        public let id: Int
+
+        public init(index: Int, uuid: String, id: Int) {
+            self.index = index
+            self.uuid = uuid
+            self.id = id
+        }
+    }
+
+    public static func desktops(in displays: [[String: Any]], displayUUID: String) -> [Desktop] {
+        (entry(in: displays, displayUUID: displayUUID)?["Spaces"] as? [[String: Any]] ?? [])
+            .filter { (int($0["type"]) ?? desktopType) == desktopType }
+            .enumerated()
+            .compactMap { offset, space in
+                guard let uuid = space["uuid"] as? String, let id = int(space["ManagedSpaceID"]) else { return nil }
+                return Desktop(index: offset + 1, uuid: uuid, id: id)
+            }
+    }
+
+    private static func entry(in displays: [[String: Any]], displayUUID: String) -> [String: Any]? {
+        displays.first {
             ($0["Display Identifier"] as? String)?.caseInsensitiveCompare(displayUUID) == .orderedSame
         } ?? (displays.count == 1 ? displays.first : nil)
+    }
 
-        guard let entry, let current = entry["Current Space"] as? [String: Any] else { return nil }
+    public static func current(in displays: [[String: Any]], displayUUID: String) -> DeskContext.Space? {
+        guard let entry = entry(in: displays, displayUUID: displayUUID), let current = entry["Current Space"] as? [String: Any] else { return nil }
 
         let currentID = int(current["ManagedSpaceID"]) ?? int(current["id64"])
         let fullscreen = (int(current["type"]) ?? desktopType) != desktopType
@@ -31,4 +58,19 @@ public enum SpaceResolver {
     private static func int(_ value: Any?) -> Int? {
         (value as? NSNumber)?.intValue ?? (value as? Int)
     }
+}
+
+/// Uma mesa com perfil próprio é tratada como uma tela a mais: o id dela é o da tela seguido do da mesa.
+/// Widgets, URLs e conteúdo continuam gravados pelo id da tela, dentro do perfil da mesa.
+public enum DeskID {
+    private static let separator: Character = "@"
+
+    public static func make(screen: String, desktop: String) -> String { "\(screen)\(separator)\(desktop)" }
+
+    /// A tela de um id, seja ele de tela ou de mesa.
+    public static func screen(of id: String) -> String {
+        id.split(separator: separator, maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? id
+    }
+
+    public static func isDesk(_ id: String) -> Bool { id.contains(separator) }
 }

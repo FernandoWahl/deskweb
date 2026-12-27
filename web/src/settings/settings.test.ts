@@ -8,7 +8,7 @@ import { setFormat } from '../i18n/format'
 import { TABLES } from '../i18n/messages'
 import { groupsOf, toggled } from './form'
 import { WALLPAPER_GUIDE, WIDGET_GUIDE } from './guides'
-import { FOOTER, GROUPS } from './panes'
+import { FOOTER, GROUPS, HIDDEN } from './panes'
 import { SECTIONS } from './params'
 import { parseNotes } from './notes'
 import SettingsApp from './SettingsApp.vue'
@@ -134,6 +134,7 @@ describe('janela de ajustes', () => {
     defaultURL: null as string | null,
     urls: { antiga: 'site.com' } as Record<string, string>,
     screens: { dell: 'DELL P2419H', antiga: 'LG' } as Record<string, string>,
+    contents: {}, screenProfiles: {} as Record<string, string>, screenAliases: {} as Record<string, string>,
     followsLocation: false,
   }
   const wallpaper = (id: string, name: string, category: string) => ({ id, manifest: { name, category, description: `Sobre ${name}`, version: '1.0', capabilities: [], options } })
@@ -146,7 +147,7 @@ describe('janela de ajustes', () => {
     version: '0.1.0', settings, editing: 'default', profiles, wallpaperId: 'mar', format, systemFormat: format, startsWithSystem: false,
     interactionPinned: false, shortcuts: { interactive: 'Ctrl+Alt+Win+I', settings: 'Ctrl+Alt+Win+A' },
     wallpapers: [wallpaper('mar', 'Céu · Mar', 'sky'), wallpaper('relogio', 'Relógio clássico', 'clock')],
-    connected: [{ id: 'dell', name: 'DELL P2419H', index: 1 }],
+    connected: [{ id: 'dell', name: 'DELL P2419H', index: 1, frame: { x: 0, y: 0, width: 1920, height: 1080 } }],
   }
   const sceneEntry = { id: 'novo', name: 'Aurora', description: 'Luzes', category: 'sky', version: '1.1', file: 'novo.wallpaper.vue', network: false, interactive: false, capabilities: [], lockScreen: true, changes: 'Mais verde', author: null, github: null, preview: null, status: { installed: false, update: false, edited: false, version: null }, local: null, busy: false }
   const scenes = {
@@ -162,7 +163,7 @@ describe('janela de ajustes', () => {
     loaded: true, desktopIcons: true, editing: false, enabled: true,
     library: [{ id: 'user:nota', file: 'nota.widget.vue', title: 'Nota', screens: 1, manifest }],
     screens: [{
-      screen: { id: 'dell', name: 'DELL P2419H', index: 1 }, layer: { iconColumns: 1, iconRows: null }, showsUrl: false,
+      screen: { id: 'dell', name: 'DELL P2419H', index: 1 }, layer: { iconColumns: 1, iconRows: null }, blocked: null,
       grid: { columns: 12, rows: 6, cell: 100, reserved: { x: 11, y: 0, w: 1, h: 6 } },
       items: [{ id: 'i1', widget: 'user:nota', x: 0, y: 1, w: 2, h: 2 }, { id: 'i2', widget: 'user:sumiu', x: 3, y: 0, w: 1, h: 1 }],
     }],
@@ -186,6 +187,7 @@ describe('janela de ajustes', () => {
       open_release: () => undefined,
       check_url: (args: { text: string }) => !args.text.includes(' '),
       reload_screen: () => undefined,
+      identify_screens: () => undefined,
       read_widgets: () => widgets,
       read_gallery: () => gallery,
       read_wallpapers: () => scenes,
@@ -229,6 +231,7 @@ describe('janela de ajustes', () => {
     const footer = ids(/static let footer: \[SettingsPane\] = \[(.+)\]/.exec(swift)![1]!)
     expect(GROUPS.map((g) => g.panes.map((p) => p.id))).toEqual(groups)
     expect(FOOTER.map((p) => p.id)).toEqual(footer)
+    expect(HIDDEN.map((p) => p.id)).toEqual(ids(/static let hidden: \[SettingsPane\] = \[(.+)\]/.exec(swift)![1]!))
     for (const p of [...GROUPS.flatMap((g) => g.panes), ...FOOTER]) expect(p.title).toBe(title(p.id))
   })
 
@@ -484,7 +487,7 @@ describe('janela de ajustes', () => {
     await nextTick()
     root.querySelector<HTMLButtonElement>('[data-edit=screens]')!.click()
     await vi.waitFor(() => expect(root.textContent).toContain('Trabalho, que não está ativo'))
-    expect(root.querySelector('h1')!.textContent).toBe('Telas e URLs')
+    expect(root.querySelector('h1')!.textContent).toBe('Telas')
 
     await click('Perfis')
     root.querySelector<HTMLButtonElement>('[data-activate=p2]')!.click()
@@ -635,19 +638,20 @@ describe('janela de ajustes', () => {
 
   it('troca a URL de uma tela, recarrega e esquece a desconectada', async () => {
     const { root, click, saved, invoke } = await open()
-    await click('Telas e URLs')
+    await click('Telas')
+    await click('Site')
     const type = async (index: number, text: string) => {
-      const input = root.querySelectorAll<HTMLInputElement>('.content input')[index]!
+      const input = root.querySelectorAll<HTMLInputElement>('.content input:not([data-alias])')[index]!
       input.value = text
       input.dispatchEvent(new Event('input'))
       await nextTick()
     }
-    await type(1, 'tem espaço')
+    await type(0, 'tem espaço')
     await vi.waitFor(() => expect(root.textContent).toContain('URL inválida'))
-    await type(1, 'localhost:5173')
+    await type(0, 'localhost:5173')
     await vi.waitFor(() => expect(root.textContent).not.toContain('URL inválida'))
-    await type(0, 'site.com')
-    await type(0, '')
+    await type(1, 'site.com')
+    await type(1, '')
     await click('Recarregar')
     expect(invoke).toHaveBeenCalledWith('reload_screen', { id: 'dell' })
     await click('Esquecer')
@@ -656,6 +660,29 @@ describe('janela de ajustes', () => {
     await vi.waitFor(() => expect(saved()).toHaveLength(1))
     expect(saved()[0]).toMatchObject({ defaultURL: null, screens: { dell: 'DELL P2419H' } })
     expect(saved()[0]!.urls).toEqual({ dell: 'localhost:5173' })
+    expect(saved()[0]!.contents).toEqual({ dell: { kind: 'site', media: [] } })
+  })
+
+  it('dá apelido e perfil fixo a uma tela, e leva a editar esse perfil', async () => {
+    const { root, click, saved, invoke } = await open()
+    await click('Telas')
+    await click('Identificar')
+    expect(invoke).toHaveBeenCalledWith('identify_screens', undefined)
+    const alias = root.querySelector<HTMLInputElement>('[data-alias]')!
+    alias.value = 'Escritório'
+    alias.dispatchEvent(new Event('input'))
+    await click('Nada')
+    expect(root.textContent).toContain('fica o papel de parede do Windows')
+    const profile = root.querySelector<HTMLSelectElement>('[data-profile]')!
+    profile.value = [...profile.options].at(-1)!.value
+    profile.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(root.querySelector('[data-screen="dell"]')!.textContent).toContain('Escritório')
+    // O que ela mostra é do outro perfil: aqui só dá para ir até ele.
+    expect(root.textContent).not.toContain('fica o papel de parede do Windows')
+    await click('Salvar e editar esse perfil')
+    await vi.waitFor(() => expect(saved()).toHaveLength(1))
+    expect(saved()[0]).toMatchObject({ screenAliases: { dell: 'Escritório' }, screenProfiles: { dell: profile.value }, contents: { dell: { kind: 'none' } } })
   })
 
   it('mostra os parâmetros e leva do guia à seção', async () => {

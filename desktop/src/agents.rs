@@ -193,9 +193,9 @@ impl Agents {
         self.post_card(CardInput { title, text, source: Some("MCP".into()), ttl: Some(600.0), ..CardInput::default() });
     }
 
-    /// Widgets postos numa tela no perfil ativo.
+    /// Widgets postos numa tela no perfil dela.
     fn placements(&self, screen: &str) -> Vec<Placement> {
-        self.engine.with_settings(|s| s.screen_widgets(s.active_profile(), screen).widgets)
+        self.engine.with_settings(|s| s.screen_widgets(s.profile_on(screen), screen).widgets)
     }
 
     fn describe_widget(&self, widget: &Widget) -> Value {
@@ -287,13 +287,13 @@ impl Desk for Agents {
         let describe = |screen: Screen| {
             let placed = |item: Placement| json!({ "instance": item.id, "widget": item.widget, "x": item.x, "y": item.y, "w": item.w, "h": item.h });
             let widgets: Vec<_> = self.placements(&screen.id).into_iter().map(placed).collect();
-            let mut value = json!({ "id": screen.id, "index": screen.index, "name": screen.name, "widgets": widgets });
+            let mut value = json!({ "id": screen.id, "index": screen.index, "name": self.engine.title(&screen), "profile": self.engine.with_settings(|s| s.profile_on(&screen.id).to_owned()), "widgets": widgets });
             match self.engine.page_url(&screen.id) {
                 Some(url) => {
                     value["url"] = url.as_str().into();
                     value["note"] = "Shows a custom URL: widgets are not visible on this screen.".into();
                 }
-                None => value["page"] = self.engine.active_id().into(),
+                None => value["page"] = self.engine.active_id(Some(&screen.id)).into(),
             }
             value
         };
@@ -365,10 +365,14 @@ impl Desk for Agents {
             return Err(format!("Invalid URL: {url}"));
         }
         self.engine.change(|settings| {
-            match url {
-                Some(url) => settings.pages.urls.insert(screen.id.clone(), url.trim().to_owned()),
-                None => settings.pages.urls.remove(&screen.id),
-            };
+            let profile = settings.profile_on(&screen.id).to_owned();
+            settings.edit_profile(&profile, |p| {
+                p.contents.remove(&screen.id); // senão a escolha feita em Telas esconderia a URL
+                match url {
+                    Some(url) => p.urls.insert(screen.id.clone(), url.trim().to_owned()),
+                    None => p.urls.remove(&screen.id),
+                };
+            });
         })?;
         let language = self.engine.language();
         let title = match url {

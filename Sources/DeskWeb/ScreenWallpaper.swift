@@ -9,7 +9,14 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Logo acima dos ícones e abaixo das janelas normais: recebe cliques.
     private static let interactiveLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
+    /// A tela, ou a mesa com perfil próprio (`DeskID`).
     let screenID: String
+    /// Mesa a que a janela fica presa; nil = aparece em todas.
+    private let space: Int?
+    /// Já está nas mesas certas. Até lá, uma janela presa fica transparente: ela nasce na mesa à vista.
+    private var isPlaced: Bool
+    /// Mesas em que esta janela não aparece (o perfil delas não mostra nada nesta tela).
+    private var hiddenSpaces: Set<Int> = []
     /// URL configurada, sem os parâmetros `deskweb_*`.
     private(set) var currentURL: URL?
     private(set) var context: DeskContext
@@ -47,8 +54,10 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var pendingPause: DispatchWorkItem?
     private var occlusionObserver: NSObjectProtocol?
 
-    init(screen: NSScreen, screenID: String, context: DeskContext) {
+    init(screen: NSScreen, screenID: String, space: Int? = nil, context: DeskContext) {
         self.screenID = screenID
+        self.space = space
+        isPlaced = space == nil
         self.context = context
 
         let config = WKWebViewConfiguration()
@@ -60,8 +69,8 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
         window = WallpaperWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.setFrame(screen.frame, display: false)
         window.isReleasedWhenClosed = false
-        window.level = Self.desktopLevel
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        window.level = Self.level(interactive: false, pinned: space != nil)
+        window.collectionBehavior = space == nil ? [.canJoinAllSpaces, .stationary, .ignoresCycle] : [.stationary, .ignoresCycle]
         window.ignoresMouseEvents = true
         window.isOpaque = true
         window.backgroundColor = .black
@@ -92,6 +101,41 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
             forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
         ) { [weak self] _ in
             self?.occlusionChanged()
+        }
+        if space != nil { place() }
+    }
+
+    // MARK: - Mesas (Spaces)
+
+    /// A janela de uma mesa fica por cima da que aparece em todas.
+    private static func level(interactive: Bool, pinned: Bool) -> NSWindow.Level {
+        NSWindow.Level(rawValue: (interactive ? interactiveLevel : desktopLevel).rawValue + (pinned ? 1 : 0))
+    }
+
+    var isPinned: Bool { space != nil }
+    var isOnActiveSpace: Bool { window.isOnActiveSpace }
+
+    /// Não aparece nestas mesas: lá fica o papel de parede do macOS.
+    func hide(on spaces: Set<Int>) {
+        guard space == nil, spaces != hiddenSpaces else { return }
+        let back = hiddenSpaces.subtracting(spaces)
+        hiddenSpaces = spaces
+        if !back.isEmpty { Spaces.add(window: window.windowNumber, to: back) }
+        if !spaces.isEmpty { place() }
+    }
+
+    /// O macOS leva um instante para conhecer uma janela nova: tenta de novo até ela estar no lugar.
+    private func place(attempt: Int = 1) {
+        let done = space.map { Spaces.move(window: window.windowNumber, to: $0) }
+            ?? (hiddenSpaces.isEmpty || Spaces.remove(window: window.windowNumber, from: hiddenSpaces))
+        if done {
+            isPlaced = true
+            applyOpacity()
+            occlusionChanged()
+        } else if attempt < 20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.place(attempt: attempt + 1) }
+        } else {
+            NSLog("DeskWeb: o macOS não aceitou a janela na mesa pedida") // presa, continua transparente
         }
     }
 
@@ -195,7 +239,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
         let opacity = context.settings.opacity
         window.isOpaque = opacity >= 1
         window.backgroundColor = opacity >= 1 ? .black : .clear
-        window.alphaValue = CGFloat(opacity)
+        window.alphaValue = isPlaced ? CGFloat(opacity) : 0
     }
 
     /// Injeta `window.deskweb` antes de qualquer script da página.
@@ -229,7 +273,7 @@ final class ScreenWallpaper: NSObject, WKNavigationDelegate, WKUIDelegate {
     func setInteractive(_ interactive: Bool) {
         window.acceptsKeyFocus = interactive
         window.ignoresMouseEvents = !interactive
-        window.level = interactive ? Self.interactiveLevel : Self.desktopLevel
+        window.level = Self.level(interactive: interactive, pinned: isPinned)
         if !interactive, window.isKeyWindow { window.resignKey() }
         window.orderFront(nil)
     }

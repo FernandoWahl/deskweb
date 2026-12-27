@@ -22,12 +22,20 @@ final class WeatherMonitor: ObservableObject {
     private var lastSuccess: Date?
     /// Depois de um 429, as buscas automáticas esperam até aqui. "Atualizar agora" e troca de cidade não esperam.
     private var retryAfter: Date?
-    private let cache = WeatherCache()
+    private let cache: WeatherCache
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral // sem cookies nem cache em disco
         config.timeoutIntervalForRequest = 20
         return URLSession(configuration: config)
     }()
+
+    init(cache: WeatherCache = WeatherCache()) {
+        self.cache = cache
+    }
+
+    func serves(latitude: Double, longitude: Double) -> Bool {
+        coordinate.map { abs($0.lat - latitude) <= 0.0001 && abs($0.lon - longitude) <= 0.0001 } ?? false
+    }
 
     /// Liga, desliga ou troca a coordenada. Com a mesma coordenada e já ligado, não busca de novo.
     func apply(enabled: Bool, latitude: Double, longitude: Double) {
@@ -35,7 +43,7 @@ final class WeatherMonitor: ObservableObject {
             stop()
             return
         }
-        let changed = coordinate.map { abs($0.lat - latitude) > 0.0001 || abs($0.lon - longitude) > 0.0001 } ?? true
+        let changed = !serves(latitude: latitude, longitude: longitude)
         coordinate = (latitude, longitude)
         if changed {
             let cached = cache.load(latitude: latitude, longitude: longitude)

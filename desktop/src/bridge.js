@@ -116,5 +116,15 @@
       return post(message);
     }
   });
+  // deskweb.profile(acao, { id, where, widget }): 'switch' troca (where: 'all', 'screen' ou 'desk'; widget: leva este
+  // widget para o perfil), 'resume' volta às regras, 'follow' solta o perfil fixo, 'settings' abre os Ajustes.
+  Object.defineProperty(api, 'profile', {
+    enumerable: false,
+    value: function (action, options) {
+      options = options || {};
+      return post({ type: 'profile', action: String(action || ''), id: String(options.id || ''),
+        where: String(options.where || 'all'), widget: String(options.widget || '') });
+    }
+  });
   window.deskweb = api;
 })(__CONTEXT__, __SYSTEM__);

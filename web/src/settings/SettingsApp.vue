@@ -14,7 +14,7 @@ import LanguagePane from './LanguagePane.vue'
 import LockScreenPane from './LockScreenPane.vue'
 import MetricsPane from './MetricsPane.vue'
 import { createModel } from './model'
-import { FOOTER, GROUPS } from './panes'
+import { FOOTER, GROUPS, HIDDEN } from './panes'
 import ParamsPane from './ParamsPane.vue'
 import ProfileBanner from './ProfileBanner.vue'
 import ProfilesPane from './ProfilesPane.vue'
@@ -54,7 +54,7 @@ async function scrollToTop() {
   if (content.value) content.value.scrollTop = 0
 }
 function go(id: string) {
-  const pane = [...GROUPS.flatMap((g) => g.panes), ...FOOTER].find((p) => p.id === id)
+  const pane = [...GROUPS.flatMap((g) => g.panes), ...FOOTER, ...HIDDEN].find((p) => p.id === id)
   if (pane) select(pane)
 }
 function select(pane: typeof current.value) {

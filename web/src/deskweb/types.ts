@@ -514,6 +514,8 @@ export interface DeskContext {
   accounts?: Record<string, string> | null
   /** Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora). null desligado, sem nada tocando ou fora da página padrão. */
   nowPlaying?: NowPlaying | null
+  /** Perfis e as trocas deles. Só na página padrão, com a regra da agenda. */
+  profiles?: ProfileFeed | null
   /** Órbita da ISS (TLE do Celestrak) para os Céus mostrarem as passagens; null sem rede ou fora dos Céus. */
   iss?: { name: string; line1: string; line2: string; fetched: string } | null
 }
@@ -544,6 +546,59 @@ export interface NowPlaying {
   artworkHeight?: number | null
 }
 
+/** Por que um perfil vale: escolha da pessoa, rede Wi-Fi, regra de horário, fora das regras ou reunião. */
+export type ProfileReasonKind = 'manual' | 'wifi' | 'rule' | 'fallback' | 'meeting'
+
+/** A partir de `at` (ms), vale `profile`. */
+export interface ProfileStep {
+  at: number
+  profile: string
+  kind: ProfileReasonKind
+}
+
+/** Perfis, por que o atual vale e as próximas trocas. Horas em milissegundos. */
+export interface ProfileFeed {
+  list: {
+    id: string
+    name: string
+    symbol: string
+    color: string
+    /** Widgets do perfil nesta tela; ausente quando ele não mostra widgets nela (site ou nada). */
+    widgets?: string[]
+  }[]
+  /** O que vale nesta tela (ou mesa). */
+  current: string
+  /** O que as telas sem perfil fixo seguem. */
+  active: string
+  /** Perfil fixo na tela ou na mesa; ausente quando segue o ativo. */
+  fixed?: 'screen' | 'desk'
+  /** Dá para fixar um perfil só nesta mesa (Mac). */
+  desks: boolean
+  /** As regras de Wi-Fi e horário estão ligadas. */
+  automatic: boolean
+  /** A escolha da pessoa está valendo por cima das regras, e até quando. */
+  chosen: boolean
+  chosenUntil?: number
+  reason: {
+    kind: ProfileReasonKind
+    ssid?: string
+    until?: number
+    /** Da regra de horário: minutos desde 00:00 e dias (1 = domingo … 7 = sábado). */
+    start?: number
+    end?: number
+    weekdays?: number[]
+  }
+  /** Trocas desde que o app abriu, da mais antiga para a mais nova. */
+  history: (ProfileStep & { from: string })[]
+  /** Próximas trocas, até 8 dias. */
+  next: ProfileStep[]
+  /** O dia de hoje pelas regras, desde 00:00. */
+  day: ProfileStep[]
+}
+
+/** `deskweb.profile`: `switch` troca, `resume` volta às regras, `follow` solta o perfil fixo e `settings` abre os Ajustes. */
+export type ProfileAction = 'switch' | 'resume' | 'follow' | 'settings'
+
 /** `deskweb.media`: comandos para o que está tocando. `seek` leva a posição em segundos. */
 export type MediaAction = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'seek'
 
@@ -552,6 +607,8 @@ export interface DeskwebAPI extends DeskContext {
   system: SystemSnapshot
   /** Controla o que está tocando; false fora do DeskWeb. Versões antigas não têm. */
   media?: (action: MediaAction, position?: number) => boolean
+  /** `widget` leva este widget para o perfil de destino. false fora do DeskWeb. Desde a 0.35. */
+  profile?: (action: ProfileAction, options?: { id?: string; where?: 'all' | 'screen' | 'desk'; widget?: string }) => boolean
 }
 
 declare global {

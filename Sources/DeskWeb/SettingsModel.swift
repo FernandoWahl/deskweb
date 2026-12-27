@@ -8,6 +8,25 @@ final class SettingsModel: ObservableObject {
         let name: String
         var url: String
         var error: String?
+        /// Apelido dado pela pessoa; vazio usa o nome do monitor.
+        var alias: String
+        /// Perfil fixo; vazio acompanha o ativo.
+        var profile: String
+        /// O que ela mostra no perfil em edição.
+        var content: ScreenContent
+        /// Posição na mesa; vazia numa tela desconectada.
+        var frame = CGRect.zero
+        /// Mesas (Spaces) da tela conectada.
+        var desks: [DeskRow] = []
+
+        var title: String { alias.trimmed.isEmpty ? name : alias.trimmed }
+    }
+
+    struct DeskRow: Identifiable, Equatable {
+        let id: String // DeskID
+        let index: Int
+        /// Perfil só desta mesa; vazio = igual à tela.
+        var profile: String
     }
 
     @Published var defaultURL = ""
@@ -33,7 +52,7 @@ final class SettingsModel: ObservableObject {
     private var profilesObserver: NSObjectProtocol?
     private var pageObserver: NSObjectProtocol?
     private var backupObserver: NSObjectProtocol?
-    /// Perfil que as seções Página padrão, Widgets e Telas e URLs mostram e gravam (pode não ser o ativo).
+    /// Perfil que as seções Página padrão, Widgets e Telas mostram e gravam (pode não ser o ativo).
     @Published private(set) var editingProfile: String
     @Published private(set) var profiles: [Profile] = []
     @Published private(set) var activeProfile: String
@@ -66,8 +85,8 @@ final class SettingsModel: ObservableObject {
         profilesObserver = NotificationCenter.default.addObserver(forName: .deskwebProfilesChanged, object: nil, queue: .main) { [weak self] _ in
             self?.profilesChanged()
         }
-        pageObserver = NotificationCenter.default.addObserver(forName: .deskwebPageChanged, object: nil, queue: .main) { [weak self] _ in
-            self?.pageChangedOutside()
+        pageObserver = NotificationCenter.default.addObserver(forName: .deskwebPageChanged, object: nil, queue: .main) { [weak self] note in
+            self?.pageChangedOutside(in: note.object as? String)
         }
         libraryObserver = NotificationCenter.default.addObserver(forName: .deskwebWidgetLibraryChanged, object: nil, queue: .main) { [weak self] _ in
             self?.refreshLibrary()
@@ -100,11 +119,18 @@ final class SettingsModel: ObservableObject {
         contexts = manager.currentContexts()
         let records = store.records(in: editingProfile)
         let connectedIDs = Set(manager.connected.map(\.id))
-        connected = manager.connected.map { ScreenRow(id: $0.id, name: $0.name, url: records[$0.id]?.url ?? "") }
+        connected = manager.connected.map { screen in
+            var row = row(id: screen.id, name: screen.name, url: records[screen.id]?.url, frame: screen.frame)
+            row.desks = manager.desktops(of: screen).map { desktop in
+                let id = DeskID.make(screen: screen.id, desktop: desktop.uuid)
+                return DeskRow(id: id, index: desktop.index, profile: store.fixedProfileID(for: id) ?? "")
+            }
+            return row
+        }
         saved = records
             .filter { !connectedIDs.contains($0.key) }
-            .map { ScreenRow(id: $0.key, name: $0.value.name, url: $0.value.url ?? "") }
-            .sorted { $0.name < $1.name }
+            .map { row(id: $0.key, name: $0.value.name, url: $0.value.url) }
+            .sorted { $0.title < $1.title }
         status = nil
         widgetLayers = store.allWidgets(in: editingProfile)
         widgetMessage = nil
@@ -112,12 +138,25 @@ final class SettingsModel: ObservableObject {
         interactionPinned = manager.isInteractionPinned
     }
 
+    private func row(id: String, name: String, url: String?, frame: CGRect = .zero) -> ScreenRow {
+        ScreenRow(id: id, name: name, url: url ?? "", alias: store.aliases[id] ?? "", profile: store.fixedProfileID(for: id) ?? "",
+                  content: store.content(for: id, in: editingProfile), frame: frame)
+    }
+
+    private func isChanged(_ row: ScreenRow) -> Bool {
+        row.url.trimmed != (store.record(for: row.id, in: editingProfile)?.url ?? "")
+            || row.alias.trimmed != (store.aliases[row.id] ?? "")
+            || row.profile != (store.fixedProfileID(for: row.id) ?? "")
+            || row.content != store.content(for: row.id, in: editingProfile)
+            || row.desks.contains { $0.profile != (store.fixedProfileID(for: $0.id) ?? "") }
+    }
+
     var hasChanges: Bool {
         if defaultURL.trimmed != (store.defaultURL(in: editingProfile) ?? "") { return true }
         if page != store.pageSettings(in: editingProfile) { return true }
         if metrics != store.systemSettings { return true }
         if followsLocation != store.followsLocation { return true }
-        return (connected + saved).contains { $0.url.trimmed != (store.record(for: $0.id, in: editingProfile)?.url ?? "") }
+        return (connected + saved).contains(where: isChanged)
     }
 
     /// Valida tudo; só grava se não houver erro.
@@ -132,8 +171,18 @@ final class SettingsModel: ObservableObject {
             return
         }
 
+        // Antes do site padrão: ela muda o que vale nas telas sem escolha.
+        for row in connected + saved where row.content != store.content(for: row.id, in: editingProfile) {
+            store.setContent(row.content, for: row.id, in: editingProfile)
+            if row.content.kind == .media { manager.needPhotos {} }
+        }
         store.setDefaultURL(defaultURL, in: editingProfile)
-        for row in connected + saved { store.setURL(row.url, for: row.id, in: editingProfile) }
+        for row in connected + saved {
+            store.setURL(row.url, for: row.id, in: editingProfile)
+            store.aliases[row.id] = row.alias
+            store.screenProfiles[row.id] = row.profile.isEmpty ? nil : row.profile
+            for desk in row.desks { store.screenProfiles[desk.id] = desk.profile.isEmpty ? nil : desk.profile }
+        }
         page.opacity = (page.opacity * 100).rounded() / 100 // grava em passos de 1%
         page.widgetOpacity = (page.widgetOpacity * 100).rounded() / 100
         store.setPageSettings(page, in: editingProfile)
@@ -234,6 +283,8 @@ final class SettingsModel: ObservableObject {
         reload()
     }
 
+    func identifyScreens() { manager.identifyScreens() }
+
     func activateProfile(_ id: String) {
         manager.activateProfile(id) // avisa por notificação; profilesChanged atualiza o resto
     }
@@ -282,25 +333,23 @@ final class SettingsModel: ObservableObject {
         NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
     }
 
-    /// Apaga (o Padrão não). Se era o ativo, o Padrão volta a valer nas telas.
+    /// Apaga (o Padrão não). As telas que o usavam mudam na hora: o Padrão no lugar do ativo, o ativo no lugar do fixo.
     func deleteProfile(_ id: String) {
-        let wasActive = store.activeProfileID == id
         guard store.deleteProfile(id) else { return }
-        if wasActive {
-            manager.applySystemSettings()
-            manager.refreshContexts()
-            manager.applyURLs()
-        }
+        manager.applySystemSettings()
+        manager.refreshContexts()
+        manager.applyURLs()
         NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
     }
 
     /// Lista, perfil ativo e, se a pessoa estava no ativo sem alterações, passa a mostrar o novo ativo.
     /// Papel de parede trocado pelo menu da mesa: a tela aberta mostra o novo, sem perder o resto que não foi salvo.
-    private func pageChangedOutside() {
-        guard editingProfile == store.activeProfileID else { return }
+    private func pageChangedOutside(in profile: String?) {
+        guard editingProfile == profile else { return }
         let saved = store.pageSettings(in: editingProfile)
         page.wallpaperId = saved.wallpaperId
         page.wallpaperOptions = saved.wallpaperOptions
+        for index in connected.indices { connected[index].content = store.content(for: connected[index].id, in: editingProfile) }
     }
 
     private func profilesChanged() {
@@ -343,6 +392,13 @@ final class SettingsModel: ObservableObject {
 
     /// A camada só aparece na página padrão (Céu ou Painel), conforme o que está gravado.
     func widgetsBlockedReason(for id: String) -> String? {
+        let onADesk = store.screenProfiles.contains { DeskID.isDesk($0.key) && DeskID.screen(of: $0.key) == id && $0.value == editingProfile }
+        if let fixed = store.fixedProfileID(for: id).flatMap(profile), fixed.id != editingProfile, !onADesk {
+            return String(localized: "Esta tela usa sempre o perfil “\(fixed.name)”: os widgets deste perfil não aparecem nela.", bundle: .ui)
+        }
+        if store.content(for: id, in: editingProfile).kind == .nothing {
+            return String(localized: "Neste perfil, o DeskWeb não aparece nesta tela.", bundle: .ui)
+        }
         if store.effectiveURL(for: id, in: editingProfile) != nil { return String(localized: "Esta tela mostra uma URL: os widgets só aparecem na página padrão.", bundle: .ui) }
         if store.pageSettings(in: editingProfile).template == .classic { return String(localized: "O Relógio clássico não tem camada de widgets: use o Céu ao vivo ou o Painel do Mac.", bundle: .ui) }
         return nil

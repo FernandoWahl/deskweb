@@ -7,7 +7,9 @@ struct ConnectedScreen {
     let displayUUID: String // UUID real do monitor, usado para achar o Space
     let name: String
     let index: Int          // 1 = tela principal
-    let size: CGSize        // em pontos, para a grade de widgets
+    let frame: CGRect       // posição entre os monitores, em pontos
+    var desktop: SpaceResolver.Desktop? // só numa mesa com perfil próprio (`id` é um `DeskID`)
+    var size: CGSize { frame.size } // para a grade de widgets
 }
 
 extension Notification.Name {
@@ -17,7 +19,7 @@ extension Notification.Name {
     static let deskwebWidgetLibraryChanged = Notification.Name("deskwebWidgetLibraryChanged")
     /// Perfil ativo trocado, ou perfis criados, renomeados ou apagados.
     static let deskwebProfilesChanged = Notification.Name("deskwebProfilesChanged")
-    /// Papel de parede do perfil ativo trocado fora dos Ajustes (menu da mesa).
+    /// Papel de parede de um perfil (`object`, o id) trocado fora dos Ajustes (menu da mesa).
     static let deskwebPageChanged = Notification.Name("deskwebPageChanged")
     /// Um backup foi restaurado (ou desfeito): quem guarda cópia dos ajustes relê.
     static let deskwebBackupRestored = Notification.Name("deskwebBackupRestored")
@@ -30,6 +32,9 @@ final class WallpaperManager {
     let store: ScreenStore
     private(set) var wallpapers: [String: ScreenWallpaper] = [:]
     private(set) var connected: [ConnectedScreen] = []
+    /// Mesas com perfil diferente do da tela: cada uma tem a sua janela, por cima da que aparece em todas.
+    private var desks: [ConnectedScreen] = []
+    private var surfaces: [ConnectedScreen] { connected + desks }
     /// Modo interação ligado pelo atalho ou pelo menu (temporário).
     private var interactiveToggled = false
     /// Modo interação: temporário (atalho, menu, edição de widgets) ou fixo (Ajustes › Widgets).
@@ -41,7 +46,10 @@ final class WallpaperManager {
     private(set) var isEnabled: Bool
     private var spaceObserver: NSObjectProtocol?
     let monitor = SystemMonitor()
+    /// Tempo na cidade do perfil ativo.
     let weather = WeatherMonitor()
+    /// Tempo nas outras cidades, quando telas com perfil fixo usam papéis de parede de outro lugar.
+    private var otherWeathers: [WeatherMonitor] = []
     let satellites = SatelliteMonitor()
     /// Música ou vídeo tocando (Ajustes › Monitoramento › Tocando agora).
     let nowPlaying = NowPlayingMonitor()
@@ -134,7 +142,7 @@ final class WallpaperManager {
         spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.refreshContexts()
+            self?.spaceChanged()
         }
     }
 
@@ -180,25 +188,60 @@ final class WallpaperManager {
         agenda.apply(calendar: system.calendar || automation.needsCalendar, reminders: system.reminders, running: isEnabled)
         location.apply(wanted: isEnabled && store.followsLocation)
         nowPlaying.apply(enabled: isEnabled && system.nowPlaying)
-        let page = livePage
+        let page = live(store.pageSettings)
         energy.settings = page.energy
-        if let id = page.wallpaperId, !id.isEmpty,
-           let item = wallpaperLibrary.wallpaper(id: id),
-           let manifest = item.compiled?.manifest {
-            let resolved = manifest.resolve(page.wallpaperOptions)
-            let weatherOn = manifest.capabilities.contains(.weather) && (resolved["weather"]?.bool ?? false)
-            let city = resolved["city"]?.city
-            weather.apply(enabled: isEnabled && weatherOn,
-                          latitude: city?.lat ?? page.latitude,
-                          longitude: city?.lon ?? page.longitude)
-            // Os Céus mostram a ISS passando: a órbita só é buscada com um deles ativo.
-            satellites.apply(enabled: isEnabled && manifest.category == .sky)
-        } else {
-            weather.apply(enabled: false, latitude: page.latitude, longitude: page.longitude)
-            satellites.apply(enabled: false)
-        }
+        let place = weatherPlace(page)
+        weather.apply(enabled: isEnabled && place != nil,
+                      latitude: place?.latitude ?? page.latitude, longitude: place?.longitude ?? page.longitude)
+        applyOtherWeathers()
+        // Os Céus mostram a ISS passando: a órbita só é buscada com um deles em alguma tela.
+        satellites.apply(enabled: isEnabled && pagesInUse.contains { manifest(of: $0)?.category == .sky })
         lockScreen.settings = page.lockScreen
         lockScreenContentMaybeChanged()
+    }
+
+    private struct Place: Hashable {
+        let latitude: Double
+        let longitude: Double
+    }
+
+    /// Onde o papel de parede da página quer saber o tempo; nil quando ele não mostra.
+    private func weatherPlace(_ page: PageSettings) -> Place? {
+        guard let manifest = manifest(of: page), manifest.capabilities.contains(.weather) else { return nil }
+        let resolved = manifest.resolve(page.wallpaperOptions)
+        guard resolved["weather"]?.bool == true else { return nil }
+        let city = resolved["city"]?.city
+        return Place(latitude: city?.lat ?? page.latitude, longitude: city?.lon ?? page.longitude)
+    }
+
+    private func applyOtherWeathers() {
+        let main = weatherPlace(live(store.pageSettings))
+        let places = isEnabled ? Set(pagesInUse.compactMap(weatherPlace)).subtracting([main].compactMap { $0 }) : []
+        let sorted = places.sorted { ($0.latitude, $0.longitude) < ($1.latitude, $1.longitude) }
+        while otherWeathers.count < sorted.count {
+            let file = WeatherCache.defaultFile.deletingLastPathComponent().appendingPathComponent("weather-\(otherWeathers.count + 2).json")
+            let monitor = WeatherMonitor(cache: WeatherCache(file: file))
+            monitor.onUpdate = { [weak self] _ in self?.refreshContexts() }
+            otherWeathers.append(monitor)
+        }
+        for (index, monitor) in otherWeathers.enumerated() {
+            let place = sorted.indices.contains(index) ? sorted[index] : nil
+            monitor.apply(enabled: place != nil, latitude: place?.latitude ?? 0, longitude: place?.longitude ?? 0)
+        }
+    }
+
+    private func weather(for page: PageSettings) -> WeatherSnapshot? {
+        guard let place = weatherPlace(page) else { return weather.latest }
+        return ([weather] + otherWeathers).first { $0.serves(latitude: place.latitude, longitude: place.longitude) }?.latest
+    }
+
+    private func manifest(of page: PageSettings) -> WallpaperManifest? {
+        page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
+    }
+
+    /// A página do perfil ativo e a de cada tela conectada.
+    private var pagesInUse: [PageSettings] {
+        [live(store.pageSettings)] + surfaces.map { livePage(on: $0.id) }
     }
 
     /// Registra as telas conectadas e, se ativado, cria janelas para as novas,
@@ -208,48 +251,90 @@ final class WallpaperManager {
         let spaces = Spaces.managedDisplays()
         var seen: [ConnectedScreen] = []
         var seenIDs = Set<String>()
+        var showing = Set<String>()
+        var pinned: [ConnectedScreen] = []
 
         for (offset, screen) in NSScreen.screens.enumerated() {
             let uuid = screen.stableID
             let id = uniqueID(base: uuid, taken: seenIDs)
             let info = ConnectedScreen(id: id, displayUUID: uuid, name: screen.localizedName, index: offset + 1,
-                                       size: screen.frame.size)
+                                       frame: screen.frame)
             seenIDs.insert(id)
             seen.append(info)
             store.register(id: id, name: info.name)
+            let own = customDesks(of: info, spaces: spaces)
+            pinned += own
             guard isEnabled else { continue }
-
-            let context = makeContext(for: info, spaces: spaces)
-            if let existing = wallpapers[id] {
-                existing.update(screen: screen)
-                existing.updateContext(context)
-            } else {
-                let wallpaper = ScreenWallpaper(screen: screen, screenID: id, context: context)
-                wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
-                wallpaper.onAccountRequest = { [weak self] call, reply in self?.accounts.perform(call, reply: reply) }
-                wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
-                wallpaper.onPausedClick = { [weak self] in self?.energy.resumeNow() }
-                wallpaper.mediaSources = { [weak self] in self?.mediaSources ?? [] }
-                wallpaper.onFileDrop = { [weak self] urls, point in self?.dropFiles(urls, at: point, on: id) ?? false }
-                wallpaper.contextMenu = { [weak self] point in
-                    guard let self else { return nil }
-                    return DesktopMenu(manager: self, screen: id, point: point).items()
-                }
-                if let latest = monitor.latest { wallpaper.updateSystem(latest) }
-                wallpaper.load(resolvedURL(for: id))
-                wallpaper.setInteractive(isInteractive)
-                wallpapers[id] = wallpaper
+            // "Nada": sem janela, aparece o papel de parede do macOS.
+            for surface in [info] + own where store.content(for: surface.id).kind != .nothing {
+                showing.insert(surface.id)
+                show(surface, on: screen, context: makeContext(for: surface, spaces: spaces))
             }
+            let empty = own.filter { store.content(for: $0.id).kind == .nothing }
+            wallpapers[id]?.hide(on: Set(empty.compactMap { $0.desktop?.id }))
         }
 
-        for id in wallpapers.keys where !seenIDs.contains(id) {
+        for id in wallpapers.keys where !showing.contains(id) {
             wallpapers[id]?.close()
             wallpapers[id] = nil
             energy.forget(screen: id)
         }
+        let changed = surfaces.map(\.id) != (seen + pinned).map(\.id)
         connected = seen
+        desks = pinned
+        if changed { applySystemSettings() } // uma tela com perfil fixo pode pedir o tempo de outra cidade
         applyEnergy()
         lockScreenContentMaybeChanged()
+    }
+
+    /// Mesas da tela com um perfil que não é o dela.
+    private func customDesks(of info: ConnectedScreen, spaces: [[String: Any]]) -> [ConnectedScreen] {
+        SpaceResolver.desktops(in: spaces, displayUUID: info.displayUUID).compactMap { desktop in
+            let id = DeskID.make(screen: info.id, desktop: desktop.uuid)
+            guard store.profileID(for: id) != store.profileID(for: info.id) else { return nil }
+            return ConnectedScreen(id: id, displayUUID: info.displayUUID, name: info.name, index: info.index,
+                                   frame: info.frame, desktop: desktop)
+        }
+    }
+
+    /// Mesas de cada tela conectada, para os Ajustes.
+    func desktops(of screen: ConnectedScreen) -> [SpaceResolver.Desktop] {
+        SpaceResolver.desktops(in: Spaces.managedDisplays(), displayUUID: screen.displayUUID)
+    }
+
+    /// Trocou de mesa. Uma mesa com perfil pode ter sido criada, apagada ou levada para outra tela.
+    private func spaceChanged() {
+        let spaces = Spaces.managedDisplays()
+        if connected.flatMap({ customDesks(of: $0, spaces: spaces) }).map(\.id) == desks.map(\.id) {
+            refreshContexts()
+        } else {
+            syncScreens()
+        }
+    }
+
+    /// Cria a janela da tela (ou da mesa) ou atualiza a que já existe.
+    private func show(_ info: ConnectedScreen, on screen: NSScreen, context: DeskContext) {
+        let id = info.id
+        if let existing = wallpapers[id] {
+            existing.update(screen: screen)
+            existing.updateContext(context)
+            return
+        }
+        let wallpaper = ScreenWallpaper(screen: screen, screenID: id, space: info.desktop?.id, context: context)
+        wallpaper.onMessage = { [weak self] message in self?.handle(message, from: id) }
+        wallpaper.onAccountRequest = { [weak self] call, reply in self?.accounts.perform(call, reply: reply) }
+        wallpaper.onCoveredChange = { [weak self] covered in self?.energy.setCovered(covered, screen: id) }
+        wallpaper.onPausedClick = { [weak self] in self?.energy.resumeNow() }
+        wallpaper.mediaSources = { [weak self] in self?.mediaSources ?? [] }
+        wallpaper.onFileDrop = { [weak self] urls, point in self?.dropFiles(urls, at: point, on: id) ?? false }
+        wallpaper.contextMenu = { [weak self] point in
+            guard let self else { return nil }
+            return DesktopMenu(manager: self, screen: id, point: point).items()
+        }
+        if let latest = monitor.latest { wallpaper.updateSystem(latest) }
+        wallpaper.load(resolvedURL(for: id))
+        wallpaper.setInteractive(isInteractive)
+        wallpapers[id] = wallpaper
     }
 
     // MARK: - Tela de bloqueio
@@ -275,13 +360,14 @@ final class WallpaperManager {
     private func lockScreenJobs() -> [LockScreenJob] {
         connected.compactMap { info in
             guard let screen = nsScreen(for: info), let wallpaper = lockScreenDefinition(for: info) else { return nil }
+            let page = livePage(on: info.id)
             let context = DeskContext(
                 screen: .init(id: info.id, name: info.name, index: info.index),
                 space: nil,
                 interactive: false,
-                settings: livePage,
-                weather: weather.latest,
-                format: store.pageSettings.formats.resolved(system: .current),
+                settings: page,
+                weather: weather(for: page),
+                format: page.formats.resolved(system: .current),
                 reducedMotion: true,
                 wallpaper: wallpaper
             )
@@ -290,10 +376,8 @@ final class WallpaperManager {
     }
 
     private func lockScreenDefinition(for info: ConnectedScreen) -> WallpaperPageDefinition? {
-        guard resolvedURL(for: info.id) == nil,
-              let id = store.pageSettings.wallpaperId, !id.isEmpty,
-              let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
-        return WallpaperPageDefinition.lockScreen(item, chosen: livePage.wallpaperOptions)
+        guard let (item, options) = wallpaperInUse(on: info.id) else { return nil }
+        return WallpaperPageDefinition.lockScreen(item, chosen: options)
     }
 
     /// Papel de parede, opções, arquivo ou telas mudaram: a foto fica velha, refaz já (com a função ligada).
@@ -336,13 +420,14 @@ final class WallpaperManager {
     func refreshContexts() {
         followMedia()
         let spaces = Spaces.managedDisplays()
-        for info in connected {
+        for info in surfaces {
             wallpapers[info.id]?.updateContext(makeContext(for: info, spaces: spaces))
         }
     }
 
-    /// Recarrega só as telas cuja URL efetiva mudou (após editar a configuração).
+    /// Recarrega só as telas cuja URL efetiva mudou (após editar a configuração) e abre ou fecha as que passaram a mostrar ou não algo.
     func applyURLs() {
+        syncScreens()
         for (id, wallpaper) in wallpapers {
             let url = resolvedURL(for: id)
             if url != wallpaper.currentURL { wallpaper.load(url) }
@@ -375,7 +460,9 @@ final class WallpaperManager {
 
         NSApp.activate(ignoringOtherApps: true)
         let mouse = NSEvent.mouseLocation
-        let target = wallpapers.values.first { NSMouseInRect(mouse, $0.frame, false) } ?? wallpapers.values.first
+        // Só as da mesa à vista: focar outra faria o macOS trocar de mesa.
+        let visible = wallpapers.values.filter(\.isOnActiveSpace).sorted { $0.isPinned && !$1.isPinned }
+        let target = visible.first { NSMouseInRect(mouse, $0.frame, false) } ?? visible.first
         target?.makeKey()
     }
 
@@ -474,9 +561,10 @@ final class WallpaperManager {
 
     /// Ativa um perfil escolhido por você: vale por cima das regras até o trecho mudar.
     func activateProfile(_ id: String) {
-        guard id != store.activeProfileID, store.profile(id) != nil else { return }
+        let previous = store.activeProfileID
+        guard id != previous, store.profile(id) != nil else { return }
         applyProfile(id)
-        automation.noteManual(id)
+        automation.noteManual(id, from: previous)
     }
 
     /// Troca pedida pelas regras (Wi-Fi, horário ou reunião).
@@ -494,12 +582,87 @@ final class WallpaperManager {
         NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
     }
 
+    /// Perfil fixo da tela (nil = volta a acompanhar o ativo) ou da mesa (nil = volta a ser igual à tela), na hora.
+    func setProfile(_ profile: String?, on screen: String) {
+        store.screenProfiles[screen] = profile
+        applySystemSettings()
+        refreshContexts()
+        applyURLs()
+        NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil)
+    }
+
+    /// Pedido de um widget de perfil na tela ou mesa `surface`.
+    private func handle(_ command: ProfileCommand, from surface: String) {
+        let screen = DeskID.screen(of: surface)
+        let info = connected.first { $0.id == screen }
+        let desk = DeskID.isDesk(surface) ? surface : info.flatMap { currentDesk(of: $0, spaces: Spaces.managedDisplays()) }
+        switch command {
+        case .settings:
+            openSettings?(.profiles)
+        case .resume:
+            automation.resumeAutomatic()
+        case .follow:
+            setProfile(nil, on: desk.flatMap(store.fixedProfileID) != nil ? desk ?? screen : screen)
+        case .activate(let id, let place, let widget):
+            guard store.profile(id) != nil else { return }
+            if let widget, !store.widgets(for: screen, in: id).widgets.contains(where: { $0.widget == widget }) {
+                addWidget(widget, to: screen, profile: id)
+            }
+            if place == .desk {
+                if let desk { setProfile(id, on: desk) }
+                return
+            }
+            // Quem clicou quer ver a troca aqui: um perfil fixo mais específico deixa de valer.
+            if let desk { store.screenProfiles[desk] = nil }
+            setProfile(place == .screen ? id : nil, on: screen)
+            if place == .all { activateProfile(id) }
+        }
+    }
+
+    /// Id da mesa à vista na tela; nil num app em tela cheia.
+    private func currentDesk(of info: ConnectedScreen, spaces: [[String: Any]]) -> String? {
+        let current = SpaceResolver.current(in: spaces, displayUUID: info.displayUUID)?.id
+        return SpaceResolver.desktops(in: spaces, displayUUID: info.displayUUID).first { $0.id == current }
+            .map { DeskID.make(screen: info.id, desktop: $0.uuid) }
+    }
+
+    /// O que os widgets de perfil mostram na tela ou mesa.
+    private func profileFeed(for info: ConnectedScreen, spaces: [[String: Any]]) -> ProfileFeed {
+        let screen = DeskID.screen(of: info.id)
+        let desk = info.desktop == nil ? currentDesk(of: info, spaces: spaces) : info.id
+        let current = store.profileID(for: info.id)
+        let onDesk = desk.flatMap(store.fixedProfileID) == current
+        let list = store.profiles.map { profile in
+            let shows = [.wallpaper, .media].contains(store.content(for: screen, in: profile.id).kind)
+            return ProfileFeed.Item(profile, widgets: shows ? store.widgets(for: screen, in: profile.id).widgets.map(\.widget) : nil)
+        }
+        return ProfileFeed(
+            list: list, current: current, active: store.activeProfileID,
+            fixed: onDesk ? "desk" : store.fixedProfileID(for: screen) != nil ? "screen" : nil,
+            desks: desk != nil && SpaceResolver.desktops(in: spaces, displayUUID: info.displayUUID).count > 1,
+            automatic: store.schedule.enabled, chosen: automation.hasManualChoice, reason: automation.reason,
+            history: automation.history, plan: automation.plan
+        )
+    }
+
+    private let identify = IdentifyScreens()
+
+    /// Mostra em cada monitor o número, o nome e o perfil dele.
+    func identifyScreens() {
+        identify.show(connected.map { screen in
+            (screen.frame, screen.index, title(of: screen), store.profile(store.profileID(for: screen.id))?.name ?? "")
+        })
+    }
+
+    /// O apelido da tela ou, sem ele, o nome do monitor.
+    func title(of screen: ConnectedScreen) -> String { store.aliases[screen.id] ?? screen.name }
+
     // MARK: - Widgets
-    // `profile` nil = perfil ativo. Os Ajustes podem mexer num perfil que não está ativo.
+    // `profile` nil = o que vale na tela. Os Ajustes podem mexer num perfil que não está ativo.
 
     /// Grade da tela conectada, com o quadro escolhido para ela no perfil.
     func grid(for id: String, profile: String? = nil) -> WidgetGrid? {
-        guard let info = connected.first(where: { $0.id == id }) else { return nil }
+        guard let info = connected.first(where: { $0.id == DeskID.screen(of: id) }) else { return nil }
         return WidgetGrid(width: info.size.width, height: info.size.height, layer: store.widgets(for: id, in: profile),
                           iconsVisible: DesktopIcons.visible)
     }
@@ -590,21 +753,24 @@ final class WallpaperManager {
         return true
     }
 
-    /// Papel de parede da Galeria escolhido pelo menu da mesa (perfil ativo), com as opções dele.
-    func selectWallpaper(_ wallpaperID: String) {
-        var page = store.pageSettings
-        guard page.wallpaperId != wallpaperID, let item = wallpaperLibrary.wallpaper(id: wallpaperID) else { return }
+    /// Papel de parede da Galeria escolhido pelo menu da mesa: vai para o perfil da tela (sem ela, o ativo), com as opções dele.
+    func selectWallpaper(_ wallpaperID: String, on screen: String? = nil) {
+        let profile = screen.map(store.profileID) ?? store.activeProfileID
+        guard (screen.map(activeWallpaperID) ?? activeWallpaperID) != wallpaperID, let item = wallpaperLibrary.wallpaper(id: wallpaperID) else { return }
+        if let screen, store.content(for: screen).kind == .media { store.setContent(ScreenContent(kind: .wallpaper), for: screen) }
+        var page = store.pageSettings(in: profile)
         page.wallpaperId = wallpaperID
         if let manifest = item.compiled?.manifest {
             page.wallpaperOptions = manifest.resolvedOptions(from: page.wallpaperOptions)
         }
-        store.setPageSettings(page)
+        store.setPageSettings(page, in: profile)
         applySystemSettings()
         refreshContexts()
-        NotificationCenter.default.post(name: .deskwebPageChanged, object: nil)
+        NotificationCenter.default.post(name: .deskwebPageChanged, object: profile)
     }
 
     var activeWallpaperID: String? { store.pageSettings.wallpaperId }
+    func activeWallpaperID(on screen: String) -> String? { store.pageSettings(on: screen).wallpaperId }
 
     func isPaused(screen id: String) -> Bool { wallpapers[id]?.isPaused ?? false }
 
@@ -729,7 +895,7 @@ final class WallpaperManager {
             alert.addButton(withTitle: String(localized: "Cancelar", bundle: .ui))
             NSApp.activate(ignoringOtherApps: true)
             switch alert.runModal() {
-            case .alertFirstButtonReturn: self?.useAsBackground(urls.map(\.path))
+            case .alertFirstButtonReturn: self?.useAsBackground(urls.map(\.path), on: id)
             case .alertSecondButtonReturn: self?.dropShortcuts(urls, at: point, on: id)
             default: break
             }
@@ -737,33 +903,43 @@ final class WallpaperManager {
         return true
     }
 
-    /// Papel de parede da Galeria que mostra fotos e vídeos, e a opção dele com a lista.
-    private static let photos = (id: "fotos-e-videos", key: "arquivos")
-
-    /// Baixa o papel de parede de fotos se faltar e o põe em uso com `paths` (somados aos que já estavam nele).
-    private func useAsBackground(_ paths: [String]) {
-        guard wallpaperLibrary.wallpaper(id: Self.photos.id)?.compiled != nil else {
-            guard let entry = wallpaperGallery.entry(id: Self.photos.id) else {
+    /// Baixa o papel de parede de fotos se faltar.
+    func needPhotos(then done: @escaping () -> Void) {
+        guard wallpaperLibrary.wallpaper(id: MediaFiles.wallpaper.id)?.compiled != nil else {
+            guard let entry = wallpaperGallery.entry(id: MediaFiles.wallpaper.id) else {
                 wallpaperGallery.refresh() // a lista guardada é antiga
                 return backgroundFailed(String(localized: "A Galeria ainda não tem “Fotos e vídeos”. Tente de novo em instantes.", bundle: .ui))
             }
             return wallpaperGallery.install(entry) { [weak self] result in
                 switch result {
-                case .success: self?.useAsBackground(paths)
+                case .success: done()
                 case .failure(let error): self?.backgroundFailed(GalleryService.describe(error))
                 }
             }
         }
-        var page = store.pageSettings
-        let current = page.wallpaperId == Self.photos.id ? page.wallpaperOptions?[Self.photos.key]?.list ?? [] : []
-        var options = page.wallpaperOptions ?? [:]
-        options[Self.photos.key] = .list(current + paths.filter { !current.contains($0) })
-        page.wallpaperId = Self.photos.id
-        page.wallpaperOptions = options
-        store.setPageSettings(page)
+        done()
+    }
+
+    /// Põe em uso as fotos de `paths`, somadas às que a tela já mostrava: só nela, se ela tem fotos próprias, senão no perfil dela.
+    private func useAsBackground(_ paths: [String], on screen: String) {
+        needPhotos { [weak self] in self?.showPhotos(paths, on: screen) }
+    }
+
+    private func showPhotos(_ paths: [String], on screen: String) {
+        var page = store.pageSettings(on: screen)
+        let photos = MediaFiles.wallpaper
+        let current = page.wallpaperId == photos.id ? page.wallpaperOptions?[photos.key]?.list ?? [] : []
+        let all = current + paths.filter { !current.contains($0) }
+        if store.content(for: screen).kind == .media {
+            store.setContent(ScreenContent(kind: .media, media: all), for: screen)
+        } else {
+            page.wallpaperId = photos.id
+            page.wallpaperOptions = (page.wallpaperOptions ?? [:]).merging([photos.key: .list(all)]) { $1 }
+            store.setPageSettings(page, in: store.profileID(for: screen))
+        }
         applySystemSettings()
         refreshContexts()
-        NotificationCenter.default.post(name: .deskwebPageChanged, object: nil)
+        NotificationCenter.default.post(name: .deskwebPageChanged, object: store.profileID(for: screen))
     }
 
     private func backgroundFailed(_ reason: String) {
@@ -927,7 +1103,7 @@ final class WallpaperManager {
     }
 
     private func rearrange(_ layer: inout ScreenWidgets, for id: String, profile: String? = nil) {
-        if let info = connected.first(where: { $0.id == id }) {
+        if let info = connected.first(where: { $0.id == DeskID.screen(of: id) }) {
             let grid = WidgetGrid(width: info.size.width, height: info.size.height, layer: layer, iconsVisible: DesktopIcons.visible)
             layer.widgets = grid.arrange(layer.widgets, specs: widgetSpecs())
         }
@@ -971,6 +1147,10 @@ final class WallpaperManager {
         case .media(let command):
             guard store.systemSettings.nowPlaying, !isEditingWidgets else { return }
             nowPlaying.send(command)
+        case .profile(let command):
+            guard !isEditingWidgets else { return }
+            // Fora da mensagem: a troca pode fechar a janela que a mandou.
+            DispatchQueue.main.async { [weak self] in self?.handle(command, from: id) }
         }
     }
 
@@ -982,15 +1162,17 @@ final class WallpaperManager {
 
     private func makeContext(for info: ConnectedScreen, spaces: [[String: Any]]) -> DeskContext {
         let layer = widgetLayer(for: info)
-        let activeWallpaper = activeWallpaperDefinition(for: info)
+        let page = livePage(on: info.id)
+        let activeWallpaper = wallpaperInUse(on: info.id).flatMap { WallpaperPageDefinition($0.item, chosen: $0.options) }
+        let current = SpaceResolver.current(in: spaces, displayUUID: info.displayUUID)
         return DeskContext(
-            screen: .init(id: info.id, name: info.name, index: info.index),
-            space: SpaceResolver.current(in: spaces, displayUUID: info.displayUUID),
+            screen: .init(id: DeskID.screen(of: info.id), name: info.name, index: info.index),
+            space: info.desktop.map { .init(index: $0.index, id: $0.id, count: current?.count, fullscreen: false) } ?? current,
             interactive: isInteractive,
-            settings: livePage,
-            weather: weather.latest,
+            settings: page,
+            weather: weather(for: page),
             widgets: layer,
-            format: store.pageSettings.formats.resolved(system: .current),
+            format: page.formats.resolved(system: .current),
             reducedMotion: energy.reducedMotion,
             calm: automation.calm,
             agents: agents.contextAgents,
@@ -1003,29 +1185,30 @@ final class WallpaperManager {
             accounts: layer == nil ? nil : Account.webLinks(store.accounts),
             // O que você ouve e assiste também é pessoal: mesma regra da agenda.
             nowPlaying: layer == nil || !store.systemSettings.nowPlaying ? nil : nowPlaying.latest,
+            profiles: layer == nil ? nil : profileFeed(for: info, spaces: spaces),
             iss: satellites.latest
         )
     }
 
-    private func activeWallpaperDefinition(for info: ConnectedScreen) -> WallpaperPageDefinition? {
-        guard resolvedURL(for: info.id) == nil,
-              let id = store.pageSettings.wallpaperId, !id.isEmpty,
-              let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
-        return WallpaperPageDefinition(item, chosen: livePage.wallpaperOptions)
+    /// Papel de parede que a tela mostra e as opções escolhidas; nil com uma URL.
+    private func wallpaperInUse(on screen: String) -> (item: LibraryWallpaper, options: [String: WallpaperOptionValue]?)? {
+        guard resolvedURL(for: screen) == nil else { return nil }
+        let page = livePage(on: screen)
+        guard let id = page.wallpaperId, !id.isEmpty, let item = wallpaperLibrary.wallpaper(id: id) else { return nil }
+        return (item, page.wallpaperOptions)
     }
 
-    /// Página do perfil ativo; com "Usar a localização do Mac" e o lugar já conhecido, na cidade onde o Mac está.
-    private var livePage: PageSettings {
-        let page = store.pageSettings
+    private func livePage(on screen: String) -> PageSettings { live(store.pageSettings(on: screen)) }
+
+    /// Com "Usar a localização do Mac" e o lugar já conhecido, a página na cidade onde o Mac está.
+    private func live(_ page: PageSettings) -> PageSettings {
         guard store.followsLocation, let place = location.place else { return page }
-        let manifest = page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
-        return CurrentLocation.apply(place, to: page, cityKeys: manifest?.cityKeys ?? [])
+        return CurrentLocation.apply(place, to: page, cityKeys: manifest(of: page)?.cityKeys ?? [])
     }
 
     private func followMedia() {
-        let page = store.pageSettings
-        let manifest = page.wallpaperId.flatMap { wallpaperLibrary.wallpaper(id: $0) }?.compiled?.manifest
-        let sources = Set(manifest?.mediaSources(in: page.wallpaperOptions) ?? [])
+        let pages = [store.pageSettings] + surfaces.map { store.pageSettings(on: $0.id) }
+        let sources = Set(pages.flatMap { manifest(of: $0)?.mediaSources(in: $0.wallpaperOptions) ?? [] })
         guard sources != mediaSources else { return }
         mediaSources = sources
         mediaWatchers = sources.filter(MediaFiles.isFolder).compactMap { folder in

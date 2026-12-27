@@ -91,6 +91,13 @@ final class SpaceResolverTests: XCTestCase {
         XCTAssertEqual(SpaceResolver.current(in: displays, displayUUID: "QUALQUER")?.index, 3)
     }
 
+    func testDesktopsSkipFullscreenApps() {
+        var entry = display("AAAA", current: 1, spaces: [(1, 0), (8, 4), (5, 0)])
+        entry["Spaces"] = (entry["Spaces"] as? [[String: Any]])?.map { $0.merging(["uuid": "u\($0["ManagedSpaceID"]!)"]) { $1 } }
+        XCTAssertEqual(SpaceResolver.desktops(in: [entry], displayUUID: "AAAA"),
+                       [.init(index: 1, uuid: "u1", id: 1), .init(index: 2, uuid: "u5", id: 5)])
+    }
+
     func testUnknownDisplayOrEmpty() {
         XCTAssertNil(SpaceResolver.current(in: [], displayUUID: "A"))
         let two = [display("A", current: 1, spaces: [(1, 0)]), display("B", current: 2, spaces: [(2, 0)])]

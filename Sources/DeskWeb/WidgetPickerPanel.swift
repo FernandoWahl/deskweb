@@ -108,10 +108,10 @@ final class WidgetPickerPanel: NSObject, NSWindowDelegate {
 
     private func title(for id: String) -> String {
         guard let manager, manager.connected.count > 1,
-              let screen = manager.connected.first(where: { $0.id == id }) else {
+              let screen = manager.connected.first(where: { $0.id == DeskID.screen(of: id) }) else {
             return String(localized: "Adicionar widgets", bundle: .ui)
         }
-        return String(localized: "Adicionar widgets em \(screen.name)", bundle: .ui)
+        return String(localized: "Adicionar widgets em \(manager.title(of: screen))", bundle: .ui)
     }
 
     /// Onde estava da última vez nessa tela; na primeira, encostado à direita, no meio da altura.

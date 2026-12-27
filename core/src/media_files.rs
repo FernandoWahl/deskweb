@@ -9,6 +9,8 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 pub const SCHEME: &str = "deskweb-media";
+/// Papel de parede que mostra fotos e vídeos, e a opção dele com a lista.
+pub const WALLPAPER: (&str, &str) = ("fotos-e-videos", "arquivos");
 pub const IMAGES: [&str; 6] = ["jpg", "jpeg", "png", "webp", "gif", "avif"];
 pub const VIDEOS: [&str; 3] = ["mp4", "m4v", "webm"];
 /// Uma pasta com a vida inteira de fotos não pode deixar a página lenta.

@@ -647,11 +647,12 @@ private struct SceneGrid: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(model.themes.builtIn) { choice in
-                        tile(OnboardingModel.themePrefix + choice.id, name: String(localized: "Tema \(choice.theme.name)", bundle: .ui)) {
-                            ThemePreview(theme: choice.theme, url: model.themes.previewURL(choice.theme))
-                        }
-                    }
+                    // Temas escondidos até serem refeitos (SettingsPane.hidden).
+                    // ForEach(model.themes.builtIn) { choice in
+                    //     tile(OnboardingModel.themePrefix + choice.id, name: String(localized: "Tema \(choice.theme.name)", bundle: .ui)) {
+                    //         ThemePreview(theme: choice.theme, url: model.themes.previewURL(choice.theme))
+                    //     }
+                    // }
                     ForEach(gallery.entries, id: \.id) { entry in
                         tile(entry.id, name: entry.name) { WallpaperPreviewImage(url: gallery.previewURL(entry), icon: entry.icon) }
                     }

@@ -63,7 +63,7 @@ O Space na URL é o do momento do carregamento: a página **não** recarrega ao 
 ## Perfis (0.13.0)
 **Ajustes › Perfis** (no pé da barra lateral) e o submenu **Perfil** da barra de menu. Um perfil guarda a página padrão e os ajustes dela, os widgets de cada tela e as URLs (padrão e por tela). Idioma, Energia, Monitoramento e os arquivos `.widget.vue` valem para todos.
 - Trocar de perfil muda as telas na hora (`deskweb:change` com os ajustes novos; a página recarrega se a URL ou o template mudar).
-- Página padrão, Widgets e Telas e URLs mostram qual perfil estão editando e permitem editar outro sem ativá-lo.
+- Página padrão, Widgets e Telas mostram qual perfil estão editando e permitem editar outro sem ativá-lo.
 - Na atualização, a configuração anterior vira o perfil **Padrão** (não pode ser apagado). As chaves antigas (`defaultURL`, `pageSettings`, `widgets`, `screens`) ficam intactas, como cópia para voltar a uma versão sem perfis.
 - Gravação: `profiles` (lista), `activeProfile`, e os globais `formats` e `energy`, no `UserDefaults` do app.
 - Gravação da troca automática: `profileSchedule` (`enabled`, `wifiRules`, `rules`, `fallbackProfile`, `holidayCalendar`) e, em cada perfil, `meeting` (`action`, `targetProfile`, `calendars`).
@@ -138,7 +138,7 @@ Nos dois casos: o título é o `title` (sem ele, o tópico), o texto é a mensag
 claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
 ```
 (o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado nos Ajustes:
-- sempre: `get_desk` (telas, perfis, widgets da biblioteca e de cada tela, sessões e cards);
+- sempre: `get_desk` (telas, com o nome ou apelido e o perfil que vale em cada uma, perfis, widgets da biblioteca e de cada tela, sessões e cards);
 - cards (ligado): `post_card`, `remove_card`;
 - widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`;
 - telas (desligado): `set_screen_url`, `activate_profile`.
@@ -182,7 +182,7 @@ addEventListener('deskweb:change', (e) => {
 
 `calendar` e `reminders` vêm dos apps Calendário e Lembretes do Mac, só com Ajustes › Monitoramento › Agenda e lembretes ligado (o macOS pede permissão uma vez). No Windows, `calendar` vem dos endereços `.ics` de Monitoramento › Agenda, e `reminders` é sempre `null`. São dados pessoais: só a página padrão, onde ficam os widgets, recebe; páginas por URL recebem `null`. `access` é `off`, `pending`, `denied` ou `granted`; as listas só vêm com `granted`.
 
-O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, só leitura, a mesma do yabai). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
+O Space vem de `CGSCopyManagedDisplaySpaces` (API privada, a mesma do yabai; o perfil por mesa usa outras dela para prender a janela do DeskWeb a uma mesa). Se uma versão do macOS quebrar essa API, `space` passa a vir vazio e o resto continua funcionando.
 
 ## URLs aceitas
 `https://site.com`, `site.com` (vira https), `localhost:5173` / IP / `*.local` (vira http), `~/pasta/pagina.html`, `file:///...`. No Windows, também `C:\pasta\pagina.html`.

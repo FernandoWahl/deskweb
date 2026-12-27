@@ -84,7 +84,7 @@ struct WidgetsPane: View {
                 Spacer()
                 if model.connected.count > 1 {
                     Picker("Tela", selection: Binding(get: { currentScreen?.id ?? "" }, set: { screen = $0 })) {
-                        ForEach(model.connected) { Text(verbatim: $0.name).tag($0.id) }
+                        ForEach(model.connected) { Text(verbatim: $0.title).tag($0.id) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()

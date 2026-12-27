@@ -17,6 +17,8 @@ use tauri::{App, AppHandle, Manager, Wry};
 const TRAY: &str = "deskweb";
 const WALLPAPER: &str = "papel:";
 const PROFILE: &str = "perfil:";
+/// Perfil fixo de uma tela: `perfil-da-tela:<perfil>@<tela>`, sem perfil para voltar a seguir o ativo.
+const SCREEN_PROFILE: &str = "perfil-da-tela:";
 
 pub fn install(app: &App) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY).tooltip("DeskWeb").menu(&menu(app.handle())?);
@@ -77,7 +79,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
         menu.append(&profiles_menu)?;
 
-        menu.append(&wallpapers_menu(app, &engine, &language)?)?;
+        menu.append(&wallpapers_menu(app, &engine, &language, None)?)?;
         let pinned = engine.is_interaction_pinned();
         let title = t(&language, if pinned { "Modo interação (sempre ligado)" } else { "Modo interação" });
         // O texto depois da tabulação fica à direita, como atalho. Quem escuta as teclas é shortcuts.rs.
@@ -125,13 +127,33 @@ pub fn profiles_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri:
     Ok(submenu)
 }
 
-/// "Papel de parede", com um visto no que está em uso.
-pub fn wallpapers_menu(app: &AppHandle, engine: &Engine, language: &str) -> tauri::Result<Submenu<Wry>> {
-    let active = engine.active_id();
+/// No menu da mesa: uma tela com perfil fixo mostra e troca o dela; as outras, o ativo.
+pub fn desk_profiles_menu(app: &AppHandle, engine: &Engine, language: &str, screen: &str) -> tauri::Result<Submenu<Wry>> {
+    let Some(fixed) = engine.screen_profile(screen) else { return profiles_menu(app, engine, language) };
+    let submenu = Submenu::new(app, "", true)?;
+    let id = |profile: &str| format!("{SCREEN_PROFILE}{profile}@{screen}");
+    submenu.append(&MenuItem::with_id(app, id(""), t(language, "Seguir o perfil ativo"), true, None::<&str>)?)?;
+    submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    for (profile, name) in engine.profile_menu().0 {
+        let name = profile_name(language, &profile, &name);
+        if profile == fixed {
+            submenu.set_text(t(language, "Perfil desta tela: %@").replace("%@", name))?;
+        }
+        submenu.append(&CheckMenuItem::with_id(app, id(&profile), name, true, profile == fixed, None::<&str>)?)?;
+    }
+    submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    submenu.append(&MenuItem::with_id(app, "telas", t(language, "Gerenciar telas…"), true, None::<&str>)?)?;
+    Ok(submenu)
+}
+
+/// "Papel de parede", com um visto no que está em uso no perfil ativo ou em `screen`.
+pub fn wallpapers_menu(app: &AppHandle, engine: &Engine, language: &str, screen: Option<&str>) -> tauri::Result<Submenu<Wry>> {
+    let active = engine.active_id(screen);
+    let place = screen.map(|s| format!("@{s}")).unwrap_or_default();
     let submenu = Submenu::new(app, t(language, "Papel de parede"), true)?;
     for wallpaper in engine.wallpapers() {
         let checked = Some(&wallpaper.id) == active.as_ref();
-        let (id, name) = (format!("{WALLPAPER}{}", wallpaper.id), &wallpaper.manifest.name);
+        let (id, name) = (format!("{WALLPAPER}{}{place}", wallpaper.id), &wallpaper.manifest.name);
         submenu.append(&CheckMenuItem::with_id(app, id, t(language, name), true, checked, None::<&str>)?)?;
     }
     Ok(submenu)
@@ -147,7 +169,7 @@ fn why_text(engine: &Engine, language: &str, why: &Reason) -> Option<String> {
     Some(match why {
         Reason::Manual | Reason::Fallback => return None,
         Reason::Wifi { ssid } => t(language, "no Wi-Fi %@").replace("%@", ssid),
-        Reason::Rule { until } => t(language, "por regra até %@").replace("%@", &engine.clock(*until)),
+        Reason::Rule { until, .. } => t(language, "por regra até %@").replace("%@", &engine.clock(*until)),
         Reason::Meeting { until } => t(language, "reunião até %@").replace("%@", &engine.clock(*until)),
     })
 }
@@ -165,12 +187,17 @@ fn on_click(app: &AppHandle, event: MenuEvent) {
         "apresentacao" => settings_window::open_intro(app),
         "regras" => engine.resume_profiles(),
         "perfis" => settings_window::open_at(app, "profiles"),
+        "telas" => settings_window::open_at(app, "screens"),
         "ajustes" => settings_window::open(app),
         "sair" => app.exit(0),
         id if desk_menu::on_click(app, id) => {}
         id => {
             if let Some(wallpaper) = id.strip_prefix(WALLPAPER) {
-                save(&engine, |s| s.page.wallpaper_id = Some(wallpaper.to_owned()));
+                let (wallpaper, screen) = wallpaper.split_once('@').map_or((wallpaper, None), |(w, s)| (w, Some(s)));
+                // Se não gravar, `change` já anota no registro; o mesmo vale abaixo.
+                let _ = engine.choose_wallpaper(wallpaper, screen);
+            } else if let Some((profile, screen)) = id.strip_prefix(SCREEN_PROFILE).and_then(|rest| rest.split_once('@')) {
+                let _ = engine.set_screen_profile(screen, Some(profile).filter(|p| !p.is_empty()));
             } else if let Some(profile) = id.strip_prefix(PROFILE) {
                 // Se não gravar, o motor já anota no registro.
                 let _ = engine.activate_profile(profile);

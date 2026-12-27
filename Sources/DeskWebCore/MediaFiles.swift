@@ -4,6 +4,8 @@ import Foundation
 /// recebe endereços `deskweb-media://`, que o app só atende para o que está nessa lista.
 public enum MediaFiles {
     public static let scheme = "deskweb-media"
+    /// Papel de parede da Galeria que mostra fotos e vídeos, e a opção dele com a lista.
+    public static let wallpaper = (id: "fotos-e-videos", key: "arquivos")
     static let images: Set<String> = ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic"]
     static let videos: Set<String> = ["mp4", "m4v", "mov"]
     public static let extensions = images.union(videos).sorted()

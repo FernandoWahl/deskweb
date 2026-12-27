@@ -234,4 +234,58 @@ final class ProfileAutomationTests: XCTestCase {
         XCTAssertTrue(store.schedule.wifiRules.isEmpty)
         XCTAssertEqual(store.schedule.fallbackProfile, Profile.defaultID)
     }
+
+    // MARK: - Próximas trocas
+
+    private func steps(_ found: [ProfileStep]) -> [String] {
+        found.map { step in
+            let minutes = Int(step.at / 1000 - monday(0).timeIntervalSince1970) / 60
+            return "\(minutes / 1440)d\(minutes % 1440 / 60)h \(step.profile) \(step.kind)"
+        }
+    }
+
+    private func plan(_ now: Date, _ schedule: ProfileSchedule, events: [AgendaEvent] = [], manual: ManualOverride? = nil,
+                      ssid: String? = nil) -> ProfilePlan {
+        var work = work
+        work.meeting = MeetingSettings(action: .switchProfile, targetProfile: "meeting")
+        return ProfileAutomation.plan(now: now, schedule: schedule, profiles: [Profile(id: Profile.defaultID, name: "Padrão"), work, focus, meetingProfile],
+                                      events: events, current: "work", manual: manual, ssid: ssid, calendar: cal)
+    }
+
+    func testPlanFollowsRulesAndMeetings() {
+        let schedule = ProfileSchedule(enabled: true, rules: [weekdays, mondayFocus])
+        let found = plan(monday(17, 40), schedule, events: [event("r", monday(10, plusDays: 1), monday(11, plusDays: 1))])
+        XCTAssertEqual(steps(found.next), ["0d18h default fallback", "1d9h work rule", "1d10h meeting meeting", "1d11h work rule", "1d18h default fallback"])
+        XCTAssertEqual(steps(found.day), ["0d0h default fallback", "0d9h work rule", "0d14h focus rule", "0d15h work rule", "0d18h default fallback"])
+        XCTAssertNil(found.chosenUntil)
+        // Sexta à tarde: a próxima regra é só na segunda.
+        XCTAssertEqual(steps(plan(monday(19, plusDays: 4), schedule).next).first, "7d9h work rule")
+    }
+
+    func testPlanForgetsTheChoiceWhenItsStretchEnds() {
+        let schedule = ProfileSchedule(enabled: true, rules: [weekdays])
+        let manual = ManualOverride(profileID: "focus", scheduleKey: "fallback")
+        // De noite, Foco até as 9h. Às 18h o trecho é "fora das regras" de novo, e a escolha não volta.
+        let found = plan(monday(20), schedule, manual: manual)
+        XCTAssertEqual(steps(found.next).prefix(2), ["1d9h work rule", "1d18h default fallback"])
+        XCTAssertEqual(found.chosenUntil, monday(9, plusDays: 1).timeIntervalSince1970 * 1000)
+    }
+
+    func testPlanOnWifiAndWithoutRulesHasNoTimes() {
+        let wifi = ProfileSchedule(enabled: true, wifiRules: [WifiRule(id: "o", ssid: "Casa", profileID: "focus")], rules: [weekdays])
+        XCTAssertEqual(plan(monday(10), wifi, ssid: "Casa").next, [])
+        let off = plan(monday(10), ProfileSchedule(rules: [weekdays]))
+        XCTAssertEqual(off.next, [])
+        XCTAssertEqual(steps(off.day), ["0d0h work manual"])
+    }
+
+    func testProfileMessagesFromThePage() {
+        let parse = { (body: [String: Any]) in PageMessage.parse(body.merging(["type": "profile"]) { $1 }) }
+        XCTAssertEqual(parse(["action": "switch", "id": "p1", "where": "desk", "widget": "perfil"]), .profile(.activate("p1", on: .desk, widget: "perfil")))
+        XCTAssertEqual(parse(["action": "switch", "id": "p1", "where": "all", "widget": ""]), .profile(.activate("p1", on: .all, widget: nil)))
+        XCTAssertEqual(parse(["action": "resume", "id": ""]), .profile(.resume))
+        XCTAssertNil(parse(["action": "switch", "id": "", "where": "all"]))
+        XCTAssertNil(parse(["action": "switch", "id": "p1", "where": "outra"]))
+        XCTAssertNil(parse(["action": "delete", "id": "p1"]))
+    }
 }

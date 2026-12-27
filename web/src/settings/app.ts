@@ -52,14 +52,24 @@ export interface Settings {
   urls: Record<string, string>
   /** Nome de cada tela já vista, pelo id. */
   screens: Record<string, string>
+  /** O que cada tela mostra neste perfil. Sem escolha: a URL dela, senão a padrão, senão o papel de parede. */
+  contents: Record<string, { kind: ContentKind; media: string[] }>
+  /** Perfil fixo de cada tela (as outras seguem o ativo) e apelido dela, iguais em todos os perfis. */
+  screenProfiles: Record<string, string>
+  screenAliases: Record<string, string>
   followsLocation: boolean
 }
+
+/** `media`: fotos e vídeos só daquela tela. `none`: o DeskWeb não aparece nela. */
+export type ContentKind = 'wallpaper' | 'media' | 'site' | 'none'
 
 export interface Screen {
   id: string
   name: string
   /** 1 = principal */
   index: number
+  /** Posição na mesa, em pixels. */
+  frame?: { x: number; y: number; width: number; height: number } | null
 }
 
 export interface Wallpaper {
@@ -167,6 +177,7 @@ export const setPaused = (paused: boolean) => invoke<Status>('set_paused', { pau
 export const startWithSystem = (on: boolean) => invoke<boolean>('start_with_system', { on })
 export const pinInteraction = (on: boolean) => invoke<boolean>('pin_interaction', { on })
 export const checkUrl = (text: string) => invoke<boolean>('check_url', { text })
+export const identifyScreens = () => invoke<void>('identify_screens')
 export const reloadScreen = (id: string) => invoke<void>('reload_screen', { id })
 export const findCity = (name: string) => invoke<City[]>('find_city', { name })
 export const openPlace = (place: 'log' | 'location' | 'author' | 'repository') => invoke<void>('open_place', { place })

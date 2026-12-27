@@ -15,7 +15,8 @@ use deskweb_core::settings::Settings;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, DragDropEvent, LogicalSize, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use std::time::Duration;
+use tauri::{AppHandle, DragDropEvent, LogicalSize, Manager, PhysicalPosition, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 /// Janela com uma tela de `settings.html`.
 #[derive(Clone, Copy)]
@@ -197,6 +198,50 @@ pub fn check_url(text: &str) -> bool {
 #[tauri::command]
 pub fn reload_screen(engine: State<'_, Arc<Engine>>, id: String) {
     engine.request_reload(Reload::Screen(id));
+}
+
+/// Número, nome e perfil no meio de cada monitor, por instantes (IdentifyScreens.swift).
+#[tauri::command]
+pub fn identify_screens(app: AppHandle) {
+    std::thread::spawn(move || {
+        let engine = app.state::<Arc<Engine>>();
+        let (frames, language) = (engine.frames(), engine.language());
+        let labels: Vec<_> = engine.connected().iter().map(|s| format!("identificar-{}", s.index)).collect();
+        let close = || labels.iter().filter_map(|l| app.get_webview_window(l)).for_each(|w| _ = w.destroy());
+        close(); // clicou de novo antes de sumir
+        for (screen, label) in engine.connected().iter().zip(&labels) {
+            let Some(frame) = frames.get(&screen.id) else { continue };
+            let profile = engine.with_settings(|s| s.profile(s.profile_on(&screen.id)).map(|p| (p.id.clone(), p.name.clone())));
+            let profile = profile.map(|(id, name)| crate::tray::profile_name(&language, &id, &name).to_owned());
+            let arguments = json!({ "number": screen.index, "name": engine.title(screen), "profile": profile });
+            if let Err(error) = identify(&app, label, &arguments, (frame.x + frame.width / 2.0, frame.y + frame.height / 2.0)) {
+                app.state::<Arc<Log>>().write(&format!("tela {}: não se identificou: {error}", screen.index));
+            }
+        }
+        std::thread::sleep(Duration::from_secs(3));
+        close();
+    });
+}
+
+fn identify(app: &AppHandle, label: &str, arguments: &Value, (x, y): (f64, f64)) -> tauri::Result<()> {
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("settings.html".into()))
+        .initialization_script(format!("window.deskwebView = 'identificar'; window.deskwebArguments = {arguments};"))
+        .inner_size(420.0, 260.0)
+        .decorations(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focused(false)
+        .visible(false);
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(crate::stage::BROWSER_ARGS);
+    let window = builder.build()?;
+    // Duas vezes: ao chegar no monitor, a escala dele muda o tamanho da janela.
+    for _ in 0..2 {
+        let size = window.outer_size()?;
+        window.set_position(PhysicalPosition::new(x - f64::from(size.width) / 2.0, y - f64::from(size.height) / 2.0))?;
+    }
+    window.show()
 }
 
 #[tauri::command]

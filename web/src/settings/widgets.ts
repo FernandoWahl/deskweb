@@ -42,11 +42,14 @@ export interface ScreenLayer {
   iconRows: number | null
 }
 
+/** Por que os widgets do perfil não aparecem numa tela. */
+export type Blocked = { why: 'profile'; name: string } | { why: 'url' } | { why: 'empty' }
+
 export interface WidgetsView {
   /** A biblioteca já foi lida. */
   loaded: boolean
   library: LibraryWidget[]
-  screens: { screen: Screen; layer: ScreenLayer; grid: WidgetGrid; items: PlacedWidget[]; showsUrl: boolean }[]
+  screens: { screen: Screen; layer: ScreenLayer; grid: WidgetGrid; items: PlacedWidget[]; blocked: Blocked | null }[]
   desktopIcons: boolean
   editing: boolean
   enabled: boolean

@@ -1,5 +1,5 @@
 //! Os widgets nas telas: o que a página desenha e as mudanças que vêm dela, do menu e dos ajustes (WallpaperManager.swift).
-//! `profile` nulo é o perfil ativo.
+//! `profile` nulo é o que vale na tela.
 
 use super::{Engine, State};
 use crate::native;
@@ -77,16 +77,16 @@ impl Engine {
     }
 
     pub(super) fn has_widgets(&self, settings: &Settings) -> bool {
-        self.connected.lock().unwrap().iter().any(|s| !settings.screen_widgets(settings.active_profile(), &s.id).widgets.is_empty())
+        self.connected.lock().unwrap().iter().any(|s| !settings.screen_widgets(settings.profile_on(&s.id), &s.id).widgets.is_empty())
     }
 
     /// Nada numa tela com URL própria, desligada, ou antes de ler a biblioteca.
-    pub(super) fn widget_layer(&self, state: &State, screen: &str) -> Option<Layer> {
-        if state.settings.pages.url(screen).is_some() || !self.widgets.is_loaded() {
+    pub(super) fn widget_layer(&self, state: &State, settings: &Settings, screen: &str) -> Option<Layer> {
+        if settings.pages.url(screen).is_some() || !self.widgets.is_loaded() {
             return None;
         }
         let bounds = *self.areas.lock().unwrap().get(screen)?;
-        let widgets = state.settings.screen_widgets(state.settings.active_profile(), screen);
+        let widgets = settings.screen_widgets(settings.active_profile(), screen);
         let grid = Grid::new(bounds, &widgets, state.system.desktop_icons);
         let mut items = grid.arrange(&widgets.widgets, &self.widgets.sizes());
         let language = state.settings.formats.resolve(&state.system.format).language;
@@ -136,7 +136,7 @@ impl Engine {
         let bounds = *self.areas.lock().unwrap().get(screen)?;
         let (widgets, icons) = {
             let state = self.state.lock().unwrap();
-            let profile = profile.unwrap_or(state.settings.active_profile());
+            let profile = profile.unwrap_or(state.settings.profile_on(screen));
             (state.settings.screen_widgets(profile, screen), state.system.desktop_icons)
         };
         let grid = Grid::new(bounds, &widgets, icons);
@@ -151,7 +151,7 @@ impl Engine {
         let mut result = None;
         let mut saved = Ok(());
         self.change(|settings| {
-            let profile = profile.unwrap_or(settings.active_profile()).to_owned();
+            let profile = profile.unwrap_or(settings.profile_on(screen)).to_owned();
             let mut widgets = settings.screen_widgets(&profile, screen);
             let grid = Grid::new(bounds.unwrap_or_default(), &widgets, icons);
             result = Some(edit(&grid, &mut widgets));

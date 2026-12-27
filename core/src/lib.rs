@@ -32,6 +32,7 @@ pub mod ntfy_feed;
 pub mod open_meteo;
 pub mod platform;
 pub mod profile_automation;
+pub mod profile_feed;
 pub mod profiles;
 pub mod query;
 pub mod satellite;

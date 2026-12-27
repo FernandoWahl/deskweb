@@ -189,7 +189,7 @@ struct ProfilesPane: View {
                     Divider()
                     contents("Widgets", widgetsText(profile), pane: .widgets, profile: profile)
                     Divider()
-                    contents("Telas e URLs", urlsText(profile), pane: .screens, profile: profile)
+                    contents("Telas", urlsText(profile), pane: .screens, profile: profile)
                     Divider()
                     MeetingSettingsLine(model: model, agenda: model.agendaMonitor, profile: profile)
                 }
@@ -225,7 +225,7 @@ struct ProfilesPane: View {
     }
 
     private func widgetsText(_ profile: Profile) -> String {
-        let names = Dictionary(uniqueKeysWithValues: model.connected.map { ($0.id, $0.name) })
+        let names = Dictionary(uniqueKeysWithValues: model.connected.map { ($0.id, $0.title) })
         let parts = profile.widgets.compactMap { id, layer -> String? in
             guard !layer.widgets.isEmpty else { return nil }
             return "\(names[id] ?? id): \(layer.widgets.count)"
@@ -379,7 +379,7 @@ struct NewProfileSheet: View {
 
 // MARK: - Peças nas outras seções
 
-/// No alto de Página padrão, Widgets e Telas e URLs: qual perfil está sendo editado, com troca.
+/// No alto de Página padrão, Widgets e Telas: qual perfil está sendo editado, com troca.
 struct ProfileBanner: View {
     @ObservedObject var model: SettingsModel
 

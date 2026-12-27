@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../i18n/messages'
 import {
-  chooseBackup, closeBackup, closeWindow, installWallpaper, openPlace, readBackup, readSettings, readStatus, readThemes, readWallpapers, restoreBackup, saveSettings,
+  chooseBackup, closeBackup, closeWindow, installWallpaper, openPlace, readBackup, readSettings, readStatus, readWallpapers, restoreBackup, saveSettings,
   startWithSystem, unlockBackup, useTheme, type BackupView, type Overview, type Settings, type Status, type ThemeCard,
 } from './app'
 import { filled } from './backup'
@@ -166,9 +166,10 @@ watch(name, (now) => {
 onBeforeUnmount(() => clearInterval(timer))
 onMounted(async () => {
   await followLanguage()
-  const [settings, , view, ready] = await Promise.all([readSettings(), showBackup(readBackup()), readWallpapers(), readThemes(), readStatus().then((s) => (status.value = s))])
+  const [settings, , view] = await Promise.all([readSettings(), showBackup(readBackup()), readWallpapers(), readStatus().then((s) => (status.value = s))])
   scenes.value = view.items
-  themes.value = ready.builtIn
+  // Temas escondidos até serem refeitos (HIDDEN em panes.ts).
+  // themes.value = (await readThemes()).builtIn
   scene.value = settings.wallpaperId
   overview.value = settings
 })

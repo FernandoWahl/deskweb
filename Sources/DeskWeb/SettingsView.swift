@@ -8,7 +8,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .screens: return String(localized: "Telas e URLs", bundle: .ui)
+        case .screens: return String(localized: "Telas", bundle: .ui)
         case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
         case .themes: return String(localized: "Temas", bundle: .ui)
         case .lockScreen: return String(localized: "Tela de bloqueio", bundle: .ui)
@@ -54,13 +54,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// pelos widgets e pelas páginas por URL. Os dois guias e Parâmetros (a referência desses dados) são leitura:
     /// ficam juntos em Documentação, no fim.
     enum Group: CaseIterable {
-        case page, data, urls, integrations, docs
+        case page, screens, data, integrations, docs
 
         var title: String? {
             switch self {
             case .page: return nil
+            case .screens: return String(localized: "Telas e perfis", bundle: .ui)
             case .data: return String(localized: "Dados do Mac", bundle: .ui)
-            case .urls: return String(localized: "Páginas por URL", bundle: .ui)
             case .integrations: return String(localized: "Integrações", bundle: .ui)
             case .docs: return String(localized: "Documentação", bundle: .ui)
             }
@@ -68,9 +68,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
         var panes: [SettingsPane] {
             switch self {
-            case .page: return [.wallpapers, .themes, .lockScreen, .widgets, .gallery]
+            // Com os temas de volta: [.wallpapers, .themes, .lockScreen, .widgets, .gallery]
+            case .page: return [.wallpapers, .lockScreen, .widgets, .gallery]
+            case .screens: return [.screens, .profiles]
             case .data: return [.metrics]
-            case .urls: return [.screens]
             case .integrations: return [.accounts, .agents]
             case .docs: return [.wallpaperGuide, .widgetGuide, .params]
             }
@@ -78,11 +79,14 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     /// Seções no rodapé do menu (fora dos grupos).
-    static let footer: [SettingsPane] = [.profiles, .backup, .energy, .language, .about]
+    static let footer: [SettingsPane] = [.backup, .energy, .language, .about]
+
+    /// Fora do menu de propósito: os temas serão refeitos. A tela ainda abre com um arquivo `.deskwebtheme`.
+    static let hidden: [SettingsPane] = [.themes]
 
     /// Toda seção precisa estar num grupo ou no rodapé; senão some do menu (aconteceu com Contas na 0.17.0).
     static var unlisted: [SettingsPane] {
-        let listed = Set(Group.allCases.flatMap(\.panes) + footer)
+        let listed = Set(Group.allCases.flatMap(\.panes) + footer + hidden)
         return allCases.filter { !listed.contains($0) }
     }
 
@@ -324,4 +328,4 @@ private struct SaveBar: View {
     }
 }
 
-// MARK: - Telas e URLs
+// MARK: - Telas

@@ -3,7 +3,7 @@
 
 use crate::lock_screen::LockScreenSettings;
 use crate::settings::{PageSettings, clean_text, read, texts};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -43,6 +43,49 @@ impl MeetingSettings {
     }
 }
 
+/// O que uma tela mostra num perfil.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ContentKind {
+    /// O papel de parede do perfil.
+    Wallpaper,
+    /// Fotos e vídeos só desta tela.
+    Media,
+    Site,
+    /// O DeskWeb não aparece: fica o papel de parede do sistema.
+    None,
+}
+
+/// A escolha da pessoa para uma tela. Os arquivos ficam guardados ao trocar de tipo.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ScreenContent {
+    pub kind: ContentKind,
+    pub media: Vec<String>,
+}
+
+pub type Contents = BTreeMap<String, ScreenContent>;
+
+/// Um tipo que esta versão não conhece mostra o papel de parede, sem levar as outras telas.
+pub(crate) fn contents(value: &Value) -> Contents {
+    let entries = value.as_object().into_iter().flatten();
+    let content = |v: &Value| ScreenContent {
+        kind: read(v, "kind").unwrap_or(ContentKind::Wallpaper),
+        media: read(v, "media").unwrap_or_default(),
+    };
+    entries.map(|(id, v)| (id.clone(), content(v))).collect()
+}
+
+/// URL que a tela mostra: a própria, senão a padrão. Nada com papel de parede, fotos ou "nada".
+pub(crate) fn shown_url<'a>(
+    contents: &Contents,
+    urls: &'a BTreeMap<String, String>,
+    default: Option<&'a String>,
+    screen: &str,
+) -> Option<&'a str> {
+    let site = contents.get(screen).is_none_or(|c| c.kind == ContentKind::Site);
+    urls.get(screen).or(default).filter(|_| site).map(String::as_str)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
     pub id: String,
@@ -52,6 +95,8 @@ pub struct Profile {
     pub default_url: Option<String>,
     /// URL própria, pelo id da tela.
     pub urls: BTreeMap<String, String>,
+    /// O que cada tela mostra. Sem escolha: a URL dela, senão a padrão, senão o papel de parede.
+    pub contents: Contents,
     pub page: PageSettings,
     pub lock_screen: LockScreenSettings,
     /// Widgets de cada tela, pelo id dela.
@@ -81,6 +126,7 @@ impl Profile {
             color: known(&value["color"], &COLORS).unwrap_or(COLORS[0]).to_owned(),
             default_url: clean_text(value["defaultURL"].as_str()),
             urls: texts(&value["urls"]),
+            contents: contents(&value["contents"]),
             page: PageSettings::from_value(&value["page"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
             widgets: read(value, "widgets").unwrap_or_default(),
@@ -93,7 +139,7 @@ impl Profile {
         page["lockScreen"] = serde_json::to_value(&self.lock_screen)?;
         let mut value = json!({
             "id": self.id, "name": self.name, "symbol": self.symbol, "color": self.color, "urls": self.urls,
-            "page": page, "widgets": self.widgets, "meeting": self.meeting,
+            "contents": self.contents, "page": page, "widgets": self.widgets, "meeting": self.meeting,
         });
         if let Some(url) = &self.default_url {
             value["defaultURL"] = url.as_str().into();

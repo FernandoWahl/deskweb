@@ -358,14 +358,14 @@ extension AgentsController: DeskActions {
         let screens: [[String: Any]] = manager.connected.map { info in
             let layer = store.widgets(for: info.id)
             var screen: [String: Any] = [
-                "id": info.id, "index": info.index, "name": info.name,
+                "id": info.id, "index": info.index, "name": manager.title(of: info), "profile": store.profileID(for: info.id),
                 "widgets": layer.widgets.map { ["instance": $0.id, "widget": $0.widget, "x": $0.x, "y": $0.y, "w": $0.w, "h": $0.h] },
             ]
             if let url = store.effectiveURL(for: info.id) {
                 screen["url"] = url
                 screen["note"] = "Shows a custom URL: widgets are not visible on this screen."
             } else {
-                screen["page"] = store.pageSettings.template.rawValue
+                screen["page"] = store.pageSettings(on: info.id).template.rawValue
             }
             return screen
         }
@@ -456,6 +456,7 @@ extension AgentsController: DeskActions {
         let info = try resolveScreen(screen)
         if let url, URLInput.normalize(url) == nil { throw DeskActionError("Invalid URL: \(url)") }
         store.setURL(url, for: info.id)
+        store.setContent(nil, for: info.id) // senão a escolha feita em Telas esconderia a URL
         manager.refreshContexts()
         manager.applyURLs()
         NotificationCenter.default.post(name: .deskwebProfilesChanged, object: nil) // os Ajustes releem as URLs

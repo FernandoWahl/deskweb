@@ -6,15 +6,16 @@ Como o DeskWeb funciona por dentro, como gerar o app e como lançar uma versão.
 
 ## Como funciona
 - Uma janela sem borda por tela, no nível `desktopWindow`: abaixo dos ícones do Finder e de todas as janelas.
+- **Perfil por mesa** (Space): vale o da mesa, senão o da tela, senão o ativo. A janela da tela aparece em todas as mesas; só a mesa configurada ganha outra, presa a ela e um nível acima (`DeskID`, `Spaces.swift`). Trocar o conteúdo da janela da tela não serve: o aviso de troca do macOS só chega no fim da animação.
 - Cada monitor é identificado pelo UUID do display (`CGDisplayCreateUUIDFromDisplayID`), estável entre reconexões.
-- Tela nova usa a **URL padrão**. A URL própria de cada tela fica gravada em `UserDefaults` (`me.fwahl.deskweb`) e volta quando ela é reconectada.
+- Tela nova usa o **site padrão**. A URL própria de cada tela fica gravada em `UserDefaults` (`me.fwahl.deskweb`) e volta quando ela é reconectada.
 - **Modo interação** (`⌃⌥⌘I` ou menu): sobe as janelas para acima dos ícones e libera mouse e teclado. Repita o atalho para voltar. Com **Manter o modo interação sempre ligado** (Ajustes › Geral e Sobre, `interactionPinned`), fica assim sempre, os ícones do Finder saem da mesa e as pausas de Energia continuam valendo (um clique na tela pausada retoma). O botão direito troca o menu do WebKit pelo menu da mesa (`DesktopMenu.swift`, via `willOpenMenu`); se a página tratar o `contextmenu` com `preventDefault`, nenhum menu aparece.
 
 ## Menu, atalhos e ajustes
 - Barra de menu: **Desativar/Ativar**, **Ajustes…**, **Modo interação**, **Recarregar todas** (`⌘R` com o menu aberto) e **Sair**.
 - Atalhos globais (`⌃⌥⌘` + letra não é usado pelo macOS): **`⌃⌥⌘I`** modo interação, **`⌃⌥⌘A`** ajustes.
 - **Desativar** fecha as janelas e as páginas (sem consumo); o app fica na barra com o ícone apagado. O estado é gravado.
-- Janela de ajustes (SwiftUI, barra lateral): **Página padrão** (template, opções e opacidade, com prévia), **Widgets**, **Guia de widgets**, **Monitoramento**, **Parâmetros** (documentação da API), **Telas e URLs**, **Idioma e formatos** e **Sobre** (abrir ao iniciar sessão, atualizações). Nada é gravado até **Salvar**.
+- Janela de ajustes (SwiftUI, barra lateral): **Página padrão** (template, opções e opacidade, com prévia), **Widgets**, **Guia de widgets**, **Monitoramento**, **Parâmetros** (documentação da API), **Telas** e **Perfis** (por monitor e por mesa), **Idioma e formatos** e **Sobre** (abrir ao iniciar sessão, atualizações). Nada é gravado até **Salvar**.
 
 ## Página padrão (templates)
 Usada pelas telas sem URL própria. Escolhida em Ajustes › Página padrão:
