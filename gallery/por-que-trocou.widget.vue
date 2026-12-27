@@ -47,10 +47,10 @@ const pedir = (acao, extra) => window.deskweb?.profile?.(acao, extra)
 const mesmoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 const quando = (ms) => (mesmoDia(ms, Date.now()) ? `às ${hora(ms)}` : `${new Date(ms).toLocaleDateString(props.format.locale, { weekday: 'short' }).replace('.', '')} ${hora(ms)}`)
 const dias = (lista) => {
-  const chave = [...lista].sort().join('')
+  const chave = [...lista].sort((a, b) => a - b).join('')
   const nomes = { 23456: 'Dias úteis', 1234567: 'Todos os dias', 17: 'Fim de semana' }
   if (nomes[chave]) return nomes[chave]
-  const texto = [...lista].sort().map((d) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d - 1]).join(', ')
+  const texto = [...lista].sort((a, b) => a - b).map((d) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d - 1]).join(', ')
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 const minutos = (m) => props.format.time(new Date(2026, 0, 5, 0, m))
