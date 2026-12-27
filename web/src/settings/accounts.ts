@@ -1,6 +1,6 @@
 // Contas dos serviços (Accounts.swift). O pedido e a chave são de core/src/accounts.rs.
 
-export type Service = 'github' | 'gitlab' | 'kanbanize' | 'ntfy'
+export type Service = 'github' | 'gitlab' | 'kanbanize' | 'ntfy' | 'opengym' | 'opennutrition'
 
 /** Uma conta na lista, com a chave mascarada. */
 export interface AccountRow {
@@ -54,6 +54,16 @@ export const SERVICES: Record<Service, ServiceInfo> = {
     title: 'ntfy', icon: '\uea8f', url: 'https://ntfy.sh', placeholder: 'https://ntfy.sh',
     urlHelp: 'ntfy.sh, o endereço do seu servidor ou um ntfy na sua rede (http://localhost:8080).',
     keyHelp: 'Token de acesso (tk_…) ou usuário:senha. Vazio se o servidor não pede login.',
+  },
+  opengym: {
+    title: 'openGym', icon: '\ue95e', url: '', placeholder: 'http://192.168.0.10:8080',
+    urlHelp: 'O endereço do seu servidor, o mesmo que você abre no navegador.',
+    keyHelp: 'Token do openGym (Settings › Integrations › API tokens). Marque só See em Workouts, Plans e Body weight: o DeskWeb só lê.',
+  },
+  opennutrition: {
+    title: 'openNutrition', icon: '\uec32', url: '', placeholder: 'http://192.168.0.10:3000',
+    urlHelp: 'O endereço do seu servidor, o mesmo que você abre no navegador.',
+    keyHelp: 'Token do openNutrition (Settings › Connected apps) com summary:read: só os totais do dia, sem os alimentos.',
   },
 }
 

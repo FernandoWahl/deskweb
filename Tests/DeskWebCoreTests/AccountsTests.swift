@@ -91,6 +91,23 @@ final class AccountsTests: XCTestCase {
         XCTAssertEqual(Account.suggestedName(service: .kanbanize, url: ""), "Kanbanize")
     }
 
+    func testHealthServicesOnlyReachTheApi() throws {
+        for (raw, base) in [("opengym", "http://192.168.0.10:8080"), ("opennutrition", "http://192.168.0.10:3000/")] {
+            let service = try XCTUnwrap(AccountService(rawValue: raw))
+            let account = Account(id: "s", service: service, name: "", url: base, key: "tok")
+            let request = try AccountRequest.make(account: account, path: service.testPath, method: "GET", headers: [:], body: nil)
+            XCTAssertEqual(request.url?.path, service.testPath.components(separatedBy: "?")[0])
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
+            XCTAssertThrowsError(try AccountRequest.url(for: account, path: "/admin"))
+        }
+    }
+
+    func testAnAccountFromANewerVersionDoesNotHideTheOthers() {
+        let defaults = UserDefaults(suiteName: "AccountsTests-\(UUID().uuidString)")!
+        defaults.set(Data(#"[{"id":"n","service":"futuro","name":"","url":"","key":""},{"id":"g","service":"github","name":"G","url":"https://github.com","key":"k"}]"#.utf8), forKey: "accounts")
+        XCTAssertEqual(ScreenStore(defaults: defaults).accounts.map(\.id), ["g"])
+    }
+
     func testStoreSavesRemovesAndCountsUsage() {
         let defaults = UserDefaults(suiteName: "AccountsTests-\(UUID().uuidString)")!
         let store = ScreenStore(defaults: defaults)

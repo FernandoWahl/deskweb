@@ -142,9 +142,9 @@ public final class ScreenStore {
         set { write(newValue, forKey: Key.schedule, what: "agenda de perfis") }
     }
 
-    /// Contas de serviços (GitHub, GitLab, Kanbanize), com a chave. Nunca vão para a página, o MCP nem exportação.
+    /// Contas de serviços (`AccountService`), com a chave. Nunca vão para a página, o MCP nem exportação.
     public var accounts: [Account] {
-        get { read([Account].self, forKey: Key.accounts, what: "contas") ?? [] }
+        get { read([Readable<Account>].self, forKey: Key.accounts, what: "contas")?.compactMap(\.value) ?? [] }
         set { write(newValue, forKey: Key.accounts, what: "contas") }
     }
 
@@ -472,6 +472,12 @@ public final class ScreenStore {
             NSLog("DeskWeb: falha ao gravar \(what): \(error)")
         }
     }
+}
+
+/// Item de uma lista que pode ter vindo de uma versão mais nova: o ilegível fica de fora, sem perder os outros.
+private struct Readable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) { value = try? T(from: decoder) }
 }
 
 private extension String {

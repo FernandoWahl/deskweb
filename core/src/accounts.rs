@@ -28,6 +28,8 @@ pub enum Service {
     Gitlab,
     Kanbanize,
     Ntfy,
+    OpenGym,
+    OpenNutrition,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +55,8 @@ impl Service {
             Self::Gitlab => "GitLab",
             Self::Kanbanize => "Kanbanize",
             Self::Ntfy => "ntfy",
+            Self::OpenGym => "openGym",
+            Self::OpenNutrition => "openNutrition",
         }
     }
 
@@ -71,6 +75,8 @@ impl Service {
             Self::Gitlab => "/api/v4/user",
             Self::Kanbanize => "/api/v2/me",
             Self::Ntfy => "/v1/account",
+            Self::OpenGym => "/api/token/me",
+            Self::OpenNutrition => "/api/v1/integration/summary?from=2026-01-01&to=2026-01-01", // o token só abre o resumo
         }
     }
 }
@@ -142,7 +148,7 @@ impl Account {
 
     /// O endereço final de um caminho, que nunca sai do servidor da conta:
     /// - GitHub: API REST ou `/graphql`; no github.com, em api.github.com; no Enterprise, em `/api/v3` e `/api/graphql`;
-    /// - GitLab e Kanbanize: só `/api/…`;
+    /// - GitLab, Kanbanize, openGym e openNutrition: só `/api/…`;
     /// - ntfy: qualquer caminho.
     fn address(&self, path: &str) -> Result<String, RequestError> {
         let base = self.base_url().ok_or(RequestError::Address)?;
@@ -153,7 +159,7 @@ impl Account {
             }
             Service::Github if route == "/graphql" => format!("{base}/api"),
             Service::Github => format!("{base}/api/v3"),
-            Service::Gitlab | Service::Kanbanize if !route.starts_with("/api/") => return Err(RequestError::Path),
+            Service::Gitlab | Service::Kanbanize | Service::OpenGym | Service::OpenNutrition if !route.starts_with("/api/") => return Err(RequestError::Path),
             _ => base,
         };
         let origin = |text: &str| Url::parse(text).map(|url| url.origin());
@@ -293,6 +299,11 @@ mod tests {
         assert_eq!(url(Gitlab, "https://gitlab.com", "/api/v4/user"), ok("https://gitlab.com/api/v4/user"));
         assert_eq!(url(Gitlab, "https://gitlab.com", "/admin"), Err(RequestError::Path));
         assert_eq!(url(Kanbanize, "http://localhost:3000/kb", "/api/v2/me"), ok("http://localhost:3000/kb/api/v2/me"));
+        for service in [OpenGym, OpenNutrition] {
+            assert_eq!(url(service, "http://192.168.0.10:8080/", service.test_path()), ok(&format!("http://192.168.0.10:8080{}", service.test_path())));
+            assert_eq!(url(service, "http://192.168.0.10:8080", "/"), Err(RequestError::Path));
+        }
+        assert_eq!(serde_json::to_value([OpenGym, OpenNutrition]).unwrap(), serde_json::json!(["opengym", "opennutrition"]));
         assert_eq!(url(Ntfy, "https://ntfy.sh", "/a,b/json"), ok("https://ntfy.sh/a,b/json"));
         for bad in ["", "github.com", "ftp://a.com", "https://a.com?x=1", "https://u:p@a.com"] {
             assert_eq!(url(Ntfy, bad, "/x"), Err(RequestError::Address), "{bad}");

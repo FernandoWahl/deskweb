@@ -236,7 +236,7 @@
   "Calendários": "Calendarios",
   "Calor": "Calor",
   "Campo": "Campo",
-  "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\", \"kanbanize\" ou \"ntfy\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\".": "Campo de texto. Extras: placeholder, secret (enmascarado), multiline (varias líneas), format \"time\" (hora HH:MM), required (obligatorio), account (\"github\", \"gitlab\", \"kanbanize\" o \"ntfy\": elige una cuenta de Ajustes › Cuentas, usada con deskweb.fetch). Predeterminado \"\".",
+  "Campo de texto. Extras: placeholder, secret (mascarado), multiline (várias linhas), format \"time\" (hora HH:MM), required (obrigatório), account (\"github\", \"gitlab\", \"kanbanize\", \"ntfy\", \"opengym\" ou \"opennutrition\": escolhe uma conta de Ajustes › Contas, usada com deskweb.fetch). Padrão \"\".": "Campo de texto. Extras: placeholder, secret (enmascarado), multiline (varias líneas), format \"time\" (hora HH:MM), required (obligatorio), account (\"github\", \"gitlab\", \"kanbanize\", \"ntfy\", \"opengym\" u \"opennutrition\": elige una cuenta de Ajustes › Cuentas, usada con deskweb.fetch). Predeterminado \"\".",
   "Cancelar": "Cancelar",
   "Capim ao vento, flores da estação, borboletas e vagalumes.": "Hierba al viento, flores de temporada, mariposas y luciérnagas.",
   "Caravana, areia soprada e céu mais estrelado.": "Caravana, arena al viento y un cielo más estrellado.",
@@ -664,7 +664,7 @@
   "Nenhum widget usa esta conta.": "Ningún widget usa esta cuenta.",
   "Nenhuma": "Ninguna",
   "Nenhuma cidade encontrada. Confira o nome ou a conexão.": "No se encontró ninguna ciudad. Revisa el nombre o la conexión.",
-  "Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab e Kanbanize, ou do ntfy para receber avisos na mesa.": "Todavía no hay cuentas. Añade una para los widgets de GitHub, GitLab y Kanbanize, o una de ntfy para recibir avisos en el escritorio.",
+  "Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab, Kanbanize, openGym e openNutrition, ou do ntfy para receber avisos na mesa.": "Aún no hay cuentas. Añade una para los widgets de GitHub, GitLab, Kanbanize, openGym y openNutrition, o de ntfy para recibir avisos en el escritorio.",
   "Nenhuma regra ativa agora": "Ninguna regla activa ahora",
   "Nenhuma tela conectada.": "Ninguna pantalla conectada.",
   "Nenhuma: escolha a pasta do DeskWeb.": "Ninguna: elige la carpeta de DeskWeb.",
@@ -1670,5 +1670,9 @@
   "Aparece em toda tela sem escolha própria, inclusive telas novas": "Aparece en toda pantalla sin elección propia, incluidas las nuevas",
   "Vazio = papel de parede": "Vacío = fondo de pantalla",
   "Aceita https://site.com, site.com, localhost:5173 ou ~/pasta/pagina.html.": "Acepta https://site.com, site.com, localhost:5173 o ~/carpeta/pagina.html.",
-  "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas.": "DeskWeb lo intenta de nuevo cada minuto. Para cambiar la dirección: Ajustes › Pantallas."
+  "O DeskWeb tenta de novo a cada minuto. Para trocar o endereço: Ajustes › Telas.": "DeskWeb lo intenta de nuevo cada minuto. Para cambiar la dirección: Ajustes › Pantallas.",
+  "Token do openGym (Settings › Integrations › API tokens). Marque só See em Workouts, Plans e Body weight: o DeskWeb só lê.": "Token de openGym (Settings › Integrations › API tokens). Marca solo See en Workouts, Plans y Body weight: DeskWeb solo lee.",
+  "Token do openNutrition (Settings › Connected apps) com summary:read: só os totais do dia, sem os alimentos.": "Token de openNutrition (Settings › Connected apps) con summary:read: solo los totales del día, sin los alimentos.",
+  "O endereço do seu servidor, o mesmo que você abre no navegador.": "La dirección de tu servidor, la misma que abres en el navegador.",
+  "Saúde": "Salud"
 }

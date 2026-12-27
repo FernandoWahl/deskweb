@@ -32,7 +32,7 @@ struct AccountsPane: View {
                 }
                 Card {
                     if model.accounts.isEmpty {
-                        Text("Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab e Kanbanize, ou do ntfy para receber avisos na mesa.")
+                        Text("Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab, Kanbanize, openGym e openNutrition, ou do ntfy para receber avisos na mesa.")
                             .foregroundStyle(.secondary)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -92,6 +92,8 @@ struct AccountsPane: View {
         case .gitlab: return "arrow.triangle.merge"
         case .kanbanize: return "rectangle.split.3x1"
         case .ntfy: return "bell.badge"
+        case .openGym: return "dumbbell"
+        case .openNutrition: return "fork.knife"
         }
     }
 }
@@ -236,6 +238,8 @@ struct AccountEditorSheet: View {
         case .gitlab: return String(localized: "Token pessoal com o escopo read_api.", bundle: .ui)
         case .kanbanize: return String(localized: "Chave de API do Kanbanize (Meu perfil › API). Vazio se o endereço for um proxy que já põe a chave.", bundle: .ui)
         case .ntfy: return String(localized: "Token de acesso (tk_…) ou usuário:senha. Vazio se o servidor não pede login.", bundle: .ui)
+        case .openGym: return String(localized: "Token do openGym (Settings › Integrations › API tokens). Marque só See em Workouts, Plans e Body weight: o DeskWeb só lê.", bundle: .ui)
+        case .openNutrition: return String(localized: "Token do openNutrition (Settings › Connected apps) com summary:read: só os totais do dia, sem os alimentos.", bundle: .ui)
         }
     }
 
@@ -245,6 +249,7 @@ struct AccountEditorSheet: View {
         case .gitlab: return String(localized: "gitlab.com ou o endereço do seu GitLab.", bundle: .ui)
         case .kanbanize: return String(localized: "O endereço da sua empresa no Kanbanize, ou o de um proxy que repita os caminhos /api/v2.", bundle: .ui)
         case .ntfy: return String(localized: "ntfy.sh, o endereço do seu servidor ou um ntfy na sua rede (http://localhost:8080).", bundle: .ui)
+        case .openGym, .openNutrition: return String(localized: "O endereço do seu servidor, o mesmo que você abre no navegador.", bundle: .ui)
         }
     }
 

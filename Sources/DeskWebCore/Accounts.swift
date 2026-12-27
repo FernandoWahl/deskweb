@@ -3,6 +3,7 @@ import Foundation
 /// Serviços com conta em Ajustes › Contas. Cada um sabe onde fica a API e como vai a chave.
 public enum AccountService: String, Codable, CaseIterable, Identifiable {
     case github, gitlab, kanbanize, ntfy
+    case openGym = "opengym", openNutrition = "opennutrition"
 
     public var id: String { rawValue }
 
@@ -12,16 +13,18 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .gitlab: return "GitLab"
         case .kanbanize: return "Kanbanize"
         case .ntfy: return "ntfy"
+        case .openGym: return "openGym"
+        case .openNutrition: return "openNutrition"
         }
     }
 
-    /// Endereço já preenchido ao criar a conta (vazio no Kanbanize: cada empresa tem o seu).
+    /// Endereço já preenchido ao criar a conta (vazio onde cada pessoa ou empresa tem o seu servidor).
     public var defaultURL: String {
         switch self {
         case .github: return "https://github.com"
         case .gitlab: return "https://gitlab.com"
-        case .kanbanize: return ""
         case .ntfy: return "https://ntfy.sh"
+        case .kanbanize, .openGym, .openNutrition: return ""
         }
     }
 
@@ -31,6 +34,8 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .gitlab: return "https://gitlab.com"
         case .kanbanize: return "https://empresa.kanbanize.com"
         case .ntfy: return "https://ntfy.sh"
+        case .openGym: return "http://192.168.0.10:8080"
+        case .openNutrition: return "http://192.168.0.10:3000"
         }
     }
 
@@ -53,6 +58,8 @@ public enum AccountService: String, Codable, CaseIterable, Identifiable {
         case .gitlab: return "/api/v4/user"
         case .kanbanize: return "/api/v2/me"
         case .ntfy: return "/v1/account"
+        case .openGym: return "/api/token/me"
+        case .openNutrition: return "/api/v1/integration/summary?from=2026-01-01&to=2026-01-01" // o token só abre o resumo
         }
     }
 }
@@ -159,7 +166,7 @@ public enum AccountRequest {
     /// URL final para `path` na conta.
     /// - GitHub: caminhos da API REST (`/user/repos`) ou `/graphql`; no github.com vai para api.github.com,
     ///   no GitHub Enterprise para `<endereço>/api/v3` e `<endereço>/api/graphql`.
-    /// - GitLab e Kanbanize: caminhos que começam com `/api/` (`/api/v4/...`, `/api/graphql`, `/api/v2/...`).
+    /// - GitLab, Kanbanize, openGym e openNutrition: caminhos que começam com `/api/` (`/api/v4/...`, `/api/graphql`, `/api/v2/...`).
     /// - ntfy: qualquer caminho do servidor (`/<tópico>/json?poll=1`, `/v1/account`).
     public static func url(for account: Account, path: String) throws -> URL {
         guard let base = account.baseURL, let host = base.host?.lowercased() else { throw AccountError.invalidAddress }
@@ -174,7 +181,7 @@ public enum AccountRequest {
             } else {
                 root = isDotCom ? "https://api.github.com" : base.absoluteString + "/api/v3"
             }
-        case .gitlab, .kanbanize:
+        case .gitlab, .kanbanize, .openGym, .openNutrition:
             guard pathOnly.hasPrefix("/api/") else { throw AccountError.invalidPath }
             root = base.absoluteString
         case .ntfy:

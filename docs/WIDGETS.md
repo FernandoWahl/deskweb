@@ -113,7 +113,7 @@ Extras que deixam a tela de Opções mais clara (todos opcionais; versões antig
 | `multiline` | `text` | Texto de várias linhas; o valor guarda as quebras como `\n`. |
 | `format: "time"` | `text` | Seletor de hora; o valor é `"HH:MM"`. |
 | `unit` | `number` | Unidade ao lado do campo (`"min"`, `"%"`, `"dias"`). |
-| `account` | `text` | `"github"`, `"gitlab"`, `"kanbanize"` ou `"ntfy"`: escolhe uma conta de Ajustes › Contas. O valor é o id da conta; use com `deskweb.fetch` (abaixo). Não combina com `secret`, `multiline` nem `format`. |
+| `account` | `text` | `"github"`, `"gitlab"`, `"kanbanize"`, `"ntfy"`, `"opengym"` ou `"opennutrition"`: escolhe uma conta de Ajustes › Contas. O valor é o id da conta; use com `deskweb.fetch` (abaixo). Não combina com `secret`, `multiline` nem `format`. |
 
 ```json
 "chave": { "type": "text", "label": "Chave de API", "secret": true, "required": true,
@@ -126,7 +126,7 @@ Guarde chaves e tokens só em `props.options`. Não copie para o `localStorage`:
 
 ### Contas: `deskweb.fetch`
 
-Para GitHub, GitLab e Kanbanize, prefira uma opção com `account` a pedir a chave no widget. A pessoa cadastra a conta uma vez em Ajustes › Contas, e o app faz a chamada com a chave: o widget nunca vê a chave, e não há CORS nem proxy.
+Para GitHub, GitLab, Kanbanize, openGym e openNutrition, prefira uma opção com `account` a pedir a chave no widget. A pessoa cadastra a conta uma vez em Ajustes › Contas, e o app faz a chamada com a chave: o widget nunca vê a chave, e não há CORS nem proxy.
 
 ```js
 // "conta": { "type": "text", "label": "Conta", "account": "kanbanize", "group": "Conexão" }
@@ -139,6 +139,8 @@ if (r.ok) console.log((await r.json()).data)
 | `github` | API REST (`/user/repos`, `/repos/dono/repo/actions/runs`) ou `/graphql`. No github.com vai para api.github.com; no GitHub Enterprise, para `/api/v3` e `/api/graphql` do endereço da conta. |
 | `gitlab` | Começando com `/api/` (`/api/v4/...`, `/api/graphql`). |
 | `kanbanize` | Começando com `/api/` (`/api/v2/...`). Funciona também com uma conta que aponta para um proxy. |
+| `opengym` | Começando com `/api/`. Um token só abre `/api/token/me`, `/api/token/data` (o documento, com as categorias ligadas no token) e `/api/token/data/rev` (só a revisão: consulte ela e baixe o documento quando mudar). |
+| `opennutrition` | Começando com `/api/`. O token `summary:read` só abre `/api/v1/integration/summary?from=AAAA-MM-DD&to=AAAA-MM-DD`. |
 | `ntfy` | Qualquer caminho do servidor (`/<tópico>/json?poll=1&since=1h`, `/v1/account`). Para receber os avisos na mesa, basta pôr os tópicos na conta; não precisa de widget. |
 
 - `init` aceita `method` (`GET` ou `POST`), `headers` (só `content-type` e `accept`) e `body` (texto, até 256 KB). A chave não pode ser trocada pelo widget.

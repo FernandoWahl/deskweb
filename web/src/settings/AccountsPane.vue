@@ -68,7 +68,7 @@ async function remove(account: AccountRow) {
         </select>
       </div>
       <ul v-if="accounts" class="card">
-        <li v-if="!accounts.length" class="empty">{{ t('Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab e Kanbanize, ou do ntfy para receber avisos na mesa.') }}</li>
+        <li v-if="!accounts.length" class="empty">{{ t('Nenhuma conta ainda. Adicione uma para os widgets do GitHub, GitLab, Kanbanize, openGym e openNutrition, ou do ntfy para receber avisos na mesa.') }}</li>
         <li v-for="account in accounts" :key="account.id">
           <span class="icon" aria-hidden="true">{{ SERVICES[account.service].icon }}</span>
           <div class="about">
