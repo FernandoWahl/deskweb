@@ -83,6 +83,7 @@ export const GROUPS: Record<string, string> = {
   'weather.forecast': 'Clima',
   'weather.sky': 'Sol e lua',
   productivity: 'Produtividade',
+  health: 'Saúde',
   music: 'Música',
   information: 'Informação',
 }

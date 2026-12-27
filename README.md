@@ -48,7 +48,7 @@ Um dia inteiro em cada papel de parede, da madrugada à noite seguinte:
 
 ## Widgets
 
-São 57 widgets prontos na galeria (Ajustes › Galeria de widgets), 54 deles também no Windows, instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
+São 62 widgets prontos na galeria (Ajustes › Galeria de widgets), 59 deles também no Windows, instalados com um clique e posicionados numa grade por cima da página. Cada um tem as suas opções, e você pode escrever os seus num arquivo `.widget.vue`.
 
 ![Widgets da galeria: clima agora, previsão de 5 dias, calendário, pomodoro, relógio mundial, sol do dia, rede, fase da lua, bateria e cotação](docs/images/widgets.png)
 
@@ -67,8 +67,8 @@ Os recursos valem para os dois sistemas, com os nomes e atalhos do Mac; o que mu
 - **Apps, pastas e arquivos na mesa**: arraste do Finder ou do Dock para a mesa no modo interação, ou use Adicionar app… e Adicionar pasta… no botão direito. Um clique abre; o menu da pasta mostra o conteúdo e abre no Terminal. Os widgets também têm links: PRs, MRs, pipelines, cards do kanban e reuniões (botão Entrar) abrem no navegador, e os do Mac abrem o app ou o ajuste do assunto.
 - **Backup e restauração** (Ajustes › Backup, ou no fim da apresentação): escolha o que guardar (perfis, papéis de parede, widgets, ajustes e contas) em um arquivo `.deskwebbackup`. Com as contas, a senha é obrigatória e o arquivo vai criptografado. Dá para desfazer a última restauração.
 - **Idioma e formatos**: português, inglês e espanhol; data, hora 12/24 h e °C/°F. A troca vale na hora, inclusive nos Ajustes.
-- **Galeria de widgets**: 57 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, água, café, hábitos e outros contadores do dia, os perfis do próprio DeskWeb, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
-- **Contas**: cadastre uma vez o endereço e a chave do GitHub, do GitLab e do Kanbanize em Ajustes › Contas e escolha a conta nas opções de cada widget. O app faz a chamada, então não precisa de proxy, e os widgets nunca veem a chave.
+- **Galeria de widgets**: 62 widgets prontos (relógio, CPU e outras métricas do Mac, clima e céu, agenda e lembretes do Mac, tempo e datas, produtividade, água, café, hábitos e outros contadores do dia, os perfis do próprio DeskWeb, treino e nutrição do openGym e do openNutrition, agentes de IA, GitHub, GitLab e kanban do Kanbanize/Businessmap) para instalar com um clique, com aviso de versão nova.
+- **Contas**: cadastre uma vez o endereço e a chave do GitHub, do GitLab, do Kanbanize, do openGym e do openNutrition em Ajustes › Contas e escolha a conta nas opções de cada widget. O app faz a chamada, então não precisa de proxy, e os widgets nunca veem a chave.
 - **ntfy**: assine tópicos do [ntfy](https://ntfy.sh) numa conta (ntfy.sh, servidor próprio ou um na sua rede) e cada mensagem vira um card no widget **Avisos na mesa**. Scripts também podem publicar direto no DeskWeb no formato do ntfy (`POST /v1/ntfy/<tópico>`). Veja a [API](docs/API.md#ntfy).
 - **Agentes de IA**: mostra na mesa o que cada sessão do Claude Code, do Codex, do Cursor e do Antigravity (`agy`) está fazendo, recebe cards de scripts, do n8n e da CI por uma conexão local com token, e deixa um agente mexer na mesa pelo MCP (cards, widgets e, se liberado, URLs e perfis). Veja a [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Perfis**: página, widgets e URLs que trocam juntos, pela barra de menu ou nos Ajustes (ex.: Trabalho e Pessoal). Também trocam sozinhos pela rede Wi-Fi e pelo horário, e cada perfil escolhe o que fazer durante reuniões da agenda (menos movimento, outro perfil ou pausa). Uma tela com perfil fixo não troca junto.

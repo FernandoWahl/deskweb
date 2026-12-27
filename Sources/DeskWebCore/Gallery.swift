@@ -26,6 +26,7 @@ public enum GalleryGroup: String, CaseIterable {
     case weatherForecast = "weather.forecast"
     case weatherSky = "weather.sky"
     case productivity
+    case health
     case music
     case information
 

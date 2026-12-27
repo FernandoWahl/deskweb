@@ -1169,6 +1169,146 @@
       "preview": "previews/remedios.png"
     },
     {
+      "id": "nutricao",
+      "name": "Nutrição",
+      "description": "Calorias, proteína e fibra de hoje contra a meta, com os últimos 7 dias, do openNutrition",
+      "category": "productivity",
+      "group": "health",
+      "version": "1.0",
+      "file": "nutricao.widget.vue",
+      "icon": "fork.knife",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Nutrition",
+          "description": "Today's calories, protein and fibre against the target, with the last 7 days, from openNutrition"
+        },
+        "es": {
+          "name": "Nutrición",
+          "description": "Calorías, proteína y fibra de hoy frente al objetivo, con los últimos 7 días, de openNutrition"
+        }
+      },
+      "preview": "previews/nutricao.png"
+    },
+    {
+      "id": "jejum",
+      "name": "Jejum",
+      "description": "Há quanto tempo você está em jejum, quanto falta, e a janela para comer, do openNutrition",
+      "category": "productivity",
+      "group": "health",
+      "version": "1.0",
+      "file": "jejum.widget.vue",
+      "icon": "moon.stars",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Fasting",
+          "description": "How long you have been fasting, how much is left, and the eating window, from openNutrition"
+        },
+        "es": {
+          "name": "Ayuno",
+          "description": "Cuánto llevas en ayuno, cuánto falta y la ventana para comer, de openNutrition"
+        }
+      },
+      "preview": "previews/jejum.png"
+    },
+    {
+      "id": "treino-de-hoje",
+      "name": "Treino de hoje",
+      "description": "A rotina de hoje, se já foi feita ou se é descanso, e a semana, do openGym",
+      "category": "productivity",
+      "group": "health",
+      "version": "1.0",
+      "file": "treino-de-hoje.widget.vue",
+      "icon": "dumbbell",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Today's workout",
+          "description": "Today's routine, whether it is done or a rest day, and the week, from openGym"
+        },
+        "es": {
+          "name": "Entreno de hoy",
+          "description": "La rutina de hoy, si ya está hecha o si toca descanso, y la semana, de openGym"
+        }
+      },
+      "preview": "previews/treino-de-hoje.png"
+    },
+    {
+      "id": "semana-de-treino",
+      "name": "Semana de treino",
+      "description": "Treinos, tempo, volume e recordes da semana, comparados com as últimas 8, do openGym",
+      "category": "productivity",
+      "group": "health",
+      "version": "1.0",
+      "file": "semana-de-treino.widget.vue",
+      "icon": "chart.bar.fill",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Training week",
+          "description": "Workouts, time, volume and records of the week, next to the last 8, from openGym"
+        },
+        "es": {
+          "name": "Semana de entreno",
+          "description": "Entrenos, tiempo, volumen y récords de la semana, junto a las últimas 8, de openGym"
+        }
+      },
+      "preview": "previews/semana-de-treino.png"
+    },
+    {
+      "id": "peso",
+      "name": "Peso",
+      "description": "Seu peso, a tendência de 30 dias e quanto falta para a meta, do openGym ou do openNutrition",
+      "category": "productivity",
+      "group": "health",
+      "version": "1.0",
+      "file": "peso.widget.vue",
+      "icon": "scalemass",
+      "size": [
+        2,
+        2
+      ],
+      "network": true,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Weight",
+          "description": "Your weight, the 30-day trend and how far the goal is, from openGym or openNutrition"
+        },
+        "es": {
+          "name": "Peso",
+          "description": "Tu peso, la tendencia de 30 días y cuánto falta para el objetivo, de openGym u openNutrition"
+        }
+      },
+      "preview": "previews/peso.png"
+    },
+    {
       "id": "cotacao",
       "name": "Cotação de moedas",
       "description": "Dólar, euro e bitcoin em reais, atualizados a cada hora",

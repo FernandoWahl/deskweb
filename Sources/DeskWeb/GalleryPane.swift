@@ -22,6 +22,7 @@ extension GalleryGroup {
         case .weatherForecast: return String(localized: "Clima", bundle: .ui)
         case .weatherSky: return String(localized: "Sol e lua", bundle: .ui)
         case .productivity: return String(localized: "Produtividade", bundle: .ui)
+        case .health: return String(localized: "Saúde", bundle: .ui)
         case .music: return String(localized: "Música", bundle: .ui)
         case .information: return String(localized: "Informação", bundle: .ui)
         }

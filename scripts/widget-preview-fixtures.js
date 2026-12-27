@@ -1,6 +1,6 @@
 // Dados de exemplo para as prévias da Galeria de widgets (scripts/make-widget-previews.mjs).
 // Roda na página, depois de window.deskweb: fixa o relógio em 10:42, põe cidade e clima, completa agenda, lembretes, agentes e caixa de entrada e responde
-// deskweb.fetch como se fossem as contas de GitHub, GitLab e Kanbanize. Tudo inventado (projetos da "acme").
+// deskweb.fetch como se fossem as contas de GitHub, GitLab, Kanbanize, openGym e openNutrition. Tudo inventado (projetos da "acme").
 ;(() => {
   // Relógio fixo às 10:42 de hoje: todas as prévias mostram a mesma hora, de dia e dentro do horário de trabalho.
   const RealDate = Date
@@ -204,6 +204,34 @@
     ],
   }
 
+  // ---- openGym e openNutrition ----
+  const diaIso = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
+  const treino = (n, routineId, vol, min) => {
+    const start = Date.now() + n * 86400000
+    return { d: diaIso(n), start, end: start + min * 60000, routineId, name: { a: 'Peito e tríceps', b: 'Costas e bíceps' }[routineId], vol, prs: n > -7 ? ['1', '2'] : [] }
+  }
+  // A semana começa três dias antes de hoje: a prévia mostra dias feitos e dias por vir, seja qual for o dia da captura.
+  if (d.widgets.items.some((i) => i.widget.includes('treino'))) d.format.firstWeekday = (new Date().getDay() + 4) % 7 + 1
+  const diaDaSemana = (n) => (new Date().getDay() + n + 7) % 7
+  const pesos = [83, 83.2, 82.7, 82.9, 82.5, 82.6, 82.2, 82.4, 82, 82.1, 81.8, 81.9, 81.5, 81.6, 81.4]
+  const openGym = {
+    rev: 1, wid: 'demo',
+    state: {
+      unit: 'kg', targetW: 78, dayPlan: {},
+      routines: [{ id: 'a', name: 'Peito e tríceps', ex: [4, 3, 3, 3, 3, 3].map((sets, i) => ({ id: String(i), sets })) }, { id: 'b', name: 'Costas e bíceps', ex: [{ id: '9', sets: 4 }] }],
+      week: { [diaDaSemana(0)]: 'a', [diaDaSemana(-1)]: 'b', [diaDaSemana(2)]: 'b', [diaDaSemana(-3)]: 'a' },
+      workouts: [treino(-1, 'b', 6320, 62), treino(-3, 'a', 4980, 64), ...[21700, 22100, 20400, 21000, 17900, 19600, 18200].map((vol, i) => treino(-7 * (i + 1), 'a', vol, 58))],
+      bodyweight: pesos.map((w, i) => ({ d: diaIso((i - 14) * 2), w })),
+    },
+  }
+  const nutricao = {
+    days: [2310, 2620, 2450, 2180, 2390, 2240, 1480].map((energy, i) => ({
+      date: diaIso(i - 6), energy, protein: 96, carbohydrate: 168, fat: 47, fibre: 19, complete: true, targets: { energy: 2400, protein: 150, fibre: 30 },
+    })),
+    bodyWeights: [],
+    fasting: { enabled: true, goalHours: 16, startedAt: new Date(Date.now() - (13 * 60 + 20) * 60000).toISOString(), last: null },
+  }
+
   const responder = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
   d.fetch = (conta, caminho) => {
     if (conta === 'demo-gitlab') return responder(gitlab)
@@ -213,6 +241,8 @@
       const repo = Object.keys(runs).find((nome) => caminho.startsWith(`/repos/${nome}/`))
       return responder({ workflow_runs: repo ? [runs[repo]] : [] })
     }
+    if (conta === 'demo-opengym') return responder(openGym)
+    if (conta === 'demo-opennutrition') return responder(nutricao)
     if (conta === 'demo-kanbanize') {
       if (caminho.startsWith('/api/v2/me')) return responder({ data: { user_id: 5 } })
       if (caminho.includes('/currentStructure')) return responder(estrutura)

@@ -48,7 +48,7 @@ A full day on each wallpaper, from before dawn to the next night:
 
 ## Widgets
 
-The gallery has 57 ready-made widgets (Settings › Widget Gallery), 54 of them also on Windows, installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
+The gallery has 62 ready-made widgets (Settings › Widget Gallery), 59 of them also on Windows, installed with one click and placed on a grid over the page. Each has its own options, and you can write your own in a `.widget.vue` file.
 
 ![Gallery widgets: current weather, 5-day forecast, calendar, pomodoro, world clock, sun of the day, network, moon phase, battery and exchange rate](docs/images/widgets.png)
 
@@ -67,8 +67,8 @@ These work on both systems and are described with the Mac names and shortcuts; s
 - **Apps, folders and files on the desktop**: drag them from Finder or the Dock onto the desktop in interaction mode, or use Add app… and Add folder… on right-click. A click opens them; a folder's menu lists its contents and opens it in Terminal. Widgets have links too: PRs, MRs, pipelines, kanban cards and meetings (Join button) open in the browser, and Mac widgets open the matching app or setting.
 - **Backup and restore** (Settings › Backup, or at the end of the welcome tour): choose what to save (profiles, wallpapers, widgets, settings and accounts) in a `.deskwebbackup` file. With accounts, a password is required and the file is encrypted. The last restore can be undone.
 - **Language and formats**: English, Portuguese and Spanish; date, 12/24 h time and °C/°F. Changes apply right away, Settings included.
-- **Widget gallery**: 57 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, water, coffee, habits and other daily counters, DeskWeb's own profiles, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
-- **Accounts**: add the address and key for GitHub, GitLab and Kanbanize once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
+- **Widget gallery**: 62 ready-made widgets (clock, CPU and other Mac metrics, weather and sky, Mac calendar and reminders, time and dates, productivity, water, coffee, habits and other daily counters, DeskWeb's own profiles, workouts and nutrition from openGym and openNutrition, AI agents, GitHub, GitLab and Kanbanize/Businessmap boards) to install in one click, with notice of new versions.
+- **Accounts**: add the address and key for GitHub, GitLab, Kanbanize, openGym and openNutrition once in Settings › Accounts and pick the account in each widget's options. The app makes the call, so no proxy is needed, and widgets never see the key.
 - **AI agents**: shows on the desktop what each Claude Code, Codex, Cursor and Antigravity (`agy`) session is doing, receives cards from scripts, n8n and CI over a local token-protected connection, and lets an agent change the desktop through MCP (cards, widgets and, if allowed, URLs and profiles). See the [API](docs/API.md#agentes-de-ia-cards-e-mcp-0150).
 - **Profiles**: page, widgets and URLs that switch together, from the menu bar or Settings (e.g. Work and Personal). They also switch on their own by Wi-Fi network and time of day, and each profile chooses what to do during calendar meetings (less motion, another profile or pause). A display with a profile of its own does not switch along.
 - **Power**: pauses the page when the desktop is covered, on battery, in Low Power Mode or when the Mac is hot, and reduces motion off the charger. Each rule can be turned off.
