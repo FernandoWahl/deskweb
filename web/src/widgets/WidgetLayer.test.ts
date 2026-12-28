@@ -134,6 +134,20 @@ describe('arrastar para outra tela', () => {
   })
 })
 
+describe('previsão de 7 dias aberta', () => {
+  afterEach(() => document.documentElement.classList.remove('deskweb-forecast-open'))
+
+  it('o botão direito não abre o menu do widget escondido; no resto da mesa e fora da régua, sim', async () => {
+    const el = await mount(false)
+    widget(el, 0).getBoundingClientRect = () => new DOMRect(100, 100, 50, 50)
+    const opens = (x: number) => window.dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: 120, cancelable: true }))
+    expect(opens(120)).toBe(true)
+    document.documentElement.classList.add('deskweb-forecast-open')
+    expect(opens(120)).toBe(false)
+    expect(opens(300)).toBe(true)
+  })
+})
+
 describe('opacidade dos widgets', () => {
   const layerOpacity = (el: HTMLElement) => el.querySelector<HTMLElement>('.layer')!.style.getPropertyValue('--widget-opacity')
 

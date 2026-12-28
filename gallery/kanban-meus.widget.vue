@@ -117,7 +117,10 @@ async function api(caminho, params = {}) {
     .map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v)])
   const query = new URLSearchParams(pares).toString()
   const r = await responder(`/api/v2${caminho}${query ? `?${query}` : ''}`)
-  if (r.status === 401 || r.status === 403) throw falha('recusado', `HTTP ${r.status}`)
+  if (r.status === 401 || r.status === 403) {
+    const { error } = await r.json().catch(() => ({}))
+    throw falha(error && error.code === 'A000' ? 'sem-acesso' : 'recusado', `HTTP ${r.status}`)
+  }
   if (r.status === 404) throw falha('api', 'caminho não encontrado (404). Confira o endereço.')
   if (!r.ok) throw falha('rede', `HTTP ${r.status}`)
   const corpo = await r.json()
@@ -204,6 +207,7 @@ function mensagemDeErro(e) {
   if (e.tipo === 'conta') return 'A conta escolhida não existe mais. Escolha outra em Opções….'
   if (e.tipo === 'versao') return 'Atualize o DeskWeb (0.17 ou mais nova) para usar contas.'
   if (e.tipo === 'board') return 'Informe o número do board em Opções….'
+  if (e.tipo === 'sem-acesso') return 'Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o Kanbanize.'
   if (e.tipo === 'recusado') return 'A chave de API foi recusada. Confira a conta ou a chave em Opções….'
   if (e.tipo === 'api') return `Kanbanize: ${e.message}`
   return 'Sem resposta do endereço. Direto no Kanbanize o navegador bloqueia (CORS): use um proxy. Tentando de novo em 5 minutos.'

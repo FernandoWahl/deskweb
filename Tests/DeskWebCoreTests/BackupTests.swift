@@ -23,7 +23,8 @@ final class BackupTests: XCTestCase {
                                       checksUpdates: false, updatesWallpapers: true)
         return Backup(appVersion: "0.32.2", createdAt: Date(timeIntervalSince1970: 1_800_000_000), profiles: profiles,
                       wallpapers: BackupFiles(files: ["céu.wallpaper.vue": Data("<wallpaper/>".utf8)]),
-                      widgets: BackupFiles(files: ["relogio.widget.vue": Data("<widget/>".utf8)]), settings: settings,
+                      widgets: BackupFiles(files: ["relogio.widget.vue": Data("<widget/>".utf8)]),
+                      records: ["deskweb.registros.agua": #"{"2026-12-28":[[1,200]]}"#], settings: settings,
                       accounts: [Account(id: "1", service: .github, name: "Teste", url: "https://github.com", key: "chave-ficticia")])
     }
 
@@ -44,6 +45,20 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(backup.profiles?.profiles[1].urls["A"], "https://a.test")
         XCTAssertEqual(backup.settings?.agents.token, "")
         XCTAssertEqual(backup.accounts?.first?.key, "chave-ficticia")
+        XCTAssertEqual(backup.records?["deskweb.registros.agua"], #"{"2026-12-28":[[1,200]]}"#)
+    }
+
+    /// O arquivo só pede um app mais novo quando leva registros, e nada fora do prefixo deles entra na página.
+    func testRecordsRaiseTheFormatAndStayUnderTheirPrefix() throws {
+        func format(_ backup: Backup) throws -> Int? {
+            let zip = try ZipArchive.read(BackupFile.encode(backup, password: nil, allowsPlainAccounts: true))
+            let manifest = try XCTUnwrap(zip.first { $0.name == "backup.json" }).data
+            return (try JSONSerialization.jsonObject(with: manifest) as? [String: Any])?["format"] as? Int
+        }
+        XCTAssertEqual(try format(sample()), 2)
+        XCTAssertEqual(try format(sample().keeping([.widgets])), 1)
+        let evil = Backup(appVersion: "1", records: ["deskweb.kanban.me": "x"])
+        XCTAssertThrowsError(try BackupFile.decode(BackupFile.encode(evil, password: nil)))
     }
 
     // MARK: ZIP

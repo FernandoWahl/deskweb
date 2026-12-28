@@ -2,7 +2,7 @@ import Foundation
 
 /// O que a pessoa escolhe guardar ou restaurar (Ajustes › Backup).
 public enum BackupSection: String, Codable, CaseIterable, Identifiable {
-    case profiles, wallpapers, widgets, settings, accounts
+    case profiles, wallpapers, widgets, records, settings, accounts
 
     public var id: String { rawValue }
 }
@@ -108,16 +108,19 @@ public struct Backup: Equatable {
     public var profiles: BackupProfiles?
     public var wallpapers: BackupFiles?
     public var widgets: BackupFiles?
+    /// O que os widgets registraram (`WidgetRecords`): chave → texto.
+    public var records: [String: String]?
     public var settings: BackupSettings?
     public var accounts: [Account]?
 
     public init(appVersion: String, createdAt: Date = Date(), profiles: BackupProfiles? = nil, wallpapers: BackupFiles? = nil,
-                widgets: BackupFiles? = nil, settings: BackupSettings? = nil, accounts: [Account]? = nil) {
+                widgets: BackupFiles? = nil, records: [String: String]? = nil, settings: BackupSettings? = nil, accounts: [Account]? = nil) {
         self.appVersion = appVersion
         self.createdAt = createdAt
         self.profiles = profiles
         self.wallpapers = wallpapers
         self.widgets = widgets
+        self.records = records
         self.settings = settings
         self.accounts = accounts
     }
@@ -129,6 +132,7 @@ public struct Backup: Equatable {
         case .profiles: return profiles != nil
         case .wallpapers: return wallpapers != nil
         case .widgets: return widgets != nil
+        case .records: return records != nil
         case .settings: return settings != nil
         case .accounts: return accounts != nil
         }
@@ -140,6 +144,7 @@ public struct Backup: Equatable {
         case .profiles: return profiles?.profiles.count
         case .wallpapers: return wallpapers?.files.count
         case .widgets: return widgets?.files.count
+        case .records: return records?.count
         case .settings: return nil
         case .accounts: return accounts?.count
         }
@@ -151,6 +156,7 @@ public struct Backup: Equatable {
         if !wanted.contains(.profiles) { copy.profiles = nil }
         if !wanted.contains(.wallpapers) { copy.wallpapers = nil }
         if !wanted.contains(.widgets) { copy.widgets = nil }
+        if !wanted.contains(.records) { copy.records = nil }
         if !wanted.contains(.settings) { copy.settings = nil }
         if !wanted.contains(.accounts) { copy.accounts = nil }
         return copy

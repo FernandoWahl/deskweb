@@ -1,4 +1,5 @@
 // Conversa com o app do Windows (desktop/src/settings_window.rs).
+import { readRecords, replaceRecords, type Records } from './records'
 import type { WallpaperManifest } from '../compiler/wallpaper-manifest'
 import type { AgentSession, DeskFormat, InboxCard, NowPlaying, SystemSnapshot } from '../deskweb/types'
 
@@ -147,6 +148,8 @@ export interface BackupView {
   canUndo: boolean
   /** Nome do arquivo aberto. */
   file: string
+  /** Só depois de restaurar ou desfazer: os registros dos widgets, que esta página grava. */
+  records?: Records | null
   phase:
     | { kind: 'idle' }
     | { kind: 'done' }
@@ -196,16 +199,30 @@ export const newAgentToken = () => invoke<AgentsView>('new_agent_token')
 export const setAgentHooks = (agent: string, on: boolean) => invoke<AgentsView>('set_agent_hooks', { agent, on })
 export const forgetAgents = () => invoke<AgentsView>('forget_agents')
 export const removeCards = (id?: string) => invoke<AgentsView>('remove_cards', { id })
-export const readBackup = () => invoke<BackupView>('read_backup')
+/** Os registros dos widgets ficam no armazenamento da página, que o app não alcança: quem conta e grava é aqui. */
+async function backupView(command: string, args?: Record<string, unknown>) {
+  const view = await invoke<BackupView>(command, args)
+  if (view.records) {
+    try {
+      replaceRecords(view.records)
+    } catch (error) {
+      if (command === 'restore_backup') await invoke('undo_restore') // o resto também volta
+      throw error
+    }
+  }
+  view.available.records = Object.keys(readRecords()).length
+  return view
+}
+export const readBackup = () => backupView('read_backup')
 /** Devolve o caminho do arquivo, ou nada se a pessoa cancelar. */
-export const createBackup = (sections: string[], password: string) => invoke<string | null>('create_backup', { sections, password })
+export const createBackup = (sections: string[], password: string) => invoke<string | null>('create_backup', { sections, password, records: readRecords() })
 export const showBackup = (path: string) => invoke<void>('show_backup', { path })
-export const chooseBackup = () => invoke<BackupView>('choose_backup')
-export const unlockBackup = (password: string) => invoke<BackupView>('unlock_backup', { password })
-export const restoreBackup = (sections: string[]) => invoke<BackupView>('restore_backup', { sections })
-export const undoRestore = () => invoke<BackupView>('undo_restore')
-export const deleteUndo = () => invoke<BackupView>('delete_undo')
-export const closeBackup = () => invoke<BackupView>('close_backup')
+export const chooseBackup = () => backupView('choose_backup')
+export const unlockBackup = (password: string) => backupView('unlock_backup', { password })
+export const restoreBackup = (sections: string[]) => backupView('restore_backup', { sections, records: readRecords() })
+export const undoRestore = () => backupView('undo_restore')
+export const deleteUndo = () => backupView('delete_undo')
+export const closeBackup = () => backupView('close_backup')
 /** Sem `profile`, os do ativo. */
 export const readWidgets = (profile?: string) => invoke<WidgetsView>('read_widgets', { profile })
 /** Um widget posto numa tela. */

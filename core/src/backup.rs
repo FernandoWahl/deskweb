@@ -21,7 +21,10 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 pub const EXTENSION: &str = "deskwebbackup";
 pub const MINIMUM_PASSWORD: usize = 8;
 
-const FORMAT: u64 = 1;
+/// 2: com os registros dos widgets, que a 0.35.0 não conhece. Sem eles o arquivo continua 1 e abre nas versões antigas.
+const FORMAT: u64 = 2;
+/// Começo das chaves do `localStorage` em que os widgets registram (docs/WIDGETS.md).
+const RECORDS_PREFIX: &str = "deskweb.registros.";
 const MAGIC: &[u8] = b"DWBK";
 const ENVELOPE: u8 = 1;
 const HEADER: usize = 4 + 1 + 4 + SALT;
@@ -37,12 +40,13 @@ pub enum Section {
     Profiles,
     Wallpapers,
     Widgets,
+    Records,
     Settings,
     Accounts,
 }
 
 impl Section {
-    pub const ALL: [Self; 5] = [Self::Profiles, Self::Wallpapers, Self::Widgets, Self::Settings, Self::Accounts];
+    pub const ALL: [Self; 6] = [Self::Profiles, Self::Wallpapers, Self::Widgets, Self::Records, Self::Settings, Self::Accounts];
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -127,6 +131,8 @@ pub struct BackupFiles {
     pub installs: Vec<Value>,
 }
 
+pub type Records = BTreeMap<String, String>;
+
 /// Cada parte é nula quando não foi guardada.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Backup {
@@ -136,6 +142,8 @@ pub struct Backup {
     pub profiles: Option<BackupProfiles>,
     pub wallpapers: Option<BackupFiles>,
     pub widgets: Option<BackupFiles>,
+    /// O que os widgets registraram: chave → texto.
+    pub records: Option<Records>,
     /// Como `Settings::backup` escreve.
     pub settings: Option<Value>,
     pub accounts: Option<Vec<Account>>,
@@ -154,6 +162,7 @@ impl Backup {
             Section::Profiles => self.profiles.as_ref().map(|p| Some(p.profiles.len())),
             Section::Wallpapers => self.wallpapers.as_ref().map(|w| Some(w.files.len())),
             Section::Widgets => self.widgets.as_ref().map(|w| Some(w.files.len())),
+            Section::Records => self.records.as_ref().map(|r| Some(r.len())),
             Section::Settings => self.settings.as_ref().map(|_| None),
             Section::Accounts => self.accounts.as_ref().map(|a| Some(a.len() + self.calendars.as_ref().map_or(0, Vec::len))),
         }
@@ -169,6 +178,7 @@ impl Backup {
             profiles: self.profiles.filter(|_| has(Section::Profiles)),
             wallpapers: self.wallpapers.filter(|_| has(Section::Wallpapers)),
             widgets: self.widgets.filter(|_| has(Section::Widgets)),
+            records: self.records.filter(|_| has(Section::Records)),
             settings: self.settings.filter(|_| has(Section::Settings)),
             accounts: self.accounts.filter(|_| has(Section::Accounts)),
             calendars: self.calendars.filter(|_| has(Section::Accounts)),
@@ -203,7 +213,7 @@ impl Backup {
 
     fn zip(&self) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let manifest = json!({
-            "format": FORMAT, "appVersion": self.app_version, "createdAt": self.created_at, "sections": self.sections(),
+            "format": if self.records.is_some() { FORMAT } else { 1 }, "appVersion": self.app_version, "createdAt": self.created_at, "sections": self.sections(),
         });
         let mut entries = vec![("backup.json".to_owned(), serde_json::to_vec(&manifest)?)];
         let mut add = |name: &str, data: Vec<u8>| entries.push((name.to_owned(), data));
@@ -212,6 +222,9 @@ impl Backup {
         }
         if let Some(settings) = &self.settings {
             add("ajustes.json", serde_json::to_vec(settings)?);
+        }
+        if let Some(records) = &self.records {
+            add("registros.json", serde_json::to_vec(records)?);
         }
         if let Some(accounts) = &self.accounts {
             add("contas.json", serde_json::to_vec(accounts)?);
@@ -268,11 +281,17 @@ impl Backup {
         let profiles = json("perfis.json")?.map(|v| BackupProfiles::from_value(&v).ok_or(BackupError::Invalid)).transpose()?;
         let accounts = json("contas.json")?.map(|v| serde_json::from_value(v).map_err(|_| BackupError::Invalid)).transpose()?;
         let calendars = json("calendarios.json")?.map(|v| serde_json::from_value(v).map_err(|_| BackupError::Invalid)).transpose()?;
+        let records: Option<Records> = json("registros.json")?.map(|v| serde_json::from_value(v).map_err(|_| BackupError::Invalid)).transpose()?;
+        // Um arquivo adulterado não troca o resto do que a página guarda.
+        if records.iter().flatten().any(|(key, _)| !key.starts_with(RECORDS_PREFIX)) {
+            return Err(BackupError::Invalid);
+        }
         let mut backup = Self {
             app_version: read(&manifest, "appVersion").ok_or(BackupError::Invalid)?,
             created_at: read(&manifest, "createdAt").ok_or(BackupError::Invalid)?,
             settings: json("ajustes.json")?,
             profiles,
+            records,
             accounts,
             calendars,
             ..Self::default()
@@ -349,6 +368,7 @@ mod tests {
             profiles: BackupProfiles::from_value(&profiles),
             wallpapers: Some(files("céu.wallpaper.vue")),
             widgets: Some(files("relogio.widget.vue")),
+            records: Some([("deskweb.registros.agua".to_owned(), "{\"2026-12-28\":[[1,200]]}".to_owned())].into()),
             settings: Some(Settings::default().backup()),
             accounts: Some(serde_json::from_value(json!([{ "id": "1", "service": "github", "name": "Teste", "url": "https://github.com", "key": "chave-ficticia" }])).unwrap()),
             calendars: Some(serde_json::from_value(json!([{ "id": "c", "name": "Casa", "url": "https://a.test/b.ics", "color": "#ff0000" }])).unwrap()),
@@ -382,7 +402,20 @@ mod tests {
         let profiles = backup.profiles.unwrap();
         assert_eq!((profiles.active.as_str(), profiles.profiles[1].urls["A"].as_str()), ("casa", "https://a.test"));
         assert_eq!(backup.wallpapers.unwrap().files["céu.wallpaper.vue"], b"<wallpaper/>");
+        assert_eq!(backup.records.unwrap()["deskweb.registros.agua"], r#"{"2026-12-28":[[1,200]]}"#);
         assert_eq!(backup.accounts.unwrap()[0].key, "chave-ficticia");
+    }
+
+    #[test]
+    fn records_raise_the_format_and_stay_under_their_prefix() {
+        let format = |backup: &Backup| {
+            let files = read_zip(&backup.encode_plain().unwrap()).unwrap();
+            serde_json::from_slice::<Value>(&files["backup.json"]).unwrap()["format"].clone()
+        };
+        assert_eq!(format(&sample()), 2);
+        assert_eq!(format(&sample().keeping(&[Section::Widgets])), 1); // abre na 0.35.0
+        let evil = Backup { records: Some([("deskweb.kanban.me".into(), "x".into())].into()), ..sample() };
+        assert_eq!(Backup::decode(&evil.encode_plain().unwrap(), ""), Err(BackupError::Invalid));
     }
 
     /// Refaz o arquivo que o teste do Mac abre: `cargo test -p deskweb-core -- --ignored writes_the_file`.

@@ -507,7 +507,8 @@ final class WallpaperManager {
 
     // MARK: - Backup
 
-    /// Tudo o que há neste Mac, para o backup e para o "Desfazer restauração".
+    /// Tudo o que há neste Mac, para o backup e para o "Desfazer restauração". Os registros dos widgets ficam na página:
+    /// quem os lê e troca é o `BackupController`.
     func currentBackup() throws -> Backup {
         let defaults = UserDefaults.standard
         let screens = connected.map { BackupScreen(id: $0.id, name: $0.name) }

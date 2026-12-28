@@ -11,6 +11,7 @@ const SECTIONS = [
   { id: 'profiles', icon: '\ue716', title: 'Perfis', detail: 'Cena, cidade, widgets na mesa, telas e regras de troca.' },
   { id: 'wallpapers', icon: '\ue91b', title: 'Papéis de parede', detail: 'As cenas instaladas e as que você criou.' },
   { id: 'widgets', icon: '\ue80a', title: 'Widgets', detail: 'Os da galeria e os seus.' },
+  { id: 'records', icon: '\ue73a', title: 'Registros dos widgets', detail: 'O que você anotou neles, como água, hábitos e remédios.' },
   { id: 'settings', icon: '\ue713', title: 'Ajustes do app', detail: 'Monitoramento, energia, idioma, agentes e atualizações.' },
   { id: 'accounts', icon: '\ue77b', title: 'Contas', detail: 'GitHub, GitLab, Kanbanize, ntfy e calendários, com as chaves de acesso.' },
 ]

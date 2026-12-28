@@ -43,7 +43,7 @@ export const SECTIONS: ParamSection[] = [
       { path: 'settings.seconds', url: 'deskweb_seconds', example: '0', detail: 'Mostrar segundos' },
       { path: 'settings.date', url: 'deskweb_date', example: '1', detail: 'Mostrar data' },
       { path: 'settings.context', url: 'deskweb_context', example: '1', detail: 'Relógio clássico: mostrar tela e mesa' },
-      { path: 'settings.template', url: 'deskweb_template', example: 'sky', detail: 'Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do Mac)' },
+      { path: 'settings.template', url: 'deskweb_template', example: 'sky', detail: 'Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)' },
       { path: 'settings.city', url: 'deskweb_city', example: 'São Paulo', detail: 'Céu: nome da cidade' },
       { path: 'settings.latitude', url: 'deskweb_lat', example: '-23.5505', detail: 'Céu: latitude' },
       { path: 'settings.longitude', url: 'deskweb_lon', example: '-46.6333', detail: 'Céu: longitude' },

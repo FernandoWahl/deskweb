@@ -202,6 +202,12 @@ describe('widgets de kanban', () => {
     expect(el.textContent).toContain('chave de API foi recusada')
   })
 
+  it('chave válida de quem não tem acesso à API (A000) não manda conferir a chave', async () => {
+    vi.stubGlobal('fetch', api({ '/api/v2/me': new Response('{"error":{"code":"A000"}}', { status: 401 }) }))
+    const { el } = await mount('kanban-meus.widget.vue', { endereco: PROXY, board: '10' })
+    expect(el.textContent).toContain('seu usuário não tem acesso à API')
+  })
+
   it('sem resposta (CORS ou rede) explica que direto no Kanbanize é preciso um proxy', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     const { el } = await mount('kanban-meus.widget.vue', { endereco: 'https://empresa.kanbanize.com', board: '10' })

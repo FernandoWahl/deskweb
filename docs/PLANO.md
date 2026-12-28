@@ -1,13 +1,13 @@
 # Plano de melhorias
 
-> Só o que falta fazer, para o Mac e o Windows. Atualizado em 27/12/2026, com o DeskWeb na 0.35.0 (ainda não publicada). O que ficou pronto sai daqui: veja o [README](../README.md) e as notas de cada versão. Os tamanhos são estimativas, e a ordem pode mudar.
+> Só o que falta fazer, para o Mac e o Windows. Atualizado em 28/12/2026, com o DeskWeb na 0.35.0. O que ficou pronto sai daqui: veja o [README](../README.md) e as notas de cada versão. Os tamanhos são estimativas, e a ordem pode mudar.
 
 Tudo aqui vale para os dois sistemas, menos onde o item diz outra coisa. As decisões do app do Windows estão em [MULTIPLATAFORMA.md](MULTIPLATAFORMA.md).
 
-## Antes de publicar a 0.35.0
+## Testes que faltam
 
 - [ ] Testar no Mac: Identificar, perfil fixo por tela, "Nada", troca de mesa com widgets de verdade, os widgets de perfil ("Esta mesa" e as regras ao vivo), Mission Control e a régua da previsão.
-- [ ] Testar num PC real com Windows 11: dois monitores, arrastar um widget de um para o outro (também com escalas diferentes, como 100% e 150%), perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
+- [ ] Testar num PC real com Windows 11: dois monitores, arrastar um widget de um para o outro (também com escalas diferentes, como 100% e 150%), perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU, uma versão anterior à 24H2 e o backup com os registros dos widgets.
 
 ## Ordem sugerida
 
@@ -56,11 +56,6 @@ Para depois, se alguém pedir: pôr um widget direto numa mesa e mudar pelo agen
 
 - [ ] Um pomodoro que troca o perfil ou esconde widgets escolhidos e devolve tudo no fim, também se o app fechar no meio.
 
-### Acertos pequenos
-
-- [ ] Com a previsão de 7 dias aberta, o botão direito no lugar de um widget escondido ainda abre o menu dele.
-- [ ] No Windows, a tela Parâmetros ainda diz "Painel do Mac".
-
 ## Para atrair mais gente
 
 ### Temas
@@ -94,10 +89,6 @@ Para depois, se alguém pedir: pôr um widget direto numa mesa e mudar pelo agen
 - [ ] Gradientes que seguem a hora do dia, com consumo mais baixo que o do Céu. Medir antes e depois.
 
 ## Widgets
-
-### Registros no backup
-
-- [ ] Incluir no backup o que Água, Café, Contador, Pausas, Remédios e Hábitos guardam. Hoje fica só no armazenamento da página (`localStorage`).
 
 ### Notícias por RSS
 

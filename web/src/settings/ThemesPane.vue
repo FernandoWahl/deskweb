@@ -149,7 +149,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refresh))
               <label><input v-model="accepted" type="checkbox" :value="file.name" /> {{ t('Incluir %@').replace('%@', file.name) }}</label>
               <button type="button" @click="shown = shown === file.name ? undefined : file.name">{{ t('Ver o código') }}</button>
             </div>
-            <pre v-if="shown === file.name" tabindex="0">{{ file.source }}</pre>
+            <textarea v-if="shown === file.name" class="code" readonly rows="10" spellcheck="false" :aria-label="file.name" :value="file.source" />
           </template>
         </div>
         <small v-if="error" class="bad" role="alert">{{ error }}</small>
@@ -196,5 +196,5 @@ article.active { border-color: var(--accent); }
 .unknown { display: grid; gap: 8px; padding: 12px; border-color: var(--warn); }
 .warn { color: var(--warn); }
 .bad { margin: 0; color: var(--bad); }
-pre { max-height: 180px; margin: 0; padding: 8px; overflow: auto; border-radius: 6px; background: var(--hover); font-size: 11px; }
+.code { white-space: pre; font: 11px ui-monospace, Consolas, monospace; }
 </style>

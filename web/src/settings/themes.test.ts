@@ -55,7 +55,7 @@ describe('Temas', () => {
     expect(box.checked).toBe(false)
     button('Ver o código', dialog()!).click()
     await nextTick()
-    expect(dialog()!.textContent).toContain('código do widget')
+    expect(dialog()!.querySelector('textarea')!.value).toBe('código do widget')
     box.click()
     await nextTick()
     button('Usar tema', dialog()!).click()

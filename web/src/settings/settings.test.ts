@@ -431,6 +431,8 @@ describe('janela de ajustes', () => {
   })
 
   it('cria um backup e restaura outro com senha', async () => {
+    const agua = { 'deskweb.registros.agua': '1' }
+    localStorage.setItem('deskweb.registros.agua', '1')
     const available = { profiles: 2, wallpapers: 0, widgets: 0, settings: null, accounts: 1 }
     const at = (phase: object) => ({ available, canUndo: true, file: 'casa.deskwebbackup', phase })
     const { root, button, click, invoke } = await open({
@@ -438,7 +440,7 @@ describe('janela de ajustes', () => {
       create_backup: () => 'C:\\Users\\ana\\DeskWeb.deskwebbackup',
       choose_backup: () => at({ kind: 'password', wrong: false }),
       unlock_backup: (a) => at((a as { password: string }).password === 'certa' ? { kind: 'choose', sections: { profiles: 1, widgets: 0, settings: null }, createdAt: '2026-12-23T15:00:00Z', appVersion: '0.32.2' } : { kind: 'password', wrong: true }),
-      restore_backup: () => at({ kind: 'done' }),
+      restore_backup: () => ({ ...at({ kind: 'done' }), records: { 'deskweb.registros.cafe': '2' } }),
     })
     const type = (field: Element, text: string) => {
       ;(field as HTMLInputElement).value = text
@@ -447,7 +449,7 @@ describe('janela de ajustes', () => {
     }
     const checked = () => [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]:checked')].map((i) => i.value)
     await click('Backup')
-    await vi.waitFor(() => expect(checked()).toEqual(['profiles', 'settings', 'accounts']))
+    await vi.waitFor(() => expect(checked()).toEqual(['profiles', 'records', 'settings', 'accounts']))
     // Com as contas, a senha é obrigatória.
     expect(button('Criar backup…')!.disabled).toBe(true)
     const [password, again] = root.querySelectorAll('input[type=password]')
@@ -456,7 +458,7 @@ describe('janela de ajustes', () => {
     await type(again!, 'senha comprida')
     root.querySelector('form')!.dispatchEvent(new Event('submit'))
     await vi.waitFor(() => expect(root.textContent).toContain('DeskWeb.deskwebbackup'))
-    expect(invoke).toHaveBeenCalledWith('create_backup', { sections: ['profiles', 'settings', 'accounts'], password: 'senha comprida' })
+    expect(invoke).toHaveBeenCalledWith('create_backup', { sections: ['profiles', 'settings', 'accounts', 'records'], password: 'senha comprida', records: agua })
 
     await click('Restaurar')
     await click('Escolher arquivo…')
@@ -470,7 +472,9 @@ describe('janela de ajustes', () => {
     expect(checked()).toEqual(['profiles', 'settings'])
     root.querySelector<HTMLButtonElement>('.actions .primary')!.click()
     await vi.waitFor(() => expect(root.textContent).toContain('Tudo de volta'))
-    expect(invoke).toHaveBeenCalledWith('restore_backup', { sections: ['profiles', 'settings'] })
+    expect(invoke).toHaveBeenCalledWith('restore_backup', { sections: ['profiles', 'settings'], records: agua })
+    expect({ ...localStorage }).toEqual({ 'deskweb.registros.cafe': '2' })
+    localStorage.clear()
   })
 
   it('edita, ativa, cria e agenda perfis', async () => {

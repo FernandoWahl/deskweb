@@ -118,6 +118,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refresh))
               <input v-model="confirmation" type="password" autocomplete="new-password" :placeholder="t('Repita a senha')" :aria-label="t('Repita a senha')" />
             </div>
             <small v-if="problem" class="bad" role="status">{{ problem }}</small>
+            <small v-if="selection.includes('records') && !password && !needsPassword" class="warn">{{ t('Os registros podem ter dados de saúde, como os remédios. Uma senha protege o arquivo.') }}</small>
             <small :class="{ warn: needsPassword }">{{ needsPassword ? t('Obrigatória porque o backup leva as chaves das contas. Sem a senha não dá para abrir o arquivo, e o DeskWeb não consegue recuperá-la.') : t('Opcional sem as contas. Com senha, o arquivo inteiro vai criptografado.') }}</small>
           </div>
         </section>

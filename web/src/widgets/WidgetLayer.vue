@@ -205,12 +205,28 @@ const onKey = (event: KeyboardEvent) => {
   if (confirming.value) confirming.value = null
   else done()
 }
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+/** Previsão de 7 dias aberta: sem isto, o app abriria o menu do widget que está escondido embaixo do ponteiro. */
+const root = ref<HTMLElement>()
+const onMenu = (event: MouseEvent) => {
+  if (editing.value || !document.documentElement.classList.contains('deskweb-forecast-open')) return
+  const over = [...root.value!.querySelectorAll('.widget')].some((widget) => {
+    const box = widget.getBoundingClientRect()
+    return event.clientX >= box.left && event.clientX < box.right && event.clientY >= box.top && event.clientY < box.bottom
+  })
+  if (over) event.preventDefault()
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('contextmenu', onMenu)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('contextmenu', onMenu)
+})
 </script>
 
 <template>
-  <div class="layer" :class="{ editing }" :style="{ '--widget-opacity': String(widgetOpacity) }">
+  <div ref="root" class="layer" :class="{ editing }" :style="{ '--widget-opacity': String(widgetOpacity) }">
     <template v-if="editing">
       <div
         v-for="cell in cells"

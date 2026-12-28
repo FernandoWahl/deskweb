@@ -95,7 +95,7 @@ private struct BackupCreateView: View {
                 Button("Concluir") { backup.finishCreating() }.keyboardShortcut(.defaultAction)
             }
         } else {
-            form.onAppear(perform: load)
+            form.task { await load() }
         }
     }
 
@@ -104,8 +104,8 @@ private struct BackupCreateView: View {
             : String(localized: "\(file.lastPathComponent)\nGuarde a senha em um lugar seguro: ela é pedida na restauração e não pode ser recuperada.", bundle: .ui)
     }
 
-    private func load() {
-        available = backup.available()
+    private func load() async {
+        available = await backup.available()
         selection = Set(BackupSection.allCases.filter { available?.count($0) != 0 })
         password = ""
         confirmation = ""
@@ -129,6 +129,12 @@ private struct BackupCreateView: View {
                     }
                     .textFieldStyle(.roundedBorder)
                     if let problem { Text(verbatim: problem).font(.caption).foregroundStyle(.red) }
+                    if selection.contains(.records), password.isEmpty, !needsPassword {
+                        Text("Os registros podem ter dados de saúde, como os remédios. Uma senha protege o arquivo.")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text(needsPassword
                         ? "Obrigatória porque o backup leva as chaves das contas. Sem a senha não dá para abrir o arquivo, e o DeskWeb não consegue recuperá-la."
                         : "Opcional sem as contas. Com senha, o arquivo inteiro vai criptografado.")

@@ -131,7 +131,7 @@ describe('apresentação', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('O que trazer?'))
     await next()
     await vi.waitFor(() => expect(root.textContent).toContain('Sua mesa está de volta'))
-    expect(invoke).toHaveBeenCalledWith('restore_backup', { sections: ['profiles'] })
+    expect(invoke).toHaveBeenCalledWith('restore_backup', { sections: ['profiles'], records: {} })
     await next()
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('close_window', undefined))
     expect(invoke).not.toHaveBeenCalledWith('save_settings', expect.anything())

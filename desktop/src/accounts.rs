@@ -130,6 +130,7 @@ pub fn test_account(accounts: Shared, account: Account) -> Result<Option<String>
         match error {
             TestError::Address => t(&language, "Endereço inválido. Use https://…").into(),
             TestError::Fetch(error) => describe_fetch(&language, error).into(),
+            TestError::NoApiAccess => t(&language, "Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o serviço.").into(),
             TestError::Status(404) => t(&language, "Endereço não encontrado (HTTP 404). Confira o endereço.").into(),
             TestError::Status(status @ (401 | 403)) => status_text("O serviço recusou a chave (HTTP %lld).", status),
             TestError::Status(status) => status_text("O serviço respondeu HTTP %lld.", status),

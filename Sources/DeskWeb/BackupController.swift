@@ -69,7 +69,22 @@ final class BackupController: ObservableObject {
     }
 
     /// O que há neste Mac para guardar (contagens da lista).
-    func available() -> Backup? { try? manager.currentBackup() }
+    @MainActor
+    func available() async -> Backup? { try? await current() }
+
+    @MainActor
+    private func current() async throws -> Backup {
+        var backup = try manager.currentBackup()
+        backup.records = try await WidgetRecordsPage.read()
+        return backup
+    }
+
+    /// Os registros vão antes: os widgets que o app remonta em seguida já leem os novos.
+    @MainActor
+    private func apply(_ backup: Backup) async throws {
+        if let records = backup.records { try await WidgetRecordsPage.replace(with: records) }
+        try manager.apply(backup)
+    }
 
     // MARK: - Criar
 
@@ -81,14 +96,18 @@ final class BackupController: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         createError = nil
-        let backup: Backup
-        do {
-            backup = try manager.currentBackup().keeping(sections)
-        } catch {
-            createError = Self.saveMessage(error)
-            return
-        }
         isCreating = true
+        Task { @MainActor in
+            do {
+                save(try await current().keeping(sections), password: password, to: url)
+            } catch {
+                isCreating = false
+                createError = Self.saveMessage(error)
+            }
+        }
+    }
+
+    private func save(_ backup: Backup, password: String, to url: URL) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in // derivar a chave leva uma fração de segundo
             let result = Result {
                 try BackupFile.save(backup, password: password, to: url)
@@ -192,11 +211,10 @@ final class BackupController: ObservableObject {
         let wanted = backup.keeping(selection)
         guard !wanted.sections.isEmpty else { return }
         phase = .working
-        // Na próxima volta do laço, para a tela mostrar o andamento antes do trabalho na thread principal.
-        DispatchQueue.main.async { [self] in
+        Task { @MainActor in
             let before: Backup
             do {
-                before = try manager.currentBackup()
+                before = try await current()
                 try Self.write(BackupFile.encode(before, password: nil, allowsPlainAccounts: true), to: Self.undoCopy.file)
             } catch {
                 phase = .failed(String(localized: "Não foi possível guardar o estado atual, então nada foi restaurado: \(error.localizedDescription)", bundle: .ui))
@@ -204,13 +222,13 @@ final class BackupController: ObservableObject {
             }
             Self.undoChanged()
             do {
-                try manager.apply(wanted)
+                try await apply(wanted)
                 data = Data()
                 phase = .done
             } catch {
                 NSLog("DeskWeb: restauração falhou: \(error.localizedDescription)")
                 do {
-                    try manager.apply(before)
+                    try await apply(before)
                     phase = .failed(String(localized: "A restauração falhou, e o DeskWeb voltou ao que era: \(error.localizedDescription)", bundle: .ui))
                 } catch {
                     phase = .failed(String(localized: "A restauração falhou no meio. Use Desfazer restauração para voltar ao que era: \(error.localizedDescription)", bundle: .ui))
@@ -221,14 +239,18 @@ final class BackupController: ObservableObject {
 
     /// Volta ao estado de antes da última restauração.
     func undo() {
-        do {
-            try manager.apply(BackupFile.decode(Data(contentsOf: Self.undoCopy.file)))
-            try Self.undoCopy.delete()
-            reset()
-        } catch {
-            phase = .failed(String(localized: "Não foi possível desfazer: \(error.localizedDescription)", bundle: .ui))
+        guard phase != .working else { return }
+        phase = .working
+        Task { @MainActor in
+            do {
+                try await apply(BackupFile.decode(Data(contentsOf: Self.undoCopy.file)))
+                try Self.undoCopy.delete()
+                reset()
+            } catch {
+                phase = .failed(String(localized: "Não foi possível desfazer: \(error.localizedDescription)", bundle: .ui))
+            }
+            Self.undoChanged()
         }
-        Self.undoChanged()
     }
 }
 
@@ -238,6 +260,7 @@ extension BackupSection {
         case .profiles: return String(localized: "Perfis", bundle: .ui)
         case .wallpapers: return String(localized: "Papéis de parede", bundle: .ui)
         case .widgets: return String(localized: "Widgets", bundle: .ui)
+        case .records: return String(localized: "Registros dos widgets", bundle: .ui)
         case .settings: return String(localized: "Ajustes do app", bundle: .ui)
         case .accounts: return String(localized: "Contas", bundle: .ui)
         }
@@ -248,6 +271,7 @@ extension BackupSection {
         case .profiles: return String(localized: "Cena, cidade, widgets na mesa, telas e regras de troca.", bundle: .ui)
         case .wallpapers: return String(localized: "As cenas instaladas e as que você criou.", bundle: .ui)
         case .widgets: return String(localized: "Os da galeria e os seus.", bundle: .ui)
+        case .records: return String(localized: "O que você anotou neles, como água, hábitos e remédios.", bundle: .ui)
         case .settings: return String(localized: "Monitoramento, energia, idioma, agentes e atualizações.", bundle: .ui)
         case .accounts: return String(localized: "GitHub, GitLab, Kanbanize e ntfy, com as chaves de acesso.", bundle: .ui)
         }
@@ -258,6 +282,7 @@ extension BackupSection {
         case .profiles: return "person.crop.rectangle.stack"
         case .wallpapers: return "photo.on.rectangle.angled"
         case .widgets: return "square.grid.2x2"
+        case .records: return "checklist"
         case .settings: return "slider.horizontal.3"
         case .accounts: return "person.badge.key"
         }

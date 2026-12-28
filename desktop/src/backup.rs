@@ -7,7 +7,7 @@ use crate::log::Log;
 use crate::native::{self, dialog::{self, FileKind}};
 use crate::settings_window;
 use crate::texts::t;
-use deskweb_core::backup::{Backup, BackupError, EXTENSION, Section, is_encrypted};
+use deskweb_core::backup::{Backup, BackupError, EXTENSION, Records, Section, is_encrypted};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -135,13 +135,15 @@ impl Backups {
     }
 
     /// Guarda o estado atual e só então troca. Se algo falhar no meio, volta ao que era.
-    fn restore(&self, sections: &[Section]) {
+    /// Os registros dos widgets ficam na página: ela manda os atuais e grava os que voltam daqui.
+    fn restore(&self, sections: &[Section], records: Records) -> Option<Records> {
         let mut restore = self.restore.lock().unwrap();
-        let Phase::Choose(backup) = std::mem::replace(&mut restore.phase, Phase::Idle) else { return };
-        let wanted = backup.keeping(sections);
+        let Phase::Choose(backup) = std::mem::replace(&mut restore.phase, Phase::Idle) else { return None };
+        let mut wanted = backup.keeping(sections);
+        let restored = wanted.records.take();
         restore.data = Vec::new();
         let keep = || -> Result<Backup, String> {
-            let before = self.engine.backup()?;
+            let before = Backup { records: Some(records), ..self.engine.backup()? };
             let data = before.encode_plain().map_err(|_| "backup".to_owned())?;
             fs::write(&self.undo, data).map_err(|e| e.to_string())?;
             Ok(before)
@@ -161,14 +163,17 @@ impl Backups {
                 }
             },
         };
+        restored.filter(|_| matches!(restore.phase, Phase::Done))
     }
 
-    fn undo(&self) -> Result<(), String> {
+    fn undo(&self) -> Result<Option<Records>, String> {
         let data = fs::read(&self.undo).map_err(|e| e.to_string())?;
-        self.apply(Backup::decode(&data, "").map_err(|e| format!("{e:?}"))?)?;
+        let mut before = Backup::decode(&data, "").map_err(|e| format!("{e:?}"))?;
+        let records = before.records.take();
+        self.apply(before)?;
         fs::remove_file(&self.undo).map_err(|e| e.to_string())?;
         self.restore.lock().unwrap().phase = Phase::Idle;
-        Ok(())
+        Ok(records)
     }
 }
 
@@ -176,6 +181,12 @@ impl Backups {
 fn counts(backup: &Backup) -> Value {
     let entry = |section| Some((serde_json::to_value(section).ok()?.as_str()?.to_owned(), json!(backup.count(section)?)));
     Value::Object(Section::ALL.into_iter().filter_map(entry).collect::<Map<_, _>>())
+}
+
+/// O que a página deve gravar no armazenamento dela.
+fn with_records(mut view: Value, records: Option<Records>) -> Value {
+    view["records"] = json!(records);
+    view
 }
 
 const KIND: FileKind = FileKind { name: "DeskWeb", extension: EXTENSION };
@@ -192,11 +203,12 @@ pub fn create_backup(
     backups: State<'_, Arc<Backups>>,
     sections: Vec<Section>,
     password: &str,
+    records: Records,
 ) -> Result<Option<PathBuf>, String> {
     let day = jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string();
     let Some(path) = dialog::save_file(native::window_handle(&window), KIND, &format!("DeskWeb {day}.{EXTENSION}"))? else { return Ok(None) };
     let save = || -> Result<(), String> {
-        let backup = backups.engine.backup()?.keeping(&sections);
+        let backup = Backup { records: Some(records), ..backups.engine.backup()? }.keeping(&sections);
         let data = backup.encode(password).map_err(|e| format!("{e:?}"))?;
         // Reabre antes de gravar: um backup que não volta é pior que nenhum.
         if Backup::decode(&data, password).ok().as_ref() != Some(&backup) {
@@ -239,17 +251,18 @@ pub fn unlock_backup(backups: State<'_, Arc<Backups>>, password: &str) -> Value 
 }
 
 #[tauri::command(async)]
-pub fn restore_backup(backups: State<'_, Arc<Backups>>, sections: Vec<Section>) -> Value {
-    backups.restore(&sections);
-    backups.view()
+pub fn restore_backup(backups: State<'_, Arc<Backups>>, sections: Vec<Section>, records: Records) -> Value {
+    let records = backups.restore(&sections, records);
+    with_records(backups.view(), records)
 }
 
 #[tauri::command(async)]
 pub fn undo_restore(backups: State<'_, Arc<Backups>>) -> Value {
-    if let Err(error) = backups.undo() {
+    let records = backups.undo().unwrap_or_else(|error| {
         backups.fail(backups.failure("Não foi possível desfazer: {erro}", error));
-    }
-    backups.view()
+        None
+    });
+    with_records(backups.view(), records)
 }
 
 #[tauri::command(async)]

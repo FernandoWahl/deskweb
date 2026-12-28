@@ -18,7 +18,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
-// Os registros ficam no armazenamento da página do DeskWeb, só neste computador e fora do backup do app. A chave não muda
+// Os registros ficam no armazenamento da página do DeskWeb, e o começo da chave os põe no backup do app. A chave não muda
 // entre versões do widget. Antes de gravar lê de novo: o mesmo widget pode estar em outra tela ou em outro perfil.
 const chave = () => 'deskweb.registros.cafe'
 const agora = ref(new Date())

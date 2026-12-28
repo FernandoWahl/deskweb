@@ -233,6 +233,12 @@ public enum AccountRequest {
         return result
     }
 
+    /// O Kanbanize responde 401 com este código quando a chave é válida, mas o usuário não tem permissão de API.
+    public static func lacksApiAccess(_ data: Data) -> Bool {
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (object?["error"] as? [String: Any])?["code"] as? String == "A000"
+    }
+
     /// Quem é o dono da chave, a partir da resposta do botão Testar (login, username ou nome).
     public static func identity(from data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }

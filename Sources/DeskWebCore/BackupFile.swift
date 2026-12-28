@@ -9,7 +9,8 @@ public enum BackupFile {
     public static let fileExtension = "deskwebbackup"
     public static let minimumPasswordLength = 8
 
-    static let formatVersion = 1
+    /// 2: com os registros dos widgets, que a 0.35.0 não conhece. Sem eles o arquivo continua 1 e abre nas versões antigas.
+    static let formatVersion = 2
     static let defaultIterations: UInt32 = 600_000
     /// Teto ao ler: um arquivo adulterado não pode travar o app derivando a chave.
     private static let maxIterations: UInt32 = 10_000_000
@@ -30,6 +31,7 @@ public enum BackupFile {
         static let profiles = "perfis.json"
         static let settings = "ajustes.json"
         static let accounts = "contas.json"
+        static let records = "registros.json"
         static let widgets = "widgets"
         static let wallpapers = "papeis-de-parede"
         static let installs = "galeria.json"
@@ -71,13 +73,14 @@ public enum BackupFile {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        let manifest = Manifest(format: formatVersion, appVersion: backup.appVersion, createdAt: backup.createdAt,
+        let manifest = Manifest(format: backup.records == nil ? 1 : formatVersion, appVersion: backup.appVersion, createdAt: backup.createdAt,
                                 sections: backup.sections.map(\.rawValue))
         var list = [ZipArchive.Entry(name: Path.manifest, data: try encoder.encode(manifest))]
         let plain = JSONEncoder() // o mesmo formato em que o app grava os ajustes
         if let value = backup.profiles { list.append(.init(name: Path.profiles, data: try plain.encode(value))) }
         if let value = backup.settings { list.append(.init(name: Path.settings, data: try plain.encode(value))) }
         if let value = backup.accounts { list.append(.init(name: Path.accounts, data: try plain.encode(value))) }
+        if let value = backup.records { list.append(.init(name: Path.records, data: try plain.encode(value))) }
         for (folder, value) in [(Path.widgets, backup.widgets), (Path.wallpapers, backup.wallpapers)] {
             guard let value else { continue }
             list.append(.init(name: "\(folder)/\(Path.installs)", data: try plain.encode(value.installs)))
@@ -116,6 +119,9 @@ public enum BackupFile {
         backup.profiles = try value(BackupProfiles.self, files[Path.profiles])
         backup.settings = try value(BackupSettings.self, files[Path.settings])
         backup.accounts = try value([Account].self, files[Path.accounts])
+        backup.records = try value([String: String].self, files[Path.records])
+        // Um arquivo adulterado não troca o resto do que a página guarda.
+        guard backup.records?.keys.allSatisfy({ $0.hasPrefix(WidgetRecords.prefix) }) != false else { throw BackupError.invalidFile }
         backup.widgets = try library(Path.widgets, extension: WidgetLibrary.fileExtension, in: files)
         backup.wallpapers = try library(Path.wallpapers, extension: WallpaperLibrary.fileExtension, in: files)
         // O que o manifesto promete tem que estar no arquivo.

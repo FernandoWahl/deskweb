@@ -82,6 +82,9 @@ final class AccountsTests: XCTestCase {
         XCTAssertEqual(AccountRequest.identity(from: Data(#"{"login":"ana"}"#.utf8)), "ana")
         XCTAssertEqual(AccountRequest.identity(from: Data(#"{"data":{"username":"bia"}}"#.utf8)), "bia")
         XCTAssertNil(AccountRequest.identity(from: Data("[]".utf8)))
+        XCTAssertTrue(AccountRequest.lacksApiAccess(Data(#"{"error":{"code":"A000"}}"#.utf8)))
+        XCTAssertFalse(AccountRequest.lacksApiAccess(Data(#"{"error":{"code":"A001"}}"#.utf8)))
+        XCTAssertFalse(AccountRequest.lacksApiAccess(Data()))
     }
 
     func testMaskedKeyAndSuggestedName() {

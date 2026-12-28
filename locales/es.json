@@ -1677,5 +1677,10 @@
   "Saúde": "Salud",
   "Mover para": "Mover a",
   "%@ (sem espaço)": "%@ (sin espacio)",
-  "Sem espaço para este widget nesta tela": "No hay espacio para este widget en esta pantalla"
+  "Sem espaço para este widget nesta tela": "No hay espacio para este widget en esta pantalla",
+  "Registros dos widgets": "Registros de los widgets",
+  "O que você anotou neles, como água, hábitos e remédios.": "Lo que anotaste en ellos, como agua, hábitos y medicamentos.",
+  "Os registros podem ter dados de saúde, como os remédios. Uma senha protege o arquivo.": "Los registros pueden tener datos de salud, como los medicamentos. Una contraseña protege el archivo.",
+  "Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o serviço.": "Tu clave es válida, pero tu usuario no tiene acceso a la API. Pídeselo a quien administra el servicio.",
+  "Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)": "Plantilla de la página predeterminada: sky (Cielo en vivo), classic o panel (Panel del sistema)"
 }

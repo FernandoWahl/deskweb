@@ -245,14 +245,25 @@ pub fn fetch(http: &dyn Http, account: Option<&Account>, call: &Value) -> Value 
 pub enum TestError {
     Address,
     Fetch(FetchError),
+    /// A chave é válida, mas o usuário não tem permissão de API (Kanbanize).
+    NoApiAccess,
     Status(u16),
+}
+
+/// O Kanbanize responde 401 com este código quando a chave é válida, mas o usuário não tem permissão de API.
+fn lacks_api_access(body: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(body).is_ok_and(|v| v["error"]["code"] == "A000")
 }
 
 /// Botão Testar: devolve quem é o dono da chave, se o serviço disser.
 pub fn test(http: &dyn Http, account: &Account) -> Result<Option<String>, TestError> {
     let request = account.request("GET", account.service.test_path(), &[], None).map_err(|_| TestError::Address)?;
     let response = http.send(&request).map_err(TestError::Fetch)?;
-    if (200..300).contains(&response.status) { Ok(identity(&response.body)) } else { Err(TestError::Status(response.status)) }
+    match response.status {
+        200..300 => Ok(identity(&response.body)),
+        401 | 403 if lacks_api_access(&response.body) => Err(TestError::NoApiAccess),
+        status => Err(TestError::Status(status)),
+    }
 }
 
 fn identity(body: &[u8]) -> Option<String> {
@@ -355,6 +366,8 @@ mod tests {
         assert_eq!(test(&answer(200, r#"{"data":{"username":"ana"}}"#), &account), Ok(Some("ana".into())));
         assert_eq!(test(&answer(200, r#"{"username":"*"}"#), &account), Ok(None));
         assert_eq!(test(&answer(401, ""), &account), Err(TestError::Status(401)));
+        assert_eq!(test(&answer(401, r#"{"error":{"code":"A001"}}"#), &account), Err(TestError::Status(401)));
+        assert_eq!(test(&answer(401, r#"{"error":{"code":"A000"}}"#), &account), Err(TestError::NoApiAccess));
     }
 
     #[test]
