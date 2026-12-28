@@ -104,6 +104,7 @@ final class WallpaperManager {
     private var lockScreenContent: [String: WallpaperPageDefinition] = [:]
     /// Quadro escolhido em "Adicionar widget aqui…": o próximo widget adicionado nessa tela tenta ir para ele.
     private var pendingSpot: (screen: String, x: Int, y: Int)?
+    private var carrying: Carry?
     /// Ajustes › Perfis: troca de perfil sozinha (Wi-Fi e horário) e o que fazer durante reuniões.
     private(set) lazy var automation = ProfileAutomationController(store: store, manager: self) { [weak self] in
         self?.agenda.calendar.events ?? []
@@ -314,6 +315,7 @@ final class WallpaperManager {
 
     /// Trocou de mesa. Uma mesa com perfil pode ter sido criada, apagada ou levada para outra tela.
     private func spaceChanged() {
+        carrying = nil // o destino pode ser outra mesa; o próximo movimento do ponteiro refaz
         let spaces = Spaces.managedDisplays()
         if connected.flatMap({ customDesks(of: $0, spaces: spaces) }).map(\.id) == desks.map(\.id) {
             refreshContexts()
@@ -461,7 +463,7 @@ final class WallpaperManager {
     /// Liga ou desliga o modo temporário; com o modo fixo, as janelas continuam por cima.
     func setInteractive(_ wanted: Bool) {
         interactiveToggled = wanted
-        if !wanted { isEditingWidgets = false; widgetOptions.close(); widgetPicker.close() }
+        if !wanted { isEditingWidgets = false; carrying = nil; widgetOptions.close(); widgetPicker.close() }
         let interactive = isInteractive
         wallpapers.values.forEach { $0.setInteractive(interactive) }
         applyEnergy()
@@ -761,6 +763,96 @@ final class WallpaperManager {
                                              options: original.options))
         saveWidgets(layer, for: id)
         return true
+    }
+
+    // MARK: - Levar um widget para outra tela
+
+    /// Widget arrastado para fora da tela dele, com o ponteiro sobre outra.
+    private struct Carry {
+        let item: WidgetPlacement
+        let from: String
+        let to: String
+        let grid: WidgetGrid
+        var spot = (x: -1, y: -1)
+        var landing: WidgetPlacement?
+    }
+
+    /// As outras telas com widgets (a mesa à vista de cada uma), para o menu "Mover para".
+    func moveTargets(for instance: String, on id: String) -> [(id: String, title: String, hasRoom: Bool)] {
+        guard let item = layout(for: id)?.items.first(where: { $0.id == instance }) else { return [] }
+        let spaces = Spaces.managedDisplays()
+        return connected.filter { $0.id != DeskID.screen(of: id) }.compactMap { info in
+            guard let target = widgetSurface(of: info, spaces: spaces) else { return nil }
+            return (target, title(of: info), landing(of: item, on: target) != nil)
+        }
+    }
+
+    /// Leva o widget, com tamanho e opções, para o perfil que vale na outra tela: perto de `spot` ou na primeira
+    /// posição livre. Devolve false sem espaço.
+    @discardableResult
+    func moveWidget(_ instance: String, from source: String, to target: String, near spot: (x: Int, y: Int)? = nil) -> Bool {
+        guard let item = layout(for: source)?.items.first(where: { $0.id == instance }),
+              let landed = landing(of: item, on: target, near: spot) else { return false }
+        if widgetOptions.instance == instance { widgetOptions.close() }
+        // Primeiro entra lá, depois sai daqui: uma falha no meio duplica, não perde.
+        var layer = store.widgets(for: target)
+        layer.widgets.append(landed)
+        saveWidgets(layer, for: target)
+        removeWidget(instance, from: source)
+        return true
+    }
+
+    private func landing(of item: WidgetPlacement, on target: String, near spot: (x: Int, y: Int)? = nil) -> WidgetPlacement? {
+        grid(for: target)?.landing(of: item, spec: widgetSpecs()[item.widget], near: spot, among: store.widgets(for: target).widgets)
+    }
+
+    /// A tela ou a mesa à vista nela que recebe widgets; nil com uma URL ou "Nada".
+    private func widgetSurface(of info: ConnectedScreen, spaces: [[String: Any]]) -> String? {
+        let desk = currentDesk(of: info, spaces: spaces)
+        let id = desks.first { $0.id == desk }?.id ?? info.id
+        return wallpapers[id] != nil && resolvedURL(for: id) == nil ? id : nil
+    }
+
+    /// O ponteiro (em pontos da página `source`) saiu da tela com um widget: mostra na outra onde ele cairia.
+    private func carry(_ instance: String, from source: String, x: Double, y: Double, grab: (x: Double, y: Double)) {
+        guard isEditingWidgets, let frame = wallpapers[source]?.frame else { return }
+        let point = NSPoint(x: frame.minX + x, y: frame.maxY - y)
+        guard let info = connected.first(where: { $0.id != DeskID.screen(of: source) && NSMouseInRect(point, $0.frame, false) }) else {
+            return setCarrying(nil)
+        }
+        var next: Carry
+        if let current = carrying, current.item.id == instance, DeskID.screen(of: current.to) == info.id {
+            next = current
+        } else {
+            let spaces = Spaces.managedDisplays()
+            // Com um app em tela cheia ali, os widgets não aparecem: não há onde soltar.
+            guard SpaceResolver.current(in: spaces, displayUUID: info.displayUUID)?.fullscreen != true,
+                  let target = widgetSurface(of: info, spaces: spaces), let grid = grid(for: target),
+                  let item = layout(for: source)?.items.first(where: { $0.id == instance }) else { return setCarrying(nil) }
+            next = Carry(item: item, from: source, to: target, grid: grid)
+        }
+        let spot = next.grid.corner(of: WidgetSize(w: next.item.w, h: next.item.h), atX: point.x - info.frame.minX,
+                                    y: info.frame.maxY - point.y, grab: grab)
+        guard spot != next.spot else { return }
+        next.spot = spot
+        next.landing = landing(of: next.item, on: next.to, near: spot)
+        setCarrying(next)
+    }
+
+    private func setCarrying(_ next: Carry?) {
+        let changed = Set([carrying?.to, next?.to].compactMap { $0 })
+        carrying = next
+        guard !changed.isEmpty else { return }
+        let spaces = Spaces.managedDisplays()
+        for info in surfaces where changed.contains(info.id) {
+            wallpapers[info.id]?.updateContext(makeContext(for: info, spaces: spaces))
+        }
+    }
+
+    private func endCarry(drop: Bool) {
+        guard let last = carrying else { return }
+        setCarrying(nil)
+        if drop, isEditingWidgets { moveWidget(last.item.id, from: last.from, to: last.to, near: last.spot) }
     }
 
     /// Papel de parede da Galeria escolhido pelo menu da mesa: vai para o perfil da tela (sem ela, o ativo), com as opções dele.
@@ -1142,6 +1234,10 @@ final class WallpaperManager {
             guard isEditingWidgets else { return }
             if widgetOptions.instance == instance { widgetOptions.close() }
             removeWidget(instance, from: id)
+        case .carry(let instance, let x, let y, let grabX, let grabY):
+            carry(instance, from: id, x: x, y: y, grab: (grabX, grabY))
+        case .carryEnd(let drop):
+            endCarry(drop: drop)
         case .addWidget:
             guard isEditingWidgets else { return }
             widgetPicker.show(screen: id)
@@ -1234,7 +1330,8 @@ final class WallpaperManager {
         let items = grid.arrange(layer.widgets, specs: widgetSpecs())
         return WidgetLayer(grid: grid, items: items, editing: isEditingWidgets,
                            definitions: definitions(for: items.filter { !DeskShortcut.isShortcut($0.widget) }),
-                           shortcuts: shortcutTiles(for: items))
+                           shortcuts: shortcutTiles(for: items),
+                           incoming: carrying.flatMap { $0.to == info.id ? IncomingWidget(spot: $0.landing) : nil })
     }
 
     /// Código compilado (ou o erro) de cada widget de arquivo usado nos itens.

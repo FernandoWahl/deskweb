@@ -272,6 +272,45 @@ public struct WidgetGrid: Codable, Equatable {
         return nil
     }
 
+    /// Quadro do canto superior esquerdo de um widget segurado em `grab` (fração dele, de 0 a 1), com o ponteiro neste
+    /// ponto da página. Fora da grade, o quadro mais perto em que ele ainda cabe inteiro.
+    public func corner(of size: WidgetSize, atX px: Double, y py: Double, grab: (x: Double, y: Double)) -> (x: Int, y: Int) {
+        func index(_ point: Double, _ grab: Double, origin: Double, side: Double, gap: Double, span: Int, count: Int) -> Int {
+            guard side > 0, count > span else { return 0 }
+            let length = Double(span) * side + Double(span - 1) * gap
+            let index = ((point - grab * length - origin) / (side + gap)).rounded()
+            return Int(min(Double(count - span), max(0, index)))
+        }
+        return (index(px, grab.x, origin: originX, side: cellWidth, gap: gapX, span: size.w, count: columns),
+                index(py, grab.y, origin: originY, side: cell, gap: gapY, span: size.h, count: rows))
+    }
+
+    /// Onde um widget vindo de outra tela fica: no quadro `spot` ou na posição livre mais perto dele (sem `spot`, na
+    /// primeira livre), no tamanho que tem ou no mínimo dele. nil sem espaço. Troca o id se já houver um igual aqui.
+    public func landing(of item: WidgetPlacement, spec: WidgetSpec?, near spot: (x: Int, y: Int)? = nil,
+                        among others: [WidgetPlacement]) -> WidgetPlacement? {
+        var landed = item
+        if others.contains(where: { $0.id == item.id }) { landed.id = UUID().uuidString }
+        for size in [WidgetSize(w: item.w, h: item.h), spec?.minSize].compactMap({ $0 }) {
+            guard let free = spot.flatMap({ nearestFree(size, to: $0, among: others) }) ?? firstFree(size, among: others) else { continue }
+            landed.x = free.x; landed.y = free.y; landed.w = size.w; landed.h = size.h
+            return landed
+        }
+        return nil
+    }
+
+    private func nearestFree(_ size: WidgetSize, to spot: (x: Int, y: Int), among others: [WidgetPlacement]) -> (x: Int, y: Int)? {
+        var best: (x: Int, y: Int, distance: Int)?
+        for y in 0..<max(0, rows) {
+            for x in 0..<max(0, columns) {
+                let distance = (x - spot.x) * (x - spot.x) + (y - spot.y) * (y - spot.y)
+                guard distance < best?.distance ?? .max else { continue }
+                if fits(WidgetPlacement(id: "probe", widget: "", x: x, y: y, w: size.w, h: size.h), among: others) { best = (x, y, distance) }
+            }
+        }
+        return best.map { ($0.x, $0.y) }
+    }
+
     /// Ajusta a disposição a esta grade: tamanhos dentro dos limites do widget, quem não cabe
     /// onde estava vai para a primeira posição livre, quem não cabe em lugar nenhum sai.
     /// Widgets sem `specs` (arquivo com erro ou apagado) são mantidos como estão se couberem.
@@ -348,15 +387,25 @@ public struct WidgetLayer: Codable, Equatable {
     public var definitions: [String: WidgetPageDefinition]
     /// Atalhos de app, pasta e arquivo, pelo id da instância.
     public var shortcuts: [String: ShortcutTile]
+    /// Widget arrastado de outra tela, com o ponteiro sobre esta.
+    public var incoming: IncomingWidget?
 
     public init(grid: WidgetGrid, items: [WidgetPlacement], editing: Bool, definitions: [String: WidgetPageDefinition] = [:],
-                shortcuts: [String: ShortcutTile] = [:]) {
+                shortcuts: [String: ShortcutTile] = [:], incoming: IncomingWidget? = nil) {
         self.grid = grid
         self.items = items
         self.editing = editing
         self.definitions = definitions
         self.shortcuts = shortcuts
+        self.incoming = incoming
     }
+}
+
+/// Onde o widget que vem de outra tela cai se for solto agora; `spot` nil = sem espaço nesta tela.
+public struct IncomingWidget: Codable, Equatable {
+    public var spot: WidgetPlacement?
+
+    public init(spot: WidgetPlacement?) { self.spot = spot }
 }
 
 /// Mensagem da página para o app (`window.webkit.messageHandlers.deskweb.postMessage`).
@@ -369,6 +418,10 @@ public enum PageMessage: Equatable {
     case openOptions(String)
     /// Tirar uma instância da tela (botão de remover no modo de edição, já confirmado na página).
     case removeWidget(String)
+    /// Arrastando uma instância para fora da página: o ponteiro, em pontos da página, e onde ele segura o widget (fração, 0...1).
+    case carry(String, x: Double, y: Double, grabX: Double, grabY: Double)
+    /// O arraste para fora acabou: soltou ou desistiu (voltou para a página, Esc).
+    case carryEnd(drop: Bool)
     /// Mostrar o menu para adicionar um widget; `x`/`y` em pontos da página, onde o menu aparece.
     case addWidget(x: Double?, y: Double?)
     /// Abrir os Ajustes na Galeria de Papéis de Parede (botão da tela de boas-vindas).
@@ -389,6 +442,7 @@ public enum PageMessage: Equatable {
     public static func parse(_ body: Any) -> PageMessage? {
         guard let object = body as? [String: Any], let type = object["type"] as? String else { return nil }
         let id = (object["id"] as? String).flatMap { $0.isEmpty || $0.count > 200 ? nil : $0 }
+        let number = { (key: String) -> Double? in (object[key] as? NSNumber)?.doubleValue.isFinite == true ? (object[key] as? NSNumber)?.doubleValue : nil }
         switch type {
         case "doneEditing":
             return .doneEditing
@@ -396,8 +450,12 @@ public enum PageMessage: Equatable {
             return id.map(PageMessage.openOptions)
         case "removeWidget":
             return id.map(PageMessage.removeWidget)
+        case "carry":
+            guard let id, let x = number("x"), let y = number("y"), let grabX = number("grabX"), let grabY = number("grabY") else { return nil }
+            return .carry(id, x: x, y: y, grabX: min(1, max(0, grabX)), grabY: min(1, max(0, grabY)))
+        case "carryEnd":
+            return .carryEnd(drop: object["drop"] as? Bool ?? false)
         case "addWidget":
-            let number = { (key: String) -> Double? in (object[key] as? NSNumber)?.doubleValue.isFinite == true ? (object[key] as? NSNumber)?.doubleValue : nil }
             return .addWidget(x: number("x"), y: number("y"))
         case "layout":
             guard let items = object["items"], JSONSerialization.isValidJSONObject(items),

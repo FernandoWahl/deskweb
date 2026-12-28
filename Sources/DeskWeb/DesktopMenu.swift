@@ -53,6 +53,7 @@ struct DesktopMenu {
         items.append(ActionItem(String(localized: "Duplicar", bundle: .ui)) {
             if !manager.duplicateWidget(item.id, on: screen) { NSSound.beep() } // sem espaço livre
         })
+        items += moveItems(item)
         if let file {
             items.append(ActionItem(String(localized: "Mostrar o arquivo no Finder", bundle: .ui)) {
                 NSWorkspace.shared.activateFileViewerSelecting([file.file])
@@ -62,6 +63,20 @@ struct DesktopMenu {
             manager.removeWidget(item.id, from: screen)
         })
         return items
+    }
+
+    /// "Mover para ›" com as outras telas; nada quando só há uma.
+    private func moveItems(_ item: WidgetPlacement) -> [NSMenuItem] {
+        let manager = self.manager, screen = self.screen
+        let targets = manager.moveTargets(for: item.id, on: screen)
+        guard !targets.isEmpty else { return [] }
+        let submenu = NSMenu()
+        for target in targets {
+            submenu.addItem(target.hasRoom
+                ? ActionItem(target.title) { if !manager.moveWidget(item.id, from: screen, to: target.id) { NSSound.beep() } }
+                : Self.header(String(localized: "\(target.title) (sem espaço)", bundle: .ui)))
+        }
+        return [Self.submenu(String(localized: "Mover para", bundle: .ui), submenu)]
     }
 
     // MARK: - Atalho clicado
@@ -99,6 +114,7 @@ struct DesktopMenu {
             }
             items.append(Self.submenu(String(localized: "Tamanho", bundle: .ui), submenu))
         }
+        items += moveItems(item)
         items.append(ActionItem(String(localized: "Remover da mesa", bundle: .ui)) { manager.removeWidget(item.id, from: screen) })
         return items
     }

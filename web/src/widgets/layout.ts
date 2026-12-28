@@ -117,6 +117,8 @@ export type AppMessage =
   | { type: 'doneEditing' }
   | { type: 'openOptions'; id: string }
   | { type: 'removeWidget'; id: string }
+  | { type: 'carry'; id: string; x: number; y: number; grabX: number; grabY: number }
+  | { type: 'carryEnd'; drop: boolean }
   | { type: 'addWidget'; x?: number; y?: number }
   | { type: 'openShortcut'; id: string }
   | { type: 'open'; url: string }

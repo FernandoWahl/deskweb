@@ -30,6 +30,11 @@ interface Drag {
   startY: number
   start: WidgetPlacement
   candidate: WidgetPlacement
+  /** Onde o ponteiro segura o widget (fração dele, 0...1): vale também no quadro de outro tamanho da outra tela. */
+  grabX: number
+  grabY: number
+  /** O ponteiro saiu desta tela: quem mostra onde cai é a outra (`layer.incoming`). */
+  outside: boolean
 }
 const drag = ref<Drag | null>(null)
 
@@ -105,7 +110,20 @@ function begin(event: PointerEvent, item: WidgetPlacement, mode: Drag['mode']) {
   if (!editing.value || event.button !== 0) return
   event.preventDefault()
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  drag.value = { id: item.id, mode, startX: event.clientX, startY: event.clientY, start: { ...item }, candidate: { ...item } }
+  const r = rectOf(item, grid.value)
+  drag.value = {
+    id: item.id, mode, startX: event.clientX, startY: event.clientY, start: { ...item }, candidate: { ...item },
+    grabX: (event.clientX - r.left) / r.width, grabY: (event.clientY - r.top) / r.height, outside: false,
+  }
+}
+
+const isOutside = ({ clientX: x, clientY: y }: PointerEvent) => x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight
+
+/** O arraste para outra tela acabou aqui: o app põe o widget lá ou desiste. */
+function endCarry(drop: boolean) {
+  if (!drag.value?.outside) return
+  drag.value.outside = false
+  postToApp({ type: 'carryEnd', drop })
 }
 
 function move(event: PointerEvent) {
@@ -113,6 +131,13 @@ function move(event: PointerEvent) {
   if (!d) return
   const dx = event.clientX - d.startX
   const dy = event.clientY - d.startY
+  if (d.mode === 'move' && isOutside(event)) {
+    d.outside = true
+    d.candidate = d.start
+    postToApp({ type: 'carry', id: d.id, x: event.clientX, y: event.clientY, grabX: d.grabX, grabY: d.grabY })
+    return
+  }
+  endCarry(false)
   if (d.mode === 'move') {
     d.candidate = moved(d.start, dx, dy, grid.value)
   } else {
@@ -124,9 +149,10 @@ function move(event: PointerEvent) {
   }
 }
 
-function end() {
+function end(event: PointerEvent) {
   const d = drag.value
   if (!d) return
+  endCarry(event.type === 'pointerup')
   drag.value = null
   const changed = ['x', 'y', 'w', 'h'].some((k) => d.candidate[k as keyof WidgetPlacement] !== d.start[k as keyof WidgetPlacement])
   if (!changed || !fits(d.candidate, items.value, grid.value)) return // inválido: volta para onde estava
@@ -136,6 +162,7 @@ function end() {
 }
 
 function done() {
+  endCarry(false)
   drag.value = null
   confirming.value = null
   postToApp({ type: 'doneEditing' })
@@ -192,14 +219,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :class="{ reserved: cell.reserved }"
         :style="styleOf({ x: cell.x, y: cell.y, w: 1, h: 1 })"
       />
-      <div v-if="drag" class="target" :class="{ invalid: !valid }" :style="styleOf(drag.candidate)" />
+      <div v-if="drag && !drag.outside" class="target" :class="{ invalid: !valid }" :style="styleOf(drag.candidate)" />
+      <div v-if="layer.incoming?.spot" class="target" :style="styleOf(layer.incoming.spot)" />
+      <p v-else-if="layer.incoming" class="full" role="status">{{ t('Sem espaço para este widget nesta tela') }}</p>
     </template>
 
     <div
       v-for="item in items"
       :key="item.id"
       class="widget"
-      :class="{ dragging: drag?.id === item.id, clickable: !editing && !!openOf(item) }"
+      :class="{ dragging: drag?.id === item.id, outside: drag?.id === item.id && drag.outside, clickable: !editing && !!openOf(item) }"
       :style="styleOf(placementOf(item))"
       @click="clickWidget($event, item)"
       @pointerdown="begin($event, item, 'move')"
@@ -281,6 +310,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   background: rgba(48, 209, 88, 0.12);
 }
 .target.invalid { border-color: #ff453a; background: rgba(255, 69, 58, 0.14); }
+.full {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: rgba(20, 20, 24, 0.92);
+  color: #ff8a80;
+  font: 600 15px system-ui, sans-serif;
+  transform: translate(-50%, -50%);
+}
 /* Widgets e atalhos recebem clique (links, botões); a camada em volta, não. */
 .widget { position: absolute; pointer-events: auto; opacity: var(--widget-opacity, 1); transition: opacity 0.2s; }
 .editing .widget { opacity: 1; }
@@ -291,6 +333,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .widget.clickable { cursor: pointer; }
 .editing .widget { cursor: grab; outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; border-radius: 18px; }
 .editing .widget.dragging { cursor: grabbing; opacity: 0.85; z-index: 2; transition: none; }
+.editing .widget.dragging.outside { opacity: 0.35; }
 .editing .widget :deep(.host) { pointer-events: none; }
 .handle {
   position: absolute;

@@ -168,6 +168,36 @@ final class WidgetTests: XCTestCase {
         XCTAssertTrue(tiny.arrange([item("a", 0, 0, 2, 1)]).isEmpty)
     }
 
+    func testWidgetFromAnotherScreenLandsNearThePointer() throws {
+        let grid = WidgetGrid(width: 1440, height: 900, iconColumns: 0)
+        let two = WidgetSize(w: 2, h: 2)
+        // Segurado pelo meio.
+        let x = grid.originX + 5 * (grid.cellWidth + grid.gapX) - grid.gapX / 2
+        let y = grid.originY + 4 * (grid.cell + grid.gapY) - grid.gapY / 2
+        XCTAssertTrue(grid.corner(of: two, atX: x, y: y, grab: (0.5, 0.5)) == (4, 3))
+        XCTAssertTrue(grid.corner(of: two, atX: -900, y: 1e300, grab: (0.5, 0.5)) == (0, grid.rows - 2))
+
+        var guest = item("a", 0, 0, 2, 2)
+        guest.options = ["cor": .string("azul")]
+        var expected = guest
+        expected.x = 4; expected.y = 3
+        XCTAssertEqual(grid.landing(of: guest, spec: nil, near: (4, 3), among: []), expected, "id e opções vão junto")
+
+        let taken = [item("a", 4, 3, 1, 2)]
+        let landed = try XCTUnwrap(grid.landing(of: guest, spec: nil, near: (4, 3), among: taken))
+        XCTAssertTrue((landed.x, landed.y) == (5, 3), "o lugar livre mais perto")
+        XCTAssertNotEqual(landed.id, "a", "dois widgets não ficam com o mesmo id")
+        let first = try XCTUnwrap(grid.landing(of: guest, spec: nil, among: taken))
+        XCTAssertTrue((first.x, first.y) == (0, 0))
+
+        let full = [item("b", 0, 0, grid.columns, grid.rows - 1)]
+        XCTAssertNil(grid.landing(of: guest, spec: nil, near: (4, 3), among: full))
+        let one = WidgetSize(w: 1, h: 1)
+        let spec = WidgetSpec(title: "", symbol: "", defaultSize: two, minSize: one, maxSize: two)
+        let small = try XCTUnwrap(grid.landing(of: guest, spec: spec, near: (4, 3), among: full))
+        XCTAssertTrue((small.x, small.y, small.w, small.h) == (4, grid.rows - 1, 1, 1))
+    }
+
     func testStorePerScreenAndLimits() {
         let defaults = UserDefaults(suiteName: "deskweb.tests.\(UUID().uuidString)")!
         let store = ScreenStore(defaults: defaults)
@@ -211,6 +241,11 @@ final class PageMessageTests: XCTestCase {
         XCTAssertEqual(PageMessage.parse(["type": "removeWidget", "id": "a"]), .removeWidget("a"))
         XCTAssertEqual(PageMessage.parse(["type": "addWidget", "x": 120, "y": 40.5]), .addWidget(x: 120, y: 40.5))
         XCTAssertEqual(PageMessage.parse(["type": "addWidget"]), .addWidget(x: nil, y: nil))
+        XCTAssertEqual(PageMessage.parse(["type": "carry", "id": "a", "x": -40, "y": 12.5, "grabX": 0.25, "grabY": 7]),
+                       .carry("a", x: -40, y: 12.5, grabX: 0.25, grabY: 1))
+        XCTAssertNil(PageMessage.parse(["type": "carry", "id": "a", "x": 1]))
+        XCTAssertEqual(PageMessage.parse(["type": "carryEnd", "drop": true]), .carryEnd(drop: true))
+        XCTAssertEqual(PageMessage.parse(["type": "carryEnd"]), .carryEnd(drop: false))
         XCTAssertNil(PageMessage.parse(["type": "removeWidget"]))
         XCTAssertNil(PageMessage.parse(["type": "openOptions", "id": ""]))
     }

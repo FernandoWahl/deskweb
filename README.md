@@ -56,7 +56,7 @@ São 62 widgets prontos na galeria (Ajustes › Galeria de widgets), 59 deles ta
 
 Os recursos valem para os dois sistemas, com os nomes e atalhos do Mac; o que muda está em [Diferenças no Windows](#diferenças-no-windows).
 
-- **Cada monitor do seu jeito** (Ajustes › Telas): um mapa mostra os monitores no lugar em que estão. Cada um segue o perfil ativo ou fica com um perfil fixo, e mostra o papel de parede, fotos e vídeos só dele, um site ou nada. Dá para pôr um apelido, e tudo é lembrado quando o monitor é reconectado. No Mac, uma mesa (Space) também pode ter um perfil só dela; as outras continuam iguais à tela.
+- **Cada monitor do seu jeito** (Ajustes › Telas): um mapa mostra os monitores no lugar em que estão. Cada um segue o perfil ativo ou fica com um perfil fixo, e mostra o papel de parede, fotos e vídeos só dele, um site ou nada. Dá para pôr um apelido, e tudo é lembrado quando o monitor é reconectado. No Mac, uma mesa (Space) também pode ter um perfil só dela; as outras continuam iguais à tela. Para levar um widget de um monitor para outro, arraste em **Editar widgets** ou use **Mover para** no botão direito.
 - **Widgets** numa grade por cima da página: os da galeria (relógio, CPU, clima, GitLab e outros) e os que você escrever num arquivo `.widget.vue` (com guia nos Ajustes e no [docs/WIDGETS.md](docs/WIDGETS.md)).
 - **Fotos e vídeos como fundo**: arraste arquivos ou uma pasta para a mesa no modo interação, ou escolha em Ajustes › Papéis de parede › Fotos e vídeos. Trocam por tempo, com os widgets por cima; vídeos tocam sempre sem som. Os arquivos ficam onde estão: o que sair do lugar é pulado.
   <!-- Temas escondidos até serem refeitos:

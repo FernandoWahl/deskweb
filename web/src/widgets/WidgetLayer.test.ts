@@ -22,12 +22,13 @@ afterEach(() => {
 const item = (id: string, widget: string, x: number): WidgetPlacement => ({ id, widget, x, y: 0, w: 2, h: 2 })
 const definition = (defaults: Record<string, string>) => ({ name: 'x', min: { w: 1, h: 1 }, max: { w: 4, h: 4 }, defaults })
 
-async function mount(editing: boolean, context: unknown = null) {
+async function mount(editing: boolean, context: unknown = null, incoming: Layer['incoming'] = null) {
   const layer: Layer = {
     grid: demoGrid(1440, 900, undefined, 0),
     items: [item('a', 'com-opcoes', 0), item('b', 'sem-opcoes', 3)],
     editing,
     definitions: { 'com-opcoes': definition({ cidade: '' }), 'sem-opcoes': definition({}) },
+    incoming,
   }
   const el = document.createElement('div')
   document.body.appendChild(el)
@@ -80,6 +81,56 @@ describe('camada de widgets no modo de edição', () => {
     const add = [...el.querySelectorAll<HTMLElement>('.toolbar button')].find((b) => b.classList.contains('secondary'))!
     add.click()
     expect(posted).toEqual([{ type: 'addWidget' }])
+  })
+})
+
+describe('arrastar para outra tela', () => {
+  const point = (el: HTMLElement, type: string, clientX: number, clientY = 100) =>
+    el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY }), { pointerId: 1 }))
+  const types = () => posted.map((m) => (m as { type: string }).type)
+
+  async function grab() {
+    const el = await mount(true)
+    const target = widget(el, 0)
+    target.setPointerCapture = () => {}
+    point(target, 'pointerdown', 60)
+    return { el, target }
+  }
+
+  it('fora da página avisa o app, e soltar lá não muda a disposição daqui', async () => {
+    const { el, target } = await grab()
+    point(target, 'pointermove', window.innerWidth + 30)
+    await nextTick()
+    expect(posted).toEqual([{ type: 'carry', id: 'a', x: window.innerWidth + 30, y: 100, grabX: expect.any(Number), grabY: expect.any(Number) }])
+    const { grabX, grabY } = posted[0] as { grabX: number; grabY: number }
+    expect(grabX > 0 && grabX < 1 && grabY > 0 && grabY < 1).toBe(true)
+    expect(target.classList).toContain('outside')
+    expect(el.querySelector('.target')).toBeNull()
+    point(target, 'pointerup', window.innerWidth + 30)
+    expect(posted.slice(1)).toEqual([{ type: 'carryEnd', drop: true }])
+  })
+
+  it('voltar para a página, perder o ponteiro ou Esc desiste', async () => {
+    const { target } = await grab()
+    point(target, 'pointermove', -5)
+    point(target, 'pointermove', 60)
+    expect(posted[1]).toEqual({ type: 'carryEnd', drop: false })
+    point(target, 'pointermove', -5)
+    point(target, 'pointercancel', -5)
+    expect(posted[3]).toEqual({ type: 'carryEnd', drop: false })
+    point(target, 'pointerdown', 60)
+    point(target, 'pointermove', -5)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(types().slice(-3)).toEqual(['carry', 'carryEnd', 'doneEditing'])
+    expect(types()).not.toContain('layout')
+  })
+
+  it('a tela de destino mostra onde o widget cai, ou que não há espaço', async () => {
+    const spot = item('z', 'de-outra-tela', 6)
+    expect((await mount(true, null, { spot })).querySelectorAll('.target')).toHaveLength(1)
+    const full = await mount(true, null, {})
+    expect(full.querySelector('.target')).toBeNull()
+    expect(full.querySelector('[role=status]')?.textContent).toBe('Sem espaço para este widget nesta tela')
   })
 })
 

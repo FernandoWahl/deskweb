@@ -1674,5 +1674,8 @@
   "Token do openGym (Settings › Integrations › API tokens). Marque só See em Workouts, Plans e Body weight: o DeskWeb só lê.": "openGym token (Settings › Integrations › API tokens). Pick only See for Workouts, Plans and Body weight: DeskWeb only reads.",
   "Token do openNutrition (Settings › Connected apps) com summary:read: só os totais do dia, sem os alimentos.": "openNutrition token (Settings › Connected apps) with summary:read: only the daily totals, not the foods.",
   "O endereço do seu servidor, o mesmo que você abre no navegador.": "The address of your server, the same one you open in the browser.",
-  "Saúde": "Health"
+  "Saúde": "Health",
+  "Mover para": "Move to",
+  "%@ (sem espaço)": "%@ (no room)",
+  "Sem espaço para este widget nesta tela": "No room for this widget on this screen"
 }

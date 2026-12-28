@@ -1,14 +1,14 @@
 //! Os widgets nas telas: o que a página desenha e as mudanças que vêm dela, do menu e dos ajustes (WallpaperManager.swift).
 //! `profile` nulo é o que vale na tela.
 
-use super::{Engine, State};
+use super::{Carry, Engine, State};
 use crate::native;
 use crate::texts::t;
 use deskweb_core::desk_shortcut::{self, Kind, Tile};
 use deskweb_core::settings::{Options, Settings};
 use deskweb_core::widget_compiler::CompileError;
 use deskweb_core::widget_library::{MAC_ONLY, PREFIX};
-use deskweb_core::widgets::{Grid, Layer, Placement, ScreenWidgets, Size, Sizes, broken};
+use deskweb_core::widgets::{Grid, Incoming, Layer, Placement, ScreenWidgets, Size, Sizes, broken};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;
@@ -90,7 +90,8 @@ impl Engine {
         let grid = Grid::new(bounds, &widgets, state.system.desktop_icons);
         let mut items = grid.arrange(&widgets.widgets, &self.widgets.sizes());
         let language = state.settings.formats.resolve(&state.system.format).language;
-        let mut layer = Layer { grid, items: Vec::new(), editing: state.editing, definitions: Default::default(), shortcuts: Default::default() };
+        let mut layer = Layer { grid, items: Vec::new(), editing: state.editing, definitions: Default::default(), shortcuts: Default::default(), incoming: None };
+        layer.incoming = state.carrying.as_ref().filter(|c| c.to == screen).map(|c| Incoming { spot: c.landing.clone() });
         for item in &mut items {
             if let Some(kind) = Kind::of(&item.widget) {
                 layer.shortcuts.extend(self.tile(kind, item).map(|tile| (item.id.clone(), json!(tile))));
@@ -224,6 +225,72 @@ impl Engine {
             layer.widgets.extend(place.map(|(at, size)| Placement { options: original.options, ..Placement::new(&original.widget, at, size) }));
             place.is_some()
         })
+    }
+
+    /// As outras telas com widgets, pelo id e pelo nome, e se há espaço para este, para o menu "Mover para".
+    pub fn move_targets(&self, instance: &str, screen: &str) -> Vec<(String, String, bool)> {
+        let Some(item) = self.item(instance, screen) else { return Vec::new() };
+        let others = self.connected().into_iter().filter(|s| s.id != screen && self.takes_widgets(&s.id));
+        others.map(|s| (s.id.clone(), self.title(&s), self.landing(&item, &s.id, None).is_some())).collect()
+    }
+
+    /// Leva o widget, com tamanho e opções, para o perfil que vale na outra tela: perto de `spot` ou na primeira posição
+    /// livre. Devolve se havia espaço.
+    pub fn move_widget(&self, instance: &str, from: &str, to: &str, spot: Option<(i64, i64)>) -> Result<bool, String> {
+        let landed = self.item(instance, from).and_then(|item| self.landing(&item, to, spot));
+        let Some(landed) = landed else { return Ok(false) };
+        // Primeiro entra lá, depois sai daqui: uma falha no meio duplica, não perde.
+        self.edit_screen(to, None, |_, layer| layer.widgets.push(landed))?;
+        self.remove_widget(instance, from, None)?;
+        Ok(true)
+    }
+
+    fn item(&self, instance: &str, screen: &str) -> Option<Placement> {
+        self.layout(screen)?.1.into_iter().find(|w| w.id == instance)
+    }
+
+    /// Nem uma URL nem "Nada".
+    fn takes_widgets(&self, screen: &str) -> bool {
+        self.page_url(screen).is_none() && self.is_shown(screen)
+    }
+
+    fn landing(&self, item: &Placement, screen: &str, spot: Option<(i64, i64)>) -> Option<Placement> {
+        let (layer, grid, _) = self.layout_in(screen, None)?;
+        grid.landing(item, self.widgets.sizes().get(&item.widget).map(|s| s.min), spot, &layer.widgets)
+    }
+
+    /// O ponteiro (em px da página) saiu da tela com um widget: mostra na outra onde ele cairia. `grab` é onde ele segura
+    /// o widget (fração, de 0 a 1).
+    pub fn carry(&self, instance: &str, screen: &str, pointer: (f64, f64), grab: (f64, f64)) {
+        let next = self.is_editing().then(|| self.carried(instance, screen, pointer, grab)).flatten();
+        let mut state = self.state.lock().unwrap();
+        if state.carrying != next {
+            state.carrying = next;
+            drop(state);
+            self.notify();
+        }
+    }
+
+    fn carried(&self, instance: &str, from: &str, pointer: (f64, f64), grab: (f64, f64)) -> Option<Carry> {
+        let (to, point) = {
+            let frames = self.frames.lock().unwrap();
+            let source = frames.get(from)?;
+            frames.iter().filter(|(id, _)| *id != from).find_map(|(id, frame)| Some((id.clone(), source.point_in(frame, pointer)?)))?
+        };
+        let item = self.item(instance, from).filter(|_| self.takes_widgets(&to))?;
+        let spot = self.layout_in(&to, None)?.1.corner(item.size(), point, grab);
+        let landing = self.landing(&item, &to, Some(spot));
+        Some(Carry { instance: instance.to_owned(), from: from.to_owned(), to, spot, landing })
+    }
+
+    /// O arraste para fora acabou: soltou (`drop`) ou desistiu.
+    pub fn end_carry(&self, dropped: bool) -> Result<(), String> {
+        let Some(last) = self.state.lock().unwrap().carrying.take() else { return Ok(()) };
+        self.notify();
+        if dropped && self.is_editing() {
+            self.move_widget(&last.instance, &last.from, &last.to, Some(last.spot))?;
+        }
+        Ok(())
     }
 
     /// `None` volta aos padrões do arquivo.

@@ -146,6 +146,9 @@
         "icon": "data:image/png;base64,AAAA",
         "missing": false
       }
+    },
+    "incoming": {
+      "spot": { "id": "w2", "widget": "user:nota", "x": 3, "y": 2, "w": 2, "h": 2, "options": {} }
     }
   },
   "format": {

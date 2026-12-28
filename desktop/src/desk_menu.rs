@@ -27,6 +27,8 @@ enum Action {
     Options(String),
     Resize(String, Size),
     Duplicate(String),
+    /// O widget e a tela para onde vai.
+    Move(String, String),
     Remove(String),
     ShowFile(PathBuf),
     OpenShortcut(String),
@@ -155,6 +157,7 @@ impl Builder<'_> {
         }
         self.sizes(item, sizes)?;
         self.add("Duplicar", Action::Duplicate(item.id.clone()))?;
+        self.moves(item)?;
         if let Some(widget) = widget {
             let path = self.engine.widgets.library.folder.join(widget.file);
             self.add("Mostrar no Explorador", Action::ShowFile(path))?;
@@ -176,6 +179,26 @@ impl Builder<'_> {
         self.menu.append(&submenu)
     }
 
+    /// "Mover para" com as outras telas; nada quando só há uma.
+    fn moves(&mut self, item: &Placement) -> tauri::Result<()> {
+        let targets = self.engine.move_targets(&item.id, self.screen);
+        if targets.is_empty() {
+            return Ok(());
+        }
+        let submenu = Submenu::new(self.app, t(&self.language, "Mover para"), true)?;
+        for (screen, title, has_room) in targets {
+            // O & sublinharia a letra seguinte.
+            let title = title.replace('&', "&&");
+            if has_room {
+                submenu.append(&self.item(&title, Action::Move(item.id.clone(), screen))?)?;
+            } else {
+                let text = t(&self.language, "%@ (sem espaço)").replace("%@", &title);
+                submenu.append(&MenuItem::new(self.app, text, false, None::<&str>)?)?;
+            }
+        }
+        self.menu.append(&submenu)
+    }
+
     fn shortcut(&mut self, item: &Placement, kind: Kind, sizes: &[Size]) -> tauri::Result<()> {
         let Some(path) = desk_shortcut::path(item).map(PathBuf::from) else { return Ok(()) };
         self.header(desk_shortcut::name(&path.to_string_lossy()))?;
@@ -191,6 +214,7 @@ impl Builder<'_> {
             self.header(&t(&self.language, "Não está mais em %@").replace("%@", &folder))?;
         }
         self.sizes(item, sizes)?;
+        self.moves(item)?;
         self.add("Remover da mesa", Action::Remove(item.id.clone()))
     }
 
@@ -299,6 +323,7 @@ fn run(app: &AppHandle, screen: &str, window: &WebviewWindow, action: Action) ->
         Action::Options(instance) => settings_window::open_widget_options(app, screen, &instance),
         Action::Resize(instance, size) => engine.resize_widget(&instance, size, screen)?,
         Action::Duplicate(instance) => had_space(engine.duplicate_widget(&instance, screen)?)?,
+        Action::Move(instance, to) => had_space(engine.move_widget(&instance, screen, &to, None)?)?,
         Action::Remove(instance) => engine.remove_widget(&instance, screen, None)?,
         Action::ShowFile(path) => native::show_in_folder(&path)?,
         Action::OpenShortcut(instance) => open_shortcut(&engine, &instance, screen)?,

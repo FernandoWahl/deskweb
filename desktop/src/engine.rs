@@ -34,7 +34,7 @@ use deskweb_core::time::{Seconds, now};
 use deskweb_core::url_input;
 use deskweb_core::weather::{Cache, Coordinate, WeatherService};
 use deskweb_core::widget_library::Shelf;
-use deskweb_core::widgets::Bounds;
+use deskweb_core::widgets::{Bounds, Frame, Placement};
 use jiff::ZonedDateTime;
 use serde_json::{Value, json};
 use std::borrow::Cow;
@@ -71,7 +71,18 @@ struct State {
     interactive: bool,
     /// "Editar widgets": a página mostra a grade. Liga junto o modo interação.
     editing: bool,
+    carrying: Option<Carry>,
     automation: Automation,
+}
+
+/// Widget arrastado para fora da tela dele, com o ponteiro sobre outra.
+#[derive(PartialEq)]
+struct Carry {
+    instance: String,
+    from: String,
+    to: String,
+    spot: (i64, i64),
+    landing: Option<Placement>,
 }
 
 #[derive(PartialEq)]
@@ -140,7 +151,7 @@ pub struct Engine {
     /// A área de cada tela em que os widgets ficam, pelo id dela.
     areas: Mutex<BTreeMap<String, Bounds>>,
     /// Onde cada monitor está na mesa, em pixels, para o mapa em Telas.
-    frames: Mutex<BTreeMap<String, Bounds>>,
+    frames: Mutex<BTreeMap<String, Frame>>,
     /// Quadro clicado em "Adicionar widget aqui…": o próximo widget daquela tela tenta ir para ele.
     spot: Mutex<Option<(String, (i64, i64))>>,
     /// Próxima olhada nas pastas de fotos e as datas delas na última.
@@ -185,6 +196,7 @@ impl Engine {
                 system,
                 interactive: false,
                 editing: false,
+                carrying: None,
                 automation: Automation { manual: None, decision: Decision::default(), plan: Plan::default(), history: Vec::new(), wifi: Ok(None), events: Vec::new(), last: 0 },
             }),
             metrics: Mutex::new(Metrics { sampler: Sampler::default(), latest: Snapshot::default(), next: 0 }),
@@ -295,10 +307,10 @@ impl Engine {
     }
 
     pub fn frames(&self) -> BTreeMap<String, Bounds> {
-        self.frames.lock().unwrap().clone()
+        self.frames.lock().unwrap().iter().map(|(id, frame)| (id.clone(), frame.bounds)).collect()
     }
 
-    pub fn set_frames(&self, frames: BTreeMap<String, Bounds>) {
+    pub fn set_frames(&self, frames: BTreeMap<String, Frame>) {
         *self.frames.lock().unwrap() = frames;
     }
 

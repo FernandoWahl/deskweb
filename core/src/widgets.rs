@@ -115,6 +115,23 @@ pub struct Bounds {
     pub height: f64,
 }
 
+/// Uma tela na área de trabalho, em pixels físicos, e quantos deles há em um px da página.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    pub bounds: Bounds,
+    pub scale: f64,
+}
+
+impl Frame {
+    /// Ponto da página de `self` → ponto da página de `other`; nada fora dela. As duas podem ter escalas diferentes.
+    pub fn point_in(&self, other: &Self, (x, y): (f64, f64)) -> Option<(f64, f64)> {
+        let left = self.bounds.x + x * self.scale - other.bounds.x;
+        let top = self.bounds.y + y * self.scale - other.bounds.y;
+        let inside = (0.0..other.bounds.width).contains(&left) && (0.0..other.bounds.height).contains(&top);
+        inside.then_some((left / other.scale, top / other.scale))
+    }
+}
+
 /// A grade de uma tela, em px da página. Ocupa toda a área útil, com o mesmo espaço entre linhas e entre colunas: a
 /// altura é dividida pelas linhas, e as colunas saem da altura do quadro, que fica quase quadrado.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -225,6 +242,40 @@ impl Grid {
         here.or_else(|| sizes.iter().find_map(|size| Some((self.first_free(*size, others)?, *size))))
     }
 
+    /// Quadro do canto superior esquerdo de um widget segurado em `grab` (fração dele, de 0 a 1), com o ponteiro neste
+    /// ponto da página. Fora da grade, o quadro mais perto em que ele ainda cabe inteiro.
+    pub fn corner(&self, size: Size, (x, y): (f64, f64), grab: (f64, f64)) -> (i64, i64) {
+        let index = |point: f64, grab: f64, origin: f64, side: f64, gap: f64, span: i64, count: i64| {
+            let length = span as f64 * (side + gap) - gap;
+            let index = ((point - grab * length - origin) / (side + gap)).round() as i64;
+            index.clamp(0, (count - span).max(0))
+        };
+        (
+            index(x, grab.0, self.origin_x, self.cell_width, self.gap_x, size.w, self.columns),
+            index(y, grab.1, self.origin_y, self.cell, self.gap_y, size.h, self.rows),
+        )
+    }
+
+    /// Onde um widget vindo de outra tela fica: no quadro `spot` ou na posição livre mais perto dele (sem `spot`, na
+    /// primeira livre), no tamanho que tem ou no `min`. Nada sem espaço. Troca o id se já houver um igual aqui.
+    pub fn landing(&self, item: &Placement, min: Option<Size>, spot: Option<(i64, i64)>, others: &[Placement]) -> Option<Placement> {
+        let free = |size: Size| match spot {
+            Some(spot) => self.nearest_free(size, spot, others),
+            None => self.first_free(size, others),
+        };
+        let (at, size) = [Some(item.size()), min].into_iter().flatten().find_map(|size| Some((free(size)?, size)))?;
+        let id = if others.iter().any(|o| o.id == item.id) { new_id() } else { item.id.clone() };
+        Some(Placement { id, x: at.0, y: at.1, w: size.w, h: size.h, ..item.clone() })
+    }
+
+    fn nearest_free(&self, size: Size, spot: (i64, i64), others: &[Placement]) -> Option<(i64, i64)> {
+        let probe = Placement { id: "probe".into(), ..Placement::new("", (0, 0), size) };
+        (0..self.rows)
+            .flat_map(|y| (0..self.columns).map(move |x| (x, y)))
+            .filter(|&(x, y)| self.fits(&Placement { x, y, ..probe.clone() }, others))
+            .min_by_key(|(x, y)| (x - spot.0).pow(2) + (y - spot.1).pow(2))
+    }
+
     /// Tamanhos em que o widget cabe sem sair do canto em que está.
     pub fn sizes(&self, item: &Placement, limits: &Sizes, others: &[Placement]) -> Vec<Size> {
         let all = (limits.min.h..=limits.max.h).flat_map(|h| (limits.min.w..=limits.max.w).map(move |w| Size { w, h }));
@@ -270,6 +321,14 @@ pub struct Layer {
     pub definitions: BTreeMap<String, Value>,
     /// Atalhos de app, pasta e arquivo, pelo id da instância.
     pub shortcuts: BTreeMap<String, Value>,
+    /// Widget arrastado de outra tela, com o ponteiro sobre esta.
+    pub incoming: Option<Incoming>,
+}
+
+/// Onde o widget que vem de outra tela cai se for solto agora; sem `spot`, não há espaço nesta tela.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Incoming {
+    pub spot: Option<Placement>,
 }
 
 /// No lugar de um widget que não dá para mostrar.
@@ -348,5 +407,39 @@ mod tests {
         assert_eq!(grid.place(&[Size { w: 2, h: 2 }, one], Some((3, 2)), &placed), Some(((3, 2), one)));
         assert_eq!(grid.place(&[one], Some((0, 0)), &placed), Some(((2, 2), one)), "ali ficam os ícones");
         assert_eq!(grid.sizes(&placed[0], &sizes["user:a"], &placed), [Size { w: 1, h: 1 }]);
+    }
+
+    #[test]
+    fn a_widget_from_another_screen_lands_near_the_pointer() {
+        let grid = Grid::new(FULL_HD, &ScreenWidgets::default(), false);
+        let two = Size { w: 2, h: 2 };
+        let step = (grid.cell_width + GAP, grid.cell + GAP);
+        // Segurado pelo meio.
+        let center = (grid.origin_x + 5.0 * step.0 - GAP / 2.0, grid.origin_y + 4.0 * step.1 - GAP / 2.0);
+        assert_eq!(grid.corner(two, center, (0.5, 0.5)), (4, 3));
+        assert_eq!(grid.corner(two, (-900.0, 1e300), (0.5, 0.5)), (0, grid.rows - 2));
+
+        let guest = Placement { options: Some(Options::default()), ..item("a", 0, 0, 2, 2) };
+        let there = |landed: Option<Placement>| landed.map(|p| (p.x, p.y, p.w, p.h));
+        assert_eq!(grid.landing(&guest, None, Some((4, 3)), &[]), Some(Placement { x: 4, y: 3, ..guest.clone() }), "id e opções vão junto");
+        let taken = [item("a", 4, 3, 1, 2)];
+        let landed = grid.landing(&guest, None, Some((4, 3)), &taken).unwrap();
+        assert_eq!((landed.x, landed.y), (5, 3), "o lugar livre mais perto");
+        assert_ne!(landed.id, "a", "dois widgets não ficam com o mesmo id");
+        assert_eq!(there(grid.landing(&guest, None, None, &taken)), Some((0, 0, 2, 2)));
+
+        let full = [item("b", 0, 0, grid.columns, grid.rows - 1)];
+        assert_eq!(grid.landing(&guest, None, Some((4, 3)), &full), None);
+        assert_eq!(there(grid.landing(&guest, Some(Size { w: 1, h: 1 }), Some((4, 3)), &full)), Some((4, grid.rows - 1, 1, 1)));
+    }
+
+    #[test]
+    fn converts_a_point_between_screens_with_different_scales() {
+        let frame = |x, y, width, height, scale| Frame { bounds: Bounds { x, y, width, height }, scale };
+        let (main, left) = (frame(0.0, 0.0, 3840.0, 2160.0, 1.5), frame(-1920.0, 200.0, 1920.0, 1080.0, 1.0));
+        assert_eq!(main.point_in(&left, (-100.0, 400.0)), Some((1770.0, 400.0)));
+        assert_eq!(left.point_in(&main, (1920.0, 100.0)), Some((0.0, 200.0)));
+        assert_eq!(main.point_in(&left, (-100.0, 10.0)), None, "acima da outra tela");
+        assert_eq!(main.point_in(&left, (10.0, 400.0)), None);
     }
 }

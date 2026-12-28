@@ -15,7 +15,7 @@ use deskweb_core::media_files;
 use deskweb_core::context::Screen as PageScreen;
 use deskweb_core::query;
 use deskweb_core::energy::PauseReason;
-use deskweb_core::widgets::Bounds;
+use deskweb_core::widgets::{Bounds, Frame};
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -213,7 +213,7 @@ impl Stage {
             screens.iter().map(|s| PageScreen { id: s.id.clone(), name: s.name.clone(), index: s.index }).collect(),
             areas,
         );
-        self.engine.set_frames(screens.iter().map(|s| (s.id.clone(), s.area.into())).collect());
+        self.engine.set_frames(screens.iter().map(|s| (s.id.clone(), Frame { bounds: s.area.into(), scale: s.scale })).collect());
         // "Nada" numa tela: sem janela, aparece o papel de parede do Windows.
         let connected = screens.len();
         let screens: Vec<Screen> = screens.into_iter().filter(|s| self.engine.is_shown(&s.id)).collect();

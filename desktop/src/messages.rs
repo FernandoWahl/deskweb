@@ -29,9 +29,13 @@ enum Message {
     Layout(Vec<Value>),
     /// Esc ou "Concluir".
     DoneEditing,
-    /// Os três seguintes só valem editando. Levam o id do widget na tela.
+    /// Os seguintes, até `AddWidget`, só valem editando. Levam o id do widget na tela.
     OpenOptions(String),
     RemoveWidget(String),
+    /// Arrastando um widget para fora da página: o ponteiro, em px dela, e onde ele segura o widget (fração, de 0 a 1).
+    Carry { id: String, pointer: (f64, f64), grab: (f64, f64) },
+    /// O arraste para fora acabou: soltou (`true`) ou desistiu.
+    CarryEnd(bool),
     AddWidget,
     /// Clique num atalho.
     OpenShortcut(String),
@@ -51,6 +55,12 @@ impl Message {
             "doneEditing" => Self::DoneEditing,
             "openOptions" => Self::OpenOptions(id()?),
             "removeWidget" => Self::RemoveWidget(id()?),
+            "carry" => {
+                let number = |key: &str| body[key].as_f64();
+                let grab = (number("grabX")?.clamp(0.0, 1.0), number("grabY")?.clamp(0.0, 1.0));
+                Self::Carry { id: id()?, pointer: (number("x")?, number("y")?), grab }
+            }
+            "carryEnd" => Self::CarryEnd(body["drop"] == true),
             "addWidget" => Self::AddWidget,
             "openShortcut" => Self::OpenShortcut(id()?),
             _ => return None,
@@ -105,6 +115,8 @@ impl Desk {
             Message::DoneEditing => engine.set_editing(false),
             Message::OpenOptions(id) if editing => settings_window::open_widget_options(app, screen, &id),
             Message::RemoveWidget(id) if editing => engine.remove_widget(&id, screen, None)?,
+            Message::Carry { id, pointer, grab } => engine.carry(&id, screen, pointer, grab),
+            Message::CarryEnd(dropped) => engine.end_carry(dropped)?,
             Message::AddWidget if editing => settings_window::open_picker(app, screen),
             // Editando, o clique é para arrastar.
             Message::OpenShortcut(id) if !editing => desk_menu::open_shortcut(engine, &id, screen)?,
@@ -162,7 +174,10 @@ mod tests {
         assert!(matches!(Message::parse(&json!({ "type": "open", "url": "https://a.com" })), Some(Message::Open(_))));
         assert_eq!(Message::parse(&json!({ "type": "openOptions", "id": "a" })), Some(Message::OpenOptions("a".into())));
         assert_eq!(Message::parse(&json!({ "type": "layout", "items": [] })), Some(Message::Layout(vec![])));
-        for bad in [json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" }), json!({ "type": "removeWidget", "id": "" })] {
+        let carry = json!({ "type": "carry", "id": "a", "x": -40, "y": 12.5, "grabX": 0.25, "grabY": 7 });
+        assert_eq!(Message::parse(&carry), Some(Message::Carry { id: "a".into(), pointer: (-40.0, 12.5), grab: (0.25, 1.0) }));
+        assert_eq!(Message::parse(&json!({ "type": "carryEnd" })), Some(Message::CarryEnd(false)));
+        for bad in [json!({ "type": "carry", "id": "a", "x": 1 }), json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" }), json!({ "type": "removeWidget", "id": "" })] {
             assert_eq!(Message::parse(&bad), None);
         }
     }
