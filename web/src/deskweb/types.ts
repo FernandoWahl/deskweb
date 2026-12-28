@@ -358,7 +358,7 @@ export interface WidgetLayer {
   definitions?: Record<string, WidgetPageDefinition>
   /** Atalhos de app, pasta e arquivo (`deskweb.app`, `deskweb.folder`, `deskweb.file`), pelo id da instância (0.29) */
   shortcuts?: Record<string, ShortcutTile>
-  /** Widget arrastado de outra tela sobre esta: onde cai se for solto agora; sem `spot`, não há espaço (0.36) */
+  /** Widget arrastado de outra tela sobre esta: onde cai se for solto agora; sem `spot`, não há espaço (0.35) */
   incoming?: { spot?: WidgetPlacement | null } | null
 }
 

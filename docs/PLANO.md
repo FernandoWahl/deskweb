@@ -7,7 +7,7 @@ Tudo aqui vale para os dois sistemas, menos onde o item diz outra coisa. As deci
 ## Antes de publicar a 0.35.0
 
 - [ ] Testar no Mac: Identificar, perfil fixo por tela, "Nada", troca de mesa com widgets de verdade, os widgets de perfil ("Esta mesa" e as regras ao vivo), Mission Control e a régua da previsão.
-- [ ] Testar num PC real com Windows 11: dois monitores, perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
+- [ ] Testar num PC real com Windows 11: dois monitores, arrastar um widget de um para o outro (também com escalas diferentes, como 100% e 150%), perfil e conteúdo por tela, widgets de perfil, Identificar, suspender e voltar, bateria, tela bloqueada, uso de CPU e uma versão anterior à 24H2.
 
 ## Ordem sugerida
 
