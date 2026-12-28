@@ -92,9 +92,10 @@ final class AccountsClient {
             if let error {
                 result = .failed(error.localizedDescription)
             } else if let http = response as? HTTPURLResponse {
+                let noAccess = data.map(AccountRequest.lacksApiAccess) == true
                 switch http.statusCode {
                 case 200..<300: result = .ok(data.flatMap(AccountRequest.identity(from:)))
-                case 401, 403 where data.map(AccountRequest.lacksApiAccess) == true:
+                case 401 where noAccess, 403 where noAccess:
                     result = .failed(String(localized: "Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o serviço.", bundle: .ui))
                 case 401, 403: result = .failed(String(localized: "O serviço recusou a chave (HTTP \(http.statusCode)).", bundle: .ui))
                 case 404: result = .failed(String(localized: "Endereço não encontrado (HTTP 404). Confira o endereço.", bundle: .ui))

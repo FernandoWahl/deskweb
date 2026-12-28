@@ -1531,7 +1531,7 @@
       "description": "Os cards em que você é o responsável, por coluna, com bloqueio, prazo e tempo parado",
       "category": "productivity",
       "group": "development.kanban",
-      "version": "1.3",
+      "version": "1.4",
       "file": "kanban-meus.widget.vue",
       "icon": "person.text.rectangle",
       "size": [
@@ -1541,17 +1541,17 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Pode crescer até 6 × 8 quadros. Nova opção \"Abrir os cards em\": com o endereço do Kanbanize, um clique no card o abre no navegador (modo interação). Com uma conta escolhida, vale o endereço da conta (DeskWeb 0.30).",
+      "changes": "Quando a chave é válida, mas o usuário não tem acesso à API, o widget diz isso e o que fazer.",
       "localized": {
         "en": {
           "name": "Kanban: My Cards",
           "description": "Cards you own, by column, with blockers, due dates and idle time",
-          "changes": "Can grow up to 6 × 8 squares. New \"Open cards in\" option: with your Kanbanize address, clicking a card opens it in the browser (interaction mode). With an account chosen, the account address is used (DeskWeb 0.30)."
+          "changes": "When the key is valid but the user has no API access, the widget says so and what to do."
         },
         "es": {
           "name": "Kanban: mis tarjetas",
           "description": "Las tarjetas de las que eres responsable, por columna, con bloqueo, plazo y tiempo detenido",
-          "changes": "Puede crecer hasta 6 × 8 cuadros. Nueva opción \"Abrir las tarjetas en\": con la dirección de Kanbanize, un clic en la tarjeta la abre en el navegador (modo interacción). Con una cuenta elegida, se usa la dirección de la cuenta (DeskWeb 0.30)."
+          "changes": "Cuando la clave es válida, pero el usuario no tiene acceso a la API, el widget lo dice y qué hacer."
         }
       },
       "preview": "previews/kanban-meus.png"
@@ -1562,7 +1562,7 @@
       "description": "Quantos cards há em cada coluna do board, contra o limite de WIP",
       "category": "productivity",
       "group": "development.kanban",
-      "version": "1.4",
+      "version": "1.5",
       "file": "kanban-fluxo.widget.vue",
       "icon": "rectangle.split.3x1",
       "size": [
@@ -1572,17 +1572,17 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Nova opção \"Abrir o board em\": com o endereço do Kanbanize, um clique no widget abre o board no navegador (modo interação). Com uma conta escolhida, vale o endereço da conta (DeskWeb 0.30).",
+      "changes": "Quando a chave é válida, mas o usuário não tem acesso à API, o widget diz isso e o que fazer.",
       "localized": {
         "en": {
           "name": "Kanban: Board Flow",
           "description": "How many cards are in each board column, against the WIP limit",
-          "changes": "New \"Open the board in\" option: with your Kanbanize address, clicking the widget opens the board in the browser (interaction mode). With an account chosen, the account address is used (DeskWeb 0.30)."
+          "changes": "When the key is valid but the user has no API access, the widget says so and what to do."
         },
         "es": {
           "name": "Kanban: flujo del tablero",
           "description": "Cuántas tarjetas hay en cada columna del tablero, frente al límite de WIP",
-          "changes": "Nueva opción \"Abrir el board en\": con la dirección de Kanbanize, un clic en el widget abre el board en el navegador (modo interacción). Con una cuenta elegida, se usa la dirección de la cuenta (DeskWeb 0.30)."
+          "changes": "Cuando la clave es válida, pero el usuario no tiene acceso a la API, el widget lo dice y qué hacer."
         }
       },
       "preview": "previews/kanban-fluxo.png"
@@ -1593,7 +1593,7 @@
       "description": "Cards bloqueados, atrasados e parados há muito tempo no board",
       "category": "productivity",
       "group": "development.kanban",
-      "version": "1.3",
+      "version": "1.4",
       "file": "kanban-atencao.widget.vue",
       "icon": "exclamationmark.triangle",
       "size": [
@@ -1603,17 +1603,17 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Nova opção \"Abrir os cards em\": com o endereço do Kanbanize, um clique no card o abre no navegador (modo interação). Com uma conta escolhida, vale o endereço da conta (DeskWeb 0.30).",
+      "changes": "Quando a chave é válida, mas o usuário não tem acesso à API, o widget diz isso e o que fazer.",
       "localized": {
         "en": {
           "name": "Kanban: Attention",
           "description": "Blocked, overdue and long-idle cards on the board",
-          "changes": "New \"Open cards in\" option: with your Kanbanize address, clicking a card opens it in the browser (interaction mode). With an account chosen, the account address is used (DeskWeb 0.30)."
+          "changes": "When the key is valid but the user has no API access, the widget says so and what to do."
         },
         "es": {
           "name": "Kanban: atención",
           "description": "Tarjetas bloqueadas, atrasadas y detenidas hace mucho en el tablero",
-          "changes": "Nueva opción \"Abrir las tarjetas en\": con la dirección de Kanbanize, un clic en la tarjeta la abre en el navegador (modo interacción). Con una cuenta elegida, se usa la dirección de la cuenta (DeskWeb 0.30)."
+          "changes": "Cuando la clave es válida, pero el usuario no tiene acceso a la API, el widget lo dice y qué hacer."
         }
       },
       "preview": "previews/kanban-atencao.png"
@@ -1624,7 +1624,7 @@
       "description": "Seus cards em andamento, bloqueados e atrasados",
       "category": "productivity",
       "group": "development.kanban",
-      "version": "1.3",
+      "version": "1.4",
       "file": "kanban-resumo.widget.vue",
       "icon": "square.grid.2x2",
       "size": [
@@ -1634,17 +1634,17 @@
       "network": true,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Nova opção \"Abrir o board em\": com o endereço do Kanbanize, um clique no widget abre o board no navegador (modo interação). Com uma conta escolhida, vale o endereço da conta (DeskWeb 0.30).",
+      "changes": "Quando a chave é válida, mas o usuário não tem acesso à API, o widget diz isso e o que fazer.",
       "localized": {
         "en": {
           "name": "Kanban: Summary",
           "description": "Your in-progress, blocked and overdue cards",
-          "changes": "New \"Open the board in\" option: with your Kanbanize address, clicking the widget opens the board in the browser (interaction mode). With an account chosen, the account address is used (DeskWeb 0.30)."
+          "changes": "When the key is valid but the user has no API access, the widget says so and what to do."
         },
         "es": {
           "name": "Kanban: resumen",
           "description": "Tus tarjetas en curso, bloqueadas y atrasadas",
-          "changes": "Nueva opción \"Abrir el board en\": con la dirección de Kanbanize, un clic en el widget abre el board en el navegador (modo interacción). Con una cuenta elegida, se usa la dirección de la cuenta (DeskWeb 0.30)."
+          "changes": "Cuando la clave es válida, pero el usuario no tiene acceso a la API, el widget lo dice y qué hacer."
         }
       },
       "preview": "previews/kanban-resumo.png"
