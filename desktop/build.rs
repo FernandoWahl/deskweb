@@ -58,6 +58,8 @@ fn main() {
         "undo_restore",
         "delete_undo",
         "close_backup",
+        "save_auto_backup",
+        "choose_auto_folder",
         "read_widgets",
         "add_widget",
         "remove_widget",

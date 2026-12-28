@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         whatsNew.showIfUpdated()
         BackupController.purgeUndo() // cópia do "Desfazer" com mais de 7 dias
         undoTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in BackupController.purgeUndo() }
+        manager.autoBackup.start()
         manager.gallery.start()
         manager.agents.start()
         manager.ntfy.reload()

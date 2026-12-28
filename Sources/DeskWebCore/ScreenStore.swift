@@ -33,6 +33,7 @@ public final class ScreenStore {
         static let energy = "energy"
         static let agents = "agents"
         static let accounts = "accounts"             // Ajustes › Contas (valem para todos os perfis)
+        static let autoBackup = "autoBackup"         // Ajustes › Backup › Automático
         static let schedule = "profileSchedule"      // Ajustes › Perfis › Agendar
         static let followsLocation = "followsLocation" // Página padrão › Localização › Usar a localização do Mac
         static let screenProfiles = "screenProfiles" // telas e mesas com perfil fixo
@@ -140,6 +141,11 @@ public final class ScreenStore {
     public var schedule: ProfileSchedule {
         get { read(ProfileSchedule.self, forKey: Key.schedule, what: "agenda de perfis") ?? ProfileSchedule() }
         set { write(newValue, forKey: Key.schedule, what: "agenda de perfis") }
+    }
+
+    public var autoBackup: AutoBackup {
+        get { read(AutoBackup.self, forKey: Key.autoBackup, what: "ajustes do backup automático") ?? AutoBackup() }
+        set { write(newValue, forKey: Key.autoBackup, what: "ajustes do backup automático") }
     }
 
     /// Contas de serviços (`AccountService`), com a chave. Nunca vão para a página, o MCP nem exportação.

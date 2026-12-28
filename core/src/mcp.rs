@@ -126,6 +126,9 @@ fn tools(settings: &AgentSettings) -> Vec<Value> {
         tool("activate_profile", "Switch the active profile (page, widgets and URLs change together). Screens and desks with their own profile keep it.", Changes, &["profile"], json!({
             "profile": text("Profile id or name."),
         })),
+        tool("create_backup", "Save a backup now. Without folder, it goes to the one chosen in DeskWeb › Settings › Backup › Automatic; if there is none, ask the user which folder to use and pass it. It never includes accounts, and old files are not deleted.", Changes, &[], json!({
+            "folder": text("Existing folder, full path or starting with ~/. Used only for this backup. Pass it only if the user named it."),
+        })),
     ];
     all.into_iter().filter(|t| is_allowed(t["name"].as_str().unwrap_or_default(), settings)).collect()
 }
@@ -179,6 +182,7 @@ fn call(name: &str, args: &Value, desk: &dyn Desk) -> ActionResult<String> {
         }
         "set_screen_url" => pretty(desk.set_screen_url(screen, optional("url"))?),
         "activate_profile" => pretty(desk.activate_profile(required("profile")?)?),
+        "create_backup" => pretty(desk.create_backup(optional("folder"))?),
         _ => return Err(format!("Unknown tool: {name}")),
     })
 }
@@ -215,6 +219,8 @@ mod tests {
         let names = |desk: &FakeDesk| rpc(desk, "tools/list", json!({}))["result"]["tools"].to_string();
         assert!(names(&desk).contains("post_card") && names(&desk).contains("save_widget"));
         assert!(!names(&desk).contains("set_screen_url"));
+        assert!(use_tool(&desk, "create_backup", json!({})).0.contains("/copias/mesa.deskwebbackup"));
+        assert!(use_tool(&desk, "create_backup", json!({ "folder": "/outra" })).0.contains("/outra/mesa"));
         (desk.settings.allow_screens, desk.settings.allow_widgets) = (true, false);
         assert!(names(&desk).contains("activate_profile") && !names(&desk).contains("save_widget"));
         assert!(use_tool(&desk, "save_widget", json!({ "name": "x", "source": "y" })).0.contains("turned off"));

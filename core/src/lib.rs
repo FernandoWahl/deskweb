@@ -5,6 +5,7 @@ pub mod agent_hooks;
 pub mod accounts;
 pub mod agenda;
 pub mod agents;
+pub mod auto_backup;
 pub mod backup;
 pub mod catalog;
 pub mod cities;

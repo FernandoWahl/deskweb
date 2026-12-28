@@ -1682,5 +1682,13 @@
   "O que você anotou neles, como água, hábitos e remédios.": "Lo que anotaste en ellos, como agua, hábitos y medicamentos.",
   "Os registros podem ter dados de saúde, como os remédios. Uma senha protege o arquivo.": "Los registros pueden tener datos de salud, como los medicamentos. Una contraseña protege el archivo.",
   "Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o serviço.": "Tu clave es válida, pero tu usuario no tiene acceso a la API. Pídeselo a quien administra el servicio.",
-  "Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)": "Plantilla de la página predeterminada: sky (Cielo en vivo), classic o panel (Panel del sistema)"
+  "Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)": "Plantilla de la página predeterminada: sky (Cielo en vivo), classic o panel (Panel del sistema)",
+  "Pasta": "Carpeta",
+  "Quantos guardar": "Cuántos guardar",
+  "Fazer backup todo dia": "Hacer una copia todos los días",
+  "Escolha uma pasta para ligar.": "Elige una carpeta para activarlo.",
+  "Último backup: %@": "Última copia: %@",
+  "Guarda tudo, menos as contas: as chaves de acesso só saem com senha, em Criar backup. O arquivo não tem senha.": "Guarda todo, menos las cuentas: las claves de acceso solo salen con contraseña, en Crear copia. El archivo no tiene contraseña.",
+  "Se o computador estiver desligado na hora, o backup é feito quando você voltar. Passou da quantidade, o mais antigo feito aqui é apagado.": "Si el ordenador está apagado a esa hora, la copia se hace cuando vuelvas. Al pasar del límite, se borra la más antigua hecha aquí.",
+  "Backup criado por um agente": "Copia creada por un agente"
 }

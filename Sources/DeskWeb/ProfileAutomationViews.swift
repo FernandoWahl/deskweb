@@ -220,9 +220,9 @@ struct ProfileAutomationSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         WeekdayToggles(days: Binding(get: { rule.weekdays }, set: { days in editRule(rule.id) { $0.weekdays = days } }))
-                        timePicker(rule.start) { m in editRule(rule.id) { $0.start = m } }
+                        MinutesPicker(minutes: rule.start) { m in editRule(rule.id) { $0.start = m } }
                         Text("às")
-                        timePicker(rule.end % (24 * 60)) { m in editRule(rule.id) { $0.end = m } }
+                        MinutesPicker(minutes: rule.end % (24 * 60)) { m in editRule(rule.id) { $0.end = m } }
                         Image(systemName: "arrow.right").foregroundStyle(.secondary)
                         profilePicker(rule.profileID) { id in editRule(rule.id) { $0.profileID = id } }
                         Spacer(minLength: 0)
@@ -304,18 +304,6 @@ struct ProfileAutomationSection: View {
         .frame(maxWidth: 160)
     }
 
-    private func timePicker(_ minutes: Int, _ set: @escaping (Int) -> Void) -> some View {
-        let day = Calendar.current.startOfDay(for: Date())
-        return DatePicker("", selection: Binding(
-            get: { day.addingTimeInterval(Double(minutes) * 60) },
-            set: { date in
-                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-                set((c.hour ?? 0) * 60 + (c.minute ?? 0))
-            }
-        ), displayedComponents: .hourAndMinute)
-        .labelsHidden()
-        .frame(width: 70)
-    }
 
     private func clock(_ minutes: Int) -> String {
         String(format: "%02d:%02d", minutes / 60, minutes % 60)
@@ -365,5 +353,24 @@ struct WeekdayToggles: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// Hora do dia, em minutos desde a meia-noite.
+struct MinutesPicker: View {
+    let minutes: Int
+    let set: (Int) -> Void
+
+    var body: some View {
+        let day = Calendar.current.startOfDay(for: Date())
+        DatePicker("", selection: Binding(
+            get: { day.addingTimeInterval(Double(minutes) * 60) },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                set((c.hour ?? 0) * 60 + (c.minute ?? 0))
+            }
+        ), displayedComponents: .hourAndMinute)
+        .labelsHidden()
+        .frame(width: 70)
     }
 }

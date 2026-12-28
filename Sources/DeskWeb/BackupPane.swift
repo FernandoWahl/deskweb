@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Ajustes › Backup: criar um arquivo com o que a pessoa escolher, ou restaurar de um.
 struct BackupPane: View {
-    private enum Tab { case create, restore }
+    private enum Tab { case create, automatic, restore }
 
     @ObservedObject var backup: BackupController
     @State private var tab = Tab.create
@@ -13,19 +13,86 @@ struct BackupPane: View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Backup", selection: $tab) {
                 Text("Criar backup").tag(Tab.create)
+                Text("Automático").tag(Tab.automatic)
                 Text("Restaurar").tag(Tab.restore)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 300)
+            .frame(width: 420)
             switch tab {
             case .create: BackupCreateView(backup: backup)
+            case .automatic: BackupAutomaticView(auto: backup.auto)
             case .restore: BackupRestoreView(backup: backup)
             }
         }
         .onAppear { if backup.phase != .idle { tab = .restore } }
         .onChange(of: backup.phase) { if $0 != .idle { tab = .restore } } // arquivo aberto pelo Finder
     }
+}
+
+/// Um backup por dia em uma pasta, sem precisar lembrar.
+private struct BackupAutomaticView: View {
+    @ObservedObject var auto: AutoBackupController
+
+    private var settings: AutoBackup { auto.settings }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Card {
+                Toggle(isOn: Binding(get: { settings.enabled }, set: setEnabled)) {
+                    Text("Fazer backup todo dia").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .rowPadding()
+                Divider()
+                HStack {
+                    Text("Pasta")
+                    Spacer()
+                    Text(verbatim: settings.folder.isEmpty ? "" : (settings.folder as NSString).abbreviatingWithTildeInPath)
+                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Button("Escolher…") { auto.chooseFolder() }
+                }
+                .rowPadding()
+                Divider()
+                HStack {
+                    Text("Horário")
+                    Spacer()
+                    MinutesPicker(minutes: settings.time) { time in auto.update { $0.use(time: time) } }
+                }
+                .rowPadding()
+                Divider()
+                HStack {
+                    Text("Quantos guardar")
+                    Spacer()
+                    Stepper(value: Binding(get: { settings.keep }, set: { keep in auto.update { $0.keep = keep } }), in: AutoBackup.keepRange) {
+                        Text(verbatim: "\(settings.keep)").monospacedDigit()
+                    }
+                }
+                .rowPadding()
+            }
+            if auto.isWorking {
+                ProgressView().controlSize(.small)
+            } else if let error = auto.error {
+                Text(verbatim: error).font(.caption).foregroundStyle(.red)
+            } else if let last = settings.last {
+                let date = last.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: AppLocalization.code)))
+                Text("Último backup: \(date)").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Guarda tudo, menos as contas: as chaves de acesso só saem com senha, em Criar backup. O arquivo não tem senha.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Se o computador estiver desligado na hora, o backup é feito quando você voltar. Passou da quantidade, o mais antigo feito aqui é apagado.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        if enabled, settings.folder.isEmpty { auto.chooseFolder() }
+        auto.update { $0.enabled = enabled && !$0.folder.isEmpty }
+    }
+}
+
+private extension View {
+    func rowPadding() -> some View { padding(.horizontal, 14).padding(.vertical, 9) }
 }
 
 /// Uma parte do backup, com a caixa de seleção.

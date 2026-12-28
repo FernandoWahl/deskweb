@@ -352,7 +352,7 @@ pub fn plan(schedule: &ProfileSchedule, profiles: &[Profile], current: &str, man
 }
 
 /// O instante a tantos minutos da meia-noite do dia.
-fn minutes_into(day: Date, minutes: i64, now: &ZonedDateTime) -> Option<ZonedDateTime> {
+pub(crate) fn minutes_into(day: Date, minutes: i64, now: &ZonedDateTime) -> Option<ZonedDateTime> {
     day.to_datetime(jiff::civil::Time::midnight()).checked_add(minutes.minutes()).ok()?.to_zoned_datetime(now.time_zone().clone()).ok()
 }
 

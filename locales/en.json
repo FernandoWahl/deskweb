@@ -1682,5 +1682,13 @@
   "O que você anotou neles, como água, hábitos e remédios.": "What you logged in them, such as water, habits and medicine.",
   "Os registros podem ter dados de saúde, como os remédios. Uma senha protege o arquivo.": "The records may include health data, such as medicine. A password protects the file.",
   "Sua chave é válida, mas seu usuário não tem acesso à API. Peça a quem administra o serviço.": "Your key is valid, but your user has no API access. Ask whoever manages the service.",
-  "Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)": "Default page template: sky (Live Sky), classic or panel (System panel)"
+  "Template da página padrão: sky (Céu ao vivo), classic ou panel (Painel do sistema)": "Default page template: sky (Live Sky), classic or panel (System panel)",
+  "Pasta": "Folder",
+  "Quantos guardar": "How many to keep",
+  "Fazer backup todo dia": "Back up every day",
+  "Escolha uma pasta para ligar.": "Choose a folder to turn it on.",
+  "Último backup: %@": "Last backup: %@",
+  "Guarda tudo, menos as contas: as chaves de acesso só saem com senha, em Criar backup. O arquivo não tem senha.": "Saves everything except accounts: access keys only leave with a password, in Create backup. The file has no password.",
+  "Se o computador estiver desligado na hora, o backup é feito quando você voltar. Passou da quantidade, o mais antigo feito aqui é apagado.": "If the computer is off at that time, the backup is made when you are back. Past the limit, the oldest one made here is deleted.",
+  "Backup criado por um agente": "Backup created by an agent"
 }

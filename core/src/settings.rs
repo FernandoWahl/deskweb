@@ -3,6 +3,7 @@
 use crate::accounts::Account;
 use crate::agenda::CalendarSource;
 use crate::agents::AgentSettings;
+use crate::auto_backup::AutoBackup;
 use crate::backup::{BackupProfiles, BackupScreen};
 use crate::energy::EnergySettings;
 use crate::format::FormatSettings;
@@ -283,6 +284,7 @@ pub struct Settings {
     /// Usar a localização do computador no lugar da cidade escolhida.
     pub follows_location: bool,
     pub updates: UpdateSettings,
+    pub auto_backup: AutoBackup,
     pub lock_screen: LockScreenSettings,
     pub agents: AgentSettings,
     /// Têm chaves de acesso: nunca vão para uma página.
@@ -314,6 +316,7 @@ impl Settings {
             intro_pending: read(value, "introPending").unwrap_or(false),
             follows_location: read(value, "followsLocation").unwrap_or(false),
             updates: UpdateSettings::from_value(&value["updates"]),
+            auto_backup: AutoBackup::from_value(&value["autoBackup"]),
             lock_screen: LockScreenSettings::from_value(&value["page"]["lockScreen"]),
             agents: AgentSettings::from_value(&value["agents"]),
             // Uma conta ilegível não leva as outras.
@@ -609,6 +612,7 @@ impl Settings {
         value["introPending"] = json!(self.intro_pending);
         value["followsLocation"] = json!(self.follows_location);
         value["updates"] = json!(self.updates);
+        value["autoBackup"] = json!(self.auto_backup);
         value["agents"] = json!(self.agents);
         value["accounts"] = json!(self.accounts);
         value["calendars"] = json!(self.calendars);

@@ -61,7 +61,7 @@ public struct HTTPRequest: Equatable {
     }
 }
 
-public struct HTTPResponse: Equatable {
+public struct HTTPResponse: Equatable, Sendable {
     public var status: Int
     public var headers: [String: String]
     public var body: Data

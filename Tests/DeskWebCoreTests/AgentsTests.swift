@@ -248,6 +248,10 @@ private final class FakeDesk: LocalAPIHandler, DeskActions {
     func removeWidget(instance: String, screen: String?) throws {}
     func setScreenURL(screen: String?, url: String?) throws -> [String: Any] { ["url": url ?? NSNull()] }
     func activateProfile(_ profile: String) throws -> [String: Any] { ["activeProfile": profile] }
+    func createBackup(folder: String?) async throws -> [String: Any] {
+        await Task.yield()
+        return ["file": "\(folder ?? "/copias")/mesa.deskwebbackup"]
+    }
 }
 
 final class LocalAPITests: XCTestCase {
@@ -267,7 +271,7 @@ final class LocalAPITests: XCTestCase {
         if let token { all["authorization"] = "Bearer \(token)" }
         all.merge(headers) { $1 }
         let data = body.map { try! JSONSerialization.data(withJSONObject: $0) } ?? Data()
-        return api.handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: data))
+        return handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: data))
     }
 
     private func object(_ response: HTTPResponse) -> [String: Any] {
@@ -314,7 +318,19 @@ final class LocalAPITests: XCTestCase {
                      headers: [String: String] = [:]) -> HTTPResponse {
         var all = ["host": "127.0.0.1:47823", "authorization": "Bearer segredo"]
         all.merge(headers) { $1 }
-        return api.handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: Data(body.utf8)))
+        return handle(HTTPRequest(method: method, path: path, query: query, headers: all, body: Data(body.utf8)))
+    }
+
+    /// Só o backup espera de verdade; os testes continuam em sequência.
+    private func handle(_ request: HTTPRequest) -> HTTPResponse {
+        let done = expectation(description: "resposta")
+        var response: HTTPResponse!
+        Task { @MainActor [api] in
+            response = await api!.handle(request)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        return response
     }
 
     func testNtfyPublishBecomesCard() {
@@ -404,6 +420,7 @@ final class LocalAPITests: XCTestCase {
             ((rpc("tools/list")["result"] as? [String: Any])?["tools"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
         }
         XCTAssertTrue(names().contains("post_card"))
+        XCTAssertTrue(names().contains("create_backup"))
         XCTAssertTrue(names().contains("save_widget"))
         XCTAssertFalse(names().contains("set_screen_url"))
         desk.settings.allowScreens = true
@@ -433,6 +450,8 @@ final class LocalAPITests: XCTestCase {
         XCTAssertTrue(toolText("read_widget", ["id": "user:nada"]).text.contains("No widget"))
         XCTAssertEqual(toolText("get_widget_guide", [:]).text, "# Guia")
         XCTAssertTrue(toolText("get_desk", [:]).text.contains("screens"))
+        XCTAssertTrue(toolText("create_backup", ["folder": " "]).text.contains("copias"))
+        XCTAssertTrue(toolText("create_backup", ["folder": "/outra"]).text.contains("outra"))
     }
 }
 

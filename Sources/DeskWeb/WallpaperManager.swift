@@ -95,6 +95,7 @@ final class WallpaperManager {
     /// Galeria de papéis de parede animados (`wallpapers/` no repositório).
     private(set) lazy var wallpaperGallery = WallpaperGalleryService(library: wallpaperLibrary) { [weak self] in self?.reloadWallpaperLibrary() }
     /// Ajustes › Agentes: servidor local, sessões dos agentes, cards e MCP.
+    private(set) lazy var autoBackup = AutoBackupController(store: store, manager: self)
     private(set) lazy var agents = AgentsController(store: store, manager: self)
     /// Tópicos do ntfy assinados nas contas: cada mensagem vira card em Avisos na mesa.
     private(set) lazy var ntfy = NtfyController(store: store) { [weak self] input in _ = self?.agents.upsertCard(input) }

@@ -22,6 +22,8 @@ final class BackupController: ObservableObject {
     @Published var createError: String?
     @Published private(set) var canUndo = false
 
+    var auto: AutoBackupController { manager.autoBackup }
+
     private let manager: WallpaperManager
     private var data = Data()
     /// Muda a cada arquivo aberto ou cancelado: a resposta de uma leitura antiga é ignorada.
@@ -70,14 +72,7 @@ final class BackupController: ObservableObject {
 
     /// O que há neste Mac para guardar (contagens da lista).
     @MainActor
-    func available() async -> Backup? { try? await current() }
-
-    @MainActor
-    private func current() async throws -> Backup {
-        var backup = try manager.currentBackup()
-        backup.records = try await WidgetRecordsPage.read()
-        return backup
-    }
+    func available() async -> Backup? { try? await manager.fullBackup() }
 
     /// Os registros vão antes: os widgets que o app remonta em seguida já leem os novos.
     @MainActor
@@ -99,7 +94,7 @@ final class BackupController: ObservableObject {
         isCreating = true
         Task { @MainActor in
             do {
-                save(try await current().keeping(sections), password: password, to: url)
+                save(try await manager.fullBackup().keeping(sections), password: password, to: url)
             } catch {
                 isCreating = false
                 createError = Self.saveMessage(error)
@@ -110,8 +105,7 @@ final class BackupController: ObservableObject {
     private func save(_ backup: Backup, password: String, to url: URL) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in // derivar a chave leva uma fração de segundo
             let result = Result {
-                try BackupFile.save(backup, password: password, to: url)
-                Self.protect(url)
+                try Self.write(backup, password: password, to: url)
             }
             DispatchQueue.main.async {
                 self?.isCreating = false
@@ -130,6 +124,11 @@ final class BackupController: ObservableObject {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: Date())
+    }
+
+    static func write(_ backup: Backup, password: String?, to url: URL) throws {
+        try BackupFile.save(backup, password: password, to: url)
+        protect(url)
     }
 
     private static func write(_ data: Data, to url: URL) throws {
@@ -214,7 +213,7 @@ final class BackupController: ObservableObject {
         Task { @MainActor in
             let before: Backup
             do {
-                before = try await current()
+                before = try await manager.fullBackup()
                 try Self.write(BackupFile.encode(before, password: nil, allowsPlainAccounts: true), to: Self.undoCopy.file)
             } catch {
                 phase = .failed(String(localized: "Não foi possível guardar o estado atual, então nada foi restaurado: \(error.localizedDescription)", bundle: .ui))
@@ -251,6 +250,16 @@ final class BackupController: ObservableObject {
             }
             Self.undoChanged()
         }
+    }
+}
+
+extension WallpaperManager {
+    /// `currentBackup` com os registros dos widgets, que ficam na página.
+    @MainActor
+    func fullBackup() async throws -> Backup {
+        var backup = try currentBackup()
+        backup.records = try await WidgetRecordsPage.read()
+        return backup
     }
 }
 

@@ -63,6 +63,8 @@
             "allow-undo-restore",
             "allow-delete-undo",
             "allow-close-backup",
+            "allow-save-auto-backup",
+            "allow-choose-auto-folder",
             "allow-read-widgets",
             "allow-add-widget",
             "allow-remove-widget",

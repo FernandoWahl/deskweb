@@ -3,7 +3,8 @@ import Foundation
 import Network
 
 /// Servidor HTTP só em 127.0.0.1. Cada conexão leva um pedido e fecha. As rotas ficam no `LocalAPI` (DeskWebCore).
-final class LocalServer {
+/// `@unchecked`: as conexões ficam em `queue`; ligar e desligar vêm da fila principal.
+final class LocalServer: @unchecked Sendable {
     enum Status: Equatable {
         case stopped
         case starting
@@ -87,8 +88,8 @@ final class LocalServer {
                 self.send(.error(status, reason), on: connection)
             case .complete(let request):
                 // As rotas mexem no estado do app: roda na fila principal e responde daqui.
-                DispatchQueue.main.async {
-                    let response = self.api.handle(request)
+                Task { @MainActor in
+                    let response = await self.api.handle(request)
                     self.queue.async { self.send(response, on: connection) }
                 }
             }

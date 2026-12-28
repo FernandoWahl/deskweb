@@ -107,6 +107,8 @@ fn main() {
             backup::undo_restore,
             backup::delete_undo,
             backup::close_backup,
+            backup::save_auto_backup,
+            backup::choose_auto_folder,
             widgets::read_widgets,
             widgets::add_widget,
             widgets::remove_widget,
@@ -214,7 +216,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let lock_screen = LockScreen::new(app.handle().clone(), Arc::clone(&log), Arc::clone(&engine), app.path().app_config_dir()?);
     app.manage(Arc::clone(&lock_screen));
     app.manage(themes::Themes::new(&app.path().app_config_dir()?));
-    app.manage(Backups::new(app.handle().clone(), Arc::clone(&engine), Arc::clone(&log), &app.path().app_config_dir()?));
+    let backups = Backups::new(app.handle().clone(), Arc::clone(&engine), Arc::clone(&log), &app.path().app_config_dir()?);
+    let _ = app.state::<Arc<Agents>>().backups.set(Arc::clone(&backups)); // só aqui, uma vez
+    app.manage(backups);
     match opening::take() {
         Some(path) => open_file(app.handle(), &path),
         None if engine.first_run || engine.with_settings(|s| s.intro_pending) => {

@@ -1,6 +1,7 @@
 //! Ajustes › Agentes de IA: liga a conexão local, guarda sessões e avisos, instala os hooks e atende o MCP
 //! (AgentsController.swift).
 
+use crate::backup::Backups;
 use crate::engine::{Engine, parse_url};
 use crate::log::Log;
 use crate::native;
@@ -20,7 +21,7 @@ use serde_json::{Map, Value, json};
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use tauri::State;
 
@@ -45,6 +46,8 @@ pub struct Agents {
     /// O erro é o motivo de não estar ouvindo.
     server: Mutex<Result<Option<Server>, String>>,
     changed: Sender<()>,
+    /// Chega depois: o backup também precisa dos agentes.
+    pub backups: OnceLock<Arc<Backups>>,
     /// Para o servidor não manter o app vivo.
     this: Weak<Self>,
 }
@@ -55,6 +58,7 @@ impl Agents {
         let agents = Arc::new_cyclic(|this| Self {
             received: Mutex::new(read_received(&config, &log)),
             server: Mutex::new(Ok(None)),
+            backups: OnceLock::new(),
             this: this.clone(),
             engine,
             log,
@@ -386,6 +390,13 @@ impl Desk for Agents {
         };
         self.notice(title.replace("{tela}", &screen.index.to_string()), url);
         Ok(json!({ "screen": screen.index, "url": url }))
+    }
+
+    fn create_backup(&self, folder: Option<&str>) -> ActionResult {
+        let file = self.backups.get().ok_or("DeskWeb is not ready")?.create_for_agent(folder, &self.home)?;
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        self.notice(t(&self.engine.language(), "Backup criado por um agente").into(), Some(&name));
+        Ok(json!({ "file": file }))
     }
 
     fn activate_profile(&self, wanted: &str) -> ActionResult {

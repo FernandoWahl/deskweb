@@ -476,6 +476,14 @@ extension AgentsController: DeskActions {
         return ["screen": info.index, "url": url ?? NSNull()]
     }
 
+    @MainActor
+    func createBackup(folder: String?) async throws -> [String: Any] {
+        guard let manager else { throw DeskActionError("DeskWeb is not ready") }
+        let file = try await manager.autoBackup.createForAgent(folder: folder)
+        notice(String(localized: "Backup criado por um agente", bundle: .ui), file.lastPathComponent)
+        return ["file": file.path]
+    }
+
     func activateProfile(_ profile: String) throws -> [String: Any] {
         guard let manager else { throw DeskActionError("DeskWeb is not ready") }
         guard let found = store.profiles.first(where: { $0.id == profile || $0.name.localizedCaseInsensitiveCompare(profile) == .orderedSame }) else {

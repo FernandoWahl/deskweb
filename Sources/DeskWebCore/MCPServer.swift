@@ -34,6 +34,8 @@ public protocol DeskActions: AnyObject {
     func removeWidget(instance: String, screen: String?) throws
     func setScreenURL(screen: String?, url: String?) throws -> [String: Any]
     func activateProfile(_ profile: String) throws -> [String: Any]
+    /// Sem `folder`, na pasta do backup automático.
+    @MainActor func createBackup(folder: String?) async throws -> [String: Any]
 }
 
 /// Servidor MCP (Streamable HTTP, respostas em JSON) em `POST /mcp`.
@@ -47,7 +49,8 @@ public final class MCPServer {
     }
 
     /// Uma mensagem JSON-RPC. nil = notificação (responder 202 sem corpo).
-    public func handle(_ body: Data) -> Data? {
+    @MainActor
+    public func handle(_ body: Data) async -> Data? {
         guard let message = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
             return encode(["jsonrpc": "2.0", "id": NSNull(), "error": ["code": -32700, "message": "Parse error"]])
         }
@@ -73,7 +76,7 @@ public final class MCPServer {
         case "tools/call":
             guard let name = params["name"] as? String else { return failure(id, -32602, "Missing tool name") }
             let arguments = params["arguments"] as? [String: Any] ?? [:]
-            return success(id, call(name, arguments))
+            return success(id, await call(name, arguments))
         default:
             return failure(id, -32601, "Method not found: \(method)")
         }
@@ -141,6 +144,9 @@ public final class MCPServer {
                 ], ["profile"]),
             ]
         }
+        list.append(tool("create_backup", "Save a backup now. Without folder, it goes to the one chosen in DeskWeb › Settings › Backup › Automatic; if there is none, ask the user which folder to use and pass it. It never includes accounts, and old files are not deleted.", [
+            "folder": ["type": "string", "description": "Existing folder, full path or starting with ~/. Used only for this backup. Pass it only if the user named it."],
+        ], []))
         return list
     }
 
@@ -152,7 +158,8 @@ public final class MCPServer {
                 "annotations": ["readOnlyHint": readOnly, "destructiveHint": destructive, "openWorldHint": false]]
     }
 
-    private func call(_ name: String, _ args: [String: Any]) -> [String: Any] {
+    @MainActor
+    private func call(_ name: String, _ args: [String: Any]) async -> [String: Any] {
         guard let actions else { return result(error: "DeskWeb is not ready") }
         let s = actions.settings
         let needsCards = ["post_card", "remove_card"], needsWidgets = ["get_widget_guide", "read_widget", "save_widget",
@@ -202,6 +209,9 @@ public final class MCPServer {
                 return result(json: try actions.setScreenURL(screen: args["screen"].map { "\($0)" }, url: url))
             case "activate_profile":
                 return result(json: try actions.activateProfile(try string(args, "profile")))
+            case "create_backup":
+                let folder = (args["folder"] as? String).map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
+                return result(json: try await actions.createBackup(folder: folder))
             default:
                 return result(error: "Unknown tool: \(name)")
             }

@@ -37,6 +37,8 @@ pub trait Desk {
     fn remove_widget(&self, instance: &str, screen: Option<&str>) -> ActionResult<()>;
     fn set_screen_url(&self, screen: Option<&str>, url: Option<&str>) -> ActionResult;
     fn activate_profile(&self, profile: &str) -> ActionResult;
+    /// Sem `folder`, na pasta do backup automático.
+    fn create_backup(&self, folder: Option<&str>) -> ActionResult;
 }
 
 pub struct LocalApi {
@@ -214,6 +216,9 @@ pub mod tests {
         }
         fn activate_profile(&self, profile: &str) -> ActionResult {
             Ok(json!({ "activeProfile": profile }))
+        }
+        fn create_backup(&self, folder: Option<&str>) -> ActionResult {
+            Ok(json!({ "file": format!("{}/mesa.deskwebbackup", folder.unwrap_or("/copias")) }))
         }
     }
 

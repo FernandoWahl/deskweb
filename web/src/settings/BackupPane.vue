@@ -2,8 +2,12 @@
 // As mesmas telas de BackupPane.swift: criar um arquivo com o que a pessoa escolher, ou restaurar de um.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { closeBackup, chooseBackup, createBackup, deleteUndo, readBackup, restoreBackup, showBackup, undoRestore, unlockBackup, type BackupView } from './app'
+import {
+  chooseAutoFolder, closeBackup, chooseBackup, createBackup, deleteUndo, readBackup, restoreBackup, saveAutoBackup, showBackup, undoRestore, unlockBackup,
+  type BackupView,
+} from './app'
 import { filled, originOf } from './backup'
+import BackupAutomatic from './BackupAutomatic.vue'
 import BackupResult from './BackupResult.vue'
 import BackupSections from './BackupSections.vue'
 import type { Model } from './model'
@@ -12,7 +16,7 @@ const props = defineProps<{ model: Model }>()
 const MINIMUM = 8
 
 const view = ref<BackupView>()
-const tab = ref<'create' | 'restore'>('create')
+const tab = ref<'create' | 'automatic' | 'restore'>('create')
 const busy = ref(false)
 const error = ref('')
 const selection = ref<string[]>([])
@@ -94,6 +98,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', refresh))
   <div v-if="view" class="stack">
     <div class="tabs" role="tablist">
       <button type="button" role="tab" :aria-selected="tab === 'create'" @click="startCreating">{{ t('Criar backup') }}</button>
+      <button type="button" role="tab" :aria-selected="tab === 'automatic'" @click="tab = 'automatic'">{{ t('Automático') }}</button>
       <button type="button" role="tab" :aria-selected="tab === 'restore'" @click="tab = 'restore'">{{ t('Restaurar') }}</button>
     </div>
 
@@ -128,6 +133,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', refresh))
         </div>
       </form>
     </template>
+
+    <BackupAutomatic v-else-if="tab === 'automatic'" :auto="view.auto" :busy="busy" @save="(auto) => run(() => saveAutoBackup(auto))" @choose="run(chooseAutoFolder)" />
 
     <template v-else-if="phase.kind === 'idle'">
       <div class="empty drop">

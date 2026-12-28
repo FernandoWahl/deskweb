@@ -142,7 +142,20 @@ export interface AgentsView {
 /** Itens de cada parte guardada; nulo nos ajustes, que não se contam. */
 export type BackupCounts = Record<string, number | null>
 
+export interface AutoBackup {
+  enabled: boolean
+  folder: string
+  /** Minutos desde a meia-noite. */
+  time: number
+  /** Quantos ficam na pasta. */
+  keep: number
+  /** Segundos desde 1970. */
+  last: number | null
+  error: string | null
+}
+
 export interface BackupView {
+  auto: AutoBackup
   /** O que há neste computador para guardar. */
   available: BackupCounts
   canUndo: boolean
@@ -222,6 +235,8 @@ export const unlockBackup = (password: string) => backupView('unlock_backup', { 
 export const restoreBackup = (sections: string[]) => backupView('restore_backup', { sections, records: readRecords() })
 export const undoRestore = () => backupView('undo_restore')
 export const deleteUndo = () => backupView('delete_undo')
+export const saveAutoBackup = ({ enabled, time, keep }: AutoBackup) => backupView('save_auto_backup', { enabled, time, keep })
+export const chooseAutoFolder = () => backupView('choose_auto_folder')
 export const closeBackup = () => backupView('close_backup')
 /** Sem `profile`, os do ativo. */
 export const readWidgets = (profile?: string) => invoke<WidgetsView>('read_widgets', { profile })

@@ -29,7 +29,8 @@ public final class LocalAPI {
         self.mcp = mcp
     }
 
-    public func handle(_ request: HTTPRequest) -> HTTPResponse {
+    @MainActor
+    public func handle(_ request: HTTPRequest) async -> HTTPResponse {
         // Só clientes locais sem navegador: Host do próprio Mac (contra DNS rebinding) e sem Origin (contra sites abertos).
         guard allowedHost(request.headers["host"]) else { return .error(403, "Host not allowed") }
         if let origin = request.headers["origin"], !origin.isEmpty { return .error(403, "Browser requests are not allowed") }
@@ -82,7 +83,7 @@ public final class LocalAPI {
         case (_, let path) where path == "/v1/ntfy" || path.hasPrefix("/v1/ntfy/"):
             return .error(405, "Method not allowed")
         case ("POST", "/mcp"):
-            guard let reply = mcp.handle(request.body) else { return HTTPResponse(status: 202) }
+            guard let reply = await mcp.handle(request.body) else { return HTTPResponse(status: 202) }
             return HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: reply)
         case (_, "/mcp"):
             return HTTPResponse(status: 405, headers: ["Allow": "POST"])

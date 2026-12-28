@@ -430,11 +430,43 @@ describe('janela de ajustes', () => {
     expect(input.checked).toBe(true)
   })
 
+  it('backup automático: só liga com pasta, e horário e quantidade vão juntos', async () => {
+    let auto = { enabled: false, folder: '', time: 720, keep: 2, last: null as number | null, error: null as string | null }
+    const view = () => ({ available: {}, auto: { ...auto }, canUndo: false, file: '', phase: { kind: 'idle' } })
+    const { root, click, invoke } = await open({
+      read_backup: view,
+      choose_auto_folder: () => ((auto = { ...auto, folder: 'D:\\Copias' }), view()),
+      save_auto_backup: (a) => ((auto = { ...auto, ...(a as object), last: 1_798_000_000 }), view()),
+    })
+    const field = (type: string) => root.querySelector<HTMLInputElement>(`.card input[type=${type}]`)!
+    const type = (kind: string, text: string) => {
+      field(kind).value = text
+      field(kind).dispatchEvent(new Event('change'))
+    }
+    await click('Backup')
+    await vi.waitFor(() => expect(root.textContent).toContain('Automático'))
+    await click('Automático')
+    expect(field('checkbox').disabled).toBe(true)
+    await click('Escolher…')
+    await vi.waitFor(() => expect(root.textContent).toContain('D:\\Copias'))
+    field('checkbox').dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(root.textContent).toContain('Último backup'))
+    expect(invoke).toHaveBeenLastCalledWith('save_auto_backup', { enabled: true, time: 720, keep: 2 })
+    type('time', '19:30')
+    await vi.waitFor(() => expect(invoke).toHaveBeenLastCalledWith('save_auto_backup', { enabled: true, time: 1170, keep: 2 }))
+    await vi.waitFor(() => expect(root.textContent).not.toContain('Aguarde'))
+    type('number', '99')
+    expect(field('number').value).toBe('2')
+    type('number', '5')
+    await vi.waitFor(() => expect(invoke).toHaveBeenLastCalledWith('save_auto_backup', { enabled: true, time: 1170, keep: 5 }))
+  })
+
   it('cria um backup e restaura outro com senha', async () => {
     const agua = { 'deskweb.registros.agua': '1' }
     localStorage.setItem('deskweb.registros.agua', '1')
     const available = { profiles: 2, wallpapers: 0, widgets: 0, settings: null, accounts: 1 }
-    const at = (phase: object) => ({ available, canUndo: true, file: 'casa.deskwebbackup', phase })
+    const auto = { enabled: false, folder: '', time: 720, keep: 2, last: null, error: null }
+    const at = (phase: object) => ({ available, auto, canUndo: true, file: 'casa.deskwebbackup', phase })
     const { root, button, click, invoke } = await open({
       read_backup: () => at({ kind: 'idle' }),
       create_backup: () => 'C:\\Users\\ana\\DeskWeb.deskwebbackup',
