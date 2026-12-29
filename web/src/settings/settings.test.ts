@@ -225,7 +225,7 @@ describe('janela de ajustes', () => {
 
   it('tem o mesmo menu dos Ajustes do Mac', async () => {
     const swift = readFileSync(resolve(__dirname, '../../../Sources/DeskWeb/SettingsView.swift'), 'utf8')
-    const title = (id: string) => new RegExp(`case \\.${id}: return String\\(localized: "([^"]+)"`).exec(swift)![1]
+    const title = (id: string) => new RegExp(`case \\.${id}: return (?:String\\(localized: )?"([^"]+)"`).exec(swift)![1]
     const ids = (list: string) => list.split(',').map((id) => id.trim().slice(1))
     const groups = [...swift.matchAll(/case \.\w+: return \[(.+)\]/g)].map((m) => ids(m[1]!))
     const footer = ids(/static let footer: \[SettingsPane\] = \[(.+)\]/.exec(swift)![1]!)
@@ -564,12 +564,13 @@ describe('janela de ajustes', () => {
       },
       set_agent_hooks: () => Promise.reject('arquivo quebrado'),
     })
-    await click('Agentes de IA')
+    await click('Agentes')
     await vi.waitFor(() => expect(root.querySelector('#agents-on')).toBeTruthy())
-    expect(root.textContent).not.toContain('Agentes de código')
+    expect(root.textContent).not.toContain('De onde vêm as sessões')
     root.querySelector<HTMLInputElement>('#agents-on')!.click()
     await vi.waitFor(() => expect(root.textContent).toContain('Ouvindo na porta 47823'))
     expect(saved).toMatchObject([{ enabled: true, port: 47823 }])
+    await click('Detalhes')
     expect(root.textContent).toContain('dw_••••••••••••cdef')
     expect(root.textContent).toContain('Permissão')
     root.querySelector<HTMLButtonElement>('[data-install=claude]')!.click()

@@ -2,233 +2,148 @@ import AppKit
 import DeskWebCore
 import SwiftUI
 
-/// Ajustes › Agentes: conexão local, hooks do Claude Code, do Codex, do Cursor e do Antigravity, MCP, e o que chegou.
+/// Ajustes › Agentes: o que os agentes de IA estão fazendo, quais mandam eventos e os avisos na mesa.
 struct AgentsPane: View {
     @ObservedObject var agents: AgentsController
-    @State private var portText = ""
-    @State private var showToken = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Mostre na mesa o que os seus agentes de IA estão fazendo, receba cards de scripts, do n8n e da CI, e deixe um agente mexer na mesa pelo MCP. Os widgets Agentes, Resumo dos agentes e Avisos na mesa estão na galeria.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            connection
+            PaneIntro(text: "Veja na mesa o que seus agentes de IA estão fazendo e quem espera você. Os widgets Agentes, Resumo dos agentes e Avisos na mesa estão na Galeria.")
+            AgentsConnection(agents: agents)
             if agents.settings.enabled {
-                codingAgents
-                mcp
-                received
+                TimelineView(.periodic(from: .now, by: 30)) { timeline in
+                    VStack(alignment: .leading, spacing: 18) {
+                        sessions(now: timeline.date)
+                        codingAgents
+                        cards(now: timeline.date)
+                    }
+                }
             }
-            if let message = agents.message {
-                Label(message, systemImage: "info.circle")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            AgentsMessage(agents: agents)
         }
-        .onAppear {
-            portText = String(agents.settings.port)
-            agents.refreshInstalled()
-        }
+        .onAppear { agents.refreshInstalled() }
     }
 
-    // MARK: - Conexão local
+    // MARK: - Sessões
 
-    private var connection: some View {
+    private func sessions(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Conexão local")
+            header("Agora", button: "Esquecer todas", disabled: agents.sessions.isEmpty) { agents.forgetSessions() }
             Card {
-                row("Receber agentes e cards", "Só neste Mac (127.0.0.1). Desligado, nada escuta na rede.") {
-                    Toggle("Receber agentes e cards", isOn: binding(\.enabled)).toggleStyle(.switch)
+                if agents.sessions.isEmpty {
+                    VStack(spacing: 4) {
+                        Text("Nenhum agente trabalhando").fontWeight(.medium)
+                        Text("Abra um agente conectado e a sessão aparece aqui e no widget Agentes.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(20)
                 }
-                if agents.settings.enabled {
+                ForEach(agents.sessions.prefix(8)) { session in
+                    HStack(spacing: 12) {
+                        HStack(spacing: 7) {
+                            Circle().fill(color(session.state)).frame(width: 8, height: 8)
+                            Text(name(session.state))
+                        }
+                        .frame(width: 130, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                Text(verbatim: session.project).fontWeight(.medium)
+                                Text(verbatim: Self.names[session.source] ?? session.source).foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            if let detail = session.detail, !detail.isEmpty {
+                                Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        ago(session.since, now)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
                     Divider()
-                    row("Situação", nil) { statusLabel }
-                    Divider()
-                    row("Endereço", nil) {
-                        HStack(spacing: 8) {
-                            Text(verbatim: agents.address).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                            copyButton(agents.address)
-                        }
-                    }
-                    Divider()
-                    row("Porta", "De 1024 a 65535. Mudar reinicia a conexão e quem usa a porta antiga perde o acesso.") {
-                        HStack(spacing: 8) {
-                            TextField("Porta", text: $portText)
-                                .frame(width: 70)
-                                .onSubmit(applyPort)
-                            Button("Aplicar", action: applyPort)
-                                .disabled(Int(portText) == agents.settings.port)
-                        }
-                    }
-                    Divider()
-                    row("Token", "Vai no cabeçalho Authorization: Bearer. Gerar outro desconecta quem usa o antigo (os hooks se atualizam sozinhos).") {
-                        HStack(spacing: 8) {
-                            Text(verbatim: showToken ? agents.settings.token : masked(agents.settings.token))
-                                .font(.system(.body, design: .monospaced))
-                                .textSelection(.enabled)
-                            Button(showToken ? "Ocultar" : "Mostrar") { showToken.toggle() }
-                            copyButton(agents.settings.token)
-                            Button("Gerar outro") { agents.regenerateToken() }
-                        }
-                    }
                 }
-            }
-        }
-    }
-
-    @ViewBuilder private var statusLabel: some View {
-        switch agents.status {
-        case .running(let port):
-            Label(String(localized: "Ouvindo na porta \(port)", bundle: .ui), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .starting:
-            Label("Ligando…", systemImage: "hourglass")
-        case .failed(let reason):
-            Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        case .stopped:
-            Label("Desligado", systemImage: "pause.circle")
-        }
-    }
-
-    // MARK: - Agentes de código
-
-    private var codingAgents: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Agentes de código")
-            Card {
-                row("Claude Code", "Acrescenta hooks ao ~/.claude/settings.json (com backup ao lado) para avisar início, espera e fim de cada sessão.") {
-                    HStack(spacing: 8) {
-                        if agents.claudeInstalled {
-                            Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Button("Remover") { agents.removeClaudeHooks() }
-                        } else {
-                            Button("Instalar hooks") { agents.installClaudeHooks() }.buttonStyle(.borderedProminent)
-                        }
-                    }
-                }
-                Divider()
-                row("Codex", "Acrescenta notify ao ~/.codex/config.toml (com backup ao lado) para avisar quando termina a vez.") {
-                    if agents.codexInstalled {
-                        Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Button("Configurar notify") { agents.installCodexNotify() }
-                    }
-                }
-                Divider()
-                row("Cursor", "Acrescenta hooks ao ~/.cursor/hooks.json (com backup ao lado) para avisar início, ferramentas e fim de cada conversa, no editor e no cursor-agent.") {
-                    HStack(spacing: 8) {
-                        if agents.cursorInstalled {
-                            Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Button("Remover") { agents.removeCursorHooks() }
-                        } else {
-                            Button("Instalar hooks") { agents.installCursorHooks() }
-                        }
-                    }
-                }
-                Divider()
-                row("Antigravity (agy)", "Acrescenta o grupo deskweb ao ~/.gemini/config/hooks.json (com backup ao lado) para avisar quando o agy começa, usa ferramentas e termina a vez.") {
-                    HStack(spacing: 8) {
-                        if agents.antigravityInstalled {
-                            Label("Instalado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            Button("Remover") { agents.removeAntigravityHooks() }
-                        } else {
-                            Button("Instalar hooks") { agents.installAntigravityHooks() }
-                        }
-                    }
-                }
-                Divider()
-                row("Esquecer sessões terminadas depois de", nil) {
-                    Picker("Esquecer sessões terminadas depois de", selection: binding(\.forgetAfterMinutes)) {
+                more(agents.sessions.count)
+                SettingsRow("Esquecer sessões terminadas depois de") {
+                    Picker("Esquecer sessões terminadas depois de", selection: agents.binding(\.forgetAfterMinutes)) {
                         Text("10 min").tag(10)
                         Text("30 min").tag(30)
                         Text("1 hora").tag(60)
                         Text("4 horas").tag(240)
                     }
-                    .frame(width: 110)
                 }
+            }
+        }
+    }
+
+    // MARK: - Agentes de código
+
+    private static let names = ["claude": "Claude Code", "codex": "Codex", "cursor": "Cursor", "agy": "Antigravity"]
+
+    private var codingAgents: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(text: "De onde vêm as sessões")
+            Card {
+                source("Claude Code", "Avisa quando começa, espera você e termina.", agents.claudeInstalled,
+                       connect: agents.installClaudeHooks, remove: agents.removeClaudeHooks)
+                Divider()
+                source("Codex", "Avisa só quando termina.", agents.codexInstalled, connect: agents.installCodexNotify)
+                Divider()
+                source("Cursor", "Avisa quando começa, usa ferramentas e termina, no editor e no cursor-agent.", agents.cursorInstalled,
+                       connect: agents.installCursorHooks, remove: agents.removeCursorHooks)
+                Divider()
+                source("Antigravity (agy)", "Avisa quando começa, usa ferramentas e termina.", agents.antigravityInstalled,
+                       connect: agents.installAntigravityHooks, remove: agents.removeAntigravityHooks)
+                Divider()
+                DisclosureGroup("Arquivos que o DeskWeb altera") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Conectar acrescenta os avisos do DeskWeb ao arquivo do agente e guarda uma cópia ao lado.")
+                        Text(verbatim: "Claude Code: ~/.claude/settings.json\nCodex: ~/.codex/config.toml\nCursor: ~/.cursor/hooks.json\nAntigravity: ~/.gemini/config/hooks.json")
+                            .textSelection(.enabled)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
             }
             Text("Outro agente ou script pode mandar o próprio formato para /v1/agents/events. Veja a API em docs/API.md.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
         }
     }
 
-    // MARK: - MCP
-
-    private var mcp: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "MCP: agentes mexem na mesa")
-            Card {
-                row("Adicionar ao Claude Code", "Rode no Terminal. O comando já leva o token.") {
-                    HStack(spacing: 8) {
-                        Text(verbatim: "claude mcp add … deskweb \(agents.address)/mcp")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        copyButton(agents.claudeMCPCommand, title: "Copiar comando")
+    private func source(_ name: String, _ help: LocalizedStringKey, _ connected: Bool,
+                        connect: @escaping () -> Void, remove: (() -> Void)? = nil) -> some View {
+        SettingsRow(verbatim: name, help) {
+            HStack(spacing: 8) {
+                if connected {
+                    Label("Conectado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    if let remove {
+                        Button("Remover", action: remove).accessibilityLabel(Text("Remover \(name)"))
                     }
-                }
-                Divider()
-                row("Outros clientes", "Cursor, Claude Desktop e outros: transporte HTTP no endereço abaixo, com o cabeçalho Authorization: Bearer <token>.") {
-                    HStack(spacing: 8) {
-                        Text(verbatim: "\(agents.address)/mcp").font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                        copyButton("\(agents.address)/mcp")
-                    }
-                }
-                Divider()
-                row("Pôr cards na mesa", nil) {
-                    Toggle("Pôr cards na mesa", isOn: binding(\.allowCards)).toggleStyle(.switch)
-                }
-                Divider()
-                row("Criar, editar e pôr widgets nas telas", "Cada mudança gera um aviso no widget Avisos na mesa.") {
-                    Toggle("Criar, editar e pôr widgets nas telas", isOn: binding(\.allowWidgets)).toggleStyle(.switch)
-                }
-                Divider()
-                row("Trocar a URL das telas e o perfil", nil) {
-                    Toggle("Trocar a URL das telas e o perfil", isOn: binding(\.allowScreens)).toggleStyle(.switch)
+                } else {
+                    Button("Conectar", action: connect).buttonStyle(.borderedProminent).accessibilityLabel(Text("Conectar \(name)"))
                 }
             }
         }
     }
 
-    // MARK: - O que chegou
+    // MARK: - Avisos
 
-    private var received: some View {
+    private func cards(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Agora na mesa")
+            header("Avisos na mesa", button: "Limpar", disabled: agents.cards.isEmpty) { agents.clearCards() }
             Card {
-                row("Sessões de agentes", nil) {
-                    HStack(spacing: 8) {
-                        Text(verbatim: String(agents.sessions.count)).monospacedDigit()
-                        Button("Esquecer todas") { agents.forgetSessions() }.disabled(agents.sessions.isEmpty)
-                    }
-                }
-                ForEach(agents.sessions.prefix(8)) { session in
-                    Divider()
-                    HStack(spacing: 8) {
-                        Circle().fill(color(session.state)).frame(width: 8, height: 8)
-                        Text(verbatim: session.project).fontWeight(.medium)
-                        Text(verbatim: session.source).font(.caption).foregroundStyle(.secondary)
-                        Text(verbatim: session.detail ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                }
-                Divider()
-                row("Avisos na mesa", nil) {
-                    HStack(spacing: 8) {
-                        Text(verbatim: String(agents.cards.count)).monospacedDigit()
-                        Button("Limpar") { agents.clearCards() }.disabled(agents.cards.isEmpty)
-                    }
-                }
                 ForEach(agents.cards.prefix(8)) { card in
-                    Divider()
                     HStack(spacing: 8) {
                         Text(verbatim: card.title).fontWeight(.medium).lineLimit(1)
                         Text(verbatim: card.source ?? "").font(.caption).foregroundStyle(.secondary)
                         Spacer()
+                        ago(card.updated, now)
                         Button {
                             agents.removeCardFromSettings(card.id)
                         } label: {
@@ -239,6 +154,11 @@ struct AgentsPane: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
+                    Divider()
+                }
+                more(agents.cards.count)
+                SettingsRow("Receber de scripts, da CI e do n8n", "O exemplo põe um aviso de teste na mesa. A cópia leva o token: trate como senha.") {
+                    CopyButton(text: agents.cardExample, title: "Copiar exemplo")
                 }
             }
         }
@@ -246,27 +166,39 @@ struct AgentsPane: View {
 
     // MARK: - Auxiliares
 
-    private func binding<T>(_ key: WritableKeyPath<AgentSettings, T>) -> Binding<T> {
-        Binding(get: { agents.settings[keyPath: key] }, set: { value in agents.update { $0[keyPath: key] = value } })
-    }
-
-    private func applyPort() {
-        guard let port = Int(portText), (1024...65535).contains(port) else {
-            agents.message = String(localized: "Porta inválida: use um número de 1024 a 65535.", bundle: .ui)
-            portText = String(agents.settings.port)
-            return
+    private func header(_ title: LocalizedStringKey, button: LocalizedStringKey, disabled: Bool, action: @escaping () -> Void) -> some View {
+        HStack {
+            SectionTitle(text: title)
+            Spacer()
+            Button(button, action: action).buttonStyle(.link).disabled(disabled)
         }
-        agents.update { $0.port = port }
     }
 
-    private func masked(_ token: String) -> String {
-        token.count > 8 ? String(token.prefix(3)) + String(repeating: "•", count: 12) + String(token.suffix(4)) : token
+    /// A lista mostra 8; o resto só é contado.
+    @ViewBuilder private func more(_ count: Int) -> some View {
+        if count > 8 {
+            Text("Mais \(count - 8)").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).padding(.vertical, 6)
+            Divider()
+        }
     }
 
-    private func copyButton(_ text: String, title: LocalizedStringKey = "Copiar") -> some View {
-        Button(title) {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+    private func ago(_ time: EpochMillis, _ now: Date) -> some View {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        // Em minutos, como no Windows; o relógio do outro lado pode estar um pouco adiantado.
+        let minutes = min(0, ((Double(time) / 1000 - now.timeIntervalSince1970) / 60).rounded()) * 60
+        return Text(verbatim: formatter.localizedString(fromTimeInterval: minutes))
+            .font(.caption).foregroundStyle(.secondary).fixedSize()
+    }
+
+    private func name(_ state: AgentState) -> LocalizedStringKey {
+        switch state {
+        case .working: return "Trabalhando"
+        case .waiting: return "Esperando você"
+        case .done: return "Terminou"
+        case .error: return "Erro"
+        case .idle: return "Parada"
         }
     }
 
@@ -278,20 +210,5 @@ struct AgentsPane: View {
         case .error: return .red
         case .idle: return .gray
         }
-    }
-
-    private func row<Control: View>(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey?, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                if let subtitle {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer()
-            control().labelsHidden().fixedSize()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 }

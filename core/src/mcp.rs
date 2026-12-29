@@ -135,7 +135,7 @@ fn tools(settings: &AgentSettings) -> Vec<Value> {
 
 fn call(name: &str, args: &Value, desk: &dyn Desk) -> ActionResult<String> {
     if !is_allowed(name, &desk.settings()) {
-        return Err("This tool is turned off in DeskWeb › Settings › Agents.".into());
+        return Err("This tool is turned off in DeskWeb › Settings › MCP.".into());
     }
     let optional = |key: &str| args[key].as_str().filter(|v| !v.trim().is_empty());
     let required = |key: &str| optional(key).ok_or_else(|| format!("Missing {key}"));

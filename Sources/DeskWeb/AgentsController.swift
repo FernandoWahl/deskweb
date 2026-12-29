@@ -76,6 +76,29 @@ final class AgentsController: ObservableObject {
         "claude mcp add --transport http --scope user deskweb \(address)/mcp --header \"Authorization: Bearer \(settings.token)\""
     }
 
+    /// Entrada do mcp.json do Cursor, com o token.
+    var mcpConfiguration: String {
+        """
+        {
+          "mcpServers": {
+            "deskweb": {
+              "url": "\(address)/mcp",
+              "headers": { "Authorization": "Bearer \(settings.token)" }
+            }
+          }
+        }
+        """
+    }
+
+    /// Põe um aviso de teste na mesa, para adaptar em scripts, na CI e no n8n.
+    var cardExample: String {
+        """
+        curl -s \(address)/v1/cards \\
+          -H "Authorization: Bearer \(settings.token)" \\
+          -d '{"id":"teste","title":"Build ok","text":"DeskWeb","level":"ok","source":"script","ttl":600}'
+        """
+    }
+
     private func apply() {
         if settings.enabled && settings.token.isEmpty {
             settings.token = AgentSettings.newToken()

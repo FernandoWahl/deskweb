@@ -2,7 +2,7 @@ import DeskWebCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case wallpapers, themes, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, profiles, backup, energy, language, about
+    case wallpapers, themes, lockScreen, wallpaperGuide, widgets, gallery, widgetGuide, accounts, screens, metrics, params, agents, mcp, profiles, backup, energy, language, about
 
     var id: String { rawValue }
 
@@ -18,7 +18,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .widgetGuide: return String(localized: "Guia de widgets", bundle: .ui)
         case .metrics: return String(localized: "Monitoramento", bundle: .ui)
         case .params: return String(localized: "Parâmetros", bundle: .ui)
-        case .agents: return String(localized: "Agentes de IA", bundle: .ui)
+        case .agents: return String(localized: "Agentes", bundle: .ui)
+        case .mcp: return "MCP"
         case .accounts: return String(localized: "Contas", bundle: .ui)
         case .profiles: return String(localized: "Perfis", bundle: .ui)
         case .backup: return String(localized: "Backup", bundle: .ui)
@@ -41,6 +42,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .metrics: return "gauge.with.dots.needle.33percent"
         case .params: return "curlybraces"
         case .agents: return "sparkles"
+        case .mcp: return "point.3.connected.trianglepath.dotted"
         case .accounts: return "person.badge.key"
         case .profiles: return "person.crop.rectangle.stack"
         case .backup: return "archivebox"
@@ -54,13 +56,14 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     /// pelos widgets e pelas páginas por URL. Os dois guias e Parâmetros (a referência desses dados) são leitura:
     /// ficam juntos em Documentação, no fim.
     enum Group: CaseIterable {
-        case page, screens, data, integrations, docs
+        case page, screens, data, agents, integrations, docs
 
         var title: String? {
             switch self {
             case .page: return nil
             case .screens: return String(localized: "Telas e perfis", bundle: .ui)
             case .data: return String(localized: "Dados do Mac", bundle: .ui)
+            case .agents: return String(localized: "Agentes de IA", bundle: .ui)
             case .integrations: return String(localized: "Integrações", bundle: .ui)
             case .docs: return String(localized: "Documentação", bundle: .ui)
             }
@@ -72,7 +75,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             case .page: return [.wallpapers, .lockScreen, .widgets, .gallery]
             case .screens: return [.screens, .profiles]
             case .data: return [.metrics]
-            case .integrations: return [.accounts, .agents]
+            case .agents: return [.agents, .mcp]
+            case .integrations: return [.accounts]
             case .docs: return [.wallpaperGuide, .widgetGuide, .params]
             }
         }
@@ -148,6 +152,7 @@ struct SettingsView: View {
                         case .metrics: MetricsPane(model: model, monitor: model.monitor, agenda: model.agenda, nowPlaying: model.nowPlaying)
                         case .params: ParamsPane(enabledGroups: model.metrics.groups)
                         case .agents: AgentsPane(agents: model.agents)
+                        case .mcp: MCPPane(agents: model.agents)
                         case .accounts: AccountsPane(model: model)
                         case .profiles: ProfilesPane(model: model)
                         case .backup: BackupPane(backup: model.backup)

@@ -30,7 +30,8 @@ export const GROUPS: { title: string; panes: Pane[] }[] = [
   },
   { title: 'Telas e perfis', panes: [pane('screens', 'Telas', 0xe7f4, { editable: true, perProfile: true }), pane('profiles', 'Perfis', 0xe716)] },
   { title: 'Dados do computador', panes: [pane('metrics', 'Monitoramento', 0xe9d9, { editable: true })] },
-  { title: 'Integrações', panes: [pane('accounts', 'Contas', 0xe77b), pane('agents', 'Agentes de IA', 0xe99a)] },
+  { title: 'Agentes de IA', panes: [pane('agents', 'Agentes', 0xe99a), pane('mcp', 'MCP', 0xe968)] },
+  { title: 'Integrações', panes: [pane('accounts', 'Contas', 0xe77b)] },
   {
     title: 'Documentação',
     panes: [

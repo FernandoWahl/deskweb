@@ -5,6 +5,7 @@ import ActiveProfile from './ActiveProfile.vue'
 import AboutPane from './AboutPane.vue'
 import AccountsPane from './AccountsPane.vue'
 import AgentsPane from './AgentsPane.vue'
+import McpPane from './McpPane.vue'
 import BackupPane from './BackupPane.vue'
 import EnergyPane from './EnergyPane.vue'
 import GalleryPane from './GalleryPane.vue'
@@ -34,6 +35,7 @@ const PANES: Record<string, Component> = {
   metrics: MetricsPane,
   screens: ScreensPane,
   agents: AgentsPane,
+  mcp: McpPane,
   params: ParamsPane,
   profiles: ProfilesPane,
   backup: BackupPane,

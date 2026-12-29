@@ -4,6 +4,7 @@ import { createApp, h, nextTick, reactive, type App, type Component } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setFormat } from '../i18n/format'
 import AgentsPane from './AgentsPane.vue'
+import McpPane from './McpPane.vue'
 import CalendarSection from './CalendarSection.vue'
 import EnergyPane from './EnergyPane.vue'
 import GalleryPane from './GalleryPane.vue'
@@ -478,7 +479,7 @@ describe('agentes de IA', () => {
     status: { running: false, error: 'porta em uso' },
     installed: { claude: true, codex: false, cursor: false, agy: false },
     sessions: [{ id: 's', source: 'claude', project: 'loja', state: 'waiting', detail: '', since: 1, updated: 1 }],
-    cards: [{ id: 'c1', title: 'Deploy', source: 'ci' }],
+    cards: [{ id: 'c1', title: 'Deploy', source: 'ci', updated: 1 }],
   }
 
   it('troca a porta e o token, copia e limpa a mesa', async () => {
@@ -490,6 +491,7 @@ describe('agentes de IA', () => {
     })
     const { root, find, click, set, shows } = mount(AgentsPane)
     await shows('porta em uso')
+    await click('Detalhes')
     await set(find('#agents-port'), '80', 'input')
     find('form').dispatchEvent(new Event('submit'))
     await shows('Porta inválida')
@@ -498,9 +500,9 @@ describe('agentes de IA', () => {
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('save_agents', { settings: { ...view.settings, port: 5000 } }))
     await click('Mostrar')
     await shows('dw_0123456789abcdef')
-    await click('Copiar comando')
+    await click('Copiar exemplo')
     await shows('Copiado.')
-    expect(write.mock.lastCall![0]).toContain('Authorization: Bearer dw_0123456789abcdef')
+    expect(write.mock.lastCall![0]).toContain("Authorization = 'Bearer dw_0123456789abcdef'")
     ;[...root.querySelectorAll('button')].filter((b) => b.textContent === 'Copiar')[1]!.click()
     await shows('Não deu certo: sem acesso')
     await set(find('#agents-forget'), '60')
@@ -514,6 +516,24 @@ describe('agentes de IA', () => {
     for (const command of ['new_agent_token', 'forget_agents']) expect(invoke).toHaveBeenCalledWith(command, undefined)
     expect(invoke).toHaveBeenCalledWith('remove_cards', { id: 'c1' })
     expect(invoke).toHaveBeenCalledWith('remove_cards', { id: undefined })
+  })
+
+  it('no MCP, copia o comando e a configuração com o token e muda as permissões', async () => {
+    const write = vi.fn(async (_: string) => undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } })
+    const invoke = backend({ read_agents: view, save_agents: ({ settings }: { settings: object }) => ({ ...view, settings }) })
+    const { root, find, click, shows } = mount(McpPane)
+    await shows('create_backup')
+    expect(root.textContent).not.toContain(view.settings.token)
+    await click('Copiar comando')
+    await vi.waitFor(() => expect(write.mock.lastCall![0]).toContain('Authorization: Bearer dw_0123456789abcdef'))
+    await click('Cursor e outros')
+    await click('Copiar configuração')
+    await vi.waitFor(() => expect(JSON.parse(write.mock.lastCall![0]).mcpServers.deskweb).toEqual({
+      url: 'http://127.0.0.1:47823/mcp', headers: { Authorization: 'Bearer dw_0123456789abcdef' },
+    }))
+    find('#allowScreens').click()
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('save_agents', { settings: { ...view.settings, allowScreens: true } }))
   })
 })
 

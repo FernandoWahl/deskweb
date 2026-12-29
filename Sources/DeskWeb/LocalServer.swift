@@ -62,7 +62,7 @@ final class LocalServer: @unchecked Sendable {
 
     private static func describe(_ error: Error, port: Int) -> String {
         if case NWError.posix(let code) = error, code == .EADDRINUSE {
-            return String(localized: "A porta \(port) já está em uso por outro programa. Escolha outra.", bundle: .ui)
+            return String(localized: "A porta \(String(port)) já está em uso por outro programa. Escolha outra.", bundle: .ui)
         }
         return error.localizedDescription
     }

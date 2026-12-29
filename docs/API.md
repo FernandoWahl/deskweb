@@ -90,7 +90,7 @@ O relógio confere a cada 30 s, além de reagir quando a agenda ou a rede mudam.
 - Movimento: completo ou reduzido, e um valor separado para a bateria. Reduzido liga nas páginas padrão as mesmas regras do "Reduzir movimento" do macOS (classe `deskweb-reduce-motion` no `<html>`). Páginas por URL recebem `window.deskweb.reducedMotion` e `deskweb_reduced_motion`.
 
 ## Agentes de IA, cards e MCP (0.15.0)
-**Ajustes › Agentes de IA** liga uma conexão local: um servidor HTTP só em `127.0.0.1` (porta 47823, editável), com token obrigatório. Desligada (o padrão), nada escuta na rede. Toda rota, menos `GET /v1/health`, exige `Authorization: Bearer <token>` (ou `X-DeskWeb-Token`). Pedidos com `Origin` (vindos de um navegador) e com `Host` de fora do Mac são recusados.
+**Ajustes › Agentes** e **Ajustes › MCP** ligam a mesma conexão local: um servidor HTTP só em `127.0.0.1` (porta 47823, editável), com token obrigatório. Desligada (o padrão), nada escuta na rede. Toda rota, menos `GET /v1/health`, exige `Authorization: Bearer <token>` (ou `X-DeskWeb-Token`). Pedidos com `Origin` (vindos de um navegador) e com `Host` de fora do Mac são recusados.
 
 O token fica nos ajustes do app (chave `agents` do `UserDefaults`) e, para os hooks, no arquivo `~/Library/Application Support/DeskWeb/connection` (permissão 600), ao lado do script `deskweb-hook`.
 
@@ -102,7 +102,7 @@ O token fica nos ajustes do app (chave `agents` do `UserDefaults`) e, para os ho
 - O script `deskweb-hook` manda a pasta onde o agente roda no cabeçalho `X-DeskWeb-Cwd`, usado quando o JSON não traz a pasta, e o id do app em que ele roda (`__CFBundleIdentifier`: iTerm, Terminal, VS Code...) em `X-DeskWeb-App`. A sessão guarda esse id em `app`, e o widget Agentes usa para trazer o app para a frente num clique.
 - `POST /v1/agents/events` (sem `source`) — formato próprio, para qualquer agente: `{"source":"cursor","session":"abc","project":"loja","state":"working","detail":"Rodando testes"}`. `state`: `working`, `waiting`, `done`, `error`, `idle` ou `end`.
 - `GET /v1/agents` — as sessões. Terminadas, paradas ou com erro somem depois do tempo escolhido nos Ajustes (30 min); qualquer uma some após 12 h sem evento.
-- **Instalar hooks** acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). **Configurar notify** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa. Os botões do **Cursor** e do **Antigravity** acrescentam um hook por evento ao `~/.cursor/hooks.json` e o grupo `deskweb` ao `~/.gemini/config/hooks.json` (backup ao lado; **Remover** tira só os do DeskWeb). O script devolve a esses dois a resposta neutra que eles leem na saída (`{}`, `{"continue":true}` ou `{"decision":""}`), e nunca bloqueia nada.
+- **Conectar**, em Ajustes › Agentes, acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). No Codex, **Conectar** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa. Os botões do **Cursor** e do **Antigravity** acrescentam um hook por evento ao `~/.cursor/hooks.json` e o grupo `deskweb` ao `~/.gemini/config/hooks.json` (backup ao lado; **Remover** tira só os do DeskWeb). O script devolve a esses dois a resposta neutra que eles leem na saída (`{}`, `{"continue":true}` ou `{"decision":""}`), e nunca bloqueia nada.
 
 ### Cards (avisos na mesa)
 ```zsh
@@ -137,7 +137,7 @@ Nos dois casos: o título é o `title` (sem ele, o tópico), o texto é a mensag
 ```zsh
 claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp --header "Authorization: Bearer <token>"
 ```
-(o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado nos Ajustes:
+(o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado em Ajustes › MCP:
 - sempre: `get_desk` (telas, com o nome ou apelido, o perfil que vale em cada uma e o que ela mostra em `shows`: `wallpaper`, `media`, `site` ou `none`; no Mac, `desks` traz as mesas com perfil próprio; perfis, widgets da biblioteca e de cada tela, sessões e cards);
 - cards (ligado): `post_card`, `remove_card`;
 - widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`;

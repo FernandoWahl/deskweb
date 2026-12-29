@@ -167,7 +167,7 @@ public final class MCPServer {
         let needsScreens = ["set_screen_url", "activate_profile"]
         if needsCards.contains(name) && !s.allowCards || needsWidgets.contains(name) && !s.allowWidgets
             || needsScreens.contains(name) && !s.allowScreens {
-            return result(error: "This tool is turned off in DeskWeb › Settings › Agents.")
+            return result(error: "This tool is turned off in DeskWeb › Settings › MCP.")
         }
         do {
             switch name {
