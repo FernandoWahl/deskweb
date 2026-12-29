@@ -32,6 +32,11 @@ final class WidgetRecordsPage: NSObject, WKNavigationDelegate {
         loading = nil
     }
 
+    /// Só a página vazia daqui: nada leva esta WebView, que alcança os registros, para outro endereço.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        navigationAction.request.url?.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL ? .allow : .cancel
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(.success(())) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(.failure(error)) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(.failure(error)) }

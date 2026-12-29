@@ -187,7 +187,7 @@ const example = () => `Invoke-RestMethod -Method Post -Uri ${address.value}/v1/c
 .dot.waiting { background: #f7a93b; }
 .dot.done { background: var(--good); }
 .dot.error { background: var(--bad); }
-.pin { margin-right: 4px; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 11px; color: var(--dim); }
+.pin { margin-right: 4px; font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets', sans-serif; font-size: 11px; color: var(--dim); }
 .alias { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .alias input { width: 220px; }
 .alias small { flex-basis: 100%; }
