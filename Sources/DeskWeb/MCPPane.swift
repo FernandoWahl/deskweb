@@ -72,12 +72,12 @@ struct MCPPane: View {
                 Divider()
                 permission("archivebox", "Fazer backup", "Na pasta que você disser ou na de Backup › Automático. As contas ficam de fora.", "create_backup") { always }
                 Divider()
-                permission("bell", "Pôr avisos na mesa", "Criar, atualizar e tirar avisos.", "post_card, remove_card") {
+                permission("bell", "Pôr avisos na mesa", "Criar, atualizar e tirar avisos, e esperar sua resposta nos que têm botões.", "post_card, remove_card, wait_for_answer") {
                     Toggle("Pôr avisos na mesa", isOn: agents.binding(\.allowCards)).toggleStyle(.switch)
                 }
                 Divider()
-                permission("square.grid.2x2", "Mexer nos widgets", "Criar, editar e pôr ou tirar das telas.",
-                           "get_widget_guide, read_widget, save_widget, add_widget_to_screen, remove_widget_from_screen") {
+                permission("square.grid.2x2", "Mexer nos widgets", "Criar, editar, apagar, pôr nas telas, mudar de lugar e ver uma foto de como ficou.",
+                           "get_widget_guide, read_widget, save_widget, add_widget_to_screen, remove_widget_from_screen, update_widget_on_screen, delete_widget, take_screenshot") {
                     Toggle("Mexer nos widgets", isOn: agents.binding(\.allowWidgets)).toggleStyle(.switch)
                 }
                 Divider()

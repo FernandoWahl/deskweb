@@ -72,21 +72,23 @@ final class LocalServer: @unchecked Sendable {
     private func accept(_ connection: NWConnection) {
         connection.start(queue: queue)
         // Pedido parado no meio não segura a conexão para sempre.
-        queue.asyncAfter(deadline: .now() + 10) { [weak connection] in connection?.cancel() }
-        receive(on: connection, buffer: Data())
+        let tooLate = DispatchWorkItem { [weak connection] in connection?.cancel() }
+        queue.asyncAfter(deadline: .now() + 10, execute: tooLate)
+        receive(on: connection, buffer: Data(), tooLate)
     }
 
-    private func receive(on connection: NWConnection, buffer: Data) {
+    private func receive(on connection: NWConnection, buffer: Data, _ tooLate: DispatchWorkItem) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             var buffer = buffer
             if let data { buffer.append(data) }
             switch HTTPRequest.parse(buffer) {
             case .incomplete:
-                if isComplete || error != nil { connection.cancel() } else { self.receive(on: connection, buffer: buffer) }
+                if isComplete || error != nil { connection.cancel() } else { self.receive(on: connection, buffer: buffer, tooLate) }
             case .invalid(let status, let reason):
                 self.send(.error(status, reason), on: connection)
             case .complete(let request):
+                tooLate.cancel() // a resposta pode demorar: esperar um clique, fazer backup
                 // As rotas mexem no estado do app: roda na fila principal e responde daqui.
                 Task { @MainActor in
                     let response = await self.api.handle(request)

@@ -12,7 +12,7 @@ public protocol LocalAPIHandler: AnyObject {
 
 /// Rotas da conexão local (`http://127.0.0.1:<porta>`). Toda rota, menos `/v1/health`, exige o token.
 ///
-/// - `POST /v1/agents/events?source=claude|codex|cursor|agy[&event=...]` — evento de agente (o JSON do hook, como veio)
+/// - `POST /v1/agents/events?source=claude|codex|cursor|agy|gemini|copilot[&event=...]` — evento de agente (o JSON do hook, como veio)
 /// - `GET /v1/agents` — sessões
 /// - `POST /v1/cards`, `GET /v1/cards`, `DELETE /v1/cards/{id}`, `DELETE /v1/cards` — caixa de entrada
 /// - `POST|PUT /v1/ntfy/{tópico}`, `POST /v1/ntfy` (JSON) — publicação no formato do ntfy, vira card
@@ -51,6 +51,7 @@ public final class LocalAPI {
                                     cwd: request.headers["x-deskweb-cwd"]) {
             case .success(var event):
                 event.app = request.headers["x-deskweb-app"].flatMap(ExternalLink.bundleID)
+                event.terminal = request.headers["x-deskweb-terminal"].flatMap(AgentEvent.terminal)
                 handler.receive(event)
                 return .json(200, ["ok": true])
             case .failure(.unknownEvent(let name)):

@@ -397,7 +397,7 @@ export interface AgentSession {
   id: string
   /** "claude", "codex" ou o nome mandado no formato próprio */
   source: string
-  /** Nome da pasta do projeto */
+  /** Nome da pasta do projeto, ou o apelido que a pessoa deu */
   project: string
   cwd?: string
   state: AgentState
@@ -409,6 +409,18 @@ export interface AgentSession {
   updated: number
   /** Id do app em que o agente roda (com.googlecode.iterm2), quando o script dos hooks manda */
   app?: string
+  /** Sessão do iTerm; `deskweb.openAgent(id)` abre a aba dela (0.35.1) */
+  terminal?: string
+  /** Silenciada: não chega aos widgets */
+  muted?: boolean
+  /** Nome da pasta, quando `project` é o apelido (0.35.1) */
+  folder?: string
+  /** Projeto fixado: vem logo depois de quem espera você (0.35.1) */
+  pinned?: boolean
+  /** Subagentes trabalhando agora (0.35.1) */
+  subagents?: number
+  /** Lista de tarefas da sessão (0.35.1) */
+  tasks?: { done: number; total: number }
 }
 
 export interface InboxCard {
@@ -425,6 +437,12 @@ export interface InboxCard {
   expires?: number
   /** Link aberto ao clicar no card (0.29) */
   url?: string
+  /** Respostas para a pessoa escolher: `deskweb.answer(id, texto)` (0.35.1) */
+  buttons?: string[]
+  /** O botão em que a pessoa clicou (0.35.1) */
+  answer?: string
+  /** Andamento, de 0 a 100 (0.35.1) */
+  progress?: number
 }
 
 /** Papel de parede da Galeria (*.wallpaper.vue) já compilado pelo app. */

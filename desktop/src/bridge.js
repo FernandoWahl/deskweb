@@ -107,6 +107,16 @@
     enumerable: false,
     value: function (id) { return post({ type: 'openApp', id: String(id || '') }); }
   });
+  // deskweb.openAgent(id): traz para a frente a janela da sessão de um agente.
+  Object.defineProperty(api, 'openAgent', {
+    enumerable: false,
+    value: function (id) { return post({ type: 'openAgent', id: String(id || '') }); }
+  });
+  // deskweb.answer(id, resposta): responde a um card da caixa de entrada com um dos botões dele.
+  Object.defineProperty(api, 'answer', {
+    enumerable: false,
+    value: function (id, answer) { return post({ type: 'answer', id: String(id || ''), answer: String(answer || '') }); }
+  });
   // deskweb.media(acao, posicao): controla o que está tocando (Ajustes › Monitoramento › Tocando agora).
   Object.defineProperty(api, 'media', {
     enumerable: false,

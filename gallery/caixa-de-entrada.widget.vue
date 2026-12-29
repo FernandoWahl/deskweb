@@ -32,11 +32,20 @@ onUnmounted(() => clearInterval(relogio))
 const ligado = computed(() => Array.isArray(props.context?.inbox))
 const cards = computed(() => (props.context?.inbox ?? [])
   .filter((c) => !c.expires || c.expires > agora.value)
-  .filter((c) => props.options.nivel !== 'importantes' || c.level === 'warning' || c.level === 'error'))
-const alto = computed(() => (props.options.origem === false ? 50 : 64))
-const cabem = computed(() => Math.max(1, Math.floor(((props.size?.height ?? 240) - 40) / alto.value)))
-const visiveis = computed(() => cards.value.slice(0, cabem.value))
+  .filter((c) => props.options.nivel !== 'importantes' || c.level === 'warning' || c.level === 'error' || (c.buttons && !c.answer)))
+const altura = (c) => (props.options.origem === false ? 50 : 64) + (c.progress != null ? 10 : 0) + (c.buttons ? 32 : 0)
+const visiveis = computed(() => {
+  let livre = (props.size?.height ?? 240) - 40
+  const corte = cards.value.findIndex((c) => (livre -= altura(c)) < 0)
+  return corte < 0 ? cards.value : cards.value.slice(0, Math.max(1, corte))
+})
 const sobra = computed(() => cards.value.length - visiveis.value.length)
+
+// Clique num botão: o agente que perguntou recebe a resposta, e o app a devolve em c.answer.
+function responder(id, resposta) {
+  const api = window.deskweb
+  if (api && typeof api.answer === 'function') api.answer(id, resposta)
+}
 
 function hora(ms) {
   const minutos = Math.round((agora.value - ms) / 60000)
@@ -65,6 +74,9 @@ function hora(ms) {
       <li v-for="c in visiveis" :key="c.id" :class="c.level">
         <div class="linha"><a v-if="c.url" class="titulo-link" :href="c.url" target="_blank"><b>{{ c.title }}</b></a><b v-else>{{ c.title }}</b><span class="tempo">{{ hora(c.updated) }}</span></div>
         <span v-if="c.text" class="texto">{{ c.text }}</span>
+        <div v-if="c.progress != null" class="barra" role="progressbar" :aria-valuenow="c.progress" aria-valuemin="0" aria-valuemax="100" :aria-label="c.title"><span :style="{ width: `${c.progress}%` }" /></div>
+        <span v-if="c.answer" class="resposta">Você respondeu: {{ c.answer }}</span>
+        <div v-else-if="c.buttons" class="botoes"><button v-for="b in c.buttons" :key="b" type="button" @click="responder(c.id, b)">{{ b }}</button></div>
         <span v-if="props.options.origem !== false && c.source" class="origem">{{ c.source }}</span>
       </li>
       <li v-if="sobra > 0" class="mais">e mais {{ sobra }}</li>
@@ -88,6 +100,15 @@ li.error { border-left-color: #ff6961; }
 .linha b { flex: 1; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tempo { font-size: 11px; opacity: 0.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .texto { font-size: 12px; opacity: 0.68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra { height: 4px; margin: 3px 0; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; flex: none; }
+.barra span { display: block; height: 100%; border-radius: 2px; background: #64d2ff; }
+.ok .barra span { background: #30d158; }
+.warning .barra span { background: #ff9f0a; }
+.error .barra span { background: #ff6961; }
+.botoes { display: flex; gap: 6px; margin: 4px 0 2px; min-width: 0; }
+.botoes button { min-width: 0; padding: 4px 12px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.botoes button:hover { background: rgba(255, 255, 255, 0.24); }
+.resposta { font-size: 12px; color: #30d158; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .origem { font-size: 10px; opacity: 0.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .titulo-link { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .titulo-link:hover { text-decoration: underline; }

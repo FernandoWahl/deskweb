@@ -19,6 +19,16 @@ pub struct SavedWidget {
     pub error: Option<String>,
 }
 
+/// O que mudar num widget que já está na tela; o que faltar fica como está.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WidgetChange {
+    pub options: Map<String, Value>,
+    pub x: Option<i64>,
+    pub y: Option<i64>,
+    pub w: Option<i64>,
+    pub h: Option<i64>,
+}
+
 /// O que a conexão local lê e muda no app.
 pub trait Desk {
     fn settings(&self) -> AgentSettings;
@@ -35,6 +45,10 @@ pub trait Desk {
     fn save_widget(&self, name: &str, source: &str, replacing: Option<&str>) -> ActionResult<SavedWidget>;
     fn add_widget(&self, widget: &str, screen: Option<&str>, options: Option<&Map<String, Value>>) -> ActionResult;
     fn remove_widget(&self, instance: &str, screen: Option<&str>) -> ActionResult<()>;
+    fn delete_widget(&self, id: &str) -> ActionResult<()>;
+    fn update_widget(&self, instance: &str, screen: Option<&str>, change: &WidgetChange) -> ActionResult;
+    /// PNG da tela, ou só de um widget dela.
+    fn take_photo(&self, screen: Option<&str>, instance: Option<&str>) -> ActionResult<Vec<u8>>;
     fn set_screen_url(&self, screen: Option<&str>, url: Option<&str>) -> ActionResult;
     fn activate_profile(&self, profile: &str) -> ActionResult;
     /// Sem `folder`, na pasta do backup automático.
@@ -178,7 +192,7 @@ pub mod tests {
             self.store.lock().unwrap().apply(event, 1.0);
         }
         fn sessions(&self) -> Vec<AgentSession> {
-            self.store.lock().unwrap().sorted()
+            self.store.lock().unwrap().board(&[])
         }
         fn cards(&self) -> Vec<Card> {
             self.inbox.lock().unwrap().sorted()
@@ -210,6 +224,15 @@ pub mod tests {
         }
         fn remove_widget(&self, _: &str, _: Option<&str>) -> ActionResult<()> {
             Ok(())
+        }
+        fn delete_widget(&self, id: &str) -> ActionResult<()> {
+            if id == "user:x" { Ok(()) } else { Err(format!("No widget with id {id}")) }
+        }
+        fn update_widget(&self, _: &str, _: Option<&str>, change: &WidgetChange) -> ActionResult {
+            Ok(json!({ "x": change.x, "y": change.y, "options": change.options }))
+        }
+        fn take_photo(&self, _: Option<&str>, _: Option<&str>) -> ActionResult<Vec<u8>> {
+            Ok(b"png".to_vec())
         }
         fn set_screen_url(&self, _: Option<&str>, url: Option<&str>) -> ActionResult {
             Ok(json!({ "url": url }))

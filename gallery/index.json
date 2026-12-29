@@ -1652,10 +1652,10 @@
     {
       "id": "agentes",
       "name": "Agentes",
-      "description": "O que cada sessão do Claude Code, do Codex, do Cursor, do Antigravity e de outros agentes está fazendo agora",
+      "description": "O que cada sessão do Claude Code, do Codex, do Cursor, do OpenCode e de outros agentes está fazendo agora",
       "category": "productivity",
       "group": "development.agents",
-      "version": "1.3",
+      "version": "1.4",
       "file": "agentes.widget.vue",
       "icon": "sparkles",
       "size": [
@@ -1668,17 +1668,17 @@
       "localized": {
         "en": {
           "name": "Agents",
-          "description": "What each Claude Code, Codex, Cursor, Antigravity and other agent session is doing right now",
-          "changes": "In interaction mode, clicking a session brings forward the terminal or editor the agent runs in (DeskWeb 0.30). Applies to sessions started after updating the app."
+          "description": "What each Claude Code, Codex, Cursor, OpenCode and other agent session is doing right now",
+          "changes": "Agent and Project options, to show only some of the sessions. With DeskWeb 0.35.1: subagents and tasks, pinned projects, nicknames and a click that opens the right iTerm tab."
         },
         "es": {
           "name": "Agentes",
-          "description": "Qué está haciendo ahora cada sesión de Claude Code, Codex, Cursor, Antigravity y otros agentes",
-          "changes": "En el modo interacción, un clic en una sesión trae al frente la terminal o el editor donde corre el agente (DeskWeb 0.30). Vale para las sesiones iniciadas después de actualizar la app."
+          "description": "Qué está haciendo ahora cada sesión de Claude Code, Codex, Cursor, OpenCode y otros agentes",
+          "changes": "Opciones Agente y Proyecto, para mostrar solo parte de las sesiones. Con DeskWeb 0.35.1: subagentes y tareas, proyecto fijado, apodo y un clic que abre la pestaña correcta de iTerm."
         }
       },
       "preview": "previews/agentes.png",
-      "changes": "No modo interação, um clique numa sessão traz para a frente o terminal ou editor em que o agente roda (DeskWeb 0.30). Vale para as sessões que começarem depois de atualizar o app."
+      "changes": "Opções Agente e Projeto, para mostrar só parte das sessões. Com o DeskWeb 0.35.1: subagentes e tarefas, projeto fixado, apelido e um clique que abre a aba certa do iTerm."
     },
     {
       "id": "agentes-resumo",
@@ -1686,7 +1686,7 @@
       "description": "Quantos agentes de IA esperam você, trabalham ou pararam com erro",
       "category": "productivity",
       "group": "development.agents",
-      "version": "1.2",
+      "version": "1.3",
       "file": "agentes-resumo.widget.vue",
       "icon": "sparkles.rectangle.stack",
       "size": [
@@ -1700,16 +1700,16 @@
         "en": {
           "name": "Agents: Summary",
           "description": "How many AI agents are waiting for you, working or stopped with an error",
-          "changes": "In interaction mode, clicking brings forward the agent that needs you most: waiting first, then working (DeskWeb 0.30)."
+          "changes": "Agent and Project options, to count only some of the sessions. With DeskWeb 0.35.1, a click opens the right iTerm tab."
         },
         "es": {
           "name": "Agentes: resumen",
           "description": "Cuántos agentes de IA te esperan, trabajan o se detuvieron con error",
-          "changes": "En el modo interacción, un clic trae al frente el agente que más te necesita: primero el que espera, luego el que trabaja (DeskWeb 0.30)."
+          "changes": "Opciones Agente y Proyecto, para contar solo parte de las sesiones. Con DeskWeb 0.35.1, un clic abre la pestaña correcta de iTerm."
         }
       },
       "preview": "previews/agentes-resumo.png",
-      "changes": "No modo interação, um clique traz para a frente o agente que mais pede atenção: quem espera você, depois quem trabalha (DeskWeb 0.30)."
+      "changes": "Opções Agente e Projeto, para contar só parte das sessões. Com o DeskWeb 0.35.1, um clique abre a aba certa do iTerm."
     },
     {
       "id": "caixa-de-entrada",
@@ -1717,7 +1717,7 @@
       "description": "Avisos que seus scripts, o n8n, o ntfy e agentes de IA mandam ao DeskWeb (não lê e-mail)",
       "category": "productivity",
       "group": "information",
-      "version": "1.4",
+      "version": "1.5",
       "file": "caixa-de-entrada.widget.vue",
       "icon": "bell.badge",
       "size": [
@@ -1727,17 +1727,17 @@
       "network": false,
       "author": "Fernando Wahl",
       "github": "FernandoWahl",
-      "changes": "Recebe também as mensagens do ntfy: assine tópicos numa conta do ntfy em Ajustes › Contas, do ntfy.sh, de um servidor seu ou de um na sua rede.",
+      "changes": "Com o DeskWeb 0.35.1: botões para responder a um agente no próprio aviso e barra de progresso.",
       "localized": {
         "en": {
           "name": "Desktop Notices",
           "description": "Notices your scripts, n8n, ntfy and AI agents send to DeskWeb (does not read email)",
-          "changes": "Also gets ntfy messages: subscribe to topics in an ntfy account in Settings › Accounts, on ntfy.sh, your own server or one on your network."
+          "changes": "With DeskWeb 0.35.1: buttons to answer an agent right on the notice, and a progress bar."
         },
         "es": {
           "name": "Avisos en el escritorio",
           "description": "Avisos que tus scripts, n8n, ntfy y agentes de IA envían a DeskWeb (no lee correo)",
-          "changes": "También recibe los mensajes de ntfy: suscríbete a temas en una cuenta de ntfy en Ajustes › Cuentas, de ntfy.sh, de un servidor tuyo o de uno en tu red."
+          "changes": "Con DeskWeb 0.35.1: botones para responder a un agente en el propio aviso y barra de progreso."
         }
       },
       "preview": "previews/caixa-de-entrada.png"

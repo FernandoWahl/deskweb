@@ -549,9 +549,9 @@ describe('janela de ajustes', () => {
 
   it('liga a conexão dos agentes e instala os avisos', async () => {
     const view = {
-      settings: { enabled: false, port: 47823, token: 'dw_0123456789abcdef', forgetAfterMinutes: 30, allowCards: true, allowWidgets: true, allowScreens: false },
+      settings: { enabled: false, port: 47823, token: 'dw_0123456789abcdef', forgetAfterMinutes: 30, allowCards: true, allowWidgets: true, allowScreens: false, projects: [] },
       status: { running: false },
-      installed: { claude: false, codex: false, cursor: false, agy: false },
+      hooks: { claude: 'off', codex: 'off', cursor: 'off', agy: 'off', gemini: 'off', copilot: 'off', opencode: 'off' },
       sessions: [{ id: 'claude:1', source: 'claude', project: 'loja', state: 'waiting', detail: 'Permissão', since: 1, updated: 1 }],
       cards: [],
     }

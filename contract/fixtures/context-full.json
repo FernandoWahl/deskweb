@@ -172,7 +172,13 @@
       "detail": "Aguardando",
       "since": 1798000000000,
       "updated": 1798000001000,
-      "app": "com.example.terminal"
+      "app": "com.example.terminal",
+      "terminal": "w0t0p0:0F6A8C1E-1111-2222-3333-444455556666",
+      "muted": false,
+      "folder": "pasta",
+      "pinned": true,
+      "subagents": 2,
+      "tasks": { "done": 3, "total": 7 }
     }
   ],
   "inbox": [
@@ -186,7 +192,10 @@
       "created": 1798000000000,
       "updated": 1798000001000,
       "expires": 1798000002000,
-      "url": "https://example.com"
+      "url": "https://example.com",
+      "buttons": ["Sim", "Não"],
+      "answer": "Sim",
+      "progress": 40
     }
   ],
   "calendar": {

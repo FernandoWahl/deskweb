@@ -42,6 +42,8 @@ fn main() {
         "new_agent_token",
         "set_agent_hooks",
         "forget_agents",
+        "edit_agent_project",
+        "mute_agent_session",
         "remove_cards",
         "read_profiles",
         "activate_profile",

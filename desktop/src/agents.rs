@@ -4,31 +4,33 @@
 use crate::backup::Backups;
 use crate::engine::{Engine, parse_url};
 use crate::log::Log;
-use crate::native;
 use crate::texts::t;
+use crate::{gallery, native, screenshot};
 use deskweb_core::agent_hooks::{self, Agent, HookError};
 use deskweb_core::agents::{AgentEvent, AgentSession, AgentSettings, AgentStore, now_millis};
 use deskweb_core::context::Screen;
 use deskweb_core::desk_notes;
 use deskweb_core::inbox::{Card, CardInput, Inbox};
-use deskweb_core::local_api::{ActionResult, Desk, LocalApi, SavedWidget};
+use deskweb_core::local_api::{ActionResult, Desk, LocalApi, SavedWidget, WidgetChange};
 use deskweb_core::local_http::Server;
 use deskweb_core::profiles::ContentKind;
 use deskweb_core::widget_library::Widget;
 use deskweb_core::widgets::{Placement, Sizes};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
-use tauri::State;
+use tauri::{State, WebviewWindow};
 
 /// De quanto em quanto tempo sai o que venceu.
 const CLEANING: Duration = Duration::from_secs(30);
 /// Junta as mudanças seguidas numa gravação só.
 const SETTLE: Duration = Duration::from_secs(1);
+const PHOTO: Duration = Duration::from_secs(10);
 
 /// O que chegou. Gravado, para sobreviver ao reinício.
 #[derive(Default, Serialize, Deserialize)]
@@ -48,6 +50,8 @@ pub struct Agents {
     changed: Sender<()>,
     /// Chega depois: o backup também precisa dos agentes.
     pub backups: OnceLock<Arc<Backups>>,
+    /// A janela da página padrão de cada tela, para a foto que o agente pede.
+    pub windows: Mutex<BTreeMap<String, WebviewWindow>>,
     /// Para o servidor não manter o app vivo.
     this: Weak<Self>,
 }
@@ -59,6 +63,7 @@ impl Agents {
             received: Mutex::new(read_received(&config, &log)),
             server: Mutex::new(Ok(None)),
             backups: OnceLock::new(),
+            windows: Mutex::default(),
             this: this.clone(),
             engine,
             log,
@@ -112,7 +117,7 @@ impl Agents {
     pub fn publish(&self) {
         let connected = self.settings().enabled;
         let follows_ntfy = self.engine.with_settings(|s| s.accounts.iter().any(|a| !a.ntfy_topics().is_empty()));
-        let sessions = if connected { self.sessions() } else { Vec::new() };
+        let sessions = if connected { self.sessions().into_iter().filter(|s| !s.muted).collect() } else { Vec::new() };
         let cards = if connected || follows_ntfy { self.cards() } else { Vec::new() };
         self.engine.set_board(sessions, cards);
     }
@@ -177,20 +182,31 @@ impl Agents {
         let after = self.settings();
         if (before.enabled, before.port, &before.token) != (after.enabled, after.port, &after.token) {
             self.apply();
+        } else if before.projects != after.projects {
+            self.publish();
         }
         Ok(())
+    }
+
+    /// Clique na sessão, na mesa.
+    pub fn open(&self, session: &str) {
+        let app = self.sessions().into_iter().find(|s| s.id == session).and_then(|s| s.app);
+        app.map(|app| native::bring_to_front(&app));
+    }
+
+    pub fn answer(&self, card: &str, answer: &str) {
+        self.edit(|r| r.inbox.answer(card, answer, now_millis()));
     }
 
     /// O que a tela mostra.
     fn view(&self) -> Value {
         let settings = self.settings();
-        let installed: Map<_, _> =
-            Agent::ALL.iter().map(|a| (a.id().to_owned(), agent_hooks::is_installed_in(*a, &self.home).into())).collect();
+        let hooks: Map<_, _> = Agent::ALL.iter().map(|a| (a.id().to_owned(), json!(agent_hooks::state_in(*a, &self.home)))).collect();
         let status = match &*self.server.lock().unwrap() {
             Ok(server) => json!({ "running": server.is_some() }),
             Err(error) => json!({ "running": false, "error": error }),
         };
-        json!({ "settings": settings, "status": status, "installed": installed, "sessions": self.sessions(), "cards": self.cards() })
+        json!({ "settings": settings, "status": status, "hooks": hooks, "sessions": self.sessions(), "cards": self.cards() })
     }
 
     /// Aviso curto na mesa sobre o que um agente mudou.
@@ -239,12 +255,12 @@ fn read_received(config: &std::path::Path, log: &Log) -> Received {
     })
 }
 
-/// O caminho do `deskweb-hook.exe` como cada agente aceita. O Codex abre o programa direto; os outros passam por bash,
-/// cmd ou PowerShell, e só um caminho sem espaços, com `/` e sem aspas vale nos três.
+/// O caminho do `deskweb-hook.exe` como cada agente aceita. O Codex e o Copilot abrem o programa direto; os outros passam
+/// por bash, cmd ou PowerShell, e só um caminho sem espaços, com `/` e sem aspas vale nos três.
 fn hook_program(agent: Agent) -> io::Result<String> {
     let name = format!("{}{}", agent_hooks::MARKER, std::env::consts::EXE_SUFFIX);
     let path = std::env::current_exe()?.with_file_name(&name);
-    if agent == Agent::Codex {
+    if matches!(agent, Agent::Codex | Agent::Copilot) {
         return Ok(path.display().to_string());
     }
     let is_plain = |path: &String| path.chars().all(|c| c.is_ascii_alphanumeric() || ":\\/._-~".contains(c));
@@ -266,7 +282,8 @@ impl Desk for Agents {
     }
 
     fn sessions(&self) -> Vec<AgentSession> {
-        self.received.lock().unwrap().agents.sorted()
+        let projects = self.settings().projects; // antes de travar o que chegou
+        self.received.lock().unwrap().agents.board(&projects)
     }
 
     fn cards(&self) -> Vec<Card> {
@@ -368,6 +385,43 @@ impl Desk for Agents {
         self.engine.remove_widget(instance, &screen.id, None)
     }
 
+    fn delete_widget(&self, id: &str) -> ActionResult<()> {
+        let widget = self.engine.widgets.find(id).ok_or_else(|| format!("No widget with id {id}"))?;
+        gallery::remove_from_library(&self.engine, &self.log, id)?;
+        let language = self.engine.language();
+        let title = t(&language, "Widget \"%@\" apagado por um agente").replace("%@", widget.title());
+        self.notice(title, Some(t(&language, "O arquivo está na Lixeira.")));
+        Ok(())
+    }
+
+    fn update_widget(&self, instance: &str, screen: Option<&str>, change: &WidgetChange) -> ActionResult {
+        let screen = self.screen(screen)?;
+        let item = self.engine.change_widget(instance, change, &screen.id)?;
+        let widget = self.engine.widgets.find(&item.widget);
+        let title = t(&self.engine.language(), "%@ mudado na tela %lld por um agente");
+        let name = widget.as_ref().map_or(item.widget.as_str(), Widget::title);
+        self.notice(title.replace("%@", name).replace("%lld", &screen.index.to_string()), None);
+        Ok(json!({ "instance": item.id, "screen": screen.index, "x": item.x, "y": item.y, "w": item.w, "h": item.h }))
+    }
+
+    /// Página por URL fica de fora: pode ter dados de uma conta aberta.
+    fn take_photo(&self, screen: Option<&str>, instance: Option<&str>) -> ActionResult<Vec<u8>> {
+        let screen = self.screen(screen)?;
+        let hidden = || format!("Screen {} shows a custom URL or nothing from DeskWeb: there is no picture of it", screen.index);
+        let (grid, items) = self.engine.layout(&screen.id).filter(|_| self.engine.is_shown(&screen.id)).ok_or_else(hidden)?;
+        let area = match instance {
+            Some(id) => {
+                let item = items.iter().find(|item| item.id == id);
+                Some(grid.frame(item.ok_or_else(|| format!("No widget instance {id} in view on screen {}", screen.index))?))
+            }
+            None => None,
+        };
+        let window = self.windows.lock().unwrap().get(&screen.id).cloned().ok_or_else(hidden)?;
+        let error = |e: tauri::Error| e.to_string();
+        let page_width = f64::from(window.inner_size().map_err(error)?.width) / window.scale_factor().map_err(error)?;
+        screenshot::crop(&native::capture(&window, PHOTO)?, page_width, area)
+    }
+
     fn set_screen_url(&self, screen: Option<&str>, url: Option<&str>) -> ActionResult {
         let screen = self.screen(screen)?;
         if let Some(url) = url.filter(|url| parse_url(url).is_none()) {
@@ -446,6 +500,11 @@ pub fn new_agent_token(agents: State<'_, Arc<Agents>>) -> Result<Value, String> 
 pub fn set_agent_hooks(agents: State<'_, Arc<Agents>>, agent: &str, on: bool) -> Result<Value, String> {
     let agent = Agent::from_id(agent).ok_or("agente desconhecido")?;
     let changed = match on {
+        // Um plugin, que lê a porta e o token por conta própria.
+        true if agent == Agent::OpenCode => {
+            let connection = agents.config.join(agent_hooks::CONNECTION_FILE).display().to_string();
+            agent_hooks::install_in(agent, &agents.home, &connection)
+        }
         true => hook_program(agent).map_err(|e| HookError::Io(e.to_string())).and_then(|p| agent_hooks::install_in(agent, &agents.home, &p)),
         false => agent_hooks::remove_from(agent, &agents.home),
     };
@@ -458,6 +517,37 @@ pub fn set_agent_hooks(agents: State<'_, Arc<Agents>>, agent: &str, on: bool) ->
         HookError::Io(error) => error,
     })?;
     Ok(agents.view())
+}
+
+/// O que mudar num projeto; o que faltar fica como está.
+#[derive(Deserialize)]
+pub struct ProjectChange {
+    alias: Option<String>,
+    pinned: Option<bool>,
+    muted: Option<bool>,
+}
+
+/// Apelido, fixar ou silenciar o projeto desta sessão.
+#[tauri::command(async)]
+pub fn edit_agent_project(agents: State<'_, Arc<Agents>>, session: &str, change: ProjectChange) -> Result<Value, String> {
+    let stored = agents.received.lock().unwrap().agents.sessions().iter().find(|s| s.id == session).cloned();
+    if let Some(stored) = stored {
+        agents.change(|settings| {
+            settings.edit_project(&stored, |project| {
+                project.alias = change.alias.unwrap_or(std::mem::take(&mut project.alias));
+                project.pinned = change.pinned.unwrap_or(project.pinned);
+                project.muted = change.muted.unwrap_or(project.muted);
+            })
+        })?;
+    }
+    Ok(agents.view())
+}
+
+/// Vale até a sessão terminar.
+#[tauri::command]
+pub fn mute_agent_session(agents: State<'_, Arc<Agents>>, session: &str, muted: bool) -> Value {
+    agents.edit(|r| r.agents.set_muted(session, muted));
+    agents.view()
 }
 
 #[tauri::command]

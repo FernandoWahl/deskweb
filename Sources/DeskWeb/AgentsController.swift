@@ -7,10 +7,8 @@ final class AgentsController: ObservableObject {
     @Published private(set) var status: LocalServer.Status = .stopped
     @Published private(set) var sessions: [AgentSession] = []
     @Published private(set) var cards: [InboxCard] = []
-    @Published private(set) var claudeInstalled = false
-    @Published private(set) var codexInstalled = false
-    @Published private(set) var cursorInstalled = false
-    @Published private(set) var antigravityInstalled = false
+    /// Situação de cada agente, pelo nome que ele manda nos eventos.
+    @Published private(set) var hooks: [String: HookState] = [:]
     /// Resultado da última instalação (para mostrar nos Ajustes).
     @Published var message: String?
 
@@ -27,10 +25,12 @@ final class AgentsController: ObservableObject {
     static var scriptURL: URL { folder.appendingPathComponent("deskweb-hook") }
     private static var connectionURL: URL { folder.appendingPathComponent("connection") }
     private static var stateURL: URL { folder.appendingPathComponent("agents-state.json") }
-    static var claudeSettingsURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json") }
-    static var codexConfigURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml") }
-    static var cursorHooksURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cursor/hooks.json") }
-    static var antigravityHooksURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/config/hooks.json") }
+    private static func home(_ path: String) -> URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(path) }
+
+    /// Os agentes que o DeskWeb sabe conectar e o arquivo que ele altera em cada um.
+    static let files = ["claude": ".claude/settings.json", "codex": ".codex/config.toml", "cursor": ".cursor/hooks.json",
+                        "agy": ".gemini/config/hooks.json", "gemini": ".gemini/settings.json",
+                        "copilot": ".copilot/hooks/deskweb.json", "opencode": ".config/opencode/plugins/deskweb.js"]
 
     init(store: ScreenStore, manager: WallpaperManager) {
         self.store = store
@@ -132,143 +132,101 @@ final class AgentsController: ObservableObject {
         }
     }
 
-    // MARK: - Hooks do Claude Code, do Cursor e do Antigravity, e notify do Codex
+    // MARK: - Hooks dos agentes
 
     func refreshInstalled() {
-        claudeInstalled = Self.readJSON(Self.claudeSettingsURL).map(ClaudeHooks.isInstalled) ?? false
-        let codex = try? String(contentsOf: Self.codexConfigURL, encoding: .utf8)
-        codexInstalled = codex.map(CodexNotify.isInstalled) ?? false
-        cursorInstalled = Self.readJSON(Self.cursorHooksURL).map(CursorHooks.isInstalled) ?? false
-        antigravityInstalled = Self.readJSON(Self.antigravityHooksURL).map(AntigravityHooks.isInstalled) ?? false
+        func state(_ source: String, _ read: ([String: Any]) -> HookState) -> HookState {
+            Self.readJSON(Self.home(Self.files[source]!)).map(read) ?? .off
+        }
+        func text(_ source: String) -> String { (try? String(contentsOf: Self.home(Self.files[source]!), encoding: .utf8)) ?? "" }
+        hooks = [
+            "claude": state("claude", GroupedHooks.claude.state),
+            "codex": CodexNotify.isInstalled(in: text("codex")) ? .connected : .off,
+            "cursor": state("cursor") { CursorHooks.isInstalled(in: $0) ? .connected : .off },
+            "agy": state("agy") { AntigravityHooks.isInstalled(in: $0) ? .connected : .off },
+            "gemini": state("gemini", GroupedHooks.gemini.state),
+            "copilot": text("copilot").contains(AgentHookScript.marker) ? .connected : .off,
+            "opencode": text("opencode").contains(AgentHookScript.marker) ? .connected : .off,
+        ]
     }
 
     private static func readJSON(_ url: URL) -> [String: Any]? {
         (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    func installCursorHooks() {
-        installJSONHooks(at: Self.cursorHooksURL, file: "~/.cursor/hooks.json",
-                         done: String(localized: "Hooks instalados. Valem para as conversas do Cursor abertas daqui em diante.", bundle: .ui)) {
-            CursorHooks.install(into: $0, script: Self.scriptURL.path)
-        }
-    }
-
-    func removeCursorHooks() {
-        removeJSONHooks(at: Self.cursorHooksURL, done: String(localized: "Hooks do DeskWeb removidos do Cursor.", bundle: .ui),
-                        transform: CursorHooks.remove)
-    }
-
-    func installAntigravityHooks() {
-        installJSONHooks(at: Self.antigravityHooksURL, file: "~/.gemini/config/hooks.json",
-                         done: String(localized: "Hooks instalados. Valem para as sessões do agy abertas daqui em diante.", bundle: .ui)) {
-            AntigravityHooks.install(into: $0, script: Self.scriptURL.path)
-        }
-    }
-
-    func removeAntigravityHooks() {
-        removeJSONHooks(at: Self.antigravityHooksURL, done: String(localized: "Hooks do DeskWeb removidos do Antigravity.", bundle: .ui),
-                        transform: AntigravityHooks.remove)
-    }
-
-    /// Lê o JSON (vazio se não existe), guarda backup, aplica `transform` e grava.
-    private func installJSONHooks(at url: URL, file: String, done: String, transform: ([String: Any]) -> [String: Any]) {
+    func connect(_ source: String, name: String) {
+        guard let file = Self.files[source] else { return }
+        let url = Self.home(file), script = Self.scriptURL.path
+        var done = String(localized: "\(name) conectado. Vale para as sessões abertas daqui em diante.", bundle: .ui)
         do {
             writeSupportFiles()
-            var current: [String: Any] = [:]
-            if let data = try? Data(contentsOf: url), !data.isEmpty {
-                guard let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw DeskActionError(String(localized: "O \(file) não é um objeto JSON.", bundle: .ui))
-                }
-                current = parsed
-                try backup(url)
-            }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Self.writeJSON(transform(current), to: url)
+            switch source {
+            case "claude": try editJSON(url) { GroupedHooks.claude.install(into: $0, script: script) }
+            case "gemini": try editJSON(url) { GroupedHooks.gemini.install(into: $0, script: script) }
+            case "cursor": try editJSON(url) { CursorHooks.install(into: $0, script: script) }
+            case "agy": try editJSON(url) { AntigravityHooks.install(into: $0, script: script) }
+            case "copilot": try Self.writeJSON(CopilotHooks.file(script: script), to: url)
+            case "opencode":
+                guard let template = Bundle.main.url(forResource: "opencode-plugin", withExtension: "js") else { throw CocoaError(.fileNoSuchFile) }
+                try OpenCodePlugin.file(template: String(contentsOf: template, encoding: .utf8), connection: Self.connectionURL.path)
+                    .write(to: url, atomically: true, encoding: .utf8)
+            default:
+                let current = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+                switch CodexNotify.install(into: current, script: script) {
+                case .alreadyInstalled: break
+                case .conflict(let existing):
+                    done = String(localized: "O ~/.codex/config.toml já tem um notify de outro programa (\(existing)). Não mexi nele.", bundle: .ui)
+                case .installed(let toml):
+                    if !current.isEmpty { try backup(url) }
+                    try toml.write(to: url, atomically: true, encoding: .utf8)
+                }
+            }
             message = done
         } catch let error as DeskActionError {
             message = error.message
         } catch {
-            message = String(localized: "Não foi possível instalar os hooks: \(error.localizedDescription)", bundle: .ui)
+            message = String(localized: "Não foi possível conectar: \(error.localizedDescription)", bundle: .ui)
         }
         refreshInstalled()
     }
 
-    private func removeJSONHooks(at url: URL, done: String, transform: ([String: Any]) -> [String: Any]) {
+    func disconnect(_ source: String, name: String) {
+        guard let file = Self.files[source] else { return }
+        let url = Self.home(file)
         do {
-            guard let current = Self.readJSON(url) else { return refreshInstalled() }
-            try backup(url)
-            try Self.writeJSON(transform(current), to: url)
-            message = done
+            switch source {
+            case "claude": try editJSON(url, GroupedHooks.claude.remove)
+            case "gemini": try editJSON(url, GroupedHooks.gemini.remove)
+            case "cursor": try editJSON(url, CursorHooks.remove)
+            case "agy": try editJSON(url, AntigravityHooks.remove)
+            default: try FileManager.default.removeItem(at: url) // o arquivo é só do DeskWeb
+            }
+            message = String(localized: "\(name) desconectado.", bundle: .ui)
+        } catch let error as DeskActionError {
+            message = error.message
         } catch {
-            message = String(localized: "Não foi possível remover os hooks: \(error.localizedDescription)", bundle: .ui)
+            message = String(localized: "Não foi possível desconectar: \(error.localizedDescription)", bundle: .ui)
         }
         refreshInstalled()
+    }
+
+    /// Lê o JSON (vazio se não existe), guarda uma cópia, aplica `transform` e grava.
+    private func editJSON(_ url: URL, _ transform: ([String: Any]) -> [String: Any]) throws {
+        var current: [String: Any] = [:]
+        if let data = try? Data(contentsOf: url), !data.isEmpty {
+            guard let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw DeskActionError(String(localized: "O \((url.path as NSString).abbreviatingWithTildeInPath) não é um objeto JSON.", bundle: .ui))
+            }
+            current = parsed
+            try backup(url)
+        }
+        try Self.writeJSON(transform(current), to: url)
     }
 
     private static func writeJSON(_ object: [String: Any], to url: URL) throws {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             .write(to: url, options: .atomic)
-    }
-
-    func installClaudeHooks() {
-        do {
-            writeSupportFiles()
-            let url = Self.claudeSettingsURL
-            var current: [String: Any] = [:]
-            if let data = try? Data(contentsOf: url), !data.isEmpty {
-                guard let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw DeskActionError(String(localized: "O ~/.claude/settings.json não é um objeto JSON.", bundle: .ui))
-                }
-                current = parsed
-                try backup(url)
-            }
-            let next = ClaudeHooks.install(into: current, script: Self.scriptURL.path)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let data = try JSONSerialization.data(withJSONObject: next, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-            try data.write(to: url, options: .atomic)
-            message = String(localized: "Hooks instalados. Valem para as sessões do Claude Code abertas daqui em diante.", bundle: .ui)
-        } catch let error as DeskActionError {
-            message = error.message
-        } catch {
-            message = String(localized: "Não foi possível instalar os hooks: \(error.localizedDescription)", bundle: .ui)
-        }
-        refreshInstalled()
-    }
-
-    func removeClaudeHooks() {
-        let url = Self.claudeSettingsURL
-        do {
-            guard let data = try? Data(contentsOf: url), let current = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-            try backup(url)
-            let next = ClaudeHooks.remove(from: current)
-            try JSONSerialization.data(withJSONObject: next, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]).write(to: url, options: .atomic)
-            message = String(localized: "Hooks do DeskWeb removidos do Claude Code.", bundle: .ui)
-        } catch {
-            message = String(localized: "Não foi possível remover os hooks: \(error.localizedDescription)", bundle: .ui)
-        }
-        refreshInstalled()
-    }
-
-    func installCodexNotify() {
-        do {
-            writeSupportFiles()
-            let url = Self.codexConfigURL
-            let current = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-            switch CodexNotify.install(into: current, script: Self.scriptURL.path) {
-            case .alreadyInstalled:
-                message = String(localized: "O Codex já avisa o DeskWeb.", bundle: .ui)
-            case .conflict(let existing):
-                message = String(localized: "O ~/.codex/config.toml já tem um notify de outro programa (\(existing)). Não mexi nele.", bundle: .ui)
-            case .installed(let toml):
-                if !current.isEmpty { try backup(url) }
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try toml.write(to: url, atomically: true, encoding: .utf8)
-                message = String(localized: "Notify configurado. Vale para as sessões do Codex abertas daqui em diante.", bundle: .ui)
-            }
-        } catch {
-            message = String(localized: "Não foi possível configurar o Codex: \(error.localizedDescription)", bundle: .ui)
-        }
-        refreshInstalled()
     }
 
     /// Cópia ao lado do arquivo: `settings.json.deskweb-backup`.
@@ -286,6 +244,41 @@ final class AgentsController: ObservableObject {
 
     func removeCardFromSettings(_ id: String) {
         if inbox.remove(id: id) { changed() }
+    }
+
+    /// Vale para o projeto da sessão: a sessão some, o projeto fica.
+    func editProject(of session: AgentSession, _ change: (inout AgentProject) -> Void) {
+        guard let stored = agentStore.sessions.first(where: { $0.id == session.id }) else { return }
+        update { $0.editProject(of: stored, change) }
+        manager?.refreshContexts()
+    }
+
+    func unmute(project path: String) {
+        update { settings in
+            settings.projects = settings.projects.compactMap { project in
+                var project = project
+                if project.path == path { project.muted = false }
+                return project.muted || project.pinned || !project.alias.isEmpty ? project : nil
+            }
+        }
+        manager?.refreshContexts()
+    }
+
+    func setMuted(_ muted: Bool, session id: String) {
+        agentStore.setMuted(muted, session: id)
+        changed()
+    }
+
+    /// Clique na sessão, na mesa. No iTerm abre a aba dela; nos outros, traz o app para a frente.
+    func open(session id: String) {
+        guard let session = agentStore.sessions.first(where: { $0.id == id }), let app = session.app else { return }
+        if app == "com.googlecode.iterm2", let terminal = session.terminal, let url = URL(string: "iterm2:reveal?sessionid=\(terminal)"),
+           NSWorkspace.shared.open(url) { return }
+        manager?.openApp(app)
+    }
+
+    func answer(card id: String, _ answer: String) {
+        if inbox.answer(id: id, answer) { changed() }
     }
 
     func forgetSessions() {
@@ -310,12 +303,12 @@ final class AgentsController: ObservableObject {
     }
 
     private func publish() {
-        sessions = agentStore.sorted
+        sessions = agentStore.board(settings.projects)
         cards = inbox.sorted
     }
 
     /// O que vai para as páginas: vazio com a conexão desligada. Os cards também chegam pelo ntfy, que não depende dela.
-    var contextAgents: [AgentSession] { settings.enabled ? agentStore.sorted : [] }
+    var contextAgents: [AgentSession] { settings.enabled ? agentStore.board(settings.projects).filter { $0.muted != true } : [] }
     var contextInbox: [InboxCard] { settings.enabled || manager?.ntfy.isActive == true ? inbox.sorted : [] }
 
     private struct SavedState: Codable {
@@ -416,7 +409,7 @@ extension AgentsController: DeskActions {
             "activeProfile": store.activeProfileID,
             "profiles": store.profiles.map { ["id": $0.id, "name": $0.name] },
             "widgets": library,
-            "agents": LocalAPI.jsonArray(agentStore.sorted),
+            "agents": LocalAPI.jsonArray(sessions),
             "cards": LocalAPI.jsonArray(inbox.sorted),
         ]
     }
@@ -465,7 +458,7 @@ extension AgentsController: DeskActions {
             throw DeskActionError("The widget was not placed")
         }
         if let options, !options.isEmpty {
-            manager.setOptions(options.compactMapValues(Self.optionValue), for: placed.id, on: info.id)
+            manager.setOptions(options.compactMapValues(WidgetOptionValue.init(json:)), for: placed.id, on: info.id)
         }
         let title = manager.widgetSpecs()[widget]?.title ?? widget
         notice(String(localized: "\(title) posto na tela \(info.index) por um agente", bundle: .ui), nil)
@@ -483,6 +476,27 @@ extension AgentsController: DeskActions {
             throw DeskActionError("No widget instance \(instance) on screen \(info.index)")
         }
         manager.removeWidget(instance, from: info.id)
+    }
+
+    func deleteWidget(id: String) throws {
+        guard let manager, let widget = manager.library.widget(id: id) else { throw DeskActionError("No widget with id \(id)") }
+        try manager.deleteLibraryWidget(widget)
+        notice(String(localized: "Widget \"\(widget.title)\" apagado por um agente", bundle: .ui), String(localized: "O arquivo está no Lixo.", bundle: .ui))
+    }
+
+    func updateWidget(instance: String, screen: String?, change: WidgetChange) throws -> [String: Any] {
+        guard let manager else { throw DeskActionError("DeskWeb is not ready") }
+        let info = try resolveScreen(screen)
+        let item = try manager.changeWidget(instance, on: info.id, change)
+        let title = manager.widgetSpecs()[item.widget]?.title ?? item.widget
+        notice(String(localized: "\(title) mudado na tela \(info.index) por um agente", bundle: .ui), nil)
+        return ["instance": item.id, "screen": info.index, "x": item.x, "y": item.y, "w": item.w, "h": item.h]
+    }
+
+    @MainActor
+    func takePhoto(screen: String?, instance: String?) async throws -> Data {
+        guard let manager else { throw DeskActionError("DeskWeb is not ready") }
+        return try await manager.photo(of: try resolveScreen(screen), instance: instance)
     }
 
     func setScreenURL(screen: String?, url: String?) throws -> [String: Any] {
@@ -532,14 +546,6 @@ extension AgentsController: DeskActions {
     }
 
     private func profileName(_ id: String) -> String { store.profile(id)?.name ?? id }
-
-    private static func optionValue(_ value: Any) -> WidgetOptionValue? {
-        if let number = value as? NSNumber {
-            return CFGetTypeID(number) == CFBooleanGetTypeID() ? .bool(number.boolValue) : .number(number.doubleValue)
-        }
-        if let text = value as? String { return .string(text) }
-        return nil
-    }
 
     /// Aviso curto na caixa de entrada sobre o que um agente mudou na mesa (some em 10 min).
     private func notice(_ title: String, _ text: String?) {

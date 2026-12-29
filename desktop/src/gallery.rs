@@ -231,7 +231,11 @@ pub fn export_widget(window: WebviewWindow, engine: Desk, id: &str) -> Reply<Opt
 /// Vai para a Lixeira e sai de todas as telas de todos os perfis.
 #[tauri::command(async)]
 pub fn delete_widget(engine: Desk, log: State<'_, Arc<Log>>, id: &str) -> Reply<()> {
-    let path = path_of(&engine, id)?;
+    remove_from_library(&engine, &log, id)
+}
+
+pub fn remove_from_library(engine: &Engine, log: &Log, id: &str) -> Reply<()> {
+    let path = path_of(engine, id)?;
     native::recycle(&path)?;
     if let Some(file) = path.file_name().and_then(|name| name.to_str())
         && let Err(error) = engine.gallery.forget(&engine.widgets.library, file)

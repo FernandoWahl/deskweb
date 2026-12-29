@@ -21,6 +21,7 @@ mod opening;
 mod photos;
 mod profiles;
 mod scenes;
+mod screenshot;
 mod settings_window;
 mod shortcuts;
 mod stage;
@@ -91,6 +92,8 @@ fn main() {
             agents::new_agent_token,
             agents::set_agent_hooks,
             agents::forget_agents,
+            agents::edit_agent_project,
+            agents::mute_agent_session,
             agents::remove_cards,
             profiles::read_profiles,
             profiles::activate_profile,

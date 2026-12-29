@@ -1,26 +1,49 @@
 import Foundation
 
-/// Hooks do Claude Code em `~/.claude/settings.json` que avisam o DeskWeb.
-public enum ClaudeHooks {
+/// Situação dos hooks de um agente.
+public enum HookState: Equatable {
+    case off, connected
+    /// Conectado por uma versão antiga: faltam eventos.
+    case outdated
+
+    init(_ found: [Bool]) {
+        self = !found.contains(true) ? .off : found.contains(false) ? .outdated : .connected
+    }
+}
+
+/// Hooks no formato do Claude Code (`~/.claude/settings.json`), que o Gemini CLI também usa (`~/.gemini/settings.json`).
+public struct GroupedHooks {
     /// Eventos que mudam o que aparece na mesa.
-    public static let events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionEnd"]
-    /// Marca que identifica os hooks do DeskWeb (o nome do script).
-    public static let marker = "deskweb-hook"
+    public let events: [String]
+    /// Eventos que pedem `matcher: "*"`. No Gemini ele é uma expressão regular, e sem ele o hook já vale para tudo.
+    let matched: Set<String>
+    /// O que o script recebe para saber quem chamou.
+    let argument: String
+    /// Na unidade do agente: segundos no Claude Code, milissegundos no Gemini.
+    let timeout: Int
+
+    public static let claude = GroupedHooks(
+        events: ["SessionStart", "UserPromptSubmit", "PreToolUse", "Notification", "SubagentStart", "SubagentStop", "TaskCreated",
+                 "TaskCompleted", "Stop", "SessionEnd"],
+        matched: ["PreToolUse"], argument: "", timeout: 5)
+    public static let gemini = GroupedHooks(
+        events: ["SessionStart", "BeforeAgent", "BeforeTool", "Notification", "AfterAgent", "SessionEnd"],
+        matched: [], argument: " gemini", timeout: 5000)
 
     /// Comando de shell que chama o script (o caminho tem espaço: "Application Support").
-    public static func command(script: String) -> String {
-        "\"\(script)\""
+    func command(script: String) -> String {
+        "\"\(script)\"\(argument)"
     }
 
     /// Acrescenta os hooks do DeskWeb, trocando os que já existiam (instalar de novo não duplica).
     /// Mantém todo o resto do arquivo.
-    public static func install(into settings: [String: Any], script: String) -> [String: Any] {
+    public func install(into settings: [String: Any], script: String) -> [String: Any] {
         var settings = remove(from: settings)
         var hooks = settings["hooks"] as? [String: Any] ?? [:]
         for event in events {
             var groups = hooks[event] as? [[String: Any]] ?? []
-            var group: [String: Any] = ["hooks": [["type": "command", "command": command(script: script), "timeout": 5]]]
-            if event == "PreToolUse" { group["matcher"] = "*" }
+            var group: [String: Any] = ["hooks": [["type": "command", "command": command(script: script), "timeout": timeout]]]
+            if matched.contains(event) { group["matcher"] = "*" }
             groups.append(group)
             hooks[event] = groups
         }
@@ -29,14 +52,14 @@ public enum ClaudeHooks {
     }
 
     /// Tira só os hooks do DeskWeb; grupos e eventos que ficarem vazios saem também.
-    public static func remove(from settings: [String: Any]) -> [String: Any] {
+    public func remove(from settings: [String: Any]) -> [String: Any] {
         var settings = settings
         guard var hooks = settings["hooks"] as? [String: Any] else { return settings }
         for (event, value) in hooks {
             guard let groups = value as? [[String: Any]] else { continue }
             let kept: [[String: Any]] = groups.compactMap { group in
                 guard let list = group["hooks"] as? [[String: Any]] else { return group }
-                let others = list.filter { !(($0["command"] as? String) ?? "").contains(marker) }
+                let others = list.filter { !(($0["command"] as? String) ?? "").contains(AgentHookScript.marker) }
                 if others.isEmpty { return nil }
                 var copy = group
                 copy["hooks"] = others
@@ -48,13 +71,33 @@ public enum ClaudeHooks {
         return settings
     }
 
-    public static func isInstalled(in settings: [String: Any]) -> Bool {
-        guard let hooks = settings["hooks"] as? [String: Any] else { return false }
-        return events.allSatisfy { event in
+    public func state(in settings: [String: Any]) -> HookState {
+        let hooks = settings["hooks"] as? [String: Any] ?? [:]
+        return HookState(events.map { event in
             (hooks[event] as? [[String: Any]] ?? []).contains { group in
-                (group["hooks"] as? [[String: Any]] ?? []).contains { (($0["command"] as? String) ?? "").contains(marker) }
+                (group["hooks"] as? [[String: Any]] ?? []).contains { (($0["command"] as? String) ?? "").contains(AgentHookScript.marker) }
             }
-        }
+        })
+    }
+}
+
+/// Hooks do Copilot CLI: um arquivo só do DeskWeb em `~/.copilot/hooks/`.
+public enum CopilotHooks {
+    /// Com estes nomes o JSON vem quase igual ao do Claude Code; `notification` só existe no formato próprio dele.
+    static let events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "notification", "Stop", "ErrorOccurred", "SessionEnd"]
+
+    public static func file(script: String) -> [String: Any] {
+        let hook: [String: Any] = ["type": "command", "bash": "\"\(script)\" copilot", "timeoutSec": 5]
+        return ["version": 1, "hooks": Dictionary(uniqueKeysWithValues: events.map { ($0, [hook]) })]
+    }
+}
+
+/// Plugin do OpenCode: um arquivo só do DeskWeb em `~/.config/opencode/plugins/`.
+public enum OpenCodePlugin {
+    /// `template` é o `core/src/opencode-plugin.js`; `connection`, o arquivo com a porta e o token.
+    public static func file(template: String, connection: String) -> String {
+        let quoted = (try? JSONEncoder().encode(connection)).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
+        return template.replacingOccurrences(of: "\"__CONNECTION__\"", with: quoted)
     }
 }
 
@@ -100,7 +143,7 @@ public enum CursorHooks {
     }
 
     private static func isDeskWeb(_ hook: [String: Any]) -> Bool {
-        ((hook["command"] as? String) ?? "").contains(ClaudeHooks.marker)
+        ((hook["command"] as? String) ?? "").contains(AgentHookScript.marker)
     }
 }
 
@@ -158,7 +201,7 @@ public enum CodexNotify {
         var lines = toml.components(separatedBy: "\n")
         let firstTable = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("[") } ?? lines.count
         if let existing = lines[..<firstTable].first(where: { isNotify($0) }) {
-            return existing.contains(ClaudeHooks.marker) ? .alreadyInstalled : .conflict(existing: existing.trimmingCharacters(in: .whitespaces))
+            return existing.contains(AgentHookScript.marker) ? .alreadyInstalled : .conflict(existing: existing.trimmingCharacters(in: .whitespaces))
         }
         let block = ["# DeskWeb: avisa a mesa quando o Codex termina a vez", line(script: script)]
         if toml.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -173,7 +216,7 @@ public enum CodexNotify {
     }
 
     public static func isInstalled(in toml: String) -> Bool {
-        toml.components(separatedBy: "\n").contains { isNotify($0) && $0.contains(ClaudeHooks.marker) }
+        toml.components(separatedBy: "\n").contains { isNotify($0) && $0.contains(AgentHookScript.marker) }
     }
 
     private static func isNotify(_ line: String) -> Bool {
@@ -186,15 +229,18 @@ public enum CodexNotify {
 /// O script que os hooks chamam. Lê porta e token do arquivo `connection` (ao lado dele) e nunca falha:
 /// o agente não pode travar nem dar erro por causa da mesa.
 public enum AgentHookScript {
+    /// Marca que identifica os hooks do DeskWeb (o nome do script).
+    public static let marker = "deskweb-hook"
+
     public static let source = #"""
     #!/bin/bash
-    # Gerado pelo DeskWeb (Ajustes › Agentes). Manda o evento do agente (Claude Code, Codex, Cursor ou Antigravity)
-    # para a mesa. Sai sempre com 0: o agente não pode travar nem dar erro por causa do DeskWeb. Claude Code e Codex
-    # não recebem nada na saída; Cursor e Antigravity leem a saída e recebem só a resposta neutra que deixa seguir.
+    # Gerado pelo DeskWeb (Ajustes › Agentes). Manda o evento do agente (Claude Code, Codex, Cursor,
+    # Antigravity, Gemini ou Copilot) para a mesa. Sai sempre com 0: o agente não pode travar nem dar erro por causa do DeskWeb. Claude Code e Codex
+    # não recebem nada na saída; os outros leem a saída e recebem só a resposta neutra que deixa seguir.
     source="claude"; event=""; payload=""
     case "${1:-}" in
       codex) source="codex"; payload="${2:-}" ;;
-      cursor|agy) source="$1"; event="${2:-}" ;;
+      cursor|agy|gemini|copilot) source="$1"; event="${2:-}" ;;
     esac
     case "$event" in *[!A-Za-z]*) event="" ;; esac
     case "$source:$event" in
@@ -202,7 +248,7 @@ public enum AgentHookScript {
       cursor:*) printf '{}\n' ;;
       agy:Stop) printf '{"decision":""}\n' ;;
       agy:PreToolUse) ;;
-      agy:*) printf '{}\n' ;;
+      agy:*|gemini:*|copilot:*) printf '{}\n' ;;
     esac
 
     # O Antigravity pode deixar a entrada aberta depois do JSON: lê até ela fechar, até o JSON parar de crescer
@@ -246,8 +292,10 @@ public enum AgentHookScript {
     cwd="${PWD//[$'\r\n']/}"
     # O app em que o agente roda (iTerm, Terminal, VS Code...): um clique na sessão, na mesa, traz ele para a frente.
     app="${__CFBundleIdentifier//[^A-Za-z0-9._-]/}"
+    # A sessão do iTerm: o clique abre a aba certa.
+    terminal="${ITERM_SESSION_ID//[^A-Za-z0-9:-]/}"
     printf '%s' "$payload" | /usr/bin/curl -s -o /dev/null --connect-timeout 1 -m 3 \
-      -H @<(printf 'Authorization: Bearer %s\nX-DeskWeb-Cwd: %s\nX-DeskWeb-App: %s\n' "$token" "$cwd" "$app") -H "Content-Type: application/json" \
+      -H @<(printf 'Authorization: Bearer %s\nX-DeskWeb-Cwd: %s\nX-DeskWeb-App: %s\nX-DeskWeb-Terminal: %s\n' "$token" "$cwd" "$app" "$terminal") -H "Content-Type: application/json" \
       --data-binary @- "http://127.0.0.1:$port/v1/agents/events?$query" >/dev/null 2>&1
     exit 0
     """#

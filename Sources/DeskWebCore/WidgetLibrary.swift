@@ -25,6 +25,17 @@ public enum WidgetOptionValue: Codable, Equatable, Hashable {
         }
     }
 
+    /// Valor de um JSON já lido; nil para lista, objeto e null.
+    public init?(json value: Any) {
+        if let number = value as? NSNumber {
+            self = CFGetTypeID(number) == CFBooleanGetTypeID() ? .bool(number.boolValue) : .number(number.doubleValue)
+        } else if let text = value as? String {
+            self = .string(text)
+        } else {
+            return nil
+        }
+    }
+
     public var string: String? { if case .string(let v) = self { return v } else { return nil } }
     public var number: Double? { if case .number(let v) = self { return v } else { return nil } }
     public var bool: Bool? { if case .bool(let v) = self { return v } else { return nil } }

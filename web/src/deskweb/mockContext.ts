@@ -114,7 +114,7 @@ export function mockInbox(now = Date.now()): InboxCard[] {
 export function mockAgents(now = Date.now()): AgentSession[] {
   return [
     { id: 'claude:1', source: 'claude', project: 'loja', state: 'waiting', detail: 'Posso rodar os testes?', since: now - 2 * MIN, updated: now - 2 * MIN },
-    { id: 'codex:2', source: 'codex', project: 'api', state: 'working', detail: 'Editando src/pedidos.ts', since: now - 6 * MIN, updated: now - 20_000 },
+    { id: 'codex:2', source: 'codex', project: 'api', state: 'working', detail: 'Editando src/pedidos.ts', since: now - 6 * MIN, updated: now - 20_000, pinned: true, subagents: 2, tasks: { done: 3, total: 7 } },
     { id: 'claude:3', source: 'claude', project: 'site', state: 'done', detail: 'Pronto: página de preços', since: now - 25 * MIN, updated: now - 25 * MIN },
   ]
 }

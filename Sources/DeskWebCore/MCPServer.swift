@@ -20,6 +20,19 @@ public struct WidgetSaveResult: Equatable {
     }
 }
 
+/// O que mudar num widget que já está na tela; o que faltar fica como está.
+public struct WidgetChange: Equatable {
+    public var options: [String: WidgetOptionValue]
+    public var x: Int?, y: Int?, w: Int?, h: Int?
+
+    /// `WidgetPlacement` com a posição e o tamanho pedidos.
+    public func applied(to item: WidgetPlacement) -> WidgetPlacement {
+        var item = item
+        (item.x, item.y, item.w, item.h) = (x ?? item.x, y ?? item.y, w ?? item.w, h ?? item.h)
+        return item
+    }
+}
+
 /// O que o MCP pode fazer na mesa. O app implementa; os testes usam um falso.
 public protocol DeskActions: AnyObject {
     var settings: AgentSettings { get }
@@ -27,11 +40,16 @@ public protocol DeskActions: AnyObject {
     func desk() -> [String: Any]
     func postCard(_ input: InboxCardInput) -> InboxCard
     func removeCard(id: String) -> Bool
+    var cards: [InboxCard] { get }
     func widgetGuide() -> String
     func readWidget(id: String) throws -> String
     func saveWidget(name: String, source: String, replacing: String?) throws -> WidgetSaveResult
     func addWidget(_ widget: String, screen: String?, options: [String: Any]?) throws -> [String: Any]
     func removeWidget(instance: String, screen: String?) throws
+    func deleteWidget(id: String) throws
+    func updateWidget(instance: String, screen: String?, change: WidgetChange) throws -> [String: Any]
+    /// PNG da tela, ou só de um widget dela.
+    @MainActor func takePhoto(screen: String?, instance: String?) async throws -> Data
     func setScreenURL(screen: String?, url: String?) throws -> [String: Any]
     func activateProfile(_ profile: String) throws -> [String: Any]
     /// Sem `folder`, na pasta do backup automático.
@@ -87,7 +105,9 @@ public final class MCPServer {
     Use get_desk first to see screens, profiles, widgets and cards. \
     To write a widget, read get_widget_guide, then save_widget; if it returns a compile error, fix the line and save again \
     with replace set to the same id. Widgets only appear on screens showing a built-in page (not a custom URL). \
-    Cards (post_card) are short notices on the desktop: use an id to update the same card instead of creating many.
+    Cards (post_card) are short notices on the desktop: use an id to update the same card instead of creating many. \
+    To ask the user something, post a card with buttons and read the answer with wait_for_answer. \
+    After placing or changing a widget, look at it with take_screenshot.
     """
 
     // MARK: - Ferramentas
@@ -108,7 +128,14 @@ public final class MCPServer {
                     "ttl": ["type": "number", "description": "Seconds until it disappears. Omit to keep it."],
                     "source": ["type": "string", "description": "Who sent it, e.g. the project name."],
                     "url": ["type": "string", "description": "Link opened when the card is clicked (https:, mailto:...)."],
+                    "progress": ["type": "number", "description": "Progress bar, from 0 to 100. Update the same id as the work advances."],
+                    "buttons": ["type": "array", "items": ["type": "string"], "maxItems": 4,
+                                "description": "Up to 4 short answers the user can click (40 characters each). Read the click with wait_for_answer."],
                 ], ["title"]),
+                tool("wait_for_answer", "Wait for the user to click a button of a card. Returns the answer, or answered false when time is up: then call it again or go on without it.", [
+                    "id": ["type": "string", "description": "Card id from post_card."],
+                    "seconds": ["type": "number", "description": "How long to wait, from 0 to 50. Default: 50."],
+                ], ["id"], readOnly: true),
                 tool("remove_card", "Remove a card from the desktop inbox.", ["id": ["type": "string"]], ["id"], destructive: true),
             ]
         }
@@ -131,6 +158,21 @@ public final class MCPServer {
                     "instance": ["type": "string"],
                     "screen": ["type": "string", "description": "Screen id, index or name. Default: main screen."],
                 ], ["instance"], destructive: true),
+                tool("update_widget_on_screen", "Change the options, position or size of a placed widget (instance id from get_desk). What you omit stays as it is.", [
+                    "instance": ["type": "string"],
+                    "screen": ["type": "string", "description": "Screen id, index or name. Default: main screen."],
+                    "options": ["type": "object", "description": "Option values to change, by key, as in the widget manifest."],
+                    "x": ["type": "integer", "description": "Column of the left edge, from 0."],
+                    "y": ["type": "integer", "description": "Row of the top edge, from 0."],
+                    "w": ["type": "integer", "description": "Width in columns."],
+                    "h": ["type": "integer", "description": "Height in rows."],
+                ], ["instance"]),
+                tool("delete_widget", "Move a widget file from the library to the trash and take it off every screen and profile. Only when the user asked for it.",
+                     ["id": ["type": "string", "description": "Widget id from get_desk."]], ["id"], destructive: true),
+                tool("take_screenshot", "Picture of what DeskWeb shows on a screen, or of one widget. It never includes the user's windows.", [
+                    "screen": ["type": "string", "description": "Screen id, index or name. Default: main screen."],
+                    "instance": ["type": "string", "description": "Only this widget (instance id from get_desk)."],
+                ], [], readOnly: true),
             ]
         }
         if s.allowScreens {
@@ -162,8 +204,9 @@ public final class MCPServer {
     private func call(_ name: String, _ args: [String: Any]) async -> [String: Any] {
         guard let actions else { return result(error: "DeskWeb is not ready") }
         let s = actions.settings
-        let needsCards = ["post_card", "remove_card"], needsWidgets = ["get_widget_guide", "read_widget", "save_widget",
-                                                                        "add_widget_to_screen", "remove_widget_from_screen"]
+        let needsCards = ["post_card", "remove_card", "wait_for_answer"], needsWidgets = ["get_widget_guide", "read_widget", "save_widget",
+                                                                        "add_widget_to_screen", "remove_widget_from_screen", "update_widget_on_screen",
+                                                                        "delete_widget", "take_screenshot"]
         let needsScreens = ["set_screen_url", "activate_profile"]
         if needsCards.contains(name) && !s.allowCards || needsWidgets.contains(name) && !s.allowWidgets
             || needsScreens.contains(name) && !s.allowScreens {
@@ -185,6 +228,8 @@ public final class MCPServer {
             case "remove_card":
                 let id = try string(args, "id")
                 return actions.removeCard(id: id) ? result(json: ["removed": id]) : result(error: "No card with id \(id)")
+            case "wait_for_answer":
+                return try await waitForAnswer(try string(args, "id"), seconds: (args["seconds"] as? NSNumber)?.doubleValue ?? 50, actions)
             case "get_widget_guide":
                 return result(text: actions.widgetGuide())
             case "read_widget":
@@ -204,6 +249,18 @@ public final class MCPServer {
             case "remove_widget_from_screen":
                 try actions.removeWidget(instance: try string(args, "instance"), screen: args["screen"].map { "\($0)" })
                 return result(json: ["removed": true])
+            case "update_widget_on_screen":
+                let change = WidgetChange(options: (args["options"] as? [String: Any] ?? [:]).compactMapValues(WidgetOptionValue.init(json:)),
+                                          x: integer(args, "x"), y: integer(args, "y"), w: integer(args, "w"), h: integer(args, "h"))
+                return result(json: try actions.updateWidget(instance: try string(args, "instance"), screen: args["screen"].map { "\($0)" }, change: change))
+            case "delete_widget":
+                let id = try string(args, "id")
+                try actions.deleteWidget(id: id)
+                return result(json: ["deleted": id])
+            case "take_screenshot":
+                let instance = (args["instance"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                let image = try await actions.takePhoto(screen: args["screen"].map { "\($0)" }, instance: instance)
+                return ["content": [["type": "image", "data": image.base64EncodedString(), "mimeType": "image/png"]], "isError": false]
             case "set_screen_url":
                 let url = (args["url"] as? String).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
                 return result(json: try actions.setScreenURL(screen: args["screen"].map { "\($0)" }, url: url))
@@ -220,6 +277,23 @@ public final class MCPServer {
         } catch {
             return result(error: error.localizedDescription)
         }
+    }
+
+    /// Os clientes desistem de uma chamada perto de um minuto: quem quiser esperar mais chama de novo.
+    @MainActor
+    private func waitForAnswer(_ id: String, seconds: Double, _ actions: DeskActions) async throws -> [String: Any] {
+        let end = Date().addingTimeInterval(min(50, max(0, seconds)))
+        while true {
+            guard let card = actions.cards.first(where: { $0.id == id }) else { throw DeskActionError("No card with id \(id): it expired or was removed") }
+            if let answer = card.answer { return result(json: ["answered": true, "answer": answer]) }
+            if card.buttons == nil { throw DeskActionError("This card has no buttons") }
+            if Date() >= end { return result(json: ["answered": false]) }
+            try await Task.sleep(nanoseconds: 300_000_000)
+        }
+    }
+
+    private func integer(_ args: [String: Any], _ key: String) -> Int? {
+        (args[key] as? NSNumber).flatMap { Int(exactly: $0.doubleValue) }
     }
 
     private func string(_ args: [String: Any], _ key: String) throws -> String {

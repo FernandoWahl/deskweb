@@ -230,12 +230,15 @@ public struct WidgetGrid: Codable, Equatable {
     /// Widget sob um ponto da página: inclui o espaço entre os quadros que ele ocupa.
     public func item(atX px: Double, y py: Double, among items: [WidgetPlacement]) -> WidgetPlacement? {
         items.first { item in
-            let left = originX + Double(item.x) * (cellWidth + gapX)
-            let top = originY + Double(item.y) * (cell + gapY)
-            let width = Double(item.w) * cellWidth + Double(item.w - 1) * gapX
-            let height = Double(item.h) * cell + Double(item.h - 1) * gapY
-            return px >= left && px <= left + width && py >= top && py <= top + height
+            let f = frame(of: item)
+            return px >= f.x && px <= f.x + f.width && py >= f.y && py <= f.y + f.height
         }
+    }
+
+    /// O retângulo do widget na página, em pontos a partir do canto superior esquerdo.
+    public func frame(of item: WidgetPlacement) -> (x: Double, y: Double, width: Double, height: Double) {
+        (originX + Double(item.x) * (cellWidth + gapX), originY + Double(item.y) * (cell + gapY),
+         Double(item.w) * cellWidth + Double(item.w - 1) * gapX, Double(item.h) * cell + Double(item.h - 1) * gapY)
     }
 
     /// Tamanhos (dentro de `min`...`max`) que cabem com o canto superior esquerdo de `item` parado.
@@ -430,6 +433,10 @@ public enum PageMessage: Equatable {
     case open(URL)
     /// Abrir um app pelo id (`deskweb.openApp`).
     case openApp(String)
+    /// Ir para a sessão de um agente (`deskweb.openAgent`): a aba do iTerm ou, nos outros, o app.
+    case openAgent(String)
+    /// Clique num botão de um aviso (`deskweb.answer(id, resposta)`).
+    case answer(String, String)
     /// Clique num atalho de app, pasta ou arquivo (id da instância).
     case openShortcut(String)
     /// Comando para o que está tocando (`deskweb.media(acao, posicao)`).
@@ -468,6 +475,11 @@ public enum PageMessage: Equatable {
             return (object["url"] as? String).flatMap(ExternalLink.url).map(PageMessage.open)
         case "openApp":
             return id.flatMap(ExternalLink.bundleID).map(PageMessage.openApp)
+        case "openAgent":
+            return id.map(PageMessage.openAgent)
+        case "answer":
+            guard let id, let answer = object["answer"] as? String else { return nil }
+            return .answer(id, answer)
         case "openShortcut":
             return id.map(PageMessage.openShortcut)
         case "media":

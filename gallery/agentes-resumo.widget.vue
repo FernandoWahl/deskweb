@@ -4,6 +4,20 @@
   "description": "Quantos agentes de IA esperam você, trabalham ou pararam com erro",
   "icon": "sparkles.rectangle.stack",
   "size": { "default": [1, 1], "min": [1, 1], "max": [2, 1] },
+  "options": {
+    "agente": { "type": "choice", "label": "Agente", "default": "todos", "choices": [
+      { "value": "todos", "label": "Todos" },
+      { "value": "claude", "label": "Claude Code" },
+      { "value": "codex", "label": "Codex" },
+      { "value": "cursor", "label": "Cursor" },
+      { "value": "agy", "label": "Antigravity" },
+      { "value": "gemini", "label": "Gemini CLI" },
+      { "value": "copilot", "label": "Copilot CLI" },
+      { "value": "opencode", "label": "OpenCode" }
+    ] },
+    "projeto": { "type": "text", "label": "Projeto", "default": "",
+      "help": "Nome da pasta ou apelido. Separe vários por vírgula. Vazio mostra todos." }
+  },
   "author": "Fernando Wahl",
   "github": "FernandoWahl"
 }
@@ -16,7 +30,14 @@ const props = defineProps(['size', 'options', 'system', 'context', 'format'])
 
 // Os dados chegam do app em context.agents (Ajustes › Agentes de IA).
 const ligado = computed(() => Array.isArray(props.context?.agents))
-const conta = (estado) => (props.context?.agents ?? []).filter((s) => s.state === estado).length
+// As sessões do agente e dos projetos escolhidos nas opções.
+const agentes = computed(() => {
+  const projetos = String(props.options.projeto || '').toLowerCase().split(',').map((p) => p.trim()).filter(Boolean)
+  const agente = props.options.agente || 'todos'
+  return (props.context?.agents ?? []).filter((s) => (agente === 'todos' || s.source === agente)
+    && (!projetos.length || [s.project, s.folder].some((nome) => nome && projetos.includes(nome.toLowerCase()))))
+})
+const conta = (estado) => agentes.value.filter((s) => s.state === estado).length
 const esperando = computed(() => conta('waiting'))
 const trabalhando = computed(() => conta('working'))
 const erros = computed(() => conta('error'))
@@ -38,19 +59,21 @@ const extra = computed(() => {
 const largo = computed(() => (props.size?.cols ?? 1) >= 2)
 // Um clique leva ao agente que mais pede atenção: quem espera você, depois quem trabalha, depois o que deu erro.
 const alvo = computed(() => {
-  const comApp = (props.context?.agents ?? []).filter((s) => s.app)
+  const comApp = agentes.value.filter((s) => s.app)
   return ['waiting', 'working', 'error'].map((e) => comApp.find((s) => s.state === e)).find(Boolean) || comApp[0] || null
 })
 
-// Traz para a frente o app em que o agente roda (terminal ou editor), que o script dos hooks informa.
-function abrirApp(id) {
+// Leva à sessão: a aba certa no iTerm, ou o app em que o agente roda (o script dos hooks informa). Antes do DeskWeb 0.35.1, só o app.
+function abrir(sessao) {
   const api = window.deskweb
-  if (id && api && typeof api.openApp === 'function') api.openApp(id)
+  if (!sessao || !sessao.app || !api) return
+  if (typeof api.openAgent === 'function') api.openAgent(sessao.id)
+  else if (typeof api.openApp === 'function') api.openApp(sessao.app)
 }
 </script>
 
 <template>
-  <div class="card" :class="{ link: alvo }" @click="abrirApp(alvo && alvo.app)">
+  <div class="card" :class="{ link: alvo }" @click="abrir(alvo)">
     <header>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
       <span class="titulo">Agentes</span>

@@ -1,6 +1,7 @@
 //! O que a página padrão pede ao app (`PageMessage` em Widgets.swift). Páginas por URL não têm este canal.
 
 use crate::accounts::Accounts;
+use crate::agents::Agents;
 use crate::engine::Engine;
 use crate::log::Log;
 use crate::{bridge, desk_menu, media, native, settings_window};
@@ -21,6 +22,10 @@ enum Message {
     Open(String),
     /// `deskweb.openApp(programa)`: a sessão de um agente leva à janela em que ele roda.
     OpenApp(String),
+    /// `deskweb.openAgent(id)`: leva à janela da sessão.
+    OpenAgent(String),
+    /// `deskweb.answer(id, resposta)`: clique num botão do card.
+    Answer(String, String),
     /// `deskweb.media(ação, posição)`
     Media(Command),
     /// `deskweb.profile(ação, { id, where, widget })`
@@ -49,6 +54,8 @@ impl Message {
             "openWallpaperGallery" => Self::OpenWallpaperGallery,
             "open" => Self::Open(links::url(body["url"].as_str()?)?.to_owned()),
             "openApp" => Self::OpenApp(id()?),
+            "openAgent" => Self::OpenAgent(id()?),
+            "answer" => Self::Answer(id()?, body["answer"].as_str()?.to_owned()),
             "media" => Self::Media(Command::parse(body["action"].as_str()?, &body["position"])?),
             "profile" => Self::Profile(ProfileCommand::parse(body)?),
             "layout" => Self::Layout(body["items"].as_array()?.clone()),
@@ -108,6 +115,8 @@ impl Desk {
                 Some(target) => native::open(target.as_ref())?,
                 None => _ = native::bring_to_front(&id),
             },
+            Message::OpenAgent(id) if !editing => app.state::<Arc<Agents>>().open(&id),
+            Message::Answer(id, answer) if !editing => app.state::<Arc<Agents>>().answer(&id, &answer),
             Message::Media(command) if engine.wants_now_playing() && !editing => media::send(command, Arc::clone(&self.log)),
             Message::Profile(ProfileCommand::Settings) => settings_window::open_at(app, "profiles"),
             Message::Profile(command) if !editing => engine.follow_widget(command, screen)?,
@@ -177,7 +186,9 @@ mod tests {
         let carry = json!({ "type": "carry", "id": "a", "x": -40, "y": 12.5, "grabX": 0.25, "grabY": 7 });
         assert_eq!(Message::parse(&carry), Some(Message::Carry { id: "a".into(), pointer: (-40.0, 12.5), grab: (0.25, 1.0) }));
         assert_eq!(Message::parse(&json!({ "type": "carryEnd" })), Some(Message::CarryEnd(false)));
-        for bad in [json!({ "type": "carry", "id": "a", "x": 1 }), json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" }), json!({ "type": "removeWidget", "id": "" })] {
+        assert_eq!(Message::parse(&json!({ "type": "openAgent", "id": "claude:1" })), Some(Message::OpenAgent("claude:1".into())));
+        assert_eq!(Message::parse(&json!({ "type": "answer", "id": "q", "answer": "Sim" })), Some(Message::Answer("q".into(), "Sim".into())));
+        for bad in [json!({ "type": "answer", "id": "q" }), json!({ "type": "carry", "id": "a", "x": 1 }), json!(null), json!({}), json!({ "type": "open", "url": "sem esquema" }), json!({ "type": "media", "action": "x" }), json!({ "type": "removeWidget", "id": "" })] {
             assert_eq!(Message::parse(&bad), None);
         }
     }

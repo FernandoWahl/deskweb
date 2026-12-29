@@ -1,5 +1,6 @@
 //! Uma janela por monitor, refeita quando os monitores mudam ou quando o Explorer reinicia.
 
+use crate::agents::Agents;
 use crate::bridge;
 use crate::desk_menu;
 use crate::engine::{Engine, Reload};
@@ -22,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, DragDropEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const TICK: Duration = Duration::from_secs(1);
 /// Uma URL que não abriu é tentada de novo: ao ligar o PC, a rede costuma chegar depois do app.
@@ -440,6 +441,7 @@ impl Stage {
         let listening = if matches!(page, Page::Default) {
             let desk = Desk { app: self.app.clone(), engine: Arc::clone(&self.engine), log: Arc::clone(&self.log), screen: screen.id.clone(), window: window.clone() };
             self.follow_drops(&window, &screen);
+            self.app.state::<Arc<Agents>>().windows.lock().unwrap().insert(screen.id.clone(), window.clone());
             messages::install(&window, desk).map_err(|e| e.to_string())
         } else {
             Ok(())

@@ -10,10 +10,10 @@ export function useAgents() {
   const address = computed(() => `http://127.0.0.1:${settings.value.port}`)
   const maskedToken = computed(() => `${settings.value.token.slice(0, 3)}${'•'.repeat(12)}${settings.value.token.slice(-4)}`)
 
-  async function run(action: Promise<AgentsView>, done = '') {
+  async function run(action: Promise<AgentsView>, done = '', values: Record<string, string> = {}) {
     try {
       view.value = await action
-      message.value = done && t(done)
+      message.value = done && t(done, values)
     } catch (reason) {
       message.value = t('Não deu certo: {error}', { error: String(reason) })
     }

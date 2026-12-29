@@ -55,6 +55,10 @@ describe('cliques nos widgets', () => {
     clicar(linhas[0]!)
     clicar(linhas[1]!)
     expect(openApp.mock.calls).toEqual([['com.googlecode.iterm2']])
+    const openAgent = vi.fn()
+    vi.stubGlobal('deskweb', { openApp, openAgent })
+    clicar(linhas[0]!)
+    expect([openAgent.mock.calls, openApp.mock.calls.length]).toEqual([[['claude:loja']], 1])
   })
 
   it('Agentes: resumo leva a quem espera você antes de quem trabalha', () => {

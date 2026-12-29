@@ -77,6 +77,28 @@ final class AgentEventTests: XCTestCase {
         XCTAssertEqual(AgentEvent.parse(json([:]), source: "agy", event: "Notification"), .failure(.unknownEvent("Notification")))
     }
 
+    func testGeminiAndCopilotHooks() {
+        func event(_ source: String, _ body: [String: Any]) -> AgentEvent? {
+            var body = body
+            body["session_id"] = "s"; body["cwd"] = "/p/x"
+            return try? AgentEvent.parse(json(body), source: source).get()
+        }
+        XCTAssertEqual(event("gemini", ["hook_event_name": "BeforeAgent", "prompt": "Oi"]),
+                       AgentEvent(source: "gemini", session: "s", cwd: "/p/x", change: .state(.working), detail: "Oi"))
+        XCTAssertEqual(event("gemini", ["hook_event_name": "BeforeTool", "tool_name": "run_shell_command", "tool_input": ["command": "ls"]])?.detail, "run_shell_command: ls")
+        XCTAssertEqual(event("gemini", ["hook_event_name": "Notification", "message": "Posso?"])?.change, .state(.waiting))
+        XCTAssertEqual(event("gemini", ["hook_event_name": "AfterAgent"])?.change, .state(.done))
+        XCTAssertEqual(event("gemini", ["hook_event_name": "SessionEnd"])?.change, .end)
+        XCTAssertNil(event("gemini", ["hook_event_name": "AfterModel"]))
+
+        XCTAssertEqual(event("copilot", ["hook_event_name": "PreToolUse", "tool_name": "bash", "tool_input": ["command": "ls"]])?.detail, "bash: ls")
+        XCTAssertEqual(event("copilot", ["hook_event_name": "Notification", "notification_type": "permission_prompt", "message": "Posso?"])?.change, .state(.waiting))
+        XCTAssertEqual(event("copilot", ["hook_event_name": "Notification", "notification_type": "agent_idle"])?.change, .touch)
+        XCTAssertEqual(event("copilot", ["hook_event_name": "ErrorOccurred", "error": ["message": "Caiu"], "recoverable": false])?.detail, "Caiu")
+        XCTAssertEqual(event("copilot", ["hook_event_name": "ErrorOccurred", "recoverable": true])?.change, .touch)
+        XCTAssertEqual(event("copilot", ["hook_event_name": "Stop"])?.change, .state(.done))
+    }
+
     func testNativeFormat() throws {
         let event = try AgentEvent.parse(json(["source": "cursor", "session": "s", "project": "loja", "state": "working",
                                                "detail": "Lendo"]), source: nil).get()
@@ -144,7 +166,70 @@ final class AgentStoreTests: XCTestCase {
         store.apply(event(.state(.done), session: "d"), now: t0)
         store.apply(event(.state(.working), session: "w"), now: t0)
         store.apply(event(.state(.waiting), session: "q"), now: t0)
-        XCTAssertEqual(store.sorted.map(\.id), ["claude:q", "claude:w", "claude:d"])
+        XCTAssertEqual(store.board().map(\.id), ["claude:q", "claude:w", "claude:d"])
+    }
+
+    func testSubagentsAndTasks() {
+        var store = AgentStore()
+        func hook(_ name: String, _ extra: [String: Any], at seconds: Double = 0) {
+            var body: [String: Any] = ["session_id": "a", "cwd": "/p/x", "hook_event_name": name]
+            body.merge(extra) { $1 }
+            let data = try! JSONSerialization.data(withJSONObject: body)
+            store.apply(try! AgentEvent.parse(data, source: "claude").get(), now: t0.addingTimeInterval(seconds))
+        }
+        func now() -> AgentSession { store.board()[0] }
+        hook("SubagentStart", ["agent_id": "s0"])
+        XCTAssertTrue(store.sessions.isEmpty, "sessão desconhecida não nasce de um subagente")
+        hook("UserPromptSubmit", ["prompt": "Vai"])
+        XCTAssertNil(now().subagents)
+        XCTAssertNil(now().tasks)
+        hook("SubagentStart", ["agent_id": "s1"])
+        hook("SubagentStart", ["agent_id": "s2"])
+        XCTAssertEqual(now().subagents, 2)
+        hook("SubagentStop", ["agent_id": "s1"])
+        hook("Stop", [:])
+        hook("PreToolUse", ["agent_id": "s2", "tool_name": "Read"], at: 60)
+        XCTAssertEqual(now().state, .done, "subagente em segundo plano não reabre a vez")
+        XCTAssertEqual(now().subagents, 1)
+        store.expire(now: t0.addingTimeInterval(60 + 16 * 60), forgetAfterMinutes: 30)
+        XCTAssertNil(now().subagents, "calado há 15 min: foi interrompido")
+
+        hook("TaskCreated", ["task_id": "1"])
+        hook("TaskCreated", ["task_id": "2"])
+        hook("TaskCompleted", ["task_id": "1"])
+        XCTAssertEqual(now().tasks, AgentTasks(done: 1, total: 2))
+        hook("PreToolUse", ["tool_name": "TaskUpdate", "tool_input": ["taskId": "2", "status": "deleted"]])
+        XCTAssertEqual(now().tasks, AgentTasks(done: 1, total: 1))
+        hook("TaskCreated", ["task_id": "3"])
+        XCTAssertEqual(now().tasks, AgentTasks(done: 0, total: 1), "tudo pronto: a próxima começa outra lista")
+        hook("PreToolUse", ["tool_name": "TodoWrite", "tool_input": ["todos": [["status": "completed"], ["status": "pending"]]]])
+        XCTAssertEqual(now().tasks, AgentTasks(done: 1, total: 2))
+        let copy = try! JSONDecoder().decode(AgentStore.self, from: JSONEncoder().encode(store))
+        XCTAssertEqual(copy, store)
+        hook("SessionEnd", [:])
+        XCTAssertTrue(store.sessions.isEmpty)
+        XCTAssertNoThrow(try JSONDecoder().decode(AgentStore.self, from: Data(#"{"sessions":[]}"#.utf8)), "arquivo da versão anterior")
+    }
+
+    func testAliasPinAndMute() {
+        var store = AgentStore(), settings = AgentSettings()
+        store.apply(AgentEvent(source: "claude", session: "a", cwd: "/c/api", change: .state(.working)), now: t0)
+        store.apply(AgentEvent(source: "claude", session: "b", cwd: "/c/site/web", change: .state(.done)), now: t0)
+        store.apply(AgentEvent(source: "claude", session: "c", cwd: "/c/site-novo", change: .state(.waiting)), now: t0)
+        settings.editProject(of: store.sessions[1]) { $0.alias = " Loja "; $0.pinned = true }
+        XCTAssertEqual(settings.projects, [AgentProject(path: "/c/site/web", alias: "Loja", pinned: true)])
+        var board = store.board(settings.projects)
+        XCTAssertEqual(board.map(\.project), ["site-novo", "Loja", "api"], "quem espera, os fixados, o resto")
+        XCTAssertEqual(board[1].folder, "web")
+        settings.editProject(of: store.sessions[1]) { $0.muted = true }
+        store.setMuted(true, session: "claude:a")
+        board = store.board(settings.projects)
+        XCTAssertEqual(board.filter { $0.muted == true }.map(\.id).sorted(), ["claude:a", "claude:b"])
+        settings.editProject(of: store.sessions[1]) { $0 = AgentProject(path: $0.path) }
+        XCTAssertTrue(settings.projects.isEmpty, "sem escolha nenhuma, sai da lista")
+        settings.projects = [AgentProject(path: "/c/site", alias: "Fora"), AgentProject(path: "/c/site/web", alias: "Dentro")]
+        XCTAssertEqual(store.board(settings.projects).first { $0.id == "claude:b" }?.project, "Dentro", "vale a pasta mais de dentro")
+        XCTAssertNil(store.board(settings.projects).first { $0.id == "claude:c" }?.folder, "/c/site não é o começo de /c/site-novo")
     }
 
     func testSettingsDecodeWithDefaults() throws {
@@ -228,12 +313,13 @@ private final class FakeDesk: LocalAPIHandler, DeskActions {
     var inbox = InboxStore()
     var settings = AgentSettings(enabled: true, token: "segredo")
     var saved: [(String, String, String?)] = []
+    var deleted: [String] = []
 
     func receive(_ event: AgentEvent) { agentStore.apply(event) }
     func upsertCard(_ input: InboxCardInput) -> InboxCard { inbox.upsert(input) }
     func removeCard(id: String) -> Bool { inbox.remove(id: id) }
     func clearCards() -> Bool { inbox.removeAll() }
-    var sessions: [AgentSession] { agentStore.sorted }
+    var sessions: [AgentSession] { agentStore.board() }
     var cards: [InboxCard] { inbox.sorted }
 
     func desk() -> [String: Any] { ["screens": [["index": 1]]] }
@@ -244,6 +330,12 @@ private final class FakeDesk: LocalAPIHandler, DeskActions {
         saved.append((name, source, replacing))
         return WidgetSaveResult(id: "user:dolar", file: "dolar.widget.vue", error: source.contains("erro") ? "Linha 3: falta }" : nil)
     }
+    func deleteWidget(id: String) throws { deleted.append(id) }
+    func updateWidget(instance: String, screen: String?, change: WidgetChange) throws -> [String: Any] {
+        let item = change.applied(to: WidgetPlacement(id: instance, widget: "user:x", x: 1, y: 2, w: 3, h: 4))
+        return ["place": "\(item.x),\(item.y),\(item.w),\(item.h)", "options": change.options.count]
+    }
+    func takePhoto(screen: String?, instance: String?) async throws -> Data { Data("png".utf8) }
     func addWidget(_ widget: String, screen: String?, options: [String: Any]?) throws -> [String: Any] { ["instance": "i1"] }
     func removeWidget(instance: String, screen: String?) throws {}
     func setScreenURL(screen: String?, url: String?) throws -> [String: Any] { ["url": url ?? NSNull()] }
@@ -307,6 +399,15 @@ final class LocalAPITests: XCTestCase {
                     headers: ["x-deskweb-app": "rm -rf /"])
         XCTAssertEqual(desk.sessions.first?.app, "com.googlecode.iterm2")
         XCTAssertEqual(desk.sessions.first?.state, .done)
+    }
+
+    func testAgentEventKeepsTheITermSession() {
+        let session = "w0t1p0:0F6A8C1E-1111-2222-3333-444455556666"
+        for (header, kept) in [(session, session), ("w0t1p0:x&y=1", nil)] as [(String, String?)] {
+            _ = request("POST", "/v1/agents/events", body: ["session_id": "s1", "hook_event_name": "UserPromptSubmit"], query: ["source": "claude"],
+                        headers: ["x-deskweb-app": "com.googlecode.iterm2", "x-deskweb-terminal": header])
+            XCTAssertEqual(desk.sessions.first?.terminal, kept)
+        }
     }
 
     func testHookScriptSendsTheApp() {
@@ -432,6 +533,39 @@ final class LocalAPITests: XCTestCase {
         XCTAssertTrue(desk.saved.isEmpty)
     }
 
+    func testWaitsForTheAnswerOfACard() {
+        XCTAssertFalse(toolText("post_card", ["id": "q", "title": "Publicar?", "buttons": ["Sim", " Não ", "Sim", ""], "progress": 140]).isError)
+        XCTAssertEqual(desk.inbox.cards.first?.buttons, ["Sim", "Não"])
+        XCTAssertEqual(desk.inbox.cards.first?.progress, 100)
+        XCTAssertTrue(toolText("wait_for_answer", ["id": "q", "seconds": 0]).text.contains("false"))
+        XCTAssertFalse(desk.inbox.answer(id: "q", "Talvez"), "só vale o que o card oferece")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [desk] in _ = desk!.inbox.answer(id: "q", "Não") }
+        let answered = toolText("wait_for_answer", ["id": "q", "seconds": 3])
+        XCTAssertTrue(answered.text.contains("Não"), answered.text)
+        XCTAssertFalse(desk.inbox.answer(id: "q", "Sim"), "a primeira resposta vale")
+        XCTAssertNotNil(desk.inbox.cards.first?.expires, "respondido, some sozinho")
+        // Perguntar de novo no mesmo card apaga a resposta; sem botões não há o que esperar.
+        _ = toolText("post_card", ["id": "q", "title": "E agora?", "buttons": ["Ok"]])
+        XCTAssertNil(desk.inbox.cards.first?.answer)
+        _ = toolText("post_card", ["id": "q", "title": "Só aviso"])
+        XCTAssertTrue(toolText("wait_for_answer", ["id": "q"]).isError)
+        XCTAssertTrue(toolText("wait_for_answer", ["id": "nada"]).isError)
+    }
+
+    func testChangesDeletesAndPhotographsWidgets() {
+        let moved = toolText("update_widget_on_screen", ["instance": "i", "x": 0, "h": 1, "options": ["cor": "azul", "lista": [1]]])
+        XCTAssertTrue(moved.text.contains("0,2,3,1"), moved.text)
+        XCTAssertTrue(moved.text.contains("\"options\" : 1"), "lista não é valor de opção")
+        XCTAssertFalse(toolText("delete_widget", ["id": "user:x"]).isError)
+        XCTAssertEqual(desk.deleted, ["user:x"])
+        let photo = rpc("tools/call", ["name": "take_screenshot"])["result"] as? [String: Any]
+        let content = (photo?["content"] as? [[String: Any]])?.first
+        XCTAssertEqual(content?["mimeType"] as? String, "image/png")
+        XCTAssertEqual(content?["data"] as? String, Data("png".utf8).base64EncodedString())
+        desk.settings.allowWidgets = false
+        for name in ["update_widget_on_screen", "delete_widget", "take_screenshot"] { XCTAssertTrue(toolText(name, ["id": "a", "instance": "a"]).isError, name) }
+    }
+
     func testCardAndWidgetTools() {
         XCTAssertFalse(toolText("post_card", ["title": "Revisão pronta", "id": "r"]).isError)
         XCTAssertEqual(desk.inbox.cards.first?.source, "MCP")
@@ -488,9 +622,9 @@ final class AgentIntegrationsTests: XCTestCase {
             "model": "opus",
             "hooks": ["Stop": [["hooks": [["type": "command", "command": "say pronto"]]]]],
         ]
-        let once = ClaudeHooks.install(into: original, script: script)
-        let twice = ClaudeHooks.install(into: once, script: script)
-        XCTAssertTrue(ClaudeHooks.isInstalled(in: twice))
+        let once = GroupedHooks.claude.install(into: original, script: script)
+        let twice = GroupedHooks.claude.install(into: once, script: script)
+        XCTAssertEqual(GroupedHooks.claude.state(in: twice), .connected)
         XCTAssertEqual(twice["model"] as? String, "opus")
         let stop = (twice["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]]
         XCTAssertEqual(stop?.count, 2, "o hook do usuário fica e o do DeskWeb não duplica")
@@ -499,11 +633,37 @@ final class AgentIntegrationsTests: XCTestCase {
         let pre = (twice["hooks"] as? [String: Any])?["PreToolUse"] as? [[String: Any]]
         XCTAssertEqual(pre?.first?["matcher"] as? String, "*")
 
-        let removed = ClaudeHooks.remove(from: twice)
-        XCTAssertFalse(ClaudeHooks.isInstalled(in: removed))
+        let removed = GroupedHooks.claude.remove(from: twice)
+        XCTAssertEqual(GroupedHooks.claude.state(in: removed), .off)
         let hooks = removed["hooks"] as? [String: Any]
         XCTAssertEqual(hooks?.keys.sorted(), ["Stop"], "eventos vazios saem")
-        XCTAssertNil(ClaudeHooks.remove(from: ClaudeHooks.install(into: [:], script: script))["hooks"])
+        XCTAssertNil(GroupedHooks.claude.remove(from: GroupedHooks.claude.install(into: [:], script: script))["hooks"])
+    }
+
+    func testOldClaudeHooksAskForAnUpdate() {
+        var settings = GroupedHooks.claude.install(into: [:], script: script)
+        var hooks = settings["hooks"] as! [String: Any]
+        hooks["SubagentStart"] = nil
+        settings["hooks"] = hooks
+        XCTAssertEqual(GroupedHooks.claude.state(in: settings), .outdated)
+        XCTAssertEqual(GroupedHooks.claude.state(in: GroupedHooks.claude.install(into: settings, script: script)), .connected)
+    }
+
+    func testGeminiCopilotAndOpenCodeFiles() throws {
+        let gemini = GroupedHooks.gemini.install(into: ["theme": "x"], script: script)
+        XCTAssertEqual(GroupedHooks.gemini.state(in: gemini), .connected)
+        let tool = ((gemini["hooks"] as? [String: Any])?["BeforeTool"] as? [[String: Any]])?.first
+        XCTAssertNil(tool?["matcher"], "é uma expressão regular: \"*\" não vale")
+        let hook = (tool?["hooks"] as? [[String: Any]])?.first
+        XCTAssertEqual(hook?["command"] as? String, "\"\(script)\" gemini")
+        XCTAssertEqual(hook?["timeout"] as? Int, 5000)
+        let copilot = CopilotHooks.file(script: script)["hooks"] as? [String: [[String: Any]]]
+        XCTAssertEqual(copilot?["notification"]?.first?["bash"] as? String, "\"\(script)\" copilot")
+        let template = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../core/src/opencode-plugin.js"), encoding: .utf8)
+        let plugin = OpenCodePlugin.file(template: template, connection: "/a b/\"connection")
+        XCTAssertTrue(plugin.contains(#"const CONNECTION = "\/a b\/\"connection""#) || plugin.contains(#"const CONNECTION = "/a b/\"connection""#))
+        XCTAssertTrue(plugin.contains(AgentHookScript.marker))
     }
 
     func testCursorInstallKeepsOtherHooksAndIsIdempotent() {
@@ -598,6 +758,8 @@ final class AgentIntegrationsTests: XCTestCase {
         XCTAssertEqual(try run(["cursor", "beforeSubmitPrompt"]).1, "{\"continue\":true}\n")
         XCTAssertEqual(try run(["cursor", "stop"]).1, "{}\n")
         XCTAssertEqual(try run(["agy", "PreToolUse"]).1, "")
+        XCTAssertEqual(try run(["gemini"]).1, "{}\n")
+        XCTAssertEqual(try run(["copilot"]).1, "{}\n")
         // O agy pode não fechar a entrada: o script não pode esperar por ela.
         let start = Date()
         let agy = try run(["agy", "Stop"], keepInputOpen: true)

@@ -65,6 +65,16 @@ enum Pages {
             enumerable: false,
             value: function (id) { return post({ type: 'openApp', id: String(id || '') }); }
           });
+          // deskweb.openAgent(id): vai para a sessão de um agente (a aba do iTerm ou o app em que ela roda).
+          Object.defineProperty(api, 'openAgent', {
+            enumerable: false,
+            value: function (id) { return post({ type: 'openAgent', id: String(id || '') }); }
+          });
+          // deskweb.answer(id, resposta): clique num botão de um aviso na mesa.
+          Object.defineProperty(api, 'answer', {
+            enumerable: false,
+            value: function (id, answer) { return post({ type: 'answer', id: String(id || ''), answer: String(answer || '') }); }
+          });
           // deskweb.media(acao, posicao): controla o que está tocando (Ajustes › Monitoramento › Tocando agora).
           // acao: 'play', 'pause', 'toggle', 'next', 'previous' ou 'seek' (com a posição em segundos).
           Object.defineProperty(api, 'media', {

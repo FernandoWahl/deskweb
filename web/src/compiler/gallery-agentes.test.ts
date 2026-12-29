@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as Vue from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFormatter, DEFAULT_FORMAT } from '../i18n/format'
 import type { AgentSession, InboxCard } from '../deskweb/types'
 import { compileWidget } from './compile'
@@ -14,6 +14,7 @@ const montados: Vue.App[] = []
 
 afterEach(() => {
   montados.splice(0).forEach((app) => app.unmount())
+  vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
 
@@ -71,6 +72,23 @@ describe('Agentes', () => {
     expect(el.querySelector('.detalhe')).toBeNull()
   })
 
+  it('subagentes, tarefas, fixado e filtro por agente e projeto', () => {
+    const agents = [
+      sessao('api', 'working', { subagents: 2, tasks: { done: 3, total: 7 }, pinned: true }),
+      sessao('Loja', 'done', { folder: 'site', source: 'opencode', subagents: 0 }),
+    ]
+    const itens = [...mount('agentes.widget.vue', { agents }).querySelectorAll('li')]
+    expect(itens[0]!.querySelector('.estado')?.textContent).toBe('trabalhando · 2 subagentes · 3 de 7 tarefas')
+    expect(itens.map((i) => !!i.querySelector('.pino'))).toEqual([true, false])
+    expect(itens[1]!.querySelector('.estado')?.textContent).toBe('terminou')
+    const projetos = (options: object) => [...mount('agentes.widget.vue', { agents }, { ...options }).querySelectorAll('b')].map((b) => b.textContent)
+    expect(projetos({ agente: 'opencode' })).toEqual(['Loja'])
+    expect(projetos({ projeto: 'outro, SITE' })).toEqual(['Loja'])
+    expect(projetos({ projeto: ' , ' })).toEqual(['api', 'Loja'])
+    expect(projetos({ agente: 'claude', projeto: 'site' })).toEqual([])
+    expect(mount('agentes-resumo.widget.vue', { agents }, { projeto: 'loja' }).textContent).toContain('nenhum ativo')
+  })
+
   it('lista vazia e o que não cabe', () => {
     expect(mount('agentes.widget.vue', { agents: [] }).textContent).toContain('Nenhum agente por aqui')
     const pequeno = mount('agentes.widget.vue', { agents: agentes }, {}, { cols: 2, rows: 2, width: 240, height: 180 })
@@ -115,6 +133,27 @@ describe('Avisos na mesa', () => {
     expect(itens[0]!.querySelector('.tempo')?.textContent).toBe('agora')
     expect(itens[1]!.querySelector('.tempo')?.textContent).toBe('5 min')
     expect(el.querySelector('.quando')?.textContent).toBe('2 avisos')
+  })
+
+  it('pergunta com botões, resposta dada e andamento', () => {
+    const answer = vi.fn()
+    vi.stubGlobal('deskweb', { answer })
+    const inbox = [
+      card('q', 'info', { buttons: ['Publicar', 'Esperar'] }),
+      card('r', 'info', { buttons: ['Sim', 'Não'], answer: 'Não' }),
+      card('p', 'info', { progress: 40 }),
+    ]
+    const el = mount('caixa-de-entrada.widget.vue', { inbox })
+    const botoes = [...el.querySelectorAll('button')]
+    expect(botoes.map((b) => b.textContent)).toEqual(['Publicar', 'Esperar'])
+    botoes[1]!.click()
+    expect(answer).toHaveBeenCalledWith('q', 'Esperar')
+    expect(el.querySelector('.resposta')?.textContent).toBe('Você respondeu: Não')
+    expect(el.querySelector<HTMLElement>('.barra span')!.style.width).toBe('40%')
+    const importantes = mount('caixa-de-entrada.widget.vue', { inbox }, { nivel: 'importantes' })
+    expect(importantes.querySelectorAll('li')).toHaveLength(1)
+    const baixo = mount('caixa-de-entrada.widget.vue', { inbox }, {}, { cols: 4, rows: 2, width: 400, height: 200 })
+    expect(baixo.querySelector('.mais')?.textContent).toBe('e mais 2')
   })
 
   it('só importantes, sem origem, vazio e desligado', () => {

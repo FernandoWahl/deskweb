@@ -18,10 +18,23 @@ pub enum Agent {
     Codex,
     Cursor,
     Antigravity,
+    Gemini,
+    Copilot,
+    OpenCode,
+}
+
+/// Situação dos hooks de um agente.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HookState {
+    Off,
+    /// Conectado por uma versão antiga: faltam eventos.
+    Outdated,
+    Connected,
 }
 
 impl Agent {
-    pub const ALL: [Self; 4] = [Self::Claude, Self::Codex, Self::Cursor, Self::Antigravity];
+    pub const ALL: [Self; 7] = [Self::Claude, Self::Codex, Self::Cursor, Self::Antigravity, Self::Gemini, Self::Copilot, Self::OpenCode];
 
     /// Nome na conexão local e na linha de comando.
     pub fn id(self) -> &'static str {
@@ -30,6 +43,9 @@ impl Agent {
             Self::Codex => "codex",
             Self::Cursor => "cursor",
             Self::Antigravity => "agy",
+            Self::Gemini => "gemini",
+            Self::Copilot => "copilot",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -44,15 +60,29 @@ impl Agent {
             Self::Codex => ".codex/config.toml",
             Self::Cursor => ".cursor/hooks.json",
             Self::Antigravity => ".gemini/config/hooks.json",
+            Self::Gemini => ".gemini/settings.json",
+            Self::Copilot => ".copilot/hooks/deskweb.json",
+            Self::OpenCode => ".config/opencode/plugins/deskweb.js",
         }
+    }
+
+    /// O arquivo é só do DeskWeb: remover é apagar.
+    fn owns_file(self) -> bool {
+        matches!(self, Self::Copilot | Self::OpenCode)
     }
 
     fn events(self) -> &'static [&'static str] {
         match self {
-            Self::Claude => &["SessionStart", "UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionEnd"],
-            Self::Codex => &[],
+            Self::Claude => &[
+                "SessionStart", "UserPromptSubmit", "PreToolUse", "Notification", "SubagentStart", "SubagentStop", "TaskCreated",
+                "TaskCompleted", "Stop", "SessionEnd",
+            ],
+            Self::Codex | Self::OpenCode => &[],
             Self::Cursor => &["sessionStart", "beforeSubmitPrompt", "preToolUse", "postToolUse", "stop", "sessionEnd"],
             Self::Antigravity => &["PreInvocation", "PreToolUse", "PostToolUse", "PostInvocation", "Stop"],
+            Self::Gemini => &["SessionStart", "BeforeAgent", "BeforeTool", "Notification", "AfterAgent", "SessionEnd"],
+            // Com estes nomes o JSON vem quase igual ao do Claude Code; `notification` só existe no formato próprio dele.
+            Self::Copilot => &["SessionStart", "UserPromptSubmit", "PreToolUse", "notification", "Stop", "ErrorOccurred", "SessionEnd"],
         }
     }
 }
@@ -78,7 +108,7 @@ fn change_file(agent: Agent, home: &Path, edit: impl FnOnce(&str) -> Result<Stri
     if next == current {
         return Ok(());
     }
-    if !current.is_empty() {
+    if !current.is_empty() && !agent.owns_file() {
         let mut backup = path.clone().into_os_string();
         backup.push(".deskweb-backup");
         std::fs::write(backup, &current).map_err(failed)?;
@@ -91,21 +121,32 @@ pub fn install_in(agent: Agent, home: &Path, program: &str) -> Result<(), HookEr
 }
 
 pub fn remove_from(agent: Agent, home: &Path) -> Result<(), HookError> {
-    if !is_installed_in(agent, home) {
+    if state_in(agent, home) == HookState::Off {
         return Ok(());
+    }
+    if agent.owns_file() {
+        return std::fs::remove_file(home.join(agent.file())).map_err(|error| HookError::Io(error.to_string()));
     }
     change_file(agent, home, |current| remove(agent, current))
 }
 
-pub fn is_installed_in(agent: Agent, home: &Path) -> bool {
-    std::fs::read_to_string(home.join(agent.file())).is_ok_and(|text| is_installed(agent, &text))
+pub fn state_in(agent: Agent, home: &Path) -> HookState {
+    std::fs::read_to_string(home.join(agent.file())).map_or(HookState::Off, |text| state(agent, &text))
 }
 
 /// O arquivo com os hooks do DeskWeb no lugar dos que já existiam. O resto fica como estava.
-/// `program` precisa valer sem aspas em bash, cmd e PowerShell: cada agente usa um.
+/// `program` precisa valer sem aspas em bash, cmd e PowerShell: cada agente usa um. No OpenCode, que não chama programa
+/// nenhum, é o arquivo com a porta e o token.
 fn install(agent: Agent, current: &str, program: &str) -> Result<String, HookError> {
-    if agent == Agent::Codex {
-        return install_codex(current, program);
+    match agent {
+        Agent::Codex => return install_codex(current, program),
+        Agent::OpenCode => return Ok(include_str!("opencode-plugin.js").replace("\"__CONNECTION__\"", &json!(program).to_string())),
+        Agent::Copilot => {
+            let hook = json!([{ "type": "command", "exec": program, "args": ["copilot"], "timeoutSec": 5 }]);
+            let hooks: Map<String, Value> = agent.events().iter().map(|event| (event.to_string(), hook.clone())).collect();
+            return Ok(format!("{:#}\n", json!({ "version": 1, "hooks": hooks })));
+        }
+        _ => {}
     }
     let mut config = parse(&remove(agent, current)?)?;
     if agent == Agent::Antigravity {
@@ -126,6 +167,9 @@ fn install(agent: Agent, current: &str, program: &str) -> Result<String, HookErr
                 group["matcher"] = "*".into();
             }
             group
+        } else if agent == Agent::Gemini {
+            // Sem `matcher`, vale para tudo: aqui ele é uma expressão regular. O tempo é em milissegundos.
+            json!({ "hooks": [{ "type": "command", "command": format!("{program} gemini"), "timeout": 5000 }] })
         } else {
             json!({ "command": format!("{program} cursor {event}"), "timeout": 5 })
         };
@@ -159,20 +203,27 @@ fn remove(agent: Agent, current: &str) -> Result<String, HookError> {
             });
             !list.is_empty()
         });
-        if hooks.is_empty() && agent == Agent::Claude {
+        if hooks.is_empty() && agent != Agent::Cursor {
             config.remove("hooks");
         }
     }
     Ok(pretty(config))
 }
 
-fn is_installed(agent: Agent, current: &str) -> bool {
-    match agent {
-        Agent::Codex => current.lines().any(|line| is_notify(line) && line.contains(MARKER)),
-        _ => parse(current).is_ok_and(|config| {
-            let hooks = if agent == Agent::Antigravity { &config.get("deskweb") } else { &config.get("hooks") };
-            hooks.is_some_and(|hooks| agent.events().iter().all(|event| hooks[*event].to_string().contains(MARKER)))
-        }),
+fn state(agent: Agent, current: &str) -> HookState {
+    let found: Vec<bool> = match agent {
+        Agent::Codex => vec![current.lines().any(|line| is_notify(line) && line.contains(MARKER))],
+        Agent::Copilot | Agent::OpenCode => vec![current.contains(MARKER)],
+        _ => {
+            let config = Value::from(parse(current).unwrap_or_default());
+            let hooks = &config[if agent == Agent::Antigravity { "deskweb" } else { "hooks" }];
+            agent.events().iter().map(|event| hooks[*event].to_string().contains(MARKER)).collect()
+        }
+    };
+    match (found.contains(&true), found.contains(&false)) {
+        (false, _) => HookState::Off,
+        (true, true) => HookState::Outdated,
+        (true, false) => HookState::Connected,
     }
 }
 
@@ -234,13 +285,13 @@ pub fn connection(port: u16, token: &str) -> String {
     json!({ "port": port, "token": token }).to_string()
 }
 
-/// A resposta neutra: Cursor e Antigravity leem a saída e só seguem com ela.
+/// A resposta neutra: estes leem a saída e só seguem com ela.
 fn reply(agent: Agent, event: &str) -> &'static str {
     match (agent, event) {
         (Agent::Cursor, "beforeSubmitPrompt") => "{\"continue\":true}\n",
         (Agent::Antigravity, "Stop") => "{\"decision\":\"\"}\n",
-        (Agent::Antigravity, "PreToolUse") | (Agent::Claude | Agent::Codex, _) => "",
-        (Agent::Cursor | Agent::Antigravity, _) => "{}\n",
+        (Agent::Antigravity, "PreToolUse") | (Agent::Claude | Agent::Codex | Agent::OpenCode, _) => "",
+        (Agent::Cursor | Agent::Antigravity | Agent::Gemini | Agent::Copilot, _) => "{}\n",
     }
 }
 
@@ -320,14 +371,15 @@ mod tests {
         let cases = [
             (Agent::Claude, json!({ "model": "opus", "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "say" }] }] } })),
             (Agent::Cursor, json!({ "version": 1, "hooks": { "stop": [{ "command": "outro.sh" }], "afterFileEdit": [{ "command": "fmt" }] } })),
+            (Agent::Gemini, json!({ "theme": "x" })),
             (Agent::Antigravity, json!({ "orca-status": { "Stop": [{ "command": "orca.sh" }] } })),
         ];
         for (agent, original) in cases {
             let once = install(agent, &format!("\u{feff}{original}"), PROGRAM).unwrap();
-            assert!(is_installed(agent, &once));
+            assert_eq!(state(agent, &once), HookState::Connected);
             assert_eq!(install(agent, &once, PROGRAM).unwrap(), once);
             let removed = remove(agent, &once).unwrap();
-            assert!(!is_installed(agent, &removed));
+            assert_eq!(state(agent, &removed), HookState::Off);
             assert_eq!(json_of(&removed), original);
             assert_eq!(install(agent, "[]", PROGRAM), Err(HookError::Unreadable));
         }
@@ -347,14 +399,35 @@ mod tests {
     }
 
     #[test]
+    fn old_hooks_ask_for_an_update() {
+        let mut config = json_of(&install(Agent::Claude, "", PROGRAM).unwrap());
+        config["hooks"].as_object_mut().unwrap().remove("SubagentStart");
+        assert_eq!(state(Agent::Claude, &config.to_string()), HookState::Outdated);
+    }
+
+    #[test]
+    fn files_only_ours_come_and_go() {
+        let home = TempFolder::new();
+        for agent in [Agent::Copilot, Agent::OpenCode] {
+            let file = home.path().join(agent.file());
+            install_in(agent, home.path(), "C:\\eu\\deskweb-hook.exe").unwrap();
+            assert!(std::fs::read_to_string(&file).unwrap().contains("C:\\\\eu"), "o caminho vai com as barras escapadas");
+            assert_eq!(state_in(agent, home.path()), HookState::Connected);
+            install_in(agent, home.path(), PROGRAM).unwrap();
+            remove_from(agent, home.path()).unwrap();
+            assert_eq!(std::fs::read_dir(file.parent().unwrap()).unwrap().count(), 0, "nem cópia fica");
+        }
+    }
+
+    #[test]
     fn codex_notify_goes_before_the_first_table() {
         let toml = "model = \"gpt-5\"\n\n[profiles.rapido]\nmodel = \"mini\"\n";
         let merged = install(Agent::Codex, toml, PROGRAM).unwrap();
         let line = format!("notify = [\"{PROGRAM}\",\"codex\"]");
         assert_eq!(merged, format!("model = \"gpt-5\"\n\n{CODEX_NOTE}\n{line}\n\n[profiles.rapido]\nmodel = \"mini\"\n"));
-        assert!(is_installed(Agent::Codex, &merged));
+        assert_eq!(state(Agent::Codex, &merged), HookState::Connected);
         assert_eq!(install(Agent::Codex, &merged, PROGRAM).unwrap().matches("notify =").count(), 1);
-        assert!(!is_installed(Agent::Codex, &remove(Agent::Codex, &merged).unwrap()));
+        assert_eq!(state(Agent::Codex, &remove(Agent::Codex, &merged).unwrap()), HookState::Off);
         assert_eq!(install(Agent::Codex, "", PROGRAM).unwrap(), format!("{CODEX_NOTE}\n{line}\n"));
         assert_eq!(install(Agent::Codex, "notify = [\"outro\"]\n", PROGRAM), Err(HookError::Conflict("notify = [\"outro\"]".into())));
     }
@@ -366,7 +439,7 @@ mod tests {
         remove_from(Agent::Claude, home.path()).unwrap();
         assert!(!file.exists(), "sem hooks, não cria nada");
         install_in(Agent::Claude, home.path(), PROGRAM).unwrap();
-        assert!(is_installed_in(Agent::Claude, home.path()));
+        assert_eq!(state_in(Agent::Claude, home.path()), HookState::Connected);
         std::fs::write(&file, "{\"model\":\"opus\"}").unwrap();
         install_in(Agent::Claude, home.path(), PROGRAM).unwrap();
         assert_eq!(std::fs::read_to_string(home.path().join(".claude/settings.json.deskweb-backup")).unwrap(), "{\"model\":\"opus\"}");

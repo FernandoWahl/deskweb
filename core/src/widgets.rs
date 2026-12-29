@@ -200,15 +200,22 @@ impl Grid {
         (inside && on_cell).then_some((column as i64, row as i64))
     }
 
-    /// Widget sob um ponto da página, contando o espaço entre os quadros que ele ocupa.
+    /// O retângulo de um widget na página, contando o espaço entre os quadros que ele ocupa.
+    pub fn frame(&self, item: &Placement) -> Bounds {
+        let (step_x, step_y) = (self.cell_width + self.gap_x, self.cell + self.gap_y);
+        Bounds {
+            x: self.origin_x + item.x as f64 * step_x,
+            y: self.origin_y + item.y as f64 * step_y,
+            width: item.w as f64 * step_x - self.gap_x,
+            height: item.h as f64 * step_y - self.gap_y,
+        }
+    }
+
+    /// Widget sob um ponto da página.
     pub fn item_at<'a>(&self, x: f64, y: f64, items: &'a [Placement]) -> Option<&'a Placement> {
-        let covers = |origin: f64, step: f64, gap: f64, start: i64, count: i64, point: f64| {
-            let from = origin + start as f64 * step;
-            point >= from && point <= from + count as f64 * step - gap
-        };
         items.iter().find(|item| {
-            covers(self.origin_x, self.cell_width + self.gap_x, self.gap_x, item.x, item.w, x)
-                && covers(self.origin_y, self.cell + self.gap_y, self.gap_y, item.y, item.h, y)
+            let frame = self.frame(item);
+            (frame.x..=frame.x + frame.width).contains(&x) && (frame.y..=frame.y + frame.height).contains(&y)
         })
     }
 

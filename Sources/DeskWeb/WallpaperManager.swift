@@ -892,6 +892,65 @@ final class WallpaperManager {
         saveWidgets(layer, for: id, profile: profile)
     }
 
+    /// O que um agente pediu para mudar num widget da tela. Devolve como ele ficou.
+    func changeWidget(_ instance: String, on id: String, _ change: WidgetChange) throws -> WidgetPlacement {
+        var layer = store.widgets(for: id)
+        guard let grid = grid(for: id), let index = layer.widgets.firstIndex(where: { $0.id == instance }) else {
+            throw DeskActionError("No widget instance \(instance) on this screen")
+        }
+        var item = change.applied(to: layer.widgets[index])
+        if let spec = widgetSpecs()[item.widget], !(spec.minSize.w...spec.maxSize.w).contains(item.w) || !(spec.minSize.h...spec.maxSize.h).contains(item.h) {
+            throw DeskActionError("This widget goes from \(spec.minSize.w)x\(spec.minSize.h) to \(spec.maxSize.w)x\(spec.maxSize.h)")
+        }
+        guard grid.fits(item, among: layer.widgets) else {
+            throw DeskActionError("It does not fit there. The grid has \(grid.columns) columns and \(grid.rows) rows; see the other widgets in get_desk.")
+        }
+        if !change.options.isEmpty {
+            let known = library.widget(id: item.widget)?.compiled?.manifest.options.map(\.key) ?? []
+            if let wrong = change.options.keys.sorted().first(where: { !known.contains($0) }) {
+                throw DeskActionError("No option \(wrong). Options: \(known.joined(separator: ", "))")
+            }
+            item.options = (item.options ?? [:]).merging(change.options) { $1 }
+        }
+        layer.widgets[index] = item
+        saveWidgets(layer, for: id)
+        return item
+    }
+
+    /// PNG do que a tela mostra agora, ou só de um widget. Página por URL fica de fora: pode ter dados de uma conta aberta.
+    @MainActor
+    func photo(of info: ConnectedScreen, instance: String?) async throws -> Data {
+        guard let surface = widgetSurface(of: info, spaces: Spaces.managedDisplays()), let wallpaper = wallpapers[surface],
+              let layout = layout(for: surface) else {
+            throw DeskActionError("Screen \(info.index) shows a custom URL or nothing from DeskWeb: there is no picture of it")
+        }
+        var area = CGRect(origin: .zero, size: wallpaper.frame.size)
+        if let instance {
+            guard let item = layout.items.first(where: { $0.id == instance }) else {
+                throw DeskActionError("No widget instance \(instance) in view on screen \(info.index)")
+            }
+            let frame = layout.grid.frame(of: item)
+            area = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+        }
+        let image = await withCheckedContinuation { next in wallpaper.snapshot { next.resume(returning: $0) } }
+        guard let image, let png = Self.png(image, area: area) else { throw DeskActionError("Could not take the picture") }
+        return png
+    }
+
+    /// `area` em pontos, a partir do canto superior esquerdo. Até 1600 px no lado maior: além disso o agente não ganha nada.
+    private static func png(_ image: NSImage, area: CGRect) -> Data? {
+        let scale = min(2, 1600 / max(area.width, area.height))
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        let source = CGRect(x: area.minX, y: image.size.height - area.maxY, width: area.width, height: area.height)
+        image.draw(in: CGRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh), from: source, operation: .copy, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])
+    }
+
     /// Opções de uma instância (nil = voltar aos padrões do arquivo).
     func setOptions(_ options: [String: WidgetOptionValue]?, for instance: String, on id: String, profile: String? = nil) {
         var layer = store.widgets(for: id, in: profile)
@@ -1249,6 +1308,12 @@ final class WallpaperManager {
             NSWorkspace.shared.open(url)
         case .openApp(let bundleID):
             openApp(bundleID)
+        case .openAgent(let session):
+            guard !isEditingWidgets else { return }
+            agents.open(session: session)
+        case .answer(let card, let answer):
+            guard !isEditingWidgets else { return }
+            agents.answer(card: card, answer)
         case .openShortcut(let instance):
             guard !isEditingWidgets else { return } // editando, o clique é para arrastar
             openShortcut(instance, on: id)

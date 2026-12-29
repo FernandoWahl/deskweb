@@ -3,6 +3,7 @@
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 /// Milissegundos desde 1970, como `Date.now()`.
 pub type Millis = f64;
@@ -26,6 +27,33 @@ pub struct AgentSettings {
     pub allow_widgets: bool,
     /// Trocar a URL das telas e o perfil.
     pub allow_screens: bool,
+    /// Apelido, fixado e silenciado, por projeto.
+    pub projects: Vec<Project>,
+}
+
+/// O que a pessoa escolheu para um projeto. Vale para as sessões abertas na pasta dele ou dentro dela.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Project {
+    /// A pasta, ou o nome do projeto quando a sessão não manda a pasta.
+    pub path: String,
+    /// Vazio: o nome da pasta.
+    pub alias: String,
+    pub pinned: bool,
+    /// Fora dos widgets.
+    pub muted: bool,
+}
+
+impl Project {
+    fn is_chosen(&self) -> bool {
+        !self.alias.is_empty() || self.pinned || self.muted
+    }
+
+    /// O projeto da sessão; com um dentro do outro, o de dentro.
+    fn of<'a>(session: &AgentSession, all: &'a [Self]) -> Option<&'a Self> {
+        let holds = |p: &&Self| session.place().strip_prefix(&p.path).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '\\']));
+        all.iter().filter(holds).max_by_key(|p| p.path.len())
+    }
 }
 
 impl AgentSettings {
@@ -44,7 +72,18 @@ impl AgentSettings {
             allow_cards: flag("allowCards", true),
             allow_widgets: flag("allowWidgets", true),
             allow_screens: flag("allowScreens", false),
+            // Sem escolha nenhuma, o projeto sai da lista.
+            projects: value["projects"].as_array().into_iter().flatten().filter_map(|p| Project::deserialize(p).ok()).filter(Project::is_chosen).collect(),
         }
+    }
+
+    pub fn edit_project(&mut self, session: &AgentSession, edit: impl FnOnce(&mut Project)) {
+        let found = Project::of(session, &self.projects).cloned();
+        let mut project = found.unwrap_or_else(|| Project { path: session.place().to_owned(), ..Project::default() });
+        self.projects.retain(|p| p.path != project.path);
+        edit(&mut project);
+        project.alias = project.alias.trim().chars().take(40).collect();
+        self.projects.extend(Some(project).filter(Project::is_chosen));
     }
 
     /// "dw_" e 32 caracteres hexadecimais aleatórios.
@@ -69,12 +108,19 @@ pub enum AgentState {
     Idle,
 }
 
+/// O andamento da lista de tarefas de uma sessão.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tasks {
+    pub done: usize,
+    pub total: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AgentSession {
     /// "<fonte>:<id da sessão>"
     pub id: String,
     pub source: String,
-    /// Nome da pasta do projeto.
+    /// Nome da pasta do projeto; em `board`, o apelido, se houver.
     pub project: String,
     pub cwd: Option<String>,
     pub state: AgentState,
@@ -84,6 +130,38 @@ pub struct AgentSession {
     pub updated: Millis,
     /// Programa em que o agente roda ("WindowsTerminal.exe").
     pub app: Option<String>,
+    /// Silenciada: fora dos widgets. Em `board`, também quando o projeto está silenciado.
+    #[serde(default)]
+    pub muted: bool,
+    /// Estes só vêm de `board`. `folder` é o nome da pasta, quando há apelido.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    #[serde(skip_deserializing)]
+    pub pinned: bool,
+    #[serde(skip_deserializing)]
+    pub subagents: usize,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub tasks: Option<Tasks>,
+}
+
+impl AgentSession {
+    fn place(&self) -> &str {
+        self.cwd.as_deref().unwrap_or(&self.project)
+    }
+}
+
+/// O que mudou nos subagentes ou na lista de tarefas da sessão.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Activity {
+    AgentStarted(String),
+    /// Um subagente usou uma ferramenta: continua vivo.
+    AgentSeen(String),
+    AgentStopped(String),
+    /// Concluída ou não; tarefa nova entra na lista.
+    Task(String, bool),
+    TaskRemoved(String),
+    /// A lista inteira, de uma vez.
+    Tasks(Vec<bool>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,6 +182,7 @@ pub struct AgentEvent {
     pub change: Change,
     pub detail: Option<String>,
     pub app: Option<String>,
+    pub activity: Option<Activity>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,13 +204,15 @@ impl AgentEvent {
             Some("codex") => codex(&json),
             Some("cursor") => cursor(&json, event, cwd),
             Some("agy") => antigravity(&json, event, cwd),
+            Some("gemini") => gemini(&json),
+            Some("copilot") => copilot(&json),
             _ => native(&json),
         }
     }
 
     fn new(source: &str, session: String, cwd: Option<String>, (change, detail): (Change, Option<String>)) -> Self {
         let detail = detail.map(|d| clip(&d));
-        Self { source: source.into(), session, cwd, project: None, change, detail, app: None }
+        Self { source: source.into(), session, cwd, project: None, change, detail, app: None, activity: None }
     }
 }
 
@@ -142,18 +223,77 @@ use Change::{End, State, Touch};
 fn claude(json: &Value) -> Result<AgentEvent, EventError> {
     let session = text(json, &["session_id"]).ok_or(EventError::Missing("session_id"))?;
     let name = text(json, &["hook_event_name"]).ok_or(EventError::Missing("hook_event_name"))?;
+    let subagent = || text(json, &["agent_id"]);
+    let activity = match name.as_str() {
+        "PreToolUse" => subagent().map(Activity::AgentSeen).or_else(|| tasks(json)),
+        "SubagentStart" => subagent().map(Activity::AgentStarted),
+        "SubagentStop" => subagent().map(Activity::AgentStopped),
+        "TaskCreated" | "TaskCompleted" => text(json, &["task_id"]).map(|id| Activity::Task(id, name == "TaskCompleted")),
+        _ => None,
+    };
     let what = match name.as_str() {
         "SessionStart" => (State(Idle), None),
         "UserPromptSubmit" => (State(Working), text(json, &["prompt"])),
         "PreToolUse" => (State(Working), describe_tool(text(json, &["tool_name"]), &json["tool_input"])),
-        "PostToolUse" | "SubagentStop" | "PreCompact" => (Touch, None),
+        "PostToolUse" | "SubagentStart" | "SubagentStop" | "TaskCreated" | "TaskCompleted" | "PreCompact" => (Touch, None),
         "Notification" => (State(Waiting), text(json, &["message"])),
         "Stop" => (State(Done), None),
         "StopFailure" => (State(Error), text(json, &["error", "message"])),
         "SessionEnd" => (End, None),
         _ => return Err(EventError::Unknown(name)),
     };
-    Ok(AgentEvent::new("claude", session, text(json, &["cwd"]), what))
+    Ok(AgentEvent { activity, ..AgentEvent::new("claude", session, text(json, &["cwd"]), what) })
+}
+
+/// O que as ferramentas de tarefas do Claude Code mudam sem avisar por um evento próprio.
+fn tasks(json: &Value) -> Option<Activity> {
+    let input = &json["tool_input"];
+    match json["tool_name"].as_str()? {
+        "TodoWrite" => Some(Activity::Tasks(input["todos"].as_array()?.iter().map(|t| t["status"] == "completed").collect())),
+        "TaskUpdate" => match (text(input, &["taskId"])?, input["status"].as_str()?) {
+            (id, "deleted") => Some(Activity::TaskRemoved(id)),
+            (_, "completed") => None,
+            (id, _) => Some(Activity::Task(id, false)),
+        },
+        _ => None,
+    }
+}
+
+/// Hooks do Gemini CLI.
+fn gemini(json: &Value) -> Result<AgentEvent, EventError> {
+    let session = text(json, &["session_id"]).ok_or(EventError::Missing("session_id"))?;
+    let name = text(json, &["hook_event_name"]).ok_or(EventError::Missing("hook_event_name"))?;
+    let what = match name.as_str() {
+        "SessionStart" => (State(Idle), None),
+        "BeforeAgent" => (State(Working), text(json, &["prompt"])),
+        "BeforeTool" => (State(Working), describe_tool(text(json, &["tool_name"]), &json["tool_input"])),
+        "Notification" => (State(Waiting), text(json, &["message"])),
+        "AfterAgent" => (State(Done), None),
+        "SessionEnd" => (End, None),
+        _ => return Err(EventError::Unknown(name)),
+    };
+    Ok(AgentEvent::new("gemini", session, text(json, &["cwd"]), what))
+}
+
+/// Hooks do Copilot CLI, com os nomes de evento do VS Code. `notification` só existe no formato próprio dele.
+fn copilot(json: &Value) -> Result<AgentEvent, EventError> {
+    let session = text(json, &["session_id", "sessionId"]).ok_or(EventError::Missing("session_id"))?;
+    let name = text(json, &["hook_event_name"]).ok_or(EventError::Missing("hook_event_name"))?;
+    let what = match name.as_str() {
+        "SessionStart" => (State(Idle), None),
+        "UserPromptSubmit" => (State(Working), text(json, &["prompt"])),
+        "PreToolUse" => (State(Working), describe_tool(text(json, &["tool_name"]), &json["tool_input"])),
+        // Os outros tipos contam que algo em segundo plano acabou.
+        "Notification" if json["notification_type"] == "permission_prompt" || json["notification_type"] == "elicitation_dialog" => {
+            (State(Waiting), text(json, &["message"]))
+        }
+        "ErrorOccurred" if json["recoverable"] != true => (State(Error), text(&json["error"], &["message"])),
+        "Notification" | "ErrorOccurred" => (Touch, None),
+        "Stop" => (State(Done), None),
+        "SessionEnd" => (End, None),
+        _ => return Err(EventError::Unknown(name)),
+    };
+    Ok(AgentEvent::new("copilot", session, text(json, &["cwd"]), what))
 }
 
 /// `notify` do Codex, ao terminar a vez.
@@ -269,17 +409,52 @@ fn clip(text: &str) -> String {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AgentStore {
     sessions: Vec<AgentSession>,
+    #[serde(default)]
+    activity: HashMap<String, Doing>,
+}
+
+/// Subagentes rodando (com a hora do último sinal) e tarefas de uma sessão.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Doing {
+    agents: HashMap<String, Millis>,
+    tasks: HashMap<String, bool>,
+}
+
+impl Doing {
+    fn apply(&mut self, change: Activity, now: Millis) {
+        match change {
+            Activity::AgentStarted(id) | Activity::AgentSeen(id) => _ = self.agents.insert(id, now),
+            Activity::AgentStopped(id) => _ = self.agents.remove(&id),
+            Activity::Task(id, done) => {
+                // Uma tarefa nova com tudo pronto começa outra lista.
+                if !self.tasks.contains_key(&id) && self.tasks.values().all(|done| *done) {
+                    self.tasks.clear();
+                }
+                self.tasks.insert(id, done);
+            }
+            Activity::TaskRemoved(id) => _ = self.tasks.remove(&id),
+            Activity::Tasks(list) => self.tasks = list.into_iter().enumerate().map(|(i, done)| (i.to_string(), done)).collect(),
+        }
+    }
 }
 
 impl AgentStore {
     /// Devolve se algo mudou.
-    pub fn apply(&mut self, event: AgentEvent, now: Millis) -> bool {
+    pub fn apply(&mut self, mut event: AgentEvent, now: Millis) -> bool {
         let id = format!("{}:{}", event.source, event.session);
         let index = self.sessions.iter().position(|s| s.id == id);
+        // Um subagente em segundo plano não reabre a vez que já terminou.
+        if matches!(event.activity, Some(Activity::AgentSeen(_))) && index.is_some_and(|i| self.sessions[i].state == Done) {
+            event.change = Touch;
+        }
+        if let Some(step) = event.activity.take().filter(|_| index.is_some() || event.change != Touch) {
+            self.activity.entry(id.clone()).or_default().apply(step, now);
+        }
         let state = match (event.change, index) {
             (State(state), _) => state,
             (End, Some(index)) => {
                 self.sessions.remove(index);
+                self.activity.remove(&id);
                 return true;
             }
             (Touch, Some(index)) => {
@@ -294,7 +469,7 @@ impl AgentStore {
         let detail = event.detail.filter(|d| !d.is_empty());
         let Some(session) = index.map(|i| &mut self.sessions[i]) else {
             let AgentEvent { source, cwd, app, .. } = event;
-            self.sessions.push(AgentSession { id, source, project, cwd, state, detail, since: now, updated: now, app });
+            self.sessions.push(AgentSession { id, source, project, cwd, state, detail, since: now, updated: now, app, muted: false, folder: None, pinned: false, subagents: 0, tasks: None });
             return true;
         };
         if session.state != state {
@@ -315,21 +490,53 @@ impl AgentStore {
     }
 
     /// Tira as que acabaram há mais de `minutes`, e qualquer uma sem evento há 12 horas (agente fechado sem avisar).
+    /// Os subagentes calados há 15 minutos saem da conta: um interrompido não avisa que parou.
     pub fn expire(&mut self, now: Millis, minutes: u32) -> bool {
         const ABANDONED: Millis = 12.0 * 3_600_000.0;
-        let before = self.sessions.len();
+        const AGENT_SILENCE: Millis = 15.0 * 60_000.0;
+        let before = self.clone();
         self.sessions.retain(|session| {
             let quiet = now - session.updated;
             let finished = matches!(session.state, Done | Idle | Error);
             quiet <= ABANDONED && !(finished && quiet > f64::from(minutes) * 60_000.0)
         });
-        self.sessions.len() != before
+        self.activity.retain(|id, doing| {
+            doing.agents.retain(|_, seen| now - *seen <= AGENT_SILENCE);
+            self.sessions.iter().any(|s| s.id == *id)
+        });
+        *self != before
     }
 
-    /// Quem espera a pessoa primeiro; no mesmo estado, os mais recentes.
-    pub fn sorted(&self) -> Vec<AgentSession> {
+    pub fn sessions(&self) -> &[AgentSession] {
+        &self.sessions
+    }
+
+    /// Devolve se havia essa sessão.
+    pub fn set_muted(&mut self, id: &str, muted: bool) -> bool {
+        let session = self.sessions.iter_mut().find(|s| s.id == id);
+        session.map(|s| s.muted = muted).is_some()
+    }
+
+    /// As sessões para mostrar, com o apelido, os subagentes e as tarefas. Quem espera a pessoa vem primeiro, depois os
+    /// projetos fixados e o resto; no mesmo lugar, os mais recentes.
+    pub fn board(&self, projects: &[Project]) -> Vec<AgentSession> {
         let mut sessions = self.sessions.clone();
-        sessions.sort_by(|a, b| a.state.cmp(&b.state).then(b.since.total_cmp(&a.since)));
+        for session in &mut sessions {
+            if let Some(project) = Project::of(session, projects) {
+                (session.pinned, session.muted) = (project.pinned, session.muted || project.muted);
+                if !project.alias.is_empty() {
+                    session.folder = Some(std::mem::replace(&mut session.project, project.alias.clone()));
+                }
+            }
+            let Some(doing) = self.activity.get(&session.id) else { continue };
+            session.subagents = doing.agents.len();
+            let done = doing.tasks.values().filter(|done| **done).count();
+            session.tasks = (!doing.tasks.is_empty()).then_some(Tasks { done, total: doing.tasks.len() });
+        }
+        sessions.sort_by(|a, b| {
+            let rank = |s: &AgentSession| (s.state != Waiting, !s.pinned && s.state != Waiting, s.state);
+            rank(a).cmp(&rank(b)).then(b.since.total_cmp(&a.since))
+        });
         sessions
     }
 }
@@ -413,14 +620,14 @@ mod tests {
         let mut store = AgentStore::default();
         store.apply(AgentEvent { app: Some("WindowsTerminal.exe".into()), ..event(State(Working), Some("Pedido"), "a") }, 0.0);
         store.apply(event(State(Working), Some("Bash: ls"), "a"), 5.0);
-        let first = store.sorted()[0].clone();
+        let first = store.board(&[])[0].clone();
         assert_eq!((first.id.as_str(), first.project.as_str(), first.since, first.updated), ("claude:a", "loja", 0.0, 5.0));
         store.apply(event(State(Done), None, "a"), 9.0);
-        let done = store.sorted()[0].clone();
+        let done = store.board(&[])[0].clone();
         assert_eq!((done.detail.as_deref(), done.since), (Some("Bash: ls"), 9.0));
         assert_eq!(done.app.as_deref(), Some("WindowsTerminal.exe"));
         store.apply(event(State(Waiting), None, "a"), 10.0);
-        assert_eq!(store.sorted()[0].detail, None);
+        assert_eq!(store.board(&[])[0].detail, None);
         assert!(store.apply(event(End, None, "a"), 11.0));
         assert!(!store.apply(event(End, None, "a"), 12.0));
         assert!(!store.apply(event(Touch, None, "a"), 12.0));
@@ -433,13 +640,82 @@ mod tests {
         for (state, id) in [(Done, "d"), (Working, "w"), (Waiting, "q")] {
             store.apply(event(State(state), None, id), 0.0);
         }
-        let ids = |store: &AgentStore| store.sorted().into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let ids = |store: &AgentStore| store.board(&[]).into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(ids(&store), ["claude:q", "claude:w", "claude:d"]);
         assert!(!store.expire(29.0 * MINUTE, 30));
         assert!(store.expire(31.0 * MINUTE, 30));
         assert_eq!(ids(&store), ["claude:q", "claude:w"]);
         assert!(store.expire(13.0 * 60.0 * MINUTE, 30));
         assert!(ids(&store).is_empty());
+    }
+
+    #[test]
+    fn counts_subagents_and_tasks() {
+        let mut store = AgentStore::default();
+        let mut hook = |name: &str, extra: Value, now: Millis| {
+            let body = with(json!({ "session_id": "a", "cwd": "/p/x", "hook_event_name": name }), extra);
+            store.apply(parse(body, Some("claude")).unwrap(), now);
+            store.board(&[]).first().map(|s| (s.state, s.subagents, s.tasks.map(|t| (t.done, t.total))))
+        };
+        assert_eq!(hook("SubagentStart", json!({ "agent_id": "s0" }), 0.0), None, "sessão desconhecida não nasce de um subagente");
+        assert_eq!(hook("UserPromptSubmit", json!({ "prompt": "Vai" }), 0.0), Some((Working, 0, None)));
+        hook("SubagentStart", json!({ "agent_id": "s1" }), 0.0);
+        assert_eq!(hook("SubagentStart", json!({ "agent_id": "s2" }), 0.0), Some((Working, 2, None)));
+        hook("SubagentStop", json!({ "agent_id": "s1" }), 0.0);
+        hook("Stop", json!({}), 0.0);
+        let seen = hook("PreToolUse", json!({ "agent_id": "s2", "tool_name": "Read" }), 60_000.0);
+        assert_eq!(seen, Some((Done, 1, None)), "subagente em segundo plano não reabre a vez");
+        hook("TaskCreated", json!({ "task_id": "1" }), 60_000.0);
+        hook("TaskCreated", json!({ "task_id": "2" }), 60_000.0);
+        assert_eq!(hook("TaskCompleted", json!({ "task_id": "1" }), 60_000.0), Some((Done, 1, Some((1, 2)))));
+        let update = |status: &str| json!({ "tool_name": "TaskUpdate", "tool_input": { "taskId": "2", "status": status } });
+        assert_eq!(hook("PreToolUse", update("deleted"), 60_000.0), Some((Working, 1, Some((1, 1)))));
+        assert_eq!(hook("TaskCreated", json!({ "task_id": "3" }), 60_000.0), Some((Working, 1, Some((0, 1)))), "tudo pronto: outra lista");
+        let todos = json!({ "tool_name": "TodoWrite", "tool_input": { "todos": [{ "status": "completed" }, { "status": "pending" }] } });
+        assert_eq!(hook("PreToolUse", todos, 60_000.0), Some((Working, 1, Some((1, 2)))));
+        let copy: AgentStore = serde_json::from_value(serde_json::to_value(&store).unwrap()).unwrap();
+        assert_eq!(copy, store);
+        assert!(store.expire(17.0 * 60_000.0, 30), "calado há 15 min: foi interrompido");
+        assert_eq!(store.board(&[])[0].subagents, 0);
+        assert!(serde_json::from_value::<AgentStore>(json!({ "sessions": [] })).is_ok(), "arquivo da versão anterior");
+    }
+
+    #[test]
+    fn alias_pin_and_mute() {
+        let mut store = AgentStore::default();
+        for (id, cwd, state) in [("a", "C:\\c\\api", Working), ("b", "C:\\c\\site\\web", Done), ("c", "C:\\c\\site-novo", Waiting)] {
+            store.apply(AgentEvent { cwd: Some(cwd.into()), ..event(State(state), None, id) }, 0.0);
+        }
+        let mut settings = AgentSettings::from_value(&Value::Null);
+        let web = store.sessions()[1].clone();
+        settings.edit_project(&web, |p| (p.alias, p.pinned) = (" Loja ".into(), true));
+        let board = store.board(&settings.projects);
+        assert_eq!(board.iter().map(|s| s.project.as_str()).collect::<Vec<_>>(), ["site-novo", "Loja", "api"]);
+        assert_eq!(board[1].folder.as_deref(), Some("web"));
+        settings.edit_project(&web, |p| p.muted = true);
+        assert!(store.set_muted("claude:a", true) && !store.set_muted("claude:x", true));
+        assert_eq!(store.board(&settings.projects).iter().filter(|s| s.muted).count(), 2);
+        assert_eq!(AgentSettings::from_value(&serde_json::to_value(&settings).unwrap()), settings);
+        settings.edit_project(&web, |p| (p.alias, p.pinned, p.muted) = (String::new(), false, false));
+        assert!(settings.projects.is_empty(), "sem escolha nenhuma, sai da lista");
+        let named = |path: &str, alias: &str| Project { path: path.into(), alias: alias.into(), ..Project::default() };
+        let nested = store.board(&[named("C:\\c\\site", "Fora"), named("C:\\c\\site\\web", "Dentro")]);
+        assert_eq!(nested.iter().filter_map(|s| s.folder.as_ref().map(|_| s.project.as_str())).collect::<Vec<_>>(), ["Dentro"]);
+    }
+
+    #[test]
+    fn gemini_and_copilot() {
+        let read = |source: &str, extra: Value| parse(with(json!({ "session_id": "s", "cwd": "/p/x" }), extra), Some(source));
+        let gemini = |extra| read("gemini", extra).unwrap();
+        assert_eq!(gemini(json!({ "hook_event_name": "BeforeAgent", "prompt": "Oi" })).detail.as_deref(), Some("Oi"));
+        assert_eq!(gemini(json!({ "hook_event_name": "Notification", "message": "Posso?" })).change, State(Waiting));
+        assert_eq!(gemini(json!({ "hook_event_name": "AfterAgent" })).change, State(Done));
+        assert!(read("gemini", json!({ "hook_event_name": "AfterModel" })).is_err());
+        let copilot = |extra| read("copilot", extra).unwrap();
+        let notice = |kind: &str| copilot(json!({ "hook_event_name": "Notification", "notification_type": kind })).change;
+        assert_eq!((notice("permission_prompt"), notice("agent_idle")), (State(Waiting), Touch));
+        let failed = |recoverable: bool| copilot(json!({ "hook_event_name": "ErrorOccurred", "error": { "message": "Caiu" }, "recoverable": recoverable }));
+        assert_eq!((failed(false).change, failed(false).detail.as_deref(), failed(true).change), (State(Error), Some("Caiu"), Touch));
     }
 
     #[test]

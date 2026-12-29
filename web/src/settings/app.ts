@@ -128,13 +128,23 @@ export interface AgentSettings {
   allowCards: boolean
   allowWidgets: boolean
   allowScreens: boolean
+  projects: AgentProject[]
+}
+
+/** O que a pessoa escolheu para um projeto. */
+export interface AgentProject {
+  /** A pasta, ou o nome do projeto quando a sessão não manda a pasta. */
+  path: string
+  alias: string
+  pinned: boolean
+  muted: boolean
 }
 
 export interface AgentsView {
   settings: AgentSettings
   status: { running: boolean; error?: string }
-  /** Por agente: o DeskWeb já está no arquivo de ajustes dele? */
-  installed: Record<string, boolean>
+  /** Por agente; `outdated`: conectado por uma versão antiga, faltam eventos. */
+  hooks: Record<string, 'off' | 'outdated' | 'connected'>
   sessions: AgentSession[]
   cards: InboxCard[]
 }
@@ -210,6 +220,8 @@ export const readAgents = () => invoke<AgentsView>('read_agents')
 export const saveAgents = (settings: AgentSettings) => invoke<AgentsView>('save_agents', { settings })
 export const newAgentToken = () => invoke<AgentsView>('new_agent_token')
 export const setAgentHooks = (agent: string, on: boolean) => invoke<AgentsView>('set_agent_hooks', { agent, on })
+export const editAgentProject = (session: string, change: Partial<Omit<AgentProject, 'path'>>) => invoke<AgentsView>('edit_agent_project', { session, change })
+export const muteAgentSession = (session: string, muted: boolean) => invoke<AgentsView>('mute_agent_session', { session, muted })
 export const forgetAgents = () => invoke<AgentsView>('forget_agents')
 export const removeCards = (id?: string) => invoke<AgentsView>('remove_cards', { id })
 /** Os registros dos widgets ficam no armazenamento da página, que o app não alcança: quem conta e grava é aqui. */

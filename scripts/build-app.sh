@@ -51,6 +51,7 @@ mkdir -p "$APP/Contents/Resources/retired-widgets"
 cp "$ROOT"/gallery/relogio.widget.vue "$ROOT"/gallery/cpu.widget.vue "$APP/Contents/Resources/retired-widgets/"
 # Guia de widgets, entregue aos agentes de IA pelo MCP (get_widget_guide).
 cp "$ROOT/docs/WIDGETS.md" "$APP/Contents/Resources/WIDGETS.md"
+cp "$ROOT/core/src/opencode-plugin.js" "$APP/Contents/Resources/opencode-plugin.js"
 # Idiomas: cada locales/<código>.json vira <código>.lproj/Localizable.strings (as chaves são os textos em
 # português). O português é o próprio código: pt-BR.lproj vazio, só para o macOS saber que o app o tem.
 mkdir -p "$APP/Contents/Resources/pt-BR.lproj"

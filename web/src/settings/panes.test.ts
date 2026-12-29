@@ -475,9 +475,9 @@ describe('regras de perfil', () => {
 
 describe('agentes de IA', () => {
   const view = {
-    settings: { enabled: true, port: 47823, token: 'dw_0123456789abcdef', forgetAfterMinutes: 30, allowCards: true, allowWidgets: true, allowScreens: false },
+    settings: { enabled: true, port: 47823, token: 'dw_0123456789abcdef', forgetAfterMinutes: 30, allowCards: true, allowWidgets: true, allowScreens: false, projects: [] as object[] },
     status: { running: false, error: 'porta em uso' },
-    installed: { claude: true, codex: false, cursor: false, agy: false },
+    hooks: { claude: 'connected', codex: 'off', cursor: 'off', agy: 'off', gemini: 'off', copilot: 'off', opencode: 'off' },
     sessions: [{ id: 's', source: 'claude', project: 'loja', state: 'waiting', detail: '', since: 1, updated: 1 }],
     cards: [{ id: 'c1', title: 'Deploy', source: 'ci', updated: 1 }],
   }
@@ -507,7 +507,7 @@ describe('agentes de IA', () => {
     await shows('Não deu certo: sem acesso')
     await set(find('#agents-forget'), '60')
     await click('Remover')
-    await shows('Avisos do DeskWeb removidos.')
+    await shows('Claude Code desconectado.')
     expect(invoke).toHaveBeenCalledWith('set_agent_hooks', { agent: 'claude', on: false })
     await click('Gerar outro')
     await click('Tirar da mesa')
@@ -516,6 +516,41 @@ describe('agentes de IA', () => {
     for (const command of ['new_agent_token', 'forget_agents']) expect(invoke).toHaveBeenCalledWith(command, undefined)
     expect(invoke).toHaveBeenCalledWith('remove_cards', { id: 'c1' })
     expect(invoke).toHaveBeenCalledWith('remove_cards', { id: undefined })
+  })
+
+  it('dá apelido, fixa, silencia e volta a mostrar', async () => {
+    const projects = [{ path: 'C:\\c\\site', alias: 'Loja', pinned: true, muted: true }]
+    const session = (id: string, extra: object) => ({ id, source: 'opencode', project: id, state: 'working', since: 1, updated: 1, ...extra })
+    const answer = {
+      ...view, settings: { ...view.settings, projects }, hooks: { ...view.hooks, claude: 'outdated' },
+      sessions: [
+        session('api', { detail: 'Edit: a.ts', subagents: 1, tasks: { done: 3, total: 7 } }),
+        session('web', { cwd: 'C:\\c\\site\\web', muted: true }),
+        session('solta', { muted: true }),
+      ],
+    }
+    const invoke = backend({ read_agents: answer, save_agents: answer, edit_agent_project: answer, mute_agent_session: answer, set_agent_hooks: answer })
+    const { root, find, click, set, shows } = mount(AgentsPane)
+    await shows('1 subagente · 3 de 7 tarefas · Edit: a.ts')
+    expect(root.textContent).toContain('Silenciados (2)')
+    expect(root.textContent).toContain('Loja (site)')
+    await click('Dar apelido ao projeto')
+    await set(find('#agents-alias'), 'Loja nova', 'input')
+    find('form.alias').dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('edit_agent_project', { session: 'api', change: { alias: 'Loja nova' } }))
+    await vi.waitFor(() => expect(find('form.alias')).toBeNull())
+    await click('Fixar projeto')
+    expect(invoke).toHaveBeenCalledWith('edit_agent_project', { session: 'api', change: { pinned: true } })
+    await click('Silenciar projeto')
+    expect(invoke).toHaveBeenCalledWith('edit_agent_project', { session: 'api', change: { muted: true } })
+    await click('Silenciar esta sessão')
+    expect(invoke).toHaveBeenCalledWith('mute_agent_session', { session: 'api', muted: true })
+    ;[...root.querySelectorAll('button')].filter((b) => b.textContent === 'Voltar a mostrar').forEach((b) => b.click())
+    expect(invoke).toHaveBeenCalledWith('save_agents', { settings: { ...answer.settings, projects: [{ ...projects[0], muted: false }] } })
+    expect(invoke).toHaveBeenCalledWith('mute_agent_session', { session: 'solta', muted: false })
+    await click('Atualizar')
+    await shows('Claude Code conectado.')
+    expect(invoke).toHaveBeenCalledWith('set_agent_hooks', { agent: 'claude', on: true })
   })
 
   it('no MCP, copia o comando e a configuração com o token e muda as permissões', async () => {

@@ -5,6 +5,7 @@ use super::{Carry, Engine, State};
 use crate::native;
 use crate::texts::t;
 use deskweb_core::desk_shortcut::{self, Kind, Tile};
+use deskweb_core::local_api::WidgetChange;
 use deskweb_core::settings::{Options, Settings};
 use deskweb_core::widget_compiler::CompileError;
 use deskweb_core::widget_library::{MAC_ONLY, PREFIX};
@@ -215,6 +216,37 @@ impl Engine {
                 layer.widgets[index] = changed;
             }
         })
+    }
+
+    /// O que um agente pediu para mudar num widget da tela. Devolve como ele ficou.
+    pub fn change_widget(&self, instance: &str, change: &WidgetChange, screen: &str) -> Result<Placement, String> {
+        let sizes = self.widgets.sizes();
+        self.edit_screen(screen, None, |grid, layer| {
+            let index = layer.widgets.iter().position(|w| w.id == instance);
+            let index = index.ok_or_else(|| format!("No widget instance {instance} on this screen"))?;
+            let mut item = layer.widgets[index].clone();
+            (item.x, item.y) = (change.x.unwrap_or(item.x), change.y.unwrap_or(item.y));
+            (item.w, item.h) = (change.w.unwrap_or(item.w), change.h.unwrap_or(item.h));
+            if let Some(Sizes { min, max, .. }) = sizes.get(&item.widget)
+                && !((min.w..=max.w).contains(&item.w) && (min.h..=max.h).contains(&item.h))
+            {
+                return Err(format!("This widget goes from {}x{} to {}x{}", min.w, min.h, max.w, max.h));
+            }
+            if !grid.fits(&item, &layer.widgets) {
+                return Err(format!("It does not fit there. The grid has {} columns and {} rows; see the other widgets in get_desk.", grid.columns, grid.rows));
+            }
+            if !change.options.is_empty() {
+                let widget = self.widgets.find(&item.widget);
+                let options = widget.iter().filter_map(|w| w.result.as_ref().ok()).flat_map(|c| &c.manifest.options);
+                let known: Vec<&str> = options.filter_map(|o| o["key"].as_str()).collect();
+                if let Some(wrong) = change.options.keys().find(|key| !known.contains(&key.as_str())) {
+                    return Err(format!("No option {wrong}. Options: {}", known.join(", ")));
+                }
+                item.options.get_or_insert_default().extend(change.options.clone());
+            }
+            layer.widgets[index] = item.clone();
+            Ok(item)
+        })?
     }
 
     /// Com as mesmas opções. Devolve se havia espaço.

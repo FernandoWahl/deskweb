@@ -47,6 +47,8 @@
             "allow-new-agent-token",
             "allow-set-agent-hooks",
             "allow-forget-agents",
+            "allow-edit-agent-project",
+            "allow-mute-agent-session",
             "allow-remove-cards",
             "allow-read-profiles",
             "allow-activate-profile",

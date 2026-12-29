@@ -95,14 +95,17 @@ O relógio confere a cada 30 s, além de reagir quando a agenda ou a rede mudam.
 O token fica nos ajustes do app (chave `agents` do `UserDefaults`) e, para os hooks, no arquivo `~/Library/Application Support/DeskWeb/connection` (permissão 600), ao lado do script `deskweb-hook`.
 
 ### Sessões de agentes
-- `POST /v1/agents/events?source=claude` — o JSON que o hook do Claude Code recebe, sem mudar nada. `SessionStart` = parada, `UserPromptSubmit` e `PreToolUse` = trabalhando (com o pedido ou a ferramenta), `Notification` = esperando você, `Stop` = terminou, `SessionEnd` tira da lista.
+- `POST /v1/agents/events?source=claude` — o JSON que o hook do Claude Code recebe, sem mudar nada. `SessionStart` = parada, `UserPromptSubmit` e `PreToolUse` = trabalhando (com o pedido ou a ferramenta), `Notification` = esperando você, `Stop` = terminou, `SessionEnd` tira da lista. Desde a 0.35.1, `SubagentStart` e `SubagentStop` contam os subagentes, e `TaskCreated`, `TaskCompleted` e as ferramentas `TodoWrite` e `TaskUpdate` dão o andamento da lista de tarefas. Quem conectou antes precisa clicar em **Atualizar**.
 - `POST /v1/agents/events?source=codex` — o JSON do `notify` do Codex (`agent-turn-complete`) = terminou.
 - `POST /v1/agents/events?source=cursor&event=<evento>` — o JSON dos hooks do Cursor (editor e `cursor-agent`). `sessionStart` = parada, `beforeSubmitPrompt`, `preToolUse` e `beforeShellExecution` = trabalhando, `stop` = terminou (ou erro, com `status: "error"`), `sessionEnd` tira da lista. A conversa vem de `conversation_id`; a pasta, de `workspace_roots`.
 - `POST /v1/agents/events?source=agy&event=<evento>` — o JSON dos hooks do Antigravity (`agy`). O nome do evento vem na query, porque o JSON pode não trazer: `PreInvocation` e `PreToolUse` = trabalhando, `Stop` = terminou. A conversa vem de `conversation_id` (ou `conversationId`); sem ela, todas as sessões do agy viram uma só.
-- O script `deskweb-hook` manda a pasta onde o agente roda no cabeçalho `X-DeskWeb-Cwd`, usado quando o JSON não traz a pasta, e o id do app em que ele roda (`__CFBundleIdentifier`: iTerm, Terminal, VS Code...) em `X-DeskWeb-App`. A sessão guarda esse id em `app`, e o widget Agentes usa para trazer o app para a frente num clique.
+- `POST /v1/agents/events?source=gemini` (0.35.1) — o JSON dos hooks do Gemini CLI. `SessionStart` = parada, `BeforeAgent` e `BeforeTool` = trabalhando, `Notification` = esperando você, `AfterAgent` = terminou, `SessionEnd` tira da lista.
+- `POST /v1/agents/events?source=copilot` (0.35.1) — o JSON dos hooks do Copilot CLI, com os nomes de evento do Claude Code. `Notification` só conta como espera em `permission_prompt` e `elicitation_dialog`; `ErrorOccurred` = erro, se não der para recuperar.
+- O script `deskweb-hook` manda a pasta onde o agente roda no cabeçalho `X-DeskWeb-Cwd`, usado quando o JSON não traz a pasta, e o id do app em que ele roda (`__CFBundleIdentifier`: iTerm, Terminal, VS Code...) em `X-DeskWeb-App`. A sessão guarda esse id em `app`, e o widget Agentes usa para trazer o app para a frente num clique. No iTerm vai também a sessão (`ITERM_SESSION_ID`, em `X-DeskWeb-Terminal`): o clique abre a aba certa (0.35.1).
 - `POST /v1/agents/events` (sem `source`) — formato próprio, para qualquer agente: `{"source":"cursor","session":"abc","project":"loja","state":"working","detail":"Rodando testes"}`. `state`: `working`, `waiting`, `done`, `error`, `idle` ou `end`.
 - `GET /v1/agents` — as sessões. Terminadas, paradas ou com erro somem depois do tempo escolhido nos Ajustes (30 min); qualquer uma some após 12 h sem evento.
-- **Conectar**, em Ajustes › Agentes, acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). No Codex, **Conectar** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa. Os botões do **Cursor** e do **Antigravity** acrescentam um hook por evento ao `~/.cursor/hooks.json` e o grupo `deskweb` ao `~/.gemini/config/hooks.json` (backup ao lado; **Remover** tira só os do DeskWeb). O script devolve a esses dois a resposta neutra que eles leem na saída (`{}`, `{"continue":true}` ou `{"decision":""}`), e nunca bloqueia nada.
+- **Conectar**, em Ajustes › Agentes, acrescenta ao `~/.claude/settings.json` um hook por evento que chama `deskweb-hook` (backup em `settings.json.deskweb-backup`; instalar de novo não duplica; **Remover** tira só os do DeskWeb). No Codex, **Conectar** acrescenta `notify = ["…/deskweb-hook", "codex"]` ao `~/.codex/config.toml`, sem mexer se já houver um `notify` de outro programa. Os botões do **Cursor** e do **Antigravity** acrescentam um hook por evento ao `~/.cursor/hooks.json` e o grupo `deskweb` ao `~/.gemini/config/hooks.json` (backup ao lado; **Remover** tira só os do DeskWeb). O script devolve a esses dois a resposta neutra que eles leem na saída (`{}`, `{"continue":true}` ou `{"decision":""}`), e nunca bloqueia nada. O **Gemini CLI** ganha um hook por evento no `~/.gemini/settings.json`; o **Copilot CLI** e o **OpenCode**, um arquivo só do DeskWeb (`~/.copilot/hooks/deskweb.json` e o plugin `~/.config/opencode/plugins/deskweb.js`), que **Remover** apaga.
+- O menu **…** de cada sessão dá apelido, fixa ou silencia o projeto (a pasta e o que está dentro dela) e silencia só a sessão, até ela terminar. O que está silenciado sai dos widgets e fica em **Silenciados**, nos Ajustes.
 
 ### Cards (avisos na mesa)
 ```zsh
@@ -111,6 +114,7 @@ curl -s http://127.0.0.1:47823/v1/cards \
   -d '{"id":"backup","title":"Backup atrasado","text":"Último há 3 dias","level":"warning","source":"backup.sh","ttl":3600}'
 ```
 - `title` é obrigatório (até 120 caracteres); `text`, `source`, `icon` (SF Symbol), `url` e `id` são opcionais. O mesmo `id` atualiza o card. `url` (0.29) é o link aberto ao clicar no título do card, só com `https:`, `http:`, `mailto:` e outros esquemas seguros; também vale no `post_card` do MCP.
+- `progress` (0.35.1), de 0 a 100, mostra uma barra de andamento. `buttons` (0.35.1), até 4 textos de até 40 caracteres, vira botões no card (clicáveis no modo interação); o clique aparece em `answer`, no `GET /v1/cards`, e o card respondido some em 10 minutos. Como o texto, valem até a próxima atualização do card, que também limpa a resposta.
 - `level`: `info`, `ok`, `warning` ou `error` (também aceita `alerta` e `erro`). `ttl` em segundos; sem `ttl`, fica até ser tirado.
 - `GET /v1/cards`, `DELETE /v1/cards/<id>`, `DELETE /v1/cards` (todos). No máximo 50 cards; os mais antigos saem.
 
@@ -139,8 +143,8 @@ claude mcp add --transport http --scope user deskweb http://127.0.0.1:47823/mcp 
 ```
 (o botão **Copiar comando** dos Ajustes já põe o token). Ferramentas, cada grupo liberado em Ajustes › MCP:
 - sempre: `get_desk` (telas, com o nome ou apelido, o perfil que vale em cada uma e o que ela mostra em `shows`: `wallpaper`, `media`, `site` ou `none`; no Mac, `desks` traz as mesas com perfil próprio; perfis, widgets da biblioteca e de cada tela, sessões e cards);
-- cards (ligado): `post_card`, `remove_card`;
-- widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`;
+- cards (ligado): `post_card` (com `progress` e `buttons`), `remove_card`, `wait_for_answer` (espera até 50 s pelo clique num botão do card; sem resposta, devolve `answered: false` e pode ser chamada de novo);
+- widgets (ligado): `get_widget_guide` (este guia de widgets), `read_widget`, `save_widget` (grava e compila; devolve o erro com a linha), `add_widget_to_screen` (com opções), `remove_widget_from_screen`, `update_widget_on_screen` (opções, posição e tamanho), `delete_widget` (manda o arquivo para o Lixo e tira o widget de todas as telas e perfis) e `take_screenshot` (foto do que o DeskWeb mostra numa tela, ou de um widget; nunca das suas janelas nem de uma tela com URL própria);
 - telas (desligado): `set_screen_url`, `activate_profile`;
 - sempre: `create_backup` faz um backup agora, sem as contas, na pasta informada em `folder` (só para esse backup) ou, sem ela, na escolhida em Ajustes › Backup › Automático. Sem nenhuma das duas, o erro pede ao agente que pergunte a pasta a você. Esses arquivos (`DeskWeb mcp …`) não entram na quantidade a guardar nem são apagados pelo app.
 
@@ -169,8 +173,8 @@ window.deskweb
 //   format: { locale, language, hourCycle, temperatureUnit, windUnit, dateStyle, firstWeekday },
 //   reducedMotion: false,
 //   calm: false,           // em reunião, com o perfil pedindo "Menos movimento"
-//   agents: [{ id, source, project, state, detail, since, updated }],
-//   inbox: [{ id, title, text, level, source, created, updated, expires }],
+//   agents: [{ id, source, project, folder, state, detail, since, updated, app, pinned, subagents, tasks: { done, total } }],
+//   inbox: [{ id, title, text, level, source, created, updated, expires, progress, buttons, answer }],
 //   calendar: { access, events: [{ id, title, start, end, allDay, busy, calendar, color, location }] },
 //   reminders: { access, items: [{ id, title, due, dueTime, priority, list, color }] },
 //   system: { cpu, memory, network, disk, power, gpu, system, activity, docker } }

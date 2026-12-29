@@ -8,8 +8,8 @@ import { useAgents } from './agents'
 const PERMISSIONS = [
   { title: 'Ver a mesa', help: 'Telas, perfis, widgets, sessões e avisos.', tools: 'get_desk' },
   { title: 'Fazer backup', help: 'Na pasta que você disser ou na de Backup › Automático. As contas ficam de fora.', tools: 'create_backup' },
-  { title: 'Pôr avisos na mesa', help: 'Criar, atualizar e tirar avisos.', tools: 'post_card, remove_card', key: 'allowCards' },
-  { title: 'Mexer nos widgets', help: 'Criar, editar e pôr ou tirar das telas.', tools: 'get_widget_guide, read_widget, save_widget, add_widget_to_screen, remove_widget_from_screen', key: 'allowWidgets' },
+  { title: 'Pôr avisos na mesa', help: 'Criar, atualizar e tirar avisos, e esperar sua resposta nos que têm botões.', tools: 'post_card, remove_card, wait_for_answer', key: 'allowCards' },
+  { title: 'Mexer nos widgets', help: 'Criar, editar, apagar, pôr nas telas, mudar de lugar e ver uma foto de como ficou.', tools: 'get_widget_guide, read_widget, save_widget, add_widget_to_screen, remove_widget_from_screen, update_widget_on_screen, delete_widget, take_screenshot', key: 'allowWidgets' },
   { title: 'Trocar telas e perfil', help: 'Mudar a página de uma tela e o perfil ativo.', tools: 'set_screen_url, activate_profile', key: 'allowScreens' },
 ] as const
 

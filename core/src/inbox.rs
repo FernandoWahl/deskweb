@@ -32,6 +32,15 @@ pub struct Card {
     /// Quando some sozinho.
     pub expires: Option<Millis>,
     pub url: Option<String>,
+    /// Respostas que a pessoa pode dar clicando no card.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buttons: Vec<String>,
+    /// O botão em que a pessoa clicou.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
+    /// Andamento, de 0 a 100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f64>,
 }
 
 /// O que chega em `POST /v1/cards` ou em `post_card` do MCP.
@@ -46,6 +55,9 @@ pub struct CardInput {
     /// Segundos até sumir.
     pub ttl: Option<f64>,
     pub url: Option<String>,
+    /// Como o texto, valem até a próxima atualização do card.
+    pub buttons: Vec<String>,
+    pub progress: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +84,14 @@ impl CardInput {
             Some(name) => serde_json::from_value(json["level"].clone()).map_err(|_| CardError::BadLevel(name.into()))?,
             None => Level::Info,
         };
+        let mut buttons: Vec<String> = Vec::new();
+        for label in json["buttons"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            let label: String = label.trim().chars().take(40).collect();
+            if !label.is_empty() && !buttons.contains(&label) {
+                buttons.push(label);
+            }
+        }
+        buttons.truncate(4);
         Ok(Self {
             id: text("id", 80).filter(|id| !id.is_empty()),
             title: title.chars().take(120).collect(),
@@ -81,6 +101,8 @@ impl CardInput {
             icon: text("icon", 60),
             ttl: json["ttl"].as_f64().or(json["ttl_seconds"].as_f64()).filter(|t| *t > 0.0),
             url: json["url"].as_str().and_then(safe_link).map(String::from),
+            buttons,
+            progress: json["progress"].as_f64().map(|p| p.clamp(0.0, 100.0)),
         })
     }
 }
@@ -116,10 +138,24 @@ impl Inbox {
             updated: now,
             expires: input.ttl.map(|ttl| now + ttl * 1000.0),
             url: input.url.or(url),
+            buttons: input.buttons,
+            answer: None,
+            progress: input.progress,
         };
         self.cards.push(card.clone());
         self.cards.drain(..self.cards.len().saturating_sub(Self::LIMIT));
         card
+    }
+
+    /// A pessoa clicou num botão do card. Respondido, ele some em 10 minutos, tempo de o agente ler. Devolve se o card tinha
+    /// esse botão e ainda esperava a resposta.
+    pub fn answer(&mut self, id: &str, answer: &str, now: Millis) -> bool {
+        const KEPT: Millis = 600_000.0;
+        let waiting = |c: &&mut Card| c.id == id && c.answer.is_none() && c.buttons.iter().any(|b| b == answer);
+        let Some(card) = self.cards.iter_mut().find(waiting) else { return false };
+        card.answer = Some(answer.to_owned());
+        card.expires = Some(card.expires.map_or(now + KEPT, |time| time.min(now + KEPT)));
+        true
     }
 
     /// Estes três devolvem se algo mudou.
@@ -177,6 +213,18 @@ mod tests {
         assert_eq!((card.source.as_deref(), card.created, card.updated), (Some("ci"), 0.0, 2.0));
         assert_eq!(inbox.sorted().iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Terminou", "Outro"]);
         assert!(inbox.remove("deploy") && !inbox.remove("deploy"));
+    }
+
+    #[test]
+    fn asks_and_takes_one_answer() {
+        let mut inbox = Inbox::default();
+        let asked = CardInput::parse(&json!({ "id": "q", "title": "Publicar?", "buttons": ["Sim", " Não ", "Sim", "", 3], "progress": 140 })).unwrap();
+        assert_eq!((asked.buttons.as_slice(), asked.progress), (["Sim".to_owned(), "Não".to_owned()].as_slice(), Some(100.0)));
+        inbox.upsert(asked, 0.0);
+        assert!(!inbox.answer("q", "Talvez", 1.0), "só vale o que o card oferece");
+        assert!(inbox.answer("q", "Não", 1.0) && !inbox.answer("q", "Sim", 2.0), "a primeira resposta vale");
+        assert_eq!((inbox.cards[0].answer.as_deref(), inbox.cards[0].expires), (Some("Não"), Some(600_001.0)));
+        assert_eq!(inbox.upsert(input(Some("q"), "Só aviso"), 3.0).answer, None);
     }
 
     #[test]
