@@ -106,6 +106,7 @@
     { id: 'claude:1', source: 'claude', project: 'loja', state: 'waiting', detail: 'Posso rodar os testes?', since: now - 2 * min, updated: now - 2 * min },
     { id: 'codex:2', source: 'codex', project: 'api', state: 'working', detail: 'Editando src/pedidos.ts', since: now - 6 * min, updated: now - 20 * 1000, pinned: true, subagents: 2, tasks: { done: 3, total: 7 } },
     { id: 'claude:3', source: 'claude', project: 'site', state: 'done', detail: 'Pronto: página de preços', since: now - 25 * min, updated: now - 25 * min },
+    { id: 'gemini:5', source: 'gemini', project: 'loja', state: 'working', detail: 'Revisando o carrinho', since: now - 4 * min, updated: now - 1 * min },
     { id: 'cursor:4', source: 'cursor', project: 'app-mobile', state: 'idle', detail: '', since: now - 2 * hora, updated: now - 2 * hora },
   ]
   d.inbox = [

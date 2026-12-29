@@ -153,7 +153,7 @@ A tela pode ser dita pelo id, pelo número (1 = principal) ou pelo nome que apar
 Cada mudança feita por um agente gera um card de aviso que dura 10 minutos.
 
 ### Para a página
-`window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo** e **Avisos na mesa** (não lê e-mail: mostra os cards).
+`window.deskweb.agents` e `window.deskweb.inbox`, atualizados no `deskweb:change` (vazios com a conexão desligada). Widgets recebem os mesmos em `props.context`. Na galeria: **Agentes**, **Agentes: resumo**, **Agentes: esperando você**, **Agente em foco**, **Agentes: por projeto** e **Avisos na mesa** (não lê e-mail: mostra os cards).
 
 ## Monitoramento do Mac (por grupo)
 Grupos ligados/desligados em **Ajustes › Monitoramento** (intervalo de 1 a 30 s): `cpu`, `memory`, `network`, `disk`, `power`, `gpu`, `system`, `activity`, `docker`.

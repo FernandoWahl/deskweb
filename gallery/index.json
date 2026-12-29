@@ -1712,6 +1712,90 @@
       "changes": "Opções Agente e Projeto, para contar só parte das sessões. Com o DeskWeb 0.35.1, um clique abre a aba certa do iTerm."
     },
     {
+      "id": "agentes-esperando",
+      "name": "Agentes: esperando você",
+      "description": "Qual agente de IA espera sua resposta há mais tempo, e o que ele pediu",
+      "category": "productivity",
+      "group": "development.agents",
+      "version": "1.0",
+      "file": "agentes-esperando.widget.vue",
+      "icon": "hand.raised",
+      "size": [
+        3,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agents: Waiting for You",
+          "description": "Which AI agent has been waiting for your answer the longest, and what it asked"
+        },
+        "es": {
+          "name": "Agentes: esperándote",
+          "description": "Qué agente de IA espera tu respuesta desde hace más tiempo y qué pidió"
+        }
+      },
+      "preview": "previews/agentes-esperando.png"
+    },
+    {
+      "id": "agente-em-foco",
+      "name": "Agente em foco",
+      "description": "Uma sessão em tamanho grande: o que ela faz, há quanto tempo, subagentes e tarefas",
+      "category": "productivity",
+      "group": "development.agents",
+      "version": "1.0",
+      "file": "agente-em-foco.widget.vue",
+      "icon": "scope",
+      "size": [
+        4,
+        2
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agent in Focus",
+          "description": "One session in large type: what it is doing, for how long, subagents and tasks"
+        },
+        "es": {
+          "name": "Agente en foco",
+          "description": "Una sesión en grande: qué hace, desde hace cuánto, subagentes y tareas"
+        }
+      },
+      "preview": "previews/agente-em-foco.png"
+    },
+    {
+      "id": "agentes-projetos",
+      "name": "Agentes: por projeto",
+      "description": "As sessões dos agentes de IA juntas por projeto, com o que pede atenção primeiro",
+      "category": "productivity",
+      "group": "development.agents",
+      "version": "1.0",
+      "file": "agentes-projetos.widget.vue",
+      "icon": "folder",
+      "size": [
+        4,
+        3
+      ],
+      "network": false,
+      "author": "Fernando Wahl",
+      "github": "FernandoWahl",
+      "localized": {
+        "en": {
+          "name": "Agents: By Project",
+          "description": "AI agent sessions grouped by project, with what needs attention first"
+        },
+        "es": {
+          "name": "Agentes: por proyecto",
+          "description": "Las sesiones de los agentes de IA agrupadas por proyecto, con lo que pide atención primero"
+        }
+      },
+      "preview": "previews/agentes-projetos.png"
+    },
+    {
       "id": "caixa-de-entrada",
       "name": "Avisos na mesa",
       "description": "Avisos que seus scripts, o n8n, o ntfy e agentes de IA mandam ao DeskWeb (não lê e-mail)",

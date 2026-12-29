@@ -165,3 +165,52 @@ describe('Avisos na mesa', () => {
     expect(mount('caixa-de-entrada.widget.vue', null).textContent).toContain('Ajustes › Agentes de IA')
   })
 })
+
+describe('Agentes: esperando você', () => {
+  const FILE = 'agentes-esperando.widget.vue'
+  it('mostra quem espera há mais tempo e quantos mais esperam', () => {
+    const texto = mount(FILE, { agents: [...agentes, sessao('loja', 'waiting', { detail: 'Posso publicar?', since: minutos(9) })] }).textContent
+    expect(texto).toContain('loja')
+    expect(texto).toContain('há 9 min')
+    expect(texto).toContain('Posso publicar?')
+    expect(texto).toContain('mais 1 esperando')
+    expect(texto).not.toContain('deskweb')
+  })
+  it('sem ninguém esperando fica discreto; sem conexão diz onde ligar', () => {
+    const el = mount(FILE, { agents: [sessao('a', 'working')] })
+    expect(el.textContent).toContain('Ninguém esperando você · 1 trabalhando')
+    expect(el.querySelector('.calmo')).not.toBeNull()
+    expect(mount(FILE, null).textContent).toContain('Ajustes › Agentes')
+  })
+})
+
+describe('Agente em foco', () => {
+  const FILE = 'agente-em-foco.widget.vue'
+  it('acompanha o projeto escolhido, com subagentes e tarefas', () => {
+    const agents = [...agentes, sessao('Loja', 'working', { folder: 'loja-web', since: minutos(12), detail: 'rodando os testes', subagents: 2, tasks: { done: 3, total: 5 } })]
+    const texto = mount(FILE, { agents }, { projeto: 'loja-web' }).textContent
+    for (const parte of ['Loja', 'trabalhando há 12 min', 'rodando os testes', '2 subagentes · 3 de 5 tarefas']) expect(texto).toContain(parte)
+    expect(texto).not.toContain('deskweb')
+  })
+  it('sem escolha mostra quem pede atenção; projeto sem sessão avisa', () => {
+    expect(mount(FILE, { agents: agentes }).textContent).toContain('deskweb')
+    expect(mount(FILE, { agents: agentes }, { projeto: 'outro' }).textContent).toContain('Nenhuma sessão agora em outro')
+  })
+})
+
+describe('Agentes: por projeto', () => {
+  const FILE = 'agentes-projetos.widget.vue'
+  const agents = [sessao('api', 'done'), sessao('site', 'working'), sessao('loja', 'working', { id: 'claude:l1' }), sessao('loja', 'waiting', { id: 'codex:l2', source: 'codex' }), sessao('loja', 'working', { id: 'claude:l3' })]
+  it('junta as sessões do projeto, com quem espera você primeiro', () => {
+    const linhas = [...mount(FILE, { agents }).querySelectorAll('li')].map((li) => li.textContent)
+    expect(linhas).toHaveLength(3)
+    expect(linhas[0]).toMatch(/loja.*3 sessões.*1 esperando · 2 trabalhando/s)
+    expect(linhas[1]).toMatch(/site.*trabalhando/s)
+    expect(linhas[2]).toMatch(/api.*terminou/s)
+  })
+  it('sem lugar para todos diz quantos sobraram', () => {
+    const linhas = [...mount(FILE, { agents }, {}, { cols: 4, rows: 1, width: 500, height: 150 }).querySelectorAll('li')].map((li) => li.textContent)
+    expect(linhas).toHaveLength(2)
+    expect(linhas[1]).toContain('e mais 2')
+  })
+})

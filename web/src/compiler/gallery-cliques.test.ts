@@ -68,6 +68,16 @@ describe('cliques nos widgets', () => {
     expect(openApp).toHaveBeenCalledWith('com.apple.Terminal')
   })
 
+  it('Esperando você, Agente em foco e Por projeto levam à sessão que mais pede atenção', () => {
+    const agents = [sessao('loja', 'working', 'com.microsoft.VSCode'), { ...sessao('loja', 'waiting', 'com.apple.Terminal'), id: 'claude:pede' }]
+    const openAgent = vi.fn()
+    vi.stubGlobal('deskweb', { openApp, openAgent })
+    clicar(mount('agentes-esperando.widget.vue', { context: { agents } }).el.querySelector('.card'))
+    clicar(mount('agente-em-foco.widget.vue', { context: { agents } }).el.querySelector('.card'))
+    clicar(mount('agentes-projetos.widget.vue', { context: { agents } }).el.querySelector('li'))
+    expect(openAgent.mock.calls).toEqual([['claude:pede'], ['claude:pede'], ['claude:pede']])
+  })
+
   it('App em foco: reabre o app mostrado e não deixa o clique cair no Monitor de Atividade', () => {
     const { el, manifest } = mount('app-em-foco.widget.vue', { system: { activity: { frontApp: 'Mail', frontAppId: 'com.apple.mail', idle: 3 } } })
     expect(manifest.open).toBe('app:com.apple.ActivityMonitor')

@@ -84,6 +84,7 @@ function previewOptions(manifest) {
     options[option.key] = option.default
     if (option.account) options[option.key] = `demo-${option.account}`
     if (option.key === 'board') options[option.key] = '7'
+    if (manifest.name === 'Agente em foco' && option.key === 'projeto') options[option.key] = 'api'
   }
   return options
 }
