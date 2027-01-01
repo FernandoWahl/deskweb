@@ -74,6 +74,7 @@ PackageLocale: en-US
 Publisher: Fernando Wahl
 PublisherUrl: https://github.com/FernandoWahl
 PublisherSupportUrl: https://github.com/$REPO/issues
+PrivacyUrl: https://github.com/$REPO/blob/main/PRIVACY.md
 PackageName: DeskWeb
 PackageUrl: https://github.com/$REPO
 License: PolyForm Noncommercial 1.0.0
